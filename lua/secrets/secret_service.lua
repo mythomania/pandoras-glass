@@ -15,16 +15,16 @@ local services = require("dbus.service")
 local values = require("dbus.values")
 
 local PATH, NONE = "/org/freedesktop/secrets", "/"
-local OPTIONS = { within = bus_outcomes.WITHIN_MS }
---: is(OPTIONS, services.Options)
+local OPTIONS = { timeout_ms = bus_outcomes.WITHIN_MS }
+--: is(OPTIONS, services.CallOptions)
 local KIND = "text/plain; charset=utf8"
 -- What a program notes for itself about the notes.
 local OF_PROGRAMS = "xdg:schema"
 
---: local Steps = results.Steps
+--: local Steps = results.OperationSequence
 
 return function(tools, service)
-	--: is(tools, results.Tools)
+	--: is(tools, results.EventLoop)
 	--: is(service, services.Service)
 	local main = service.object(PATH)
 
@@ -32,7 +32,7 @@ return function(tools, service)
 	local function answered(steps, prompt, fail, next_)
 		--: is(steps, Steps)
 		--: is(prompt, String)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({}, {}))
 		--: returns()
 		if prompt == NONE then return next_() end
@@ -49,17 +49,17 @@ return function(tools, service)
 		end
 		stop_hearing = prompt_made.hear.Completed(asking, function(signal, problem)
 			finish(function()
-				if not signal then return fail(bus_outcomes.trouble(problem, false)) end
+				if not signal then return fail(bus_outcomes.error_result_from_problem(problem, false)) end
 				if signal.dismissed then return fail(results.failed("the request to unlock it was dismissed")) end
 				next_()
 			end)
 		end)
 		-- No signal comes from a program that has gone.
-		stop_watching = asking.there(function(is_there) if not is_there then finish(function() fail({ is = "not now", why = "the program that keeps them has ended", again_in_ms = nil }) end) end end)
+		stop_watching = asking.subscribe_to_availability(function(is_there) if not is_there then finish(function() fail({ is = "not now", error_message = "the program that keeps them has ended", again_in_ms = nil }) end) end end)
 		prompt_made.call.Prompt(asking, "", OPTIONS, function(answer, problem)
-			if not answer then finish(function() fail(bus_outcomes.trouble(problem, false)) end) end
+			if not answer then finish(function() fail(bus_outcomes.error_result_from_problem(problem, false)) end) end
 		end)
-		steps.now({ stop = function()
+		steps.set_current_operation({ cancel = function()
 			finish(function()
 				prompt_made.call.Dismiss(asking, OPTIONS, function() end)
 				fail({ is = "stopped" })
@@ -69,7 +69,7 @@ return function(tools, service)
 
 	local function with_session(steps, fail, next_)
 		--: is(steps, Steps)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ String }, {}))
 		--: returns()
 		bus_outcomes.ask(steps, false, function(done) return service_made.call.OpenSession(main, "plain", values.variant("s", values.text("")), OPTIONS, done) end, fail, function(answer) next_(answer.result) end)
@@ -87,35 +87,35 @@ return function(tools, service)
 		--: returns(secrets.Secret)
 		local item = service.object(path)
 		return { name = name, find_notes = function(told)
-			local steps = results.steps()
+			local steps = results.create_operation_sequence()
 			bus_outcomes.ask(steps, false, function(done) return item_made.read.Attributes(item, OPTIONS, done) end, told, function(attributes)
 				local notes = {} --: is(notes, List(secrets.Note))
 				for own, content in pairs(attributes) do if own ~= OF_PROGRAMS then notes[#notes + 1] = { name = own, content = content } end end
 				table.sort(notes, function(a, b) return a.name < b.name end)
-				told(results.done(notes))
+				told(results.success(notes))
 			end)
-			return steps.running
+			return steps.operation
 		end, read_secret = function(told)
-			local steps = results.steps()
+			local steps = results.create_operation_sequence()
 			with_session(steps, told, function(session)
 				bus_outcomes.ask(steps, false, function(done) return item_made.call.GetSecret(item, session, OPTIONS, done) end, told, function(answer)
 					local content = { password = answer.secret.item3 } --: is(content, secrets.KeptSecret)
-					told(results.done(content))
+					told(results.success(content))
 				end)
 			end)
-			return steps.running
+			return steps.operation
 		end, replace_secret = function(new, told)
-			local steps = results.steps()
+			local steps = results.create_operation_sequence()
 			with_session(steps, told, function(session)
-				bus_outcomes.ask(steps, true, function(done) return item_made.call.SetSecret(item, closed(new.password, session), OPTIONS, done) end, told, function() told(results.nothing) end)
+				bus_outcomes.ask(steps, true, function(done) return item_made.call.SetSecret(item, closed(new.password, session), OPTIONS, done) end, told, function() told(results.success_without_value) end)
 			end)
-			return steps.running
+			return steps.operation
 		end, remove = function(told)
-			local steps = results.steps()
+			local steps = results.create_operation_sequence()
 			bus_outcomes.ask(steps, true, function(done) return item_made.call.Delete(item, OPTIONS, done) end, told, function(answer)
-				answered(steps, answer.Prompt, told, function() told(results.nothing) end)
+				answered(steps, answer.Prompt, told, function() told(results.success_without_value) end)
 			end)
-			return steps.running
+			return steps.operation
 		end }
 	end
 
@@ -125,7 +125,7 @@ return function(tools, service)
 		local collection = service.object(path)
 		local function look(steps, fail, next_)
 			--: is(steps, Steps)
-			--: is(fail, Function({ results.Trouble }, {}))
+			--: is(fail, Function({ results.ErrorResult }, {}))
 			--: is(next_, Function({ List(secrets.Secret) }, {}))
 			--: returns()
 			bus_outcomes.ask(steps, false, function(done) return collection_made.read.Items(collection, OPTIONS, done) end, fail, function(paths)
@@ -148,11 +148,11 @@ return function(tools, service)
 			end)
 		end
 		return { list = function(told)
-			local steps = results.steps()
-			look(steps, told, function(all) told(results.done(all)) end)
-			return steps.running
+			local steps = results.create_operation_sequence()
+			look(steps, told, function(all) told(results.success(all)) end)
+			return steps.operation
 		end, add = function(new, told)
-			local steps = results.steps()
+			local steps = results.create_operation_sequence()
 			look(steps, told, function(all)
 				for _, one in ipairs(all) do if one.name == new.name then return told(results.failed("there is already a secret with this name: " .. new.name)) end end
 				local notes = {} --: is(notes, List(values.Value))
@@ -162,35 +162,35 @@ return function(tools, service)
 					local about = { [item_made.NAME .. ".Label"] = values.variant("s", values.text(new.name)), [item_made.NAME .. ".Attributes"] = values.variant("a{ss}", values.items(notes)) }
 					bus_outcomes.ask(steps, true, function(done) return collection_made.call.CreateItem(collection, about, closed_for_new, false, OPTIONS, done) end, told, function(answer)
 						answered(steps, answer.prompt, told, function()
-							if answer.item == NONE then return told({ is = "unclear", why = "it doesn't say where the secret is now" }) end
-							told(results.done(secret_of(answer.item, new.name)))
+							if answer.item == NONE then return told({ is = "unclear", error_message = "it doesn't say where the secret is now" }) end
+							told(results.success(secret_of(answer.item, new.name)))
 						end)
 					end)
 				end)
 			end)
-			return steps.running
+			return steps.operation
 		end, lock = function(told)
-			local steps = results.steps()
+			local steps = results.create_operation_sequence()
 			bus_outcomes.ask(steps, true, function(done) return service_made.call.Lock(main, { path }, OPTIONS, done) end, told, function(answer)
-				answered(steps, answer.Prompt, told, function() told(results.nothing) end)
+				answered(steps, answer.Prompt, told, function() told(results.success_without_value) end)
 			end)
-			return steps.running
+			return steps.operation
 		end }
 	end
 
 	return { open = function(told)
-		--: is(told, results.Told(secrets.Opening))
-		local steps = results.steps()
+		--: is(told, results.ResultCallback(secrets.Opening))
+		local steps = results.create_operation_sequence()
 		bus_outcomes.ask(steps, false, function(done) return service_made.call.ReadAlias(main, "default", OPTIONS, done) end, told, function(alias)
 			local path = alias.collection
 			if path == NONE then return told(results.failed("nothing is kept there yet")) end
 			bus_outcomes.ask(steps, false, function(done) return service_made.call.Unlock(main, { path }, OPTIONS, done) end, told, function(answer)
 				answered(steps, answer.prompt, told, function()
 					local open = { is = "open", secrets = opened(path) } --: is(open, secrets.AreOpen)
-					told(results.done(open))
+					told(results.success(open))
 				end)
 			end)
 		end)
-		return steps.running
+		return steps.operation
 	end }
 end

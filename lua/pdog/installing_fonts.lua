@@ -61,10 +61,10 @@ function M.new(o)
 				if count > MOST_FILES then return nil end
 				local full = path.join(place, entry.name)
 				-- Links aren't followed: what they lead to isn't in the folder.
-				if entry.kind == "dir" and depth < DEEPEST then
+				if entry.file_type == "dir" and depth < DEEPEST then
 					local found = look(full, depth + 1)
 					if found then return found end
-				elseif entry.kind == "file" and is_same(from, full, size) then
+				elseif entry.file_type == "file" and is_same(from, full, size) then
 					return full
 				end
 			end
@@ -81,7 +81,7 @@ function M.new(o)
 		local found = { own = stat and find_own(from, stat.size) or nil, other = nil, is_other_same = false } --: is(found, Found)
 		local real = files.realpath(from)
 		for _, one in ipairs(o.files_of(family, style)) do
-			if one ~= found.own and not texts.starts(one, folder .. "/") and files.kind(one) == "file" then
+			if one ~= found.own and not texts.starts(one, folder .. "/") and files.find_file_type(one) == "file" then
 				local same = files.realpath(one) == real or stat ~= nil and is_same(from, one, stat.size)
 				if same or not found.other then found.other, found.is_other_same = one, same end
 				if same then break end
@@ -98,12 +98,12 @@ function M.new(o)
 		end
 		return path.join(folder, free)
 	end, ready = function()
-		if files.kind(folder) == "dir" then return nil end
+		if files.find_file_type(folder) == "dir" then return nil end
 		local ok, why = files.make_private(folder)
 		return not ok and (why or "the folder can't be created") or nil
 	end, shown = function(one)
 		if texts.starts(one, o.home .. "/") then return "~" .. one:sub(#o.home + 1) end
-		return files.shown(one)
+		return files.native_path_from_path(one)
 	end } --: is(own, Installing)
 	return own
 end

@@ -24,7 +24,7 @@ function M.new(all, changed)
 		--: returns()
 		if is_waiting then return end
 		is_waiting = true
-		all:after(math.max(FRAME, after_ms or 0), tick)
+		all:schedule_after(math.max(FRAME, after_ms or 0), tick)
 	end
 	return pace
 end

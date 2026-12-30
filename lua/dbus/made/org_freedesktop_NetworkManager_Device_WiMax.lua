@@ -30,17 +30,17 @@ local reading = {}
 function reading.ao(from)
 	--: is(from, wire.Reader)
 	--: returns(List(String))
-	local list = wire.items(from, 4, calls.reading.o)
+	local list = wire.items(from, 4, calls.readers.o)
 	--: is(list, List(String))
 	return list
 end
 
 function call.GetNspList(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(GetNspListAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "GetNspList", signature = "", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "GetNspList", signature = "", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "ao", function(from)
 		--: is(from, wire.Reader)
 		local all = { nsps = reading.ao(from) }
@@ -50,10 +50,10 @@ function call.GetNspList(object, options, done)
 end
 
 function hear.NspAdded(object, heard)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(heard, Function({ Optional(NspAddedSignal), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.hear(object, NAME, "NspAdded", "o", function(from)
+	return calls.subscribe_to_signal(object, NAME, "NspAdded", "o", function(from)
 		--: is(from, wire.Reader)
 		local all = { nsp = from:o() }
 		--: is(all, NspAddedSignal)
@@ -62,10 +62,10 @@ function hear.NspAdded(object, heard)
 end
 
 function hear.NspRemoved(object, heard)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(heard, Function({ Optional(NspRemovedSignal), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.hear(object, NAME, "NspRemoved", "o", function(from)
+	return calls.subscribe_to_signal(object, NAME, "NspRemoved", "o", function(from)
 		--: is(from, wire.Reader)
 		local all = { nsp = from:o() }
 		--: is(all, NspRemovedSignal)
@@ -74,67 +74,67 @@ function hear.NspRemoved(object, heard)
 end
 
 function read.Nsps(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(String)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Nsps", "ao", reading.ao, options, done)
 end
 
 function read.HwAddress(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "HwAddress", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "HwAddress", "s", calls.readers.s, options, done)
 end
 
 function read.CenterFrequency(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "CenterFrequency", "u", calls.reading.u, options, done)
+	return calls.read(object, NAME, "CenterFrequency", "u", calls.readers.u, options, done)
 end
 
 function read.Rssi(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Rssi", "i", calls.reading.i, options, done)
+	return calls.read(object, NAME, "Rssi", "i", calls.readers.i, options, done)
 end
 
 function read.Cinr(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Cinr", "i", calls.reading.i, options, done)
+	return calls.read(object, NAME, "Cinr", "i", calls.readers.i, options, done)
 end
 
 function read.TxPower(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "TxPower", "i", calls.reading.i, options, done)
+	return calls.read(object, NAME, "TxPower", "i", calls.readers.i, options, done)
 end
 
 function read.Bsid(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Bsid", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "Bsid", "s", calls.readers.s, options, done)
 end
 
 function read.ActiveNsp(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "ActiveNsp", "o", calls.reading.o, options, done)
+	return calls.read(object, NAME, "ActiveNsp", "o", calls.readers.o, options, done)
 end
 
 local ROWS = {
@@ -207,13 +207,13 @@ end
 
 -- All of its properties, now and whenever some change (dbus.live).
 local function follow(object, options, tell)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
-	--: returns(live.Live)
+	--: returns(live.MirrorSubscription)
 	local none = {}
 	--: is(none, Properties)
-	return live.kept(object, NAME, options, none, read_onto, tell)
+	return live.mirror_typed_properties(object, NAME, options, none, read_onto, tell)
 end
 
 return { call = call, read = read, hear = hear, NAME = NAME, follow = follow }

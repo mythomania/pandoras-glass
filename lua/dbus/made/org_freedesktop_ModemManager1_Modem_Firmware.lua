@@ -22,7 +22,7 @@ local reading = {}
 function reading.aDsvE(from)
 	--: is(from, wire.Reader)
 	--: returns(Map(String, values.Variant))
-	local map = wire.map(from, calls.reading.s, values.read_variant)
+	local map = wire.map(from, calls.readers.s, values.read_variant)
 	--: is(map, Map(String, values.Variant))
 	return map
 end
@@ -45,11 +45,11 @@ function reading.SuaDsvEE(from)
 end
 
 function call.List(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(ListAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "List", signature = "", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "List", signature = "", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "saa{sv}", function(from)
 		--: is(from, wire.Reader)
 		local all = { selected = from:s(), installed = reading.aaDsvE(from) }
@@ -59,21 +59,21 @@ function call.List(object, options, done)
 end
 
 function call.Select(object, uniqueid, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(uniqueid, String)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "Select", signature = "s", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "Select", signature = "s", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(uniqueid)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function read.UpdateSettings(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Struct_uaDsvE), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "UpdateSettings", "(ua{sv})", reading.SuaDsvEE, options, done)
@@ -107,13 +107,13 @@ end
 
 -- All of its properties, now and whenever some change (dbus.live).
 local function follow(object, options, tell)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
-	--: returns(live.Live)
+	--: returns(live.MirrorSubscription)
 	local none = {}
 	--: is(none, Properties)
-	return live.kept(object, NAME, options, none, read_onto, tell)
+	return live.mirror_typed_properties(object, NAME, options, none, read_onto, tell)
 end
 
 return { call = call, read = read, NAME = NAME, follow = follow }

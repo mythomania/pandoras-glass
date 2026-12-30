@@ -9,9 +9,9 @@ local M = {}
 
 --: Layout = Function({ things.Page, Function({}, { List(palettes.Item) }) }, { things.Page })
 
-function M.nothing(page, _) return page end
---: is(M.nothing, Layout)
+function M.identity_layout(page, _) return page end
+--: is(M.identity_layout, Layout)
 
-M.all = { nothing = M.nothing } --: is(M.all, Map(String, Layout))
+M.layouts_by_name = { nothing = M.identity_layout } --: is(M.layouts_by_name, Map(String, Layout))
 
 return M

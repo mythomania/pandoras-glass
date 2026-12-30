@@ -13,12 +13,12 @@ function M.a_frame_gets_no_more_than_it_should()
 end
 function M.addresses_are_told_as_they_were_written()
 	local eq, at = support.eq, steering.ADDRESS
-	eq(steering.written(at .. "a/b.png?c#d"), "a/b.png?c#d")
-	eq(steering.written(steering.ORIGIN .. "/" .. ("-/"):rep(23) .. "a.png"), "../a.png")
-	eq(steering.written(steering.ORIGIN .. "/" .. ("-/"):rep(21) .. "a/b.png"), "../../../a/b.png")
-	eq(steering.written(steering.ORIGIN .. "/a/b.png"), "/a/b.png")
-	eq(steering.written(steering.ORIGIN .. "/written/mailto%3Aann%40example.org"), "mailto:ann@example.org")
-	eq(steering.written("https://example.org/-/a"), "https://example.org/-/a")
+	eq(steering.original_address_from_engine_address(at .. "a/b.png?c#d"), "a/b.png?c#d")
+	eq(steering.original_address_from_engine_address(steering.ORIGIN .. "/" .. ("-/"):rep(23) .. "a.png"), "../a.png")
+	eq(steering.original_address_from_engine_address(steering.ORIGIN .. "/" .. ("-/"):rep(21) .. "a/b.png"), "../../../a/b.png")
+	eq(steering.original_address_from_engine_address(steering.ORIGIN .. "/a/b.png"), "/a/b.png")
+	eq(steering.original_address_from_engine_address(steering.ORIGIN .. "/written/mailto%3Aann%40example.org"), "mailto:ann@example.org")
+	eq(steering.original_address_from_engine_address("https://example.org/-/a"), "https://example.org/-/a")
 end
 
 return M

@@ -47,7 +47,7 @@ local KNOWN = { ["linux-x86_64"] = linux("x86_64"), ["linux-aarch64"] = linux("a
 		defines = both(COMMON, WINDOWS, "x86_64"), directories = { "windows/" } } }
 --: is(KNOWN, Map(String, Platform))
 
-function platforms.find(name)
+function platforms.get(name)
 	--: is(name, String)
 	--: returns(Platform)
 	return KNOWN[name] or error("unknown platform " .. name)

@@ -9,10 +9,10 @@
 --   Hold: let_go(told). It's let go when the program ends, too
 local results = require("results")
 
---: local Running = results.Running
---: local Nothing = results.Nothing
---: Hold = { let_go = results.Idempotent(Function({ results.Told(Nothing) }, { Running })) }
+--: local Running = results.Operation
+--: local Nothing = results.NoValue
+--: Hold = { let_go = results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running })) }
 --: Happening = OneOf("goes to sleep", "woke up", "turns off")
---: Computer = { turn_off = results.Idempotent(Function({ results.Told(Nothing) }, { Running })), restart = Function({ results.Told(Nothing) }, { Running }), sleep = Optional(Function({ results.Told(Nothing) }, { Running })), hibernate = Optional(Function({ results.Told(Nothing) }, { Running })), keep_awake = Optional(Function({ String, results.Told(Hold) }, { Running })), follow = Optional(results.ReadOnly(Function({ results.Follower(Happening) }, { Running }))) }
+--: Computer = { turn_off = results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running })), restart = Function({ results.ResultCallback(Nothing) }, { Running }), sleep = Optional(Function({ results.ResultCallback(Nothing) }, { Running })), hibernate = Optional(Function({ results.ResultCallback(Nothing) }, { Running })), keep_awake = Optional(Function({ String, results.ResultCallback(Hold) }, { Running })), follow = Optional(results.ReadOnly(Function({ results.Follower(Happening) }, { Running }))) }
 
 return {}

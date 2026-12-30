@@ -47,7 +47,7 @@ local number, text_value, items = value.number, value.text, value.items
 -- Byte offsets in the text.
 --: Segment = { start = Number, finish = Number, style = String }
 --: Preedit = { text = String, cursor_begin = Optional(Number), cursor_end = Optional(Number), segments = Optional(List(Segment)) }
---: Deletion = { before = Number, after = Number }
+--: Deletion = { before_length_bytes = Number, after_length_bytes = Number }
 --: Update = { preedit = Optional(Preedit), commit = Optional(String), delete = Optional(Deletion) }
 --: Callbacks = { on_ime = Function({ Update }, {}), on_forward = Function({ Number, Number, Boolean }, {}) }
 
@@ -597,8 +597,8 @@ function IM:delete_chars(offset, size)
 	if self.pending and self.pending.commit then self:send_pending() end
 	local p = self:next_event()
 	if p then
-		local d = p.delete or { before = 0, after = 0 }
-		p.delete = { before = d.before + before, after = d.after + after }
+		local d = p.delete or { before_length_bytes = 0, after_length_bytes = 0 }
+		p.delete = { before_length_bytes = d.before_length_bytes + before, after_length_bytes = d.after_length_bytes + after }
 	end
 end
 

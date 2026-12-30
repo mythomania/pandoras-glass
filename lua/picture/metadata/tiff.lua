@@ -13,7 +13,7 @@ local bytes = require("picture.metadata.bytes")
 
 local M = {}
 
-local number, part, write = bytes.number, bytes.part, bytes.write
+local number, part, write = bytes.number, bytes.read_byte_range, bytes.write
 
 --: Tag = { number = Number, kind = Number, count = Number, size = Number, at = Number, entry_at = Number }
 -- name: "Image", "Exif", "GPS", "Interoperability", "Thumbnail", or "Page 2" and so on. at: of its number of tags. from: the tag that points to it, or nil if it's in the main chain
@@ -84,7 +84,7 @@ function M.open(s, is_file)
 	return tiff
 end
 
-function M.find(tiff, name, wanted)
+function M.find_tag(tiff, name, wanted)
 	--: is(tiff, Tiff); is(name, String); is(wanted, Number)
 	--: returns(Optional(Tag))
 	for _, list in ipairs(tiff.lists) do
@@ -157,7 +157,7 @@ end
 
 --: Range = { from = Number, to = Number }
 
-function M.without(tiff, drops)
+function M.create_removal_patches(tiff, drops)
 	--: is(tiff, Tiff); is(drops, Function({ List_, Tag }, { Boolean }))
 	--: returns(List(bytes.Patch))
 	local s, is_little, patches, gone, kept = tiff.bytes, tiff.is_little, {}, {}, {}

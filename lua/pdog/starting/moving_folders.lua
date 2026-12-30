@@ -45,7 +45,7 @@ return function(outside)
 	local to_move = {} --: is(to_move, List(FolderMove))
 	for _, which in ipairs(ALL) do
 		local before, now = paths.join(folder_of(which), earlier_name.EARLIER), paths.join(folder_of(which), earlier_name.NAME)
-		if disk.kind(before) ~= "dir" then continue end
+		if disk.find_file_type(before) ~= "dir" then continue end
 		if disk.is_free(now) then to_move[#to_move + 1] = { folder_kind = which, earlier_path = before, later_path = now }
 		-- What the cache has is made again.
 		elseif which ~= "cache" then
@@ -76,7 +76,7 @@ return function(outside)
 	for _, one in ipairs(to_move) do
 		if one.folder_kind == "state" or one.folder_kind == "data" then
 			local place = own_folders(c, memory, files, outside.getenv, nil).state_place_for(one.earlier_path)
-			if place.is_stand_in or place.left_over() then return true end
+			if place.is_stand_in or place.find_unmerged_fallback_folder() then return true end
 		end
 	end
 

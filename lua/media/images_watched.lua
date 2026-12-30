@@ -25,8 +25,8 @@ end
 
 function kinds.Frame(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(images.Frame, images.Frame))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(images.Frame, images.Frame))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Frame(value)
 	--: is(value, images.Frame)
@@ -36,14 +36,14 @@ end
 
 function kinds.Image(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(images.Image, Image))
+	--: returns(watching.ValueWrapper(images.Image, Image))
 	local function note(value)
 		--: is(value, images.Image)
 		--: returns(Image)
-		local own = { frame = value.frame, values = watching.content_in_memory(keeps(watcher, "Image.values"), bytes_of_UInt16s).note(value.values) } --: is(own, Image)
+		local own = { frame = value.frame, values = watching.content_in_memory(keeps(watcher, "Image.values"), bytes_of_UInt16s).create_observed_value(value.values) } --: is(own, Image)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.Image(value)
 	--: is(value, Image)
@@ -53,8 +53,8 @@ end
 
 function kinds.Color(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(images.Color, images.Color))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(images.Color, images.Color))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Color(value)
 	--: is(value, images.Color)
@@ -64,8 +64,8 @@ end
 
 function kinds.Difference(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(images.Difference, images.Difference))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(images.Difference, images.Difference))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Difference(value)
 	--: is(value, images.Difference)

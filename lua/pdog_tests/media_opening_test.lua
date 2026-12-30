@@ -33,7 +33,7 @@ end
 
 local function file_of(world, path)
 	local folder, name = path:match("^(.*)/([^/]+)$")
-	return world.value(function(told) return require("folders.folder").find(world.folder(folder), name, told) end).file
+	return world.value(function(told) return require("folders.folder").get_entry(world.folder(folder), name, told) end).file
 end
 local function open(world, opener, path) return world.value(function(told) return opener.open(file_of(world, path), told) end) end
 local function paint(world, picture, at)
@@ -192,7 +192,7 @@ function OF_FILMS.its_subtitles(world, opener)
 	assert(some[1].text:find("10", 1, true) and some[3].text:find("12", 1, true), some[1].text)
 	for _, line in ipairs(lines(world, opened.film.subtitles[2].texts, 0, 200)) do assert(not line.text:find("{\\", 1, true) and not line.text:find("<", 1, true), line.text) end
 	-- Those that are cut and joined.
-	local film = films_of.joined({ films_of.part(opened.film, 52, 58), films_of.part(opened.film, 0, 10) }, 0)
+	local film = films_of.concatenate_videos({ films_of.trim_video(opened.film, 52, 58), films_of.trim_video(opened.film, 0, 10) }, 0)
 	local cut = lines(world, film.subtitles[1].texts, 0, 100)
 	eq(#cut, 4)
 	close_to(cut[1].at_seconds, 0, 1e-3)
@@ -206,7 +206,7 @@ function OF_FILMS.its_subtitles(world, opener)
 end
 function OF_FILMS.cut_together(world, opener)
 	local opened = open(world, opener, FOLDER .. "small.mkv").value
-	local film = films_of.joined({ films_of.part(opened.film, 1, 2), films_of.part(opened.film, 0, 0.5) }, 0.25)
+	local film = films_of.concatenate_videos({ films_of.trim_video(opened.film, 1, 2), films_of.trim_video(opened.film, 0, 0.5) }, 0.25)
 	close_to(film.seconds, 1.25, 1e-9)
 	local rate = 24000 / 1001
 	local function gray(n) return 4 * n * 255 / 219 end

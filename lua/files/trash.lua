@@ -15,21 +15,21 @@
 
 local results = require("results")
 
---: Put = Function({ Optional(String), String }, {})
---: Told = Function({ Optional(String) }, {})
---: Noted = {
+--: TrashedPathCallback = Function({ Optional(String), String }, {})
+--: TrashCompletionCallback = Function({ Optional(String) }, {})
+--: TrashInfo = {
 --:   path = String,
 --:   origin = String,
 --:   trashed_at_unix_seconds = Optional(Number),
 --: }
 --: Trash = {
---:   put = Function({ String, Optional(String), Put, Optional(Noted) }, {}),
---:   put_back = Function({ String, String, Optional(String), Told }, {}),
---:   add = Function({ String, String, Put }, {}),
---:   delete = Function({ String, Optional(String), Told }, { results.Running }),
---:   is_in = Function({ String }, { Boolean }),
---:   list = Optional(Function({ Function({ List(Noted) }, {}) }, {})),
---:   noted = Optional(Function({ String }, { Optional(Noted) })),
+--:   move_path_to_trash = Function({ String, Optional(String), TrashedPathCallback, Optional(TrashInfo) }, {}),
+--:   restore_from_trash = Function({ String, String, Optional(String), TrashCompletionCallback }, {}),
+--:   add_file_content = Function({ String, String, TrashedPathCallback }, {}),
+--:   delete = Function({ String, Optional(String), TrashCompletionCallback }, { results.Operation }),
+--:   is_in_trash = Function({ String }, { Boolean }),
+--:   list = Optional(Function({ Function({ List(TrashInfo) }, {}) }, {})),
+--:   noted = Optional(Function({ String }, { Optional(TrashInfo) })),
 --:   folders = Optional(Function({}, { List(String) })),
 --: }
 

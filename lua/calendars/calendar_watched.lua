@@ -9,7 +9,7 @@ local repeats_watched = require("times.repeats_watched")
 
 --: Place = OneOf("Event.icalendar", "Event.notes", "Event.place", "Event.title", "EventChanges.notes", "EventChanges.place", "EventChanges.title", "NewEvent.notes", "NewEvent.place", "NewEvent.title")
 --: EventChanges = { title = Optional(watching.Content), when = Optional(calendar.When), place = Optional(watching.Content), notes = Optional(watching.Content), link = Optional(String), labels = Optional(List(String)), is_busy = Optional(Boolean), is_canceled = Optional(Boolean), guests = Optional(List(calendar.Invited)), reminders = Optional(List(calendar.Reminder)) }
---: Event = { key = String, icalendar = Optional(watching.Content), title = watching.Content, when = calendar.When, place = watching.Content, notes = watching.Content, link = String, labels = List(String), is_busy = Boolean, is_canceled = Boolean, guests = List(calendar.Guest), organizer = Optional(calendar.Guest), reminders = List(calendar.Reminder), series = Optional(calendar.Series), change = Optional(Function({ calendar.EventChanges, results.Told(calendar.Event) }, { results.Running })), remove = Optional(Function({ results.Told(results.Nothing) }, { results.Running })), answer = Optional(Function({ calendar.Answer, results.Told(calendar.Event) }, { results.Running })) }
+--: Event = { key = String, icalendar = Optional(watching.Content), title = watching.Content, when = calendar.When, place = watching.Content, notes = watching.Content, link = String, labels = List(String), is_busy = Boolean, is_canceled = Boolean, guests = List(calendar.Guest), organizer = Optional(calendar.Guest), reminders = List(calendar.Reminder), series = Optional(calendar.Series), change = Optional(Function({ calendar.EventChanges, results.ResultCallback(calendar.Event) }, { results.Operation })), remove = Optional(Function({ results.ResultCallback(results.NoValue) }, { results.Operation })), answer = Optional(Function({ calendar.Answer, results.ResultCallback(calendar.Event) }, { results.Operation })) }
 --: NewEvent = { title = watching.Content, when = calendar.When, place = watching.Content, notes = watching.Content, link = String, labels = List(String), is_busy = Boolean, guests = List(calendar.Invited), reminders = List(calendar.Reminder), repeats = Optional(repeats.Repeats) }
 --: EventAdded = { is = "added", event = Event }
 --: EventChanged = { is = "changed", event = Event }
@@ -18,21 +18,21 @@ local repeats_watched = require("times.repeats_watched")
 --: Series_change_all = { does = "calendar.Series.change_all", on = calendar.Series, given = EventChanges, result = Optional(results.Result(Event)) }
 --: Series_change_from_here = { does = "calendar.Series.change_from_here", on = calendar.Series, given = EventChanges, result = Optional(results.Result(Event)) }
 --: Series_repeat_differently = { does = "calendar.Series.repeat_differently", on = calendar.Series, given = repeats.Repeats, result = Optional(results.Result(Event)) }
---: Series_remove_all = { does = "calendar.Series.remove_all", on = calendar.Series, result = Optional(results.Result(results.Nothing)) }
---: Series_remove_from_here = { does = "calendar.Series.remove_from_here", on = calendar.Series, result = Optional(results.Result(results.Nothing)) }
+--: Series_remove_all = { does = "calendar.Series.remove_all", on = calendar.Series, result = Optional(results.Result(results.NoValue)) }
+--: Series_remove_from_here = { does = "calendar.Series.remove_from_here", on = calendar.Series, result = Optional(results.Result(results.NoValue)) }
 --: Series_answer_all = { does = "calendar.Series.answer_all", on = calendar.Series, given = calendar.Answer, result = Optional(results.Result(Event)) }
 --: Event_change = { does = "calendar.Event.change", on = Event, given = EventChanges, result = Optional(results.Result(Event)) }
---: Event_remove = { does = "calendar.Event.remove", on = Event, result = Optional(results.Result(results.Nothing)) }
+--: Event_remove = { does = "calendar.Event.remove", on = Event, result = Optional(results.Result(results.NoValue)) }
 --: Event_answer = { does = "calendar.Event.answer", on = Event, given = calendar.Answer, result = Optional(results.Result(Event)) }
---: Calendar_list_events = { does = "calendar.Calendar.list_events", on = calendar.Calendar, given = calendar.Period, result = Optional(results.Result(watching.SeenWithLosses(List(Event)))) }
+--: Calendar_list_events = { does = "calendar.Calendar.list_events", on = calendar.Calendar, given = calendar.Period, result = Optional(results.Result(watching.ObservedWithDataLosses(List(Event)))) }
 --: Calendar_find_one = { does = "calendar.Calendar.find_one", on = calendar.Calendar, given = String, result = Optional(results.Result(Optional(Event))) }
 --: Calendar_add_event = { does = "calendar.Calendar.add_event", on = calendar.Calendar, given = NewEvent, result = Optional(results.Result(Event)) }
---: Calendar_follow_changes = { does = "calendar.Calendar.follow_changes", on = calendar.Calendar, heard = Optional(watching.Heard(EventHappening)) }
---: Calendar_remove_with_all_events = { does = "calendar.Calendar.remove_with_all_events", on = calendar.Calendar, result = Optional(results.Result(results.Nothing)) }
+--: Calendar_follow_changes = { does = "calendar.Calendar.follow_changes", on = calendar.Calendar, heard = Optional(watching.SubscriptionEvent(EventHappening)) }
+--: Calendar_remove_with_all_events = { does = "calendar.Calendar.remove_with_all_events", on = calendar.Calendar, result = Optional(results.Result(results.NoValue)) }
 --: CalendarAccount_list_calendars = { does = "calendar.CalendarAccount.list_calendars", on = calendar.CalendarAccount, result = Optional(results.Result(List(calendar.Calendar))) }
 --: CalendarAccount_add_calendar = { does = "calendar.CalendarAccount.add_calendar", on = calendar.CalendarAccount, given = String, result = Optional(results.Result(calendar.Calendar)) }
 --: Call = OneOf(Series_change_all, Series_change_from_here, Series_repeat_differently, Series_remove_all, Series_remove_from_here, Series_answer_all, Event_change, Event_remove, Event_answer, Calendar_list_events, Calendar_find_one, Calendar_add_event, Calendar_follow_changes, Calendar_remove_with_all_events, CalendarAccount_list_calendars, CalendarAccount_add_calendar)
---: Watcher = { began = watching.Began(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
+--: Watcher = { began = watching.CallStartedCallback(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
 --: Visitor = { Series = Optional(Function({ calendar.Series }, {})), Event = Optional(Function({ Event }, {})), Calendar = Optional(Function({ calendar.Calendar }, {})), CalendarAccount = Optional(Function({ calendar.CalendarAccount }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
@@ -58,7 +58,7 @@ local function days_watcher(watcher)
 end
 local function kind_days_Day(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(days.Day, days.Day))
+	--: returns(watching.ValueWrapper(days.Day, days.Day))
 	return days_watched.kinds.Day(days_watcher(watcher))
 end
 
@@ -69,14 +69,14 @@ local function repeats_watcher(watcher)
 end
 local function kind_repeats_Repeats(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(repeats.Repeats, repeats.Repeats))
+	--: returns(watching.ValueWrapper(repeats.Repeats, repeats.Repeats))
 	return repeats_watched.kinds.Repeats(repeats_watcher(watcher))
 end
 
 function kinds.OnDays(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(calendar.OnDays, calendar.OnDays))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(calendar.OnDays, calendar.OnDays))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.OnDays(value)
 	--: is(value, calendar.OnDays)
@@ -86,8 +86,8 @@ end
 
 function kinds.AtTimes(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(calendar.AtTimes, calendar.AtTimes))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(calendar.AtTimes, calendar.AtTimes))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.AtTimes(value)
 	--: is(value, calendar.AtTimes)
@@ -97,8 +97,8 @@ end
 
 function kinds.ByTheWall(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(calendar.ByTheWall, calendar.ByTheWall))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(calendar.ByTheWall, calendar.ByTheWall))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.ByTheWall(value)
 	--: is(value, calendar.ByTheWall)
@@ -108,8 +108,8 @@ end
 
 function kinds.When(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(calendar.When, calendar.When))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(calendar.When, calendar.When))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.When(value)
 	--: is(value, calendar.When)
@@ -121,8 +121,8 @@ end
 
 function kinds.Answer(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(calendar.Answer, calendar.Answer))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(calendar.Answer, calendar.Answer))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Answer(value)
 	--: is(value, calendar.Answer)
@@ -132,8 +132,8 @@ end
 
 function kinds.Guest(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(calendar.Guest, calendar.Guest))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(calendar.Guest, calendar.Guest))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Guest(value)
 	--: is(value, calendar.Guest)
@@ -143,8 +143,8 @@ end
 
 function kinds.Invited(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(calendar.Invited, calendar.Invited))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(calendar.Invited, calendar.Invited))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Invited(value)
 	--: is(value, calendar.Invited)
@@ -154,8 +154,8 @@ end
 
 function kinds.Reminder(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(calendar.Reminder, calendar.Reminder))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(calendar.Reminder, calendar.Reminder))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Reminder(value)
 	--: is(value, calendar.Reminder)
@@ -165,14 +165,14 @@ end
 
 function kinds.EventChanges(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(calendar.EventChanges, EventChanges))
+	--: returns(watching.ValueWrapper(calendar.EventChanges, EventChanges))
 	local function note(value)
 		--: is(value, calendar.EventChanges)
 		--: returns(EventChanges)
-		local own = { title = watching.optional(watching.content(keeps(watcher, "EventChanges.title"))).note(value.title), when = value.when, place = watching.optional(watching.content(keeps(watcher, "EventChanges.place"))).note(value.place), notes = watching.optional(watching.content(keeps(watcher, "EventChanges.notes"))).note(value.notes), link = value.link, labels = value.labels, is_busy = value.is_busy, is_canceled = value.is_canceled, guests = value.guests, reminders = value.reminders } --: is(own, EventChanges)
+		local own = { title = watching.optional(watching.content(keeps(watcher, "EventChanges.title"))).create_observed_value(value.title), when = value.when, place = watching.optional(watching.content(keeps(watcher, "EventChanges.place"))).create_observed_value(value.place), notes = watching.optional(watching.content(keeps(watcher, "EventChanges.notes"))).create_observed_value(value.notes), link = value.link, labels = value.labels, is_busy = value.is_busy, is_canceled = value.is_canceled, guests = value.guests, reminders = value.reminders } --: is(own, EventChanges)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.EventChanges(value)
 	--: is(value, EventChanges)
@@ -182,7 +182,7 @@ end
 
 function kinds.Series(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(calendar.Series, calendar.Series))
+	--: returns(watching.ValueWrapper(calendar.Series, calendar.Series))
 	local function unwrap(value)
 		--: is(value, calendar.Series)
 		--: returns(calendar.Series)
@@ -204,37 +204,37 @@ function kinds.Series(watcher)
 			extra_clocks = value.extra_clocks,
 			left_out_clocks = value.left_out_clocks,
 			change_all = function(given, told)
-			local given_noted = kinds.EventChanges(watcher).note(given)
-			return watching.called(function(own_told) return own_change_all(kinds.EventChanges(watcher).unwrap(given), own_told) end, kinds.Event(watcher), watcher.began, function(result)
+			local given_noted = kinds.EventChanges(watcher).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_change_all(kinds.EventChanges(watcher).unwrap(given), own_told) end, kinds.Event(watcher), watcher.began, function(result)
 				local call = { does = "calendar.Series.change_all", on = on(), given = given_noted, result = result } --: is(call, Series_change_all)
 				return call
 			end)(told)
 		end,
 			change_from_here = function(given, told)
-			local given_noted = kinds.EventChanges(watcher).note(given)
-			return watching.called(function(own_told) return own_change_from_here(kinds.EventChanges(watcher).unwrap(given), own_told) end, kinds.Event(watcher), watcher.began, function(result)
+			local given_noted = kinds.EventChanges(watcher).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_change_from_here(kinds.EventChanges(watcher).unwrap(given), own_told) end, kinds.Event(watcher), watcher.began, function(result)
 				local call = { does = "calendar.Series.change_from_here", on = on(), given = given_noted, result = result } --: is(call, Series_change_from_here)
 				return call
 			end)(told)
 		end,
 			repeat_differently = function(given, told)
-			local given_noted = kind_repeats_Repeats(watcher).note(given)
-			return watching.called(function(own_told) return own_repeat_differently(kind_repeats_Repeats(watcher).unwrap(given), own_told) end, kinds.Event(watcher), watcher.began, function(result)
+			local given_noted = kind_repeats_Repeats(watcher).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_repeat_differently(kind_repeats_Repeats(watcher).unwrap(given), own_told) end, kinds.Event(watcher), watcher.began, function(result)
 				local call = { does = "calendar.Series.repeat_differently", on = on(), given = given_noted, result = result } --: is(call, Series_repeat_differently)
 				return call
 			end)(told)
 		end,
-			remove_all = watching.called(own_remove_all, watching.nothing, watcher.began, function(result)
+			remove_all = watching.wrap_async_function(own_remove_all, watching.no_value, watcher.began, function(result)
 				local call = { does = "calendar.Series.remove_all", on = on(), result = result } --: is(call, Series_remove_all)
 				return call
 			end),
-			remove_from_here = watching.called(own_remove_from_here, watching.nothing, watcher.began, function(result)
+			remove_from_here = watching.wrap_async_function(own_remove_from_here, watching.no_value, watcher.began, function(result)
 				local call = { does = "calendar.Series.remove_from_here", on = on(), result = result } --: is(call, Series_remove_from_here)
 				return call
 			end),
 			answer_all = own_answer_all and function(given, told)
-			local given_noted = kinds.Answer(watcher).note(given)
-			return watching.called(function(own_told) return own_answer_all(kinds.Answer(watcher).unwrap(given), own_told) end, kinds.Event(watcher), watcher.began, function(result)
+			local given_noted = kinds.Answer(watcher).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_answer_all(kinds.Answer(watcher).unwrap(given), own_told) end, kinds.Event(watcher), watcher.began, function(result)
 				local call = { does = "calendar.Series.answer_all", on = on(), given = given_noted, result = result } --: is(call, Series_answer_all)
 				return call
 			end)(told)
@@ -244,7 +244,7 @@ function kinds.Series(watcher)
 		Series_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Series(value)
 	--: is(value, calendar.Series)
@@ -261,11 +261,11 @@ end
 
 function kinds.Event(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(calendar.Event, Event))
+	--: returns(watching.ValueWrapper(calendar.Event, Event))
 	local function note(value)
 		--: is(value, calendar.Event)
 		--: returns(Event)
-		local own = { key = value.key, icalendar = watching.optional(watching.content(keeps(watcher, "Event.icalendar"))).note(value.icalendar), title = watching.content(keeps(watcher, "Event.title")).note(value.title), when = value.when, place = watching.content(keeps(watcher, "Event.place")).note(value.place), notes = watching.content(keeps(watcher, "Event.notes")).note(value.notes), link = value.link, labels = value.labels, is_busy = value.is_busy, is_canceled = value.is_canceled, guests = value.guests, organizer = value.organizer, reminders = value.reminders, series = value.series, change = value.change, remove = value.remove, answer = value.answer } --: is(own, Event)
+		local own = { key = value.key, icalendar = watching.optional(watching.content(keeps(watcher, "Event.icalendar"))).create_observed_value(value.icalendar), title = watching.content(keeps(watcher, "Event.title")).create_observed_value(value.title), when = value.when, place = watching.content(keeps(watcher, "Event.place")).create_observed_value(value.place), notes = watching.content(keeps(watcher, "Event.notes")).create_observed_value(value.notes), link = value.link, labels = value.labels, is_busy = value.is_busy, is_canceled = value.is_canceled, guests = value.guests, organizer = value.organizer, reminders = value.reminders, series = value.series, change = value.change, remove = value.remove, answer = value.answer } --: is(own, Event)
 		if keeps(watcher, "Event.icalendar") and keeps(watcher, "Event.notes") and keeps(watcher, "Event.place") and keeps(watcher, "Event.title") then Event_whole[own] = value end
 		return own
 	end
@@ -298,19 +298,19 @@ function kinds.Event(watcher)
 			reminders = value.reminders,
 			series = watching.optional(kinds.Series(watcher)).wrap(value.series),
 			change = own_change and function(given, told)
-			local given_noted = kinds.EventChanges(watcher).note(given)
-			return watching.called(function(own_told) return own_change(kinds.EventChanges(watcher).unwrap(given), own_told) end, kinds.Event(watcher), watcher.began, function(result)
+			local given_noted = kinds.EventChanges(watcher).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_change(kinds.EventChanges(watcher).unwrap(given), own_told) end, kinds.Event(watcher), watcher.began, function(result)
 				local call = { does = "calendar.Event.change", on = on(), given = given_noted, result = result } --: is(call, Event_change)
 				return call
 			end)(told)
 		end or nil,
-			remove = own_remove and watching.called(own_remove, watching.nothing, watcher.began, function(result)
+			remove = own_remove and watching.wrap_async_function(own_remove, watching.no_value, watcher.began, function(result)
 				local call = { does = "calendar.Event.remove", on = on(), result = result } --: is(call, Event_remove)
 				return call
 			end) or nil,
 			answer = own_answer and function(given, told)
-			local given_noted = kinds.Answer(watcher).note(given)
-			return watching.called(function(own_told) return own_answer(kinds.Answer(watcher).unwrap(given), own_told) end, kinds.Event(watcher), watcher.began, function(result)
+			local given_noted = kinds.Answer(watcher).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_answer(kinds.Answer(watcher).unwrap(given), own_told) end, kinds.Event(watcher), watcher.began, function(result)
 				local call = { does = "calendar.Event.answer", on = on(), given = given_noted, result = result } --: is(call, Event_answer)
 				return call
 			end)(told)
@@ -320,7 +320,7 @@ function kinds.Event(watcher)
 		Event_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
 end
 function texts.Event(value)
 	--: is(value, Event)
@@ -338,14 +338,14 @@ end
 
 function kinds.NewEvent(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(calendar.NewEvent, NewEvent))
+	--: returns(watching.ValueWrapper(calendar.NewEvent, NewEvent))
 	local function note(value)
 		--: is(value, calendar.NewEvent)
 		--: returns(NewEvent)
-		local own = { title = watching.content(keeps(watcher, "NewEvent.title")).note(value.title), when = value.when, place = watching.content(keeps(watcher, "NewEvent.place")).note(value.place), notes = watching.content(keeps(watcher, "NewEvent.notes")).note(value.notes), link = value.link, labels = value.labels, is_busy = value.is_busy, guests = value.guests, reminders = value.reminders, repeats = value.repeats } --: is(own, NewEvent)
+		local own = { title = watching.content(keeps(watcher, "NewEvent.title")).create_observed_value(value.title), when = value.when, place = watching.content(keeps(watcher, "NewEvent.place")).create_observed_value(value.place), notes = watching.content(keeps(watcher, "NewEvent.notes")).create_observed_value(value.notes), link = value.link, labels = value.labels, is_busy = value.is_busy, guests = value.guests, reminders = value.reminders, repeats = value.repeats } --: is(own, NewEvent)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.NewEvent(value)
 	--: is(value, NewEvent)
@@ -355,8 +355,8 @@ end
 
 function kinds.Period(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(calendar.Period, calendar.Period))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(calendar.Period, calendar.Period))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Period(value)
 	--: is(value, calendar.Period)
@@ -366,11 +366,11 @@ end
 
 function kinds.EventAdded(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(calendar.EventAdded, EventAdded))
+	--: returns(watching.ValueWrapper(calendar.EventAdded, EventAdded))
 	local function note(value)
 		--: is(value, calendar.EventAdded)
 		--: returns(EventAdded)
-		local own = { is = "added", event = kinds.Event(watcher).note(value.event) } --: is(own, EventAdded)
+		local own = { is = "added", event = kinds.Event(watcher).create_observed_value(value.event) } --: is(own, EventAdded)
 		return own
 	end
 	local function unwrap(value)
@@ -386,7 +386,7 @@ function kinds.EventAdded(watcher)
 			event = kinds.Event(watcher).wrap(value.event),
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, note = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
 end
 function texts.EventAdded(value)
 	--: is(value, EventAdded)
@@ -402,11 +402,11 @@ end
 
 function kinds.EventChanged(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(calendar.EventChanged, EventChanged))
+	--: returns(watching.ValueWrapper(calendar.EventChanged, EventChanged))
 	local function note(value)
 		--: is(value, calendar.EventChanged)
 		--: returns(EventChanged)
-		local own = { is = "changed", event = kinds.Event(watcher).note(value.event) } --: is(own, EventChanged)
+		local own = { is = "changed", event = kinds.Event(watcher).create_observed_value(value.event) } --: is(own, EventChanged)
 		return own
 	end
 	local function unwrap(value)
@@ -422,7 +422,7 @@ function kinds.EventChanged(watcher)
 			event = kinds.Event(watcher).wrap(value.event),
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, note = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
 end
 function texts.EventChanged(value)
 	--: is(value, EventChanged)
@@ -438,11 +438,11 @@ end
 
 function kinds.EventRemoved(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(calendar.EventRemoved, EventRemoved))
+	--: returns(watching.ValueWrapper(calendar.EventRemoved, EventRemoved))
 	local function note(value)
 		--: is(value, calendar.EventRemoved)
 		--: returns(EventRemoved)
-		local own = { is = "removed", event = kinds.Event(watcher).note(value.event) } --: is(own, EventRemoved)
+		local own = { is = "removed", event = kinds.Event(watcher).create_observed_value(value.event) } --: is(own, EventRemoved)
 		return own
 	end
 	local function unwrap(value)
@@ -458,7 +458,7 @@ function kinds.EventRemoved(watcher)
 			event = kinds.Event(watcher).wrap(value.event),
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, note = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
 end
 function texts.EventRemoved(value)
 	--: is(value, EventRemoved)
@@ -474,13 +474,13 @@ end
 
 function kinds.EventHappening(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(calendar.EventHappening, EventHappening))
+	--: returns(watching.ValueWrapper(calendar.EventHappening, EventHappening))
 	local function note(value)
 		--: is(value, calendar.EventHappening)
 		--: returns(EventHappening)
-		if value.is == "added" then return kinds.EventAdded(watcher).note(value)
-		elseif value.is == "changed" then return kinds.EventChanged(watcher).note(value)
-		else return kinds.EventRemoved(watcher).note(value) end
+		if value.is == "added" then return kinds.EventAdded(watcher).create_observed_value(value)
+		elseif value.is == "changed" then return kinds.EventChanged(watcher).create_observed_value(value)
+		else return kinds.EventRemoved(watcher).create_observed_value(value) end
 	end
 	local function unwrap(value)
 		--: is(value, calendar.EventHappening)
@@ -496,7 +496,7 @@ function kinds.EventHappening(watcher)
 		elseif value.is == "changed" then return kinds.EventChanged(watcher).wrap(value)
 		else return kinds.EventRemoved(watcher).wrap(value) end
 	end
-	return { wrap = wrap, unwrap = unwrap, note = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
 end
 function texts.EventHappening(value)
 	--: is(value, EventHappening)
@@ -516,7 +516,7 @@ end
 
 function kinds.Calendar(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(calendar.Calendar, calendar.Calendar))
+	--: returns(watching.ValueWrapper(calendar.Calendar, calendar.Calendar))
 	local function unwrap(value)
 		--: is(value, calendar.Calendar)
 		--: returns(calendar.Calendar)
@@ -535,31 +535,31 @@ function kinds.Calendar(watcher)
 		local wrapped = {
 			name = value.name,
 			list_events = function(given, told)
-			local given_noted = kinds.Period(watcher).note(given)
-			return watching.called(function(own_told) return own_list_events(kinds.Period(watcher).unwrap(given), own_told) end, watching.with_losses(watching.list(kinds.Event(watcher))), watcher.began, function(result)
+			local given_noted = kinds.Period(watcher).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_list_events(kinds.Period(watcher).unwrap(given), own_told) end, watching.with_losses(watching.list(kinds.Event(watcher))), watcher.began, function(result)
 				local call = { does = "calendar.Calendar.list_events", on = on(), given = given_noted, result = result } --: is(call, Calendar_list_events)
 				return call
 			end)(told)
 		end,
 			find_one = function(given, told)
-			local given_noted = watching.text.note(given)
-			return watching.called(function(own_told) return own_find_one(watching.text.unwrap(given), own_told) end, watching.optional(kinds.Event(watcher)), watcher.began, function(result)
+			local given_noted = watching.text.create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_find_one(watching.text.unwrap(given), own_told) end, watching.optional(kinds.Event(watcher)), watcher.began, function(result)
 				local call = { does = "calendar.Calendar.find_one", on = on(), given = given_noted, result = result } --: is(call, Calendar_find_one)
 				return call
 			end)(told)
 		end,
 			add_event = own_add_event and function(given, told)
-			local given_noted = kinds.NewEvent(watcher).note(given)
-			return watching.called(function(own_told) return own_add_event(kinds.NewEvent(watcher).unwrap(given), own_told) end, kinds.Event(watcher), watcher.began, function(result)
+			local given_noted = kinds.NewEvent(watcher).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_add_event(kinds.NewEvent(watcher).unwrap(given), own_told) end, kinds.Event(watcher), watcher.began, function(result)
 				local call = { does = "calendar.Calendar.add_event", on = on(), given = given_noted, result = result } --: is(call, Calendar_add_event)
 				return call
 			end)(told)
 		end or nil,
-			follow_changes = own_follow_changes and watching.followed(own_follow_changes, kinds.EventHappening(watcher), watcher.began, function(heard)
+			follow_changes = own_follow_changes and watching.observe_subscription(own_follow_changes, kinds.EventHappening(watcher), watcher.began, function(heard)
 				local call = { does = "calendar.Calendar.follow_changes", on = on(), heard = heard } --: is(call, Calendar_follow_changes)
 				return call
 			end) or nil,
-			remove_with_all_events = own_remove_with_all_events and watching.called(own_remove_with_all_events, watching.nothing, watcher.began, function(result)
+			remove_with_all_events = own_remove_with_all_events and watching.wrap_async_function(own_remove_with_all_events, watching.no_value, watcher.began, function(result)
 				local call = { does = "calendar.Calendar.remove_with_all_events", on = on(), result = result } --: is(call, Calendar_remove_with_all_events)
 				return call
 			end) or nil,
@@ -568,7 +568,7 @@ function kinds.Calendar(watcher)
 		Calendar_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Calendar(value)
 	--: is(value, calendar.Calendar)
@@ -585,7 +585,7 @@ end
 
 function kinds.CalendarAccount(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(calendar.CalendarAccount, calendar.CalendarAccount))
+	--: returns(watching.ValueWrapper(calendar.CalendarAccount, calendar.CalendarAccount))
 	local function unwrap(value)
 		--: is(value, calendar.CalendarAccount)
 		--: returns(calendar.CalendarAccount)
@@ -599,13 +599,13 @@ function kinds.CalendarAccount(watcher)
 		local kept = {} --: is(kept, List(calendar.CalendarAccount))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			list_calendars = watching.called(own_list_calendars, watching.list(kinds.Calendar(watcher)), watcher.began, function(result)
+			list_calendars = watching.wrap_async_function(own_list_calendars, watching.list(kinds.Calendar(watcher)), watcher.began, function(result)
 				local call = { does = "calendar.CalendarAccount.list_calendars", on = on(), result = result } --: is(call, CalendarAccount_list_calendars)
 				return call
 			end),
 			add_calendar = own_add_calendar and function(given, told)
-			local given_noted = watching.text.note(given)
-			return watching.called(function(own_told) return own_add_calendar(watching.text.unwrap(given), own_told) end, kinds.Calendar(watcher), watcher.began, function(result)
+			local given_noted = watching.text.create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_add_calendar(watching.text.unwrap(given), own_told) end, kinds.Calendar(watcher), watcher.began, function(result)
 				local call = { does = "calendar.CalendarAccount.add_calendar", on = on(), given = given_noted, result = result } --: is(call, CalendarAccount_add_calendar)
 				return call
 			end)(told)
@@ -615,7 +615,7 @@ function kinds.CalendarAccount(watcher)
 		CalendarAccount_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.CalendarAccount(_)
 	--: is(_, calendar.CalendarAccount)
@@ -632,8 +632,8 @@ end
 
 function kinds.Free(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(calendar.Free, calendar.Free))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(calendar.Free, calendar.Free))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Free(value)
 	--: is(value, calendar.Free)

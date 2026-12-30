@@ -25,7 +25,7 @@
 --     size(path), changed(path): of a file, in bytes and as a time. real(path) -> the path without links. origin(path) -> where a browser says that a file was loaded from
 local results = require("results")
 
---: local Running = results.Running
+--: local Running = results.Operation
 --: Package = {
 --:   key = results.Key(String),
 --:   name = String,
@@ -42,7 +42,7 @@ local results = require("results")
 --:   program = Optional(String),
 --:   entry = Optional(String),
 --: }
---: Need = {
+--: ChangeRequirements = {
 --:   privileges = Boolean,
 --:   declaration = Optional(String),
 --:   restart = Optional(OneOf("program", "session", "computer")),
@@ -54,20 +54,20 @@ local results = require("results")
 --: Source = {
 --:   id = String,
 --:   name = String,
---:   list = results.ReadOnly(Function({ results.Told(results.WithLosses(List(Package))) }, { Running })),
+--:   list = results.ReadOnly(Function({ results.ResultCallback(results.WithDataLosses(List(Package))) }, { Running })),
 --:   find_owner = Function({ String }, { Optional(String) }),
---:   list_updates = Optional(results.ReadOnly(Function({ results.Told(List(Update)) }, { Running }))),
---:   install = Optional(Need),
---:   remove = Optional(Need),
---:   update = Optional(Need),
+--:   list_updates = Optional(results.ReadOnly(Function({ results.ResultCallback(List(Update)) }, { Running }))),
+--:   install = Optional(ChangeRequirements),
+--:   remove = Optional(ChangeRequirements),
+--:   update = Optional(ChangeRequirements),
 --: }
 --: Disk = {
 --:   read_file = Function({ String }, { Optional(String) }),
 --:   read_beginning = Function({ String, Number }, { Optional(String) }),
 --:   list = Function({ String }, { Optional(List(String)) }),
---:   kind = Function({ String }, { Optional(String) }),
+--:   find_file_type = Function({ String }, { Optional(String) }),
 --:   size = Function({ String }, { Optional(Number) }),
---:   changed = Function({ String }, { Optional(Number) }),
+--:   read_modified_unix_seconds = Function({ String }, { Optional(Number) }),
 --:   real = Function({ String }, { Optional(String) }),
 --:   origin = Function({ String }, { Optional(String) }),
 --: }

@@ -14,7 +14,7 @@ function M.count(px)
 	return counts[px] or 0
 end
 
-function M.note(px)
+function M.mark_changed(px)
 	--: is(px, memories.UInt32s)
 	--: returns()
 	counts[px] = (counts[px] or 0) + 1

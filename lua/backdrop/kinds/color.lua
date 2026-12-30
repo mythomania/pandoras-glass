@@ -14,6 +14,6 @@ end }
 --: is(kind, kinds.Kind)
 
 local M = {}
-M.kind = kind
+M.effect_type = kind
 
 return M

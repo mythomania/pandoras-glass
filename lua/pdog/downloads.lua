@@ -8,7 +8,7 @@ local origins = require("pdog.origins")
 local pasting = require("pdog.pasting")
 
 return function(o)
-	--: is(o, downloading.Options)
+	--: is(o, downloading.DownloaderOptions)
 	local fetch = downloading.new(o)
 	return function(address, told)
 		--: is(address, String); is(told, Function({ Optional(pasting.Downloaded), Optional(String) }, {}))

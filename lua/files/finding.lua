@@ -17,18 +17,18 @@ local results = require("results")
 
 local M = {}
 
---: local Running = results.Running
---: ReadText = Function({ files.File, Optional(String), results.Told(Optional(results.Content(String))) }, { Running })
---: ReadPropertiesOf = Function({ files.File, Optional(String), results.Told(Optional(List(property.Property))) }, { Running })
+--: local Running = results.Operation
+--: ReadText = Function({ files.File, Optional(String), results.ResultCallback(Optional(results.Content(String))) }, { Running })
+--: ReadPropertiesOf = Function({ files.File, Optional(String), results.ResultCallback(Optional(List(property.Property))) }, { Running })
 --: ReadProperties = { version = String, read = ReadPropertiesOf }
 
 function M.ask_for(steps, file, name, read_text, fail, next_, read_properties)
 	--: is(read_properties, Optional(ReadProperties))
-	--: is(steps, results.Steps)
+	--: is(steps, results.OperationSequence)
 	--: is(file, files.File)
 	--: is(name, Optional(String))
 	--: is(read_text, Optional(ReadText))
-	--: is(fail, Function({ results.Trouble }, {}))
+	--: is(fail, Function({ results.ErrorResult }, {}))
 	--: is(next_, Function({ List(property.Property), Optional(List(property.UnreadText)) }, {}))
 	--: returns()
 	local list_properties, unread = file.list_properties, nil
@@ -38,7 +38,7 @@ function M.ask_for(steps, file, name, read_text, fail, next_, read_properties)
 		--: is(own, List(property.Property))
 		--: returns()
 		if not read_properties then return next_(own, unread) end
-		steps.now(read_properties.read(file, name, function(read)
+		steps.set_current_operation(read_properties.read(file, name, function(read)
 			if read.is ~= "done" then return fail(read) end
 			local more = read.value
 			if not more then return next_(own, unread) end
@@ -51,13 +51,13 @@ function M.ask_for(steps, file, name, read_text, fail, next_, read_properties)
 	end
 	if not list_properties then return add_read({}) end
 	-- What a file keeps of itself is texts (extended attributes), and nobody here knows the kinds that are declared for their names.
-	steps.now(list_properties(function(known) if known.is == "done" then return add_read(property_kind.readings(known.value)) else return fail(known) end end))
+	steps.set_current_operation(list_properties(function(known) if known.is == "done" then return add_read(property_kind.readings(known.value)) else return fail(known) end end))
 end
 
 function M.by_properties(list, read_text, read_properties)
 	--: is(read_properties, Optional(ReadProperties))
-	--: is(list, Function({ results.Told(results.Part(files.File)) }, { Running })); is(read_text, Optional(ReadText))
-	--: returns(finding.Findable(files.File))
+	--: is(list, Function({ results.ResultCallback(results.ListPage(files.File)) }, { Running })); is(read_text, Optional(ReadText))
+	--: returns(finding.SearchableSource(files.File))
 	return finding.by_asking(list, function(steps, file, fail, next_)
 		--: is(file, files.File)
 		return M.ask_for(steps, file, nil, read_text, fail, next_, read_properties)
@@ -65,15 +65,15 @@ function M.by_properties(list, read_text, read_properties)
 end
 
 function M.with_texts(findable, read_text)
-	--: is(findable, finding.Findable(files.File)); is(read_text, ReadText)
-	--: returns(finding.Findable(files.File))
-	return { find = function(conditions, told)
-		--: is(conditions, List(property.Condition)); is(told, results.Told(results.Part(files.File)))
+	--: is(findable, finding.SearchableSource(files.File)); is(read_text, ReadText)
+	--: returns(finding.SearchableSource(files.File))
+	return { find_items = function(conditions, told)
+		--: is(conditions, List(property.Condition)); is(told, results.ResultCallback(results.ListPage(files.File)))
 		local known, rest = {}, {}
 		--: is(known, List(property.Condition)); is(rest, List(property.Condition))
 		for _, one in ipairs(conditions) do if property.depends_on(one, property.names.text) then rest[#rest + 1] = one else known[#known + 1] = one end end
-		if #rest == 0 then return findable.find(known, told) end
-		return M.by_properties(function(hear) return findable.find(known, hear) end, read_text).find(rest, told)
+		if #rest == 0 then return findable.find_items(known, told) end
+		return M.by_properties(function(hear) return findable.find_items(known, hear) end, read_text).find_items(rest, told)
 	end }
 end
 

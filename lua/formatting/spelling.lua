@@ -50,11 +50,11 @@ local NOWHERE = { inside = "", after = "", before = "" } --: is(NOWHERE, styles.
 local function answer(style, choice)
 	--: is(style, styles.Style); is(choice, String)
 	--: returns(String)
-	local first = styles.cases(styles.said(style, choice, NOWHERE, styles.new_ties()))[1]
+	local first = styles.cases(styles.find_answers(style, choice, NOWHERE, styles.new_ties()))[1]
 	return first and first.answer or "keep"
 end
 
-function M.looks(style)
+function M.layout_options_from_style(style)
 	--: is(style, styles.Style)
 	--: returns(layout.Looks)
 	local function step(choice)

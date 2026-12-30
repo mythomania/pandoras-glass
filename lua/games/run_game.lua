@@ -18,8 +18,8 @@ local running = require("games.running")
 local schema = require("net.schema")
 local words = require("commands.words")
 
---: local Running = results.Running
---: Options = { tools = results.Tools, program = commands.Program, runner = running.Runner, path = String, environment = List(String), place = places.Place, folder = folders.Folder, folder_at = Optional(Function({ String }, { Optional(folders.Folder) })) }
+--: local Running = results.Operation
+--: Options = { tools = results.EventLoop, program = commands.Program, runner = running.Runner, path = String, environment = List(String), place = places.Place, folder = folders.Folder, folder_at = Optional(Function({ String }, { Optional(folders.Folder) })) }
 
 local function text_in(fields, name)
 	--: is(fields, Optional(schema.Fields))
@@ -36,27 +36,27 @@ return function(options)
 	local function ask(place, setting, told)
 		--: is(place, places.Place)
 		--: is(setting, Optional(String))
-		--: is(told, results.Told(schema.Fields))
+		--: is(told, results.ResultCallback(schema.Fields))
 		--: returns(Running)
 		local list, output, said, run = {}, {}, "", nil
-		--: is(list, List(words.Argument)); is(output, List(String)); is(run, Optional(commands.Run))
+		--: is(list, List(words.Argument)); is(output, List(String)); is(run, Optional(commands.RunningProcess))
 		for i, one in ipairs(setting and { "--set", setting, "--json", place.path } or { "--detect", "--json", place.path }) do list[i] = words.raw(one) end
 		local is_stopped = false
-		local started, why = options.program:run(words.call(options.program.name, {}, list), { directory = place, environment = options.environment }, { output = function(bytes) output[#output + 1] = bytes end, said = function(bytes)
+		local started, why = options.program:run(words.call(options.program.name, {}, list), { directory = place, environment = options.environment }, { output = function(bytes) output[#output + 1] = bytes end, on_stderr = function(bytes)
 			--: is(bytes, String)
 			said = (said .. bytes):sub(-1000)
-		end, ended = function(ending)
+		end, on_exit = function(ending)
 			if is_stopped then return end
 			local value = json.read(table.concat(output))
 			local fields = value ~= nil and schema.fields(value) or nil
 			local problem = text_in(fields, "error")
 			if problem then return told(results.failed(problem)) end
 			if not fields or ending.code ~= 0 then return told(results.failed(said ~= "" and said or "run-game said nothing that can be understood")) end
-			told(results.done(fields))
+			told(results.success(fields))
 		end })
-		if not started then return results.later(tools, told, results.failed(why or "")) end
+		if not started then return results.deliver_later(tools, told, results.failed(why or "")) end
 		run = started
-		return { stop = function()
+		return { cancel = function()
 			is_stopped = true
 			started:stop()
 		end }
@@ -69,17 +69,17 @@ return function(options)
 		--: returns(games.Entry)
 		local function set(setting)
 			--: is(setting, String)
-			--: returns(Function({ results.Told(results.Nothing) }, { Running }))
+			--: returns(Function({ results.ResultCallback(results.NoValue) }, { Running }))
 			return function(told)
-				--: is(told, results.Told(results.Nothing))
-				return ask(place, setting, function(result) if result.is == "done" then told(results.nothing) else told(result) end end)
+				--: is(told, results.ResultCallback(results.NoValue))
+				return ask(place, setting, function(result) if result.is == "done" then told(results.success_without_value) else told(result) end end)
 			end
 		end
-		local about = games.about(text_in(found, "title") or name)
+		local about = games.create_metadata(text_in(found, "title") or name)
 		local engine = text_in(schema.fields(found.engine), "name")
 		if engine then about.tags = { engine } end
 		local ways, language = {}, nil
-		--: is(ways, List(games.Way)); is(language, Optional(games.Language))
+		--: is(ways, List(games.LaunchOption)); is(language, Optional(games.Language))
 		for _, one in ipairs(schema.items(found.ways) or {}) do
 			local own = schema.fields(one)
 			local id, label = text_in(own, "id"), text_in(own, "label")
@@ -97,16 +97,16 @@ return function(options)
 		end
 		local runner, key = options.runner, place.path
 		return { key = name, about = about, game = { launch = function(told) return runner.launch({ key = key, path = options.path, words = { key }, directory = place }, told) end,
-			list_plays = function(told) return results.later(tools, told, results.done(runner.plays(key))) end }, install = nil, uninstall = nil, saves = saves, list_mods = nil, language = language, ways = ways }
+			list_plays = function(told) return results.deliver_later(tools, told, results.success(runner.plays(key))) end }, install = nil, uninstall = nil, saves = saves, list_mods = nil, language = language, ways = ways }
 	end
 
 	-- next_(nil): it's no folder of a game's place.
 	local function look_at(steps, one, fail, next_)
-		--: is(steps, results.Steps); is(one, folders.Entry); is(fail, Function({ results.Trouble }, {})); is(next_, Function({ Optional(games.Entry) }, {}))
+		--: is(steps, results.OperationSequence); is(one, folders.Entry); is(fail, Function({ results.ErrorResult }, {})); is(next_, Function({ Optional(games.Entry) }, {}))
 		--: returns()
 		local place = one.is == "folder" and options.place:child(one.name)
 		if one.is ~= "folder" or not place then return next_(nil) end
-		steps.now(ask(place, nil, function(result)
+		steps.set_current_operation(ask(place, nil, function(result)
 			if result.is ~= "done" then return fail(result) end
 			local entry = entry_of(place, one.name, result.value)
 			local engine = text_in(schema.fields(result.value.engine), "id") or ""
@@ -116,13 +116,13 @@ return function(options)
 				--: is(folder, folders.Folder)
 				--: is(is_inner, Boolean)
 				--: returns()
-				steps.now(folder.find_one("js", function(js)
+				steps.set_current_operation(folder.find_one("js", function(js)
 					if js.is == "done" and js.value and js.value.is == "folder" then
 						entry.list_mods = mods.rpg_maker(js.value)
 						return next_(entry)
 					end
 					if is_inner then return next_(entry) end
-					steps.now(folder.find_one("www", function(www)
+					steps.set_current_operation(folder.find_one("www", function(www)
 						if www.is == "done" and www.value and www.value.is == "folder" then return look(www.value, true) end
 						next_(entry)
 					end))
@@ -132,19 +132,19 @@ return function(options)
 		end))
 	end
 	return { name = "run-game", find_one = function(key, told)
-		local steps = results.steps()
-		steps.now(options.folder.find_one(key, function(found)
+		local steps = results.create_operation_sequence()
+		steps.set_current_operation(options.folder.find_one(key, function(found)
 			if found.is ~= "done" then return told(found) end
 			local one = found.value
-			if not one then return told(results.done(nil)) end
-			look_at(steps, one, told, function(entry) told(results.done(entry)) end)
+			if not one then return told(results.success(nil)) end
+			look_at(steps, one, told, function(entry) told(results.success(entry)) end)
 		end))
-		return steps.running
+		return steps.operation
 	end, list_games = function(told)
-		--: is(told, results.Told(results.WithLosses(List(games.Entry))))
-		local steps, all, losses = results.steps(), {}, {}
-		--: is(all, List(games.Entry)); is(losses, List(results.Loss))
-		steps.now(results.list_all(options.folder.list, function(listed)
+		--: is(told, results.ResultCallback(results.WithDataLosses(List(games.Entry))))
+		local steps, all, losses = results.create_operation_sequence(), {}, {}
+		--: is(all, List(games.Entry)); is(losses, List(results.DataLoss))
+		steps.set_current_operation(results.list_all(options.folder.list, function(listed)
 			--: is(listed, results.Result(List(folders.Entry)))
 			if listed.is ~= "done" then return told(listed) end
 			local at = 0
@@ -154,7 +154,7 @@ return function(options)
 				local one = listed.value[at]
 				if not one then return told(results.with_losses(all, losses)) end
 				look_at(steps, one, function(result)
-					losses[#losses + 1] = { what = one.name, why = results.why(result) }
+					losses[#losses + 1] = { lost_item_description = one.name, reason = results.error_message_from_result(result) }
 					next_one()
 				end, function(entry)
 					all[#all + 1] = entry
@@ -163,6 +163,6 @@ return function(options)
 			end
 			next_one()
 		end))
-		return steps.running
+		return steps.operation
 	end }
 end

@@ -6,7 +6,7 @@
 -- nanoseconds after that.
 --: Stat = { size = Number, mtime = Number, mtime_ns = Number }
 -- One of those in a directory. kind: "dir", "link" or "file" (anything else).
---: Entry = { name = String, kind = String }
+--: Entry = { name = String, file_type = String }
 
 local M = {}
 

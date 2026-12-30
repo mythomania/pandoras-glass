@@ -28,25 +28,25 @@ local M = {}
 --: SoundNow = { samples = sounds.Samples, at_seconds = Number }
 --: Missed = { what = Kind, seconds = Number }
 --: On = { picture = Optional(Function({ PictureNow }, {})), sound = Optional(Function({ SoundNow }, {})), missed = Function({ Missed }, {}) }
---: Live = { pictures = Optional(LivePictures), sound = Optional(LiveSound), follow = Function({ On, results.Told(results.Nothing) }, { results.Running }) }
---: local Newest = { source = pictures.PictureSource, running = results.Running }
+--: Live = { pictures = Optional(LivePictures), sound = Optional(LiveSound), follow = Function({ On, results.ResultCallback(results.NoValue) }, { results.Operation }) }
+--: local Newest = { source = pictures.PictureSource, running = results.Operation }
 --: local Most = { seconds = Number, bytes = Number }
---: local Options = { tools = results.Tools, memory = memories.Memory }
+--: local Options = { tools = results.EventLoop, memory = memories.Memory }
 --: local Keeping = { stop = Function({}, {}), follow_progress = Optional(Function({ Function({ results.Progress }, {}) }, {})), finish = Function({}, {}) }
 --: local Seen = { at = Number, image = images.Image }
 --: local Heard = { first = Number, samples = sounds.Samples }
 
 function M.newest(tools, live, told)
-	--: is(tools, results.Tools)
+	--: is(tools, results.EventLoop)
 	--: is(live, Live)
-	--: is(told, results.Told(results.Nothing))
+	--: is(told, results.ResultCallback(results.NoValue))
 	--: returns(Optional(Newest))
 	local shown = live.pictures
 	if not shown then return nil end
 	local newest, ended, waiting = nil, nil, {}
 	--: is(newest, Optional(images.Image))
-	--: is(ended, Optional(results.Trouble))
-	--: is(waiting, Map(Number, results.Told(images.Image)))
+	--: is(ended, Optional(results.ErrorResult))
+	--: is(waiting, Map(Number, results.ResultCallback(images.Image)))
 	local count = 0
 	local function tell_all(result)
 		--: is(result, results.Result(images.Image))
@@ -58,7 +58,7 @@ function M.newest(tools, live, told)
 	local running = live.follow({ picture = function(now)
 		local image = now.image
 		newest = image
-		tell_all(results.done(image))
+		tell_all(results.success(image))
 	end, sound = nil, missed = function() end }, function(result)
 		local why = result
 		if why.is == "done" then ended = results.failed("it ended before there was a picture") else ended = why end
@@ -68,30 +68,30 @@ function M.newest(tools, live, told)
 	end)
 	return { running = running, source = { width_px = shown.width_px, height_px = shown.height_px, seconds = nil, read = function(_, hear)
 		local there, over = newest, ended
-		if there then return results.later(tools, hear, results.done(there)) end
-		if over then return results.later(tools, hear, over) end
+		if there then return results.deliver_later(tools, hear, results.success(there)) end
+		if over then return results.deliver_later(tools, hear, over) end
 		count = count + 1
 		local own = count
 		waiting[own] = hear
-		return { stop = function()
+		return { cancel = function()
 			if not waiting[own] then return end
 			waiting[own] = nil
-			tools.wake(function() hear({ is = "stopped" }) end, tools.now_ms())
+			tools.schedule(function() hear({ is = "stopped" }) end, tools.now_ms())
 		end }
 	end } }
 end
 
-function M.keep(options, live, most, told)
+function M.record_to_memory(options, live, most, told)
 	--: is(options, Options)
 	--: is(live, Live)
 	--: is(most, Most)
-	--: is(told, results.Told(results.WithLosses(films.Film)))
+	--: is(told, results.ResultCallback(results.WithDataLosses(films.Film)))
 	--: returns(Keeping)
 	local tools, memory = options.tools, options.memory
 	local seen, heard, bytes, ends_at, losses, missed = {}, {}, 0, 0, {}, {}
 	--: is(seen, List(Seen))
 	--: is(heard, List(Heard))
-	--: is(losses, List(results.Loss))
+	--: is(losses, List(results.DataLoss))
 	--: is(missed, Map(String, Number))
 	local steps, is_over = results.steps_with_progress(), false
 	local shown, sounding = live.pictures, live.sound
@@ -100,8 +100,8 @@ function M.keep(options, live, most, told)
 		--: returns()
 		if is_over then return end
 		is_over = true
-		steps.running.stop()
-		for what, seconds in pairs(missed) do losses[#losses + 1] = { what = ("%.2f s of %s"):format(seconds, what), why = "they didn't come in time" } end
+		steps.operation.cancel()
+		for what, seconds in pairs(missed) do losses[#losses + 1] = { lost_item_description = ("%.2f s of %s"):format(seconds, what), reason = "they didn't come in time" } end
 		if #seen == 0 and #heard == 0 then return told(results.failed("nothing came")) end
 		local film = { seconds = ends_at, picture = nil, pictures_per_second = shown and shown.pictures_per_second, sounds = {}, subtitles = {}, chapters = {}, about = {}, cover = nil } --: is(film, films.Film)
 		local first = seen[1]
@@ -114,7 +114,7 @@ function M.keep(options, live, most, told)
 					local one = seen[middle]
 					if one and one.at <= at + 1e-6 then found, low = one, middle + 1 else high = middle - 1 end
 				end
-				return results.later(tools, hear, results.done(found.image))
+				return results.deliver_later(tools, hear, results.success(found.image))
 			end } }
 		end
 		if sounding and #heard > 0 then
@@ -126,7 +126,7 @@ function M.keep(options, live, most, told)
 					local begin, last = max(from, one.first), min(from + count, one.first + one.samples.count)
 					if last > begin then out.values:copy((begin - from) * channels, one.samples.values, (begin - one.first) * channels, (last - begin) * channels) end
 				end
-				return results.later(tools, hear, results.done(out))
+				return results.deliver_later(tools, hear, results.success(out))
 			end } } --: is(sound, sounds.Sound)
 			film.sounds[1] = { sound = sound, language = nil, title = nil }
 		end
@@ -138,12 +138,12 @@ function M.keep(options, live, most, told)
 		--: is(until_seconds, Number)
 		--: returns()
 		bytes, ends_at = bytes + size, max(ends_at, until_seconds)
-		steps.tell_progress({ done = min(ends_at, most.seconds), total = most.seconds, unit = "seconds" })
+		steps.report_progress({ completed_count = min(ends_at, most.seconds), total = most.seconds, unit = "seconds" })
 		if ends_at >= most.seconds or bytes >= most.bytes then
-			if ends_at < most.seconds then losses[#losses + 1] = { what = ("what came after %.2f s"):format(ends_at), why = "there's no more room for it" } end
+			if ends_at < most.seconds then losses[#losses + 1] = { lost_item_description = ("what came after %.2f s"):format(ends_at), reason = "there's no more room for it" } end
 			-- Not while the source is in the middle of calling.
 			ends_at = min(ends_at, most.seconds)
-			tools.wake(finish, tools.now_ms())
+			tools.schedule(finish, tools.now_ms())
 		end
 	end
 	local on = { picture = nil, sound = nil, missed = function(one) missed[one.what] = (missed[one.what] or 0) + one.seconds end } --: is(on, On)
@@ -163,17 +163,17 @@ function M.keep(options, live, most, told)
 			took(samples.count * samples.channels * 4, at + samples.count / samples.samples_per_second)
 		end
 	end
-	steps.now(live.follow(on, function(result)
+	steps.set_current_operation(live.follow(on, function(result)
 		if is_over then return end
 		if result.is == "done" then return finish() end
 		if result.is == "stopped" or #seen == 0 and #heard == 0 then
 			is_over = true
 			return told(result)
 		end
-		losses[#losses + 1] = { what = ("what came after %.2f s"):format(ends_at), why = results.why(result) }
+		losses[#losses + 1] = { lost_item_description = ("what came after %.2f s"):format(ends_at), reason = results.error_message_from_result(result) }
 		finish()
 	end))
-	return { stop = steps.running.stop, follow_progress = steps.running.follow_progress, finish = function() tools.wake(finish, tools.now_ms()) end }
+	return { stop = steps.operation.cancel, follow_progress = steps.operation.follow_progress, finish = function() tools.schedule(finish, tools.now_ms()) end }
 end
 
 return M

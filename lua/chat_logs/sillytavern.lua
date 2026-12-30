@@ -24,10 +24,10 @@ local M = {}
 --:   name = String,
 --:   is_user = Boolean,
 --:   is_system = Boolean,
---:   sent = Optional(String),
+--:   send_date = Optional(String),
 --:   text = String,
 --:   swipes = List(String),
---:   chosen = Optional(Number),
+--:   selected_swipe_index = Optional(Number),
 --: }
 
 local MOST_LINES = 3
@@ -61,7 +61,7 @@ local function is_message(line, is_whole)
 	return all ~= nil and type(all.name) == "string" and type(all.mes) == "string" and type(all.is_user) == "boolean"
 end
 
-function M.begins(begins, most)
+function M.matches_first_bytes(begins, most)
 	--: is(begins, String); is(most, Optional(Number))
 	--: returns(Boolean)
 	-- Before anything is parsed: most files don't begin with a brace.
@@ -112,7 +112,7 @@ function M.message(line)
 		for _, one in ipairs(listed.items) do swipes[#swipes + 1] = text_of(one) or "" end
 		if type(id) == "number" and swipes[id + 1] then chosen = id + 1 end
 	else end
-	local out = { name = name, is_user = all.is_user == true, is_system = all.is_system == true, sent = text_of(all.send_date), text = said, swipes = swipes, chosen = chosen } --: is(out, Message)
+	local out = { name = name, is_user = all.is_user == true, is_system = all.is_system == true, send_date = text_of(all.send_date), text = said, swipes = swipes, selected_swipe_index = chosen } --: is(out, Message)
 	return out
 end
 
@@ -144,10 +144,10 @@ function M.markdown(messages)
 	local out = {} --: is(out, List(String))
 	for i, one in ipairs(messages) do
 		if i > 1 then out[#out + 1] = "***" end
-		local sent = one.sent
+		local sent = one.send_date
 		out[#out + 1] = "**" .. chat_markdown.escaped(one.name) .. "**" .. (sent and sent ~= "" and " · " .. chat_markdown.escaped(sent) or "")
 		if one.text ~= "" then out[#out + 1] = closed(one.text) end
-		local chosen = one.chosen
+		local chosen = one.selected_swipe_index
 		for at, other in ipairs(#one.swipes > 1 and one.swipes or {}) do
 			if at ~= chosen then out[#out + 1] = chat_markdown.folded("Swipe " .. at .. " of " .. #one.swipes .. " · " .. words(other), closed(other)) end
 		end

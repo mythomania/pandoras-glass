@@ -15,11 +15,11 @@ local call = {}
 local hear = {}
 
 function call.DumpByFileDescriptor(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(DumpByFileDescriptorAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "DumpByFileDescriptor", signature = "", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "DumpByFileDescriptor", signature = "", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "h", function(from)
 		--: is(from, wire.Reader)
 		local all = { fd = from:h() }
@@ -29,10 +29,10 @@ function call.DumpByFileDescriptor(object, options, done)
 end
 
 function hear.Killed(object, heard)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(heard, Function({ Optional(KilledSignal), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.hear(object, NAME, "Killed", "ss", function(from)
+	return calls.subscribe_to_signal(object, NAME, "Killed", "ss", function(from)
 		--: is(from, wire.Reader)
 		local all = { cgroup = from:s(), reason = from:s() }
 		--: is(all, KilledSignal)

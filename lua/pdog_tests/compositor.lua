@@ -322,13 +322,13 @@ function Compositor:open(opts)
 		},
 		read_keymap = opts.read_keymap, cursor_image = opts.cursor_image or function() end, input_method = opts.input_method,
 	}, { title = "Test", width = opts.width or 100,
-		height = opts.height or 80, min_width = 50, min_height = 40, touch = opts.touch }))
+		height = opts.height or 80, min_width = 50, min_height = 40, should_report_touch_events = opts.touch }))
 end
 
 -- Draws and presents a frame of win, which must be ready for one.
 function M.draw(win)
 	assert(win:ready(), "a frame can be drawn")
-	win:show(list.new(), { { 0, 0, win.w, win.h } })
+	win:present_frame(list.new(), { { 0, 0, win.w, win.h } })
 end
 
 -- The first event of type among events, or nil.

@@ -69,7 +69,7 @@ function M.fields(value)
 end
 
 -- That there's no field that names doesn't have.
-function M.only(fields, names)
+function M.reject_unknown_fields(fields, names)
 	--: is(fields, Map(String, Json))
 	--: is(names, Map(String, Boolean))
 	for name in pairs(fields) do

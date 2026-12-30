@@ -18,7 +18,7 @@ local floor, min, max = math.floor, math.min, math.max
 --: Piece = { frame = Number, at = Number, ends = Optional(Number) }
 --: Timing = { frame = Number, at_ms = Number, before_ms = Number }
 --: Left = { samples = Floats, count = Number }
---: Options = { lines = sound_lines.SoundLines, tools = results.Tools, memory = memories.Memory, log = Function({ String }, {}), channels = Number, delay_ms = Number }
+--: Options = { lines = sound_lines.SoundLines, event_loop = results.EventLoop, memory = memories.Memory, log = Function({ String }, {}), channels = Number, delay_ms = Number }
 
 local AGAIN_MS, STEP_MS, STARVED_MS, IDLE_MS = 1000, 50, 10, 2000
 -- How long a sound waits for the first line before time goes on without it.
@@ -70,7 +70,7 @@ end
 local function position(self)
 	--: is(self, Playing)
 	--: returns(Number)
-	if self.is_over then return self.highest end
+	if self.has_playback_ended then return self.highest end
 	local output = self.output
 	local line, at = output.line, self.at
 	if line and self.is_on_line then
@@ -84,7 +84,7 @@ local function position(self)
 		end
 	else
 		local since = self.since
-		if since then at = at + (output.options.tools.now_ms() - since) * self.sound.rate / 1000 end
+		if since then at = at + (output.options.event_loop.now_ms() - since) * self.sound.rate / 1000 end
 	end
 	at = max(at, self.highest)
 	local count = self.sound.count
@@ -104,11 +104,11 @@ end
 local function finish(self)
 	--: is(self, Playing)
 	--: returns()
-	if self.is_over then return end
+	if self.has_playback_ended then return end
 	position(self)
-	self.is_over = true
+	self.has_playback_ended = true
 	self.output.playing[self] = nil
-	if not next(self.output.playing) then self.output.idle_since = self.output.options.tools.now_ms() end
+	if not next(self.output.playing) then self.output.idle_since = self.output.options.event_loop.now_ms() end
 end
 
 -- The samples of the sound from `from` on, as many as wanted, in the memory `kept`, whose first is sample kept_from; false if they aren't ready. A sound is asked for each of them once, and in order.
@@ -201,7 +201,7 @@ local function run_at(output, time)
 	local due = output.due_at
 	if due and due <= time then return end
 	output.due_at = time
-	output.options.tools.wake(output.step, time)
+	output.options.event_loop.schedule(output.step, time)
 end
 
 local function on_its_way_ms(output, line)
@@ -216,7 +216,7 @@ local function time_next(output, line)
 	--: is(output, Output)
 	--: is(line, sound_lines.Line)
 	--: returns()
-	local timing = { frame = output.written, at_ms = output.options.tools.now_ms(), before_ms = on_its_way_ms(output, line) } --: is(timing, Timing)
+	local timing = { frame = output.written, at_ms = output.options.event_loop.now_ms(), before_ms = on_its_way_ms(output, line) } --: is(timing, Timing)
 	output.timing = timing
 end
 
@@ -244,7 +244,7 @@ local function send(output)
 		local taken = write(left.samples, left.count)
 		output.room = output.room - taken
 		if taken < left.count then
-			local rest = { samples = left.samples:part(taken * channels, (left.count - taken) * channels), count = left.count - taken } --: is(rest, Left)
+			local rest = { samples = left.samples:subarray(taken * channels, (left.count - taken) * channels), count = left.count - taken } --: is(rest, Left)
 			output.left = rest
 			return
 		end
@@ -254,7 +254,7 @@ local function send(output)
 		local has_more = output.is_trying
 		for playing in pairs(output.playing) do has_more = has_more or playing.is_on_line and not playing.ends_at end
 		if not has_more then
-			local rest = line.rest
+			local rest = line.mark_samples_complete
 			if rest and not output.is_resting then rest() end
 			output.is_resting = true
 			return
@@ -266,7 +266,7 @@ local function send(output)
 		--: is(all, List(Playing))
 		for playing in pairs(output.playing) do all[#all + 1] = playing end
 		for _, playing in ipairs(all) do
-			if playing.is_on_line and not playing.ends_at and not playing.is_over then
+			if playing.is_on_line and not playing.ends_at and not playing.has_playback_ended then
 				local worked, is_ready = pcall(function() return add(playing, out, frames, line.samples_per_second) end)
 				if not worked then
 					playing.problem = is_ready
@@ -297,7 +297,7 @@ local function send(output)
 		local taken = write(out, frames)
 		output.written, output.room = output.written + frames, output.room - taken
 		if taken < frames then
-			local rest = { samples = out:part(taken * channels, (frames - taken) * channels), count = frames - taken } --: is(rest, Left)
+			local rest = { samples = out:subarray(taken * channels, (frames - taken) * channels), count = frames - taken } --: is(rest, Left)
 			output.left = rest
 			return
 		end
@@ -308,7 +308,7 @@ local function lost(output, why)
 	--: is(output, Output)
 	--: is(why, String)
 	--: returns()
-	local now = output.options.tools.now_ms()
+	local now = output.options.event_loop.now_ms()
 	for playing in pairs(output.playing) do
 		playing.at = position(playing)
 		playing.is_on_line, playing.since = false, now
@@ -322,15 +322,15 @@ end
 local function open(output)
 	--: is(output, Output)
 	--: returns()
-	local tools = output.options.tools
+	local tools = output.options.event_loop
 	if output.opening or output.is_closed then return end
 	output.tried_at = tools.now_ms()
-	local wanted = { channels = output.options.channels, delay_ms = output.options.delay_ms } --: is(wanted, sound_lines.Wanted)
+	local wanted = { channels = output.options.channels, delay_ms = output.options.delay_ms } --: is(wanted, sound_lines.SoundLineOptions)
 	output.opening = output.options.lines.open(wanted, function(result)
 		--: is(result, results.Result(sound_lines.Line))
 		output.opening = nil
 		if result.is ~= "done" then
-			if not output.is_closed then lost(output, results.why(result)) end
+			if not output.is_closed then lost(output, results.error_message_from_result(result)) end
 			return
 		end
 		local line = result.value
@@ -344,7 +344,7 @@ local function open(output)
 			if output.line ~= line then return end
 			lost(output, why)
 			line.close()
-		end, heard = function(happening)
+		end, on_event = function(happening)
 			if output.line ~= line then return end
 			if happening.is == "room" then
 				local timing = output.timing
@@ -364,7 +364,7 @@ step = function(output)
 	--: is(output, Output)
 	--: returns()
 	output.due_at = nil
-	local tools, all, is_waiting = output.options.tools, {}, false
+	local tools, all, is_waiting = output.options.event_loop, {}, false
 	--: is(all, List(Playing))
 	local now, line = tools.now_ms(), output.line
 	for playing in pairs(output.playing) do all[#all + 1] = playing end
@@ -378,7 +378,7 @@ step = function(output)
 		if now - output.idle_since < IDLE_MS then return run_at(output, output.idle_since + IDLE_MS) end
 		output.line, output.left, output.room = nil, nil, 0
 		local following = output.following
-		if following then following.stop() end
+		if following then following.cancel() end
 		return line.close()
 	end
 	if not line and now - output.tried_at >= AGAIN_MS then open(output) end
@@ -399,7 +399,7 @@ step = function(output)
 	run_at(output, now + (is_waiting and STARVED_MS or STEP_MS))
 end
 
-function Playing:heard() return position(self) end
+function Playing:get_position_samples() return position(self) end
 
 local function checked_volume(volume)
 	--: is(volume, Number)
@@ -413,14 +413,14 @@ function Playing:stop() finish(self) end
 
 function Output:play(sound, options)
 	--: is(sound, sound_outputs.Sound)
-	--: is(options, Optional(sound_outputs.Wanted))
+	--: is(options, Optional(sound_outputs.PlaybackOptions))
 	--: returns(Playing)
-	local rate, from, now = sound.rate, options and options.from or 0, self.options.tools.now_ms()
+	local rate, from, now = sound.rate, options and options.start_sample or 0, self.options.event_loop.now_ms()
 	if not MIXES[sound.channels] then error("a sound has 1, 2, 6 or 8 channels, not " .. sound.channels) end
 	if not (rate >= 1 and rate <= 384000 and rate % 1 == 0) then error("a sound can't have " .. rate .. " samples a second") end
 	if from < 0 or from % 1 ~= 0 then error("a sound can't begin at sample " .. from) end
 	local pieces = {} --: is(pieces, List(Piece))
-	local playing = setmetatable({ output = self, sound = sound, volume = checked_volume(options and options.volume or 1), is_over = false, problem = nil, from = from,
+	local playing = setmetatable({ output = self, sound = sound, volume = checked_volume(options and options.volume or 1), has_playback_ended = false, problem = nil, from = from,
 		-- Where it was when `since` was, on the clock; the last that was told; what comes next for the line
 		at = from, since = nil, highest = from, next = from, began_at = now, is_on_line = false, is_waiting = false, pieces = pieces, ends_at = nil,
 		kept = self.options.memory.Floats(1), kept_from = from, kept_count = 0, weights = nil }, Playing)
@@ -443,7 +443,7 @@ function Output:keep_ready(is_wanted)
 	--: is(is_wanted, Boolean)
 	--: returns()
 	self.is_kept_ready = is_wanted
-	run_at(self, self.options.tools.now_ms())
+	run_at(self, self.options.event_loop.now_ms())
 end
 
 function Output:find_wait_ms()
@@ -454,12 +454,12 @@ end
 
 function Output:close()
 	self.is_closed = true
-	for playing in pairs(self.playing) do playing.is_over = true end
+	for playing in pairs(self.playing) do playing.has_playback_ended = true end
 	self.playing = {}
-	self.options.tools.wake(self.step, nil)
+	self.options.event_loop.schedule(self.step, nil)
 	local opening, line, following = self.opening, self.line, self.following
-	if opening then opening.stop() end
-	if following then following.stop() end
+	if opening then opening.cancel() end
+	if following then following.cancel() end
 	self.line = nil
 	if line then line.close() end
 end
@@ -476,7 +476,7 @@ return function(options)
 		-- is_resting: the line was told that this is all for now. is_trying: it gets a little silence. timing: when the frame was written of which it is to be found out when it's heard; before_ms: how
 		-- much was before it. start_ms: what a line needs besides, as found out the last time
 		is_kept_ready = false, is_resting = false, is_trying = false, timing = nil, start_ms = nil, step = function() end }, Output)
-	--: is(self.line, Optional(sound_lines.Line)); is(self.following, Optional(results.Running)); is(self.opening, Optional(results.Running)); is(self.problem, Optional(String)); is(self.due_at, Optional(Number)); is(self.left, Optional(Left)); is(self.timing, Optional(Timing)); is(self.start_ms, Optional(Number))
+	--: is(self.line, Optional(sound_lines.Line)); is(self.following, Optional(results.Operation)); is(self.opening, Optional(results.Operation)); is(self.problem, Optional(String)); is(self.due_at, Optional(Number)); is(self.left, Optional(Left)); is(self.timing, Optional(Timing)); is(self.start_ms, Optional(Number))
 	function self.step() step(self) end
 	return self
 end

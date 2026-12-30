@@ -7,15 +7,15 @@ local results = require("results")
 
 local M = {}
 
---: local Told = results.Told(results.Content(String))
+--: local Told = results.ResultCallback(results.Content(String))
 -- told: who waits for it. got: if nobody has asked yet.
 --: Reading = { told = Optional(Told), got = Optional(results.Result(results.Content(String))) }
 
 local AHEAD, BYTES, SMALL = 64, 2 ^ 20, 2 ^ 17
 
-function M.of(list)
+function M.create_reader(list)
 	--: is(list, List(files.File))
-	--: returns(Function({ Number, Told }, { results.Running }))
+	--: returns(Function({ Number, Told }, { results.Operation }))
 	local reading, last = {}, 0 --: is(reading, Map(Number, Reading))
 	local function begin(i, file)
 		--: is(i, Number); is(file, files.File)
@@ -54,10 +54,10 @@ function M.of(list)
 		local got = own.got
 		if got then
 			told(got)
-			return { stop = function() end }
+			return { cancel = function() end }
 		end
 		own.told = told
-		return { stop = function()
+		return { cancel = function()
 			if own.told ~= told then return end
 			own.told = nil
 			told({ is = "stopped" })

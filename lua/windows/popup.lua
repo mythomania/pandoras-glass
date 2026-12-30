@@ -13,7 +13,7 @@ local region = require("draw.region")
 
 --: local Pane = panes.Pane
 --: local System = panes.System
---: local Place = popups.Place
+--: local Place = popups.PopupPlacement
 --: local Margin = popups.Margin
 
 local Popups = {}
@@ -38,7 +38,7 @@ local function placed(self, base, around, place)
 	local rect = { x = base.x + r.x, y = base.y + r.y, w = r.w, h = r.h }
 	--: is(rect, popups.Rect)
 	local screen = self.sys.desk.screen_at(rect.x + rect.w / 2, rect.y + rect.h / 2)
-	local x, y, w, h = placing.place(place, rect, screen and screen.free or rect)
+	local x, y, w, h = placing.compute_popup_rect(place, rect, screen and screen.free or rect)
 	return x - around.left, y - around.top, w + around.left + around.right, h + around.top + around.bottom
 end
 
@@ -106,7 +106,7 @@ function Popups:follow()
 	for _, p in ipairs(self.list) do p:move(p.place) end
 end
 
-function Popup:position()
+function Popup:get_position()
 	local root = self.popups.root
 	if not root then return 0, 0 end
 	return self.pane.x - root.x, self.pane.y - root.y
@@ -118,7 +118,7 @@ function Popup:is_placed()
 	--: returns(Boolean)
 	return self.is_told
 end
-function Popup:show(list, changed)
+function Popup:present_frame(list, changed)
 	--: is(list, lists.DisplayList); is(changed, List(region.Rect))
 	--: returns()
 	if self.is_told then self.pane:show(list, changed) end

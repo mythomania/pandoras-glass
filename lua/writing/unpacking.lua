@@ -14,7 +14,7 @@ local telling = require("finding.telling")
 -- Characters of the checksum in a name.
 local SHORT = 16
 
---: Options = { start = companions.Start, files = on_disk.Files, folder = Function({}, { Optional(String), Optional(String) }), log = Function({ String }, {}) }
+--: Options = { start = companions.StartWorkerProcess, files = on_disk.Files, folder = Function({}, { Optional(String), Optional(String) }), log = Function({ String }, {}) }
 --: Places = Function({ List(String), Function({ Map(String, String) }, {}) }, {})
 --: Question = { words = List(String), told = Function({ String }, {}) }
 
@@ -48,8 +48,8 @@ return function(o)
 			local stream, why = o.start("writing/unpacking_start.lua", {})
 			if not stream then return answered(why or "no process can be started") end
 			local read = telling.reader()
-			own = streams.link(stream, { got = function(data) for _, message in ipairs(read(data)) do answered(telling.unpacked(message)[1] or "") end end,
-				ended = function(why_ended)
+			own = streams.link(stream, { on_data = function(data) for _, message in ipairs(read(data)) do answered(telling.unpacked(message)[1] or "") end end,
+				on_ended = function(why_ended)
 					link = nil
 					answered("the process that unpacks has ended: " .. why_ended)
 				end })

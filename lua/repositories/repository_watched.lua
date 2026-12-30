@@ -5,8 +5,8 @@ local watching = require("watching")
 
 --: Place = OneOf("Branch.merge", "Conflict.settle", "Conflicted.finish", "FileThen.read", "Line.description", "Line.text", "PartToSave.content", "PartsToSave.description", "Repository.save_version", "SomeToSave.description", "Version.bring_back", "Version.description")
 --: Line = { text = watching.Content, author_name = String, saved_at_unix_seconds = Number, description = watching.Content }
---: Version = { key = String, description = watching.Content, author_name = String, saved_at_unix_seconds = Number, bring_back = Function({ results.Content(String), results.Told(repository.Version) }, { results.Running }), list_files = Function({ results.Told(results.Part(repository.FileThen)) }, { results.Running }), list_changes_since = Function({ repository.Version, results.Told(List(repository.Change)) }, { results.Running }), add_name = Optional(Function({ String, results.Told(results.Nothing) }, { results.Running })) }
---: NamedVersion = { name = String, version = Version, remove = Function({ results.Told(results.Nothing) }, { results.Running }) }
+--: Version = { key = String, description = watching.Content, author_name = String, saved_at_unix_seconds = Number, bring_back = Function({ results.Content(String), results.ResultCallback(repository.Version) }, { results.Operation }), list_files = Function({ results.ResultCallback(results.ListPage(repository.FileThen)) }, { results.Operation }), list_changes_since = Function({ repository.Version, results.ResultCallback(List(repository.Change)) }, { results.Operation }), add_name = Optional(Function({ String, results.ResultCallback(results.NoValue) }, { results.Operation })) }
+--: NamedVersion = { name = String, version = Version, remove = Function({ results.ResultCallback(results.NoValue) }, { results.Operation }) }
 --: SomeToSave = { description = watching.Content, changes = List(repository.Change) }
 --: PartToSave = { change = repository.Change, content = Optional(watching.Content) }
 --: PartsToSave = { description = watching.Content, parts = List(PartToSave) }
@@ -15,37 +15,37 @@ local watching = require("watching")
 --: FileThen_read = { does = "repository.FileThen.read", on = repository.FileThen, result = Optional(results.Result(watching.Content)) }
 --: FileThen_list_lines = { does = "repository.FileThen.list_lines", on = repository.FileThen, result = Optional(results.Result(List(Line))) }
 --: Version_bring_back = { does = "repository.Version.bring_back", on = Version, given = watching.Content, result = Optional(results.Result(Version)) }
---: Version_list_files = { does = "repository.Version.list_files", on = Version, part = Number, result = Optional(results.Result(watching.SomeOf(repository.FileThen))) }
+--: Version_list_files = { does = "repository.Version.list_files", on = Version, part = Number, result = Optional(results.Result(watching.ObservedListPage(repository.FileThen))) }
 --: Version_list_changes_since = { does = "repository.Version.list_changes_since", on = Version, given = Version, result = Optional(results.Result(List(repository.Change))) }
---: Version_add_name = { does = "repository.Version.add_name", on = Version, given = String, result = Optional(results.Result(results.Nothing)) }
---: NamedVersion_remove = { does = "repository.NamedVersion.remove", on = NamedVersion, result = Optional(results.Result(results.Nothing)) }
---: Conflict_settle = { does = "repository.Conflict.settle", on = repository.Conflict, given = watching.Content, result = Optional(results.Result(results.Nothing)) }
---: Conflict_settle_by_removing = { does = "repository.Conflict.settle_by_removing", on = repository.Conflict, result = Optional(results.Result(results.Nothing)) }
+--: Version_add_name = { does = "repository.Version.add_name", on = Version, given = String, result = Optional(results.Result(results.NoValue)) }
+--: NamedVersion_remove = { does = "repository.NamedVersion.remove", on = NamedVersion, result = Optional(results.Result(results.NoValue)) }
+--: Conflict_settle = { does = "repository.Conflict.settle", on = repository.Conflict, given = watching.Content, result = Optional(results.Result(results.NoValue)) }
+--: Conflict_settle_by_removing = { does = "repository.Conflict.settle_by_removing", on = repository.Conflict, result = Optional(results.Result(results.NoValue)) }
 --: Conflicted_finish = { does = "repository.Conflicted.finish", on = repository.Conflicted, given = watching.Content, result = Optional(results.Result(Version)) }
---: Conflicted_give_up = { does = "repository.Conflicted.give_up", on = repository.Conflicted, result = Optional(results.Result(results.Nothing)) }
---: Branch_list_versions = { does = "repository.Branch.list_versions", on = repository.Branch, part = Number, result = Optional(results.Result(watching.SomeOf(Version))) }
+--: Conflicted_give_up = { does = "repository.Conflicted.give_up", on = repository.Conflicted, result = Optional(results.Result(results.NoValue)) }
+--: Branch_list_versions = { does = "repository.Branch.list_versions", on = repository.Branch, part = Number, result = Optional(results.Result(watching.ObservedListPage(Version))) }
 --: Branch_merge = { does = "repository.Branch.merge", on = repository.Branch, given = watching.Content, result = Optional(results.Result(Merged)) }
---: Branch_switch_to = { does = "repository.Branch.switch_to", on = repository.Branch, result = Optional(results.Result(results.Nothing)) }
---: Branch_remove = { does = "repository.Branch.remove", on = repository.Branch, result = Optional(results.Result(results.Nothing)) }
+--: Branch_switch_to = { does = "repository.Branch.switch_to", on = repository.Branch, result = Optional(results.Result(results.NoValue)) }
+--: Branch_remove = { does = "repository.Branch.remove", on = repository.Branch, result = Optional(results.Result(results.NoValue)) }
 --: Branches_list = { does = "repository.Branches.list", on = repository.Branches, result = Optional(results.Result(List(repository.Branch))) }
 --: Branches_add = { does = "repository.Branches.add", on = repository.Branches, given = String, result = Optional(results.Result(repository.Branch)) }
---: NeedsLogin_go_on = { does = "repository.NeedsLogin.go_on", on = repository.NeedsLogin, given = watching.SeenLogin, result = Optional(results.Result(repository.Got)) }
+--: NeedsLogin_go_on = { does = "repository.NeedsLogin.go_on", on = repository.NeedsLogin, given = watching.RedactedCredentials, result = Optional(results.Result(repository.Got)) }
 --: Source_get_versions = { does = "repository.Source.get_versions", on = repository.Source, result = Optional(results.Result(repository.Got)) }
 --: Source_send_versions = { does = "repository.Source.send_versions", on = repository.Source, result = Optional(results.Result(repository.Got)) }
---: Source_remove = { does = "repository.Source.remove", on = repository.Source, result = Optional(results.Result(results.Nothing)) }
+--: Source_remove = { does = "repository.Source.remove", on = repository.Source, result = Optional(results.Result(results.NoValue)) }
 --: Sources_list = { does = "repository.Sources.list", on = repository.Sources, result = Optional(results.Result(List(repository.Source))) }
 --: Sources_add = { does = "repository.Sources.add", on = repository.Sources, given = repository.NewSource, result = Optional(results.Result(repository.Source)) }
---: Repository_list_versions = { does = "repository.Repository.list_versions", on = repository.Repository, part = Number, result = Optional(results.Result(watching.SomeOf(Version))) }
+--: Repository_list_versions = { does = "repository.Repository.list_versions", on = repository.Repository, part = Number, result = Optional(results.Result(watching.ObservedListPage(Version))) }
 --: Repository_list_unsaved = { does = "repository.Repository.list_unsaved", on = repository.Repository, result = Optional(results.Result(List(repository.Change))) }
 --: Repository_list_open_merges = { does = "repository.Repository.list_open_merges", on = repository.Repository, result = Optional(results.Result(List(repository.Conflicted))) }
 --: Repository_save_version = { does = "repository.Repository.save_version", on = repository.Repository, given = watching.Content, result = Optional(results.Result(Version)) }
 --: Repository_save_some = { does = "repository.Repository.save_some", on = repository.Repository, given = SomeToSave, result = Optional(results.Result(Version)) }
 --: Repository_save_parts = { does = "repository.Repository.save_parts", on = repository.Repository, given = PartsToSave, result = Optional(results.Result(Version)) }
 --: Repository_take_in_what_others_saved = { does = "repository.Repository.take_in_what_others_saved", on = repository.Repository, result = Optional(results.Result(Merged)) }
---: Repository_undo_last = { does = "repository.Repository.undo_last", on = repository.Repository, result = Optional(results.Result(results.Nothing)) }
+--: Repository_undo_last = { does = "repository.Repository.undo_last", on = repository.Repository, result = Optional(results.Result(results.NoValue)) }
 --: Repository_list_names = { does = "repository.Repository.list_names", on = repository.Repository, result = Optional(results.Result(List(NamedVersion))) }
 --: Call = OneOf(FileThen_read, FileThen_list_lines, Version_bring_back, Version_list_files, Version_list_changes_since, Version_add_name, NamedVersion_remove, Conflict_settle, Conflict_settle_by_removing, Conflicted_finish, Conflicted_give_up, Branch_list_versions, Branch_merge, Branch_switch_to, Branch_remove, Branches_list, Branches_add, NeedsLogin_go_on, Source_get_versions, Source_send_versions, Source_remove, Sources_list, Sources_add, Repository_list_versions, Repository_list_unsaved, Repository_list_open_merges, Repository_save_version, Repository_save_some, Repository_save_parts, Repository_take_in_what_others_saved, Repository_undo_last, Repository_list_names)
---: Watcher = { began = watching.Began(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
+--: Watcher = { began = watching.CallStartedCallback(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
 --: Visitor = { FileThen = Optional(Function({ repository.FileThen }, {})), Version = Optional(Function({ Version }, {})), NamedVersion = Optional(Function({ NamedVersion }, {})), Conflict = Optional(Function({ repository.Conflict }, {})), Conflicted = Optional(Function({ repository.Conflicted }, {})), Branch = Optional(Function({ repository.Branch }, {})), Branches = Optional(Function({ repository.Branches }, {})), NeedsLogin = Optional(Function({ repository.NeedsLogin }, {})), Source = Optional(Function({ repository.Source }, {})), Sources = Optional(Function({ repository.Sources }, {})), Repository = Optional(Function({ repository.Repository }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
@@ -74,14 +74,14 @@ end
 
 function kinds.Line(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(repository.Line, Line))
+	--: returns(watching.ValueWrapper(repository.Line, Line))
 	local function note(value)
 		--: is(value, repository.Line)
 		--: returns(Line)
-		local own = { text = watching.content(keeps(watcher, "Line.text")).note(value.text), author_name = value.author_name, saved_at_unix_seconds = value.saved_at_unix_seconds, description = watching.content(keeps(watcher, "Line.description")).note(value.description) } --: is(own, Line)
+		local own = { text = watching.content(keeps(watcher, "Line.text")).create_observed_value(value.text), author_name = value.author_name, saved_at_unix_seconds = value.saved_at_unix_seconds, description = watching.content(keeps(watcher, "Line.description")).create_observed_value(value.description) } --: is(own, Line)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.Line(value)
 	--: is(value, Line)
@@ -91,7 +91,7 @@ end
 
 function kinds.FileThen(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(repository.FileThen, repository.FileThen))
+	--: returns(watching.ValueWrapper(repository.FileThen, repository.FileThen))
 	local function unwrap(value)
 		--: is(value, repository.FileThen)
 		--: returns(repository.FileThen)
@@ -106,11 +106,11 @@ function kinds.FileThen(watcher)
 		local function on() return kept[1] or value end
 		local wrapped = {
 			path = value.path,
-			read = watching.called(own_read, watching.content(keeps(watcher, "FileThen.read")), watcher.began, function(result)
+			read = watching.wrap_async_function(own_read, watching.content(keeps(watcher, "FileThen.read")), watcher.began, function(result)
 				local call = { does = "repository.FileThen.read", on = on(), result = result } --: is(call, FileThen_read)
 				return call
 			end),
-			list_lines = own_list_lines and watching.called(own_list_lines, watching.list(kinds.Line(watcher)), watcher.began, function(result)
+			list_lines = own_list_lines and watching.wrap_async_function(own_list_lines, watching.list(kinds.Line(watcher)), watcher.began, function(result)
 				local call = { does = "repository.FileThen.list_lines", on = on(), result = result } --: is(call, FileThen_list_lines)
 				return call
 			end) or nil,
@@ -119,7 +119,7 @@ function kinds.FileThen(watcher)
 		FileThen_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.FileThen(value)
 	--: is(value, repository.FileThen)
@@ -136,7 +136,7 @@ end
 
 function kinds.Change(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(repository.Change, repository.Change))
+	--: returns(watching.ValueWrapper(repository.Change, repository.Change))
 	local function unwrap(value)
 		--: is(value, repository.Change)
 		--: returns(repository.Change)
@@ -151,7 +151,7 @@ function kinds.Change(watcher)
 			after = watching.optional(kinds.FileThen(watcher)).wrap(value.after),
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Change(value)
 	--: is(value, repository.Change)
@@ -168,11 +168,11 @@ end
 
 function kinds.Version(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(repository.Version, Version))
+	--: returns(watching.ValueWrapper(repository.Version, Version))
 	local function note(value)
 		--: is(value, repository.Version)
 		--: returns(Version)
-		local own = { key = value.key, description = watching.content(keeps(watcher, "Version.description")).note(value.description), author_name = value.author_name, saved_at_unix_seconds = value.saved_at_unix_seconds, bring_back = value.bring_back, list_files = value.list_files, list_changes_since = value.list_changes_since, add_name = value.add_name } --: is(own, Version)
+		local own = { key = value.key, description = watching.content(keeps(watcher, "Version.description")).create_observed_value(value.description), author_name = value.author_name, saved_at_unix_seconds = value.saved_at_unix_seconds, bring_back = value.bring_back, list_files = value.list_files, list_changes_since = value.list_changes_since, add_name = value.add_name } --: is(own, Version)
 		if keeps(watcher, "Version.description") then Version_whole[own] = value end
 		return own
 	end
@@ -196,26 +196,26 @@ function kinds.Version(watcher)
 			author_name = value.author_name,
 			saved_at_unix_seconds = value.saved_at_unix_seconds,
 			bring_back = function(given, told)
-			local given_noted = watching.content(keeps(watcher, "Version.bring_back")).note(given)
-			return watching.called(function(own_told) return own_bring_back(watching.content(keeps(watcher, "Version.bring_back")).unwrap(given), own_told) end, kinds.Version(watcher), watcher.began, function(result)
+			local given_noted = watching.content(keeps(watcher, "Version.bring_back")).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_bring_back(watching.content(keeps(watcher, "Version.bring_back")).unwrap(given), own_told) end, kinds.Version(watcher), watcher.began, function(result)
 				local call = { does = "repository.Version.bring_back", on = on(), given = given_noted, result = result } --: is(call, Version_bring_back)
 				return call
 			end)(told)
 		end,
-			list_files = watching.listed(own_list_files, kinds.FileThen(watcher), watcher.began, function(part, result)
+			list_files = watching.wrap_list_function(own_list_files, kinds.FileThen(watcher), watcher.began, function(part, result)
 				local call = { does = "repository.Version.list_files", on = on(), part = part, result = result } --: is(call, Version_list_files)
 				return call
 			end, 1),
 			list_changes_since = function(given, told)
-			local given_noted = kinds.Version(watcher).note(given)
-			return watching.called(function(own_told) return own_list_changes_since(kinds.Version(watcher).unwrap(given), own_told) end, watching.list(kinds.Change(watcher)), watcher.began, function(result)
+			local given_noted = kinds.Version(watcher).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_list_changes_since(kinds.Version(watcher).unwrap(given), own_told) end, watching.list(kinds.Change(watcher)), watcher.began, function(result)
 				local call = { does = "repository.Version.list_changes_since", on = on(), given = given_noted, result = result } --: is(call, Version_list_changes_since)
 				return call
 			end)(told)
 		end,
 			add_name = own_add_name and function(given, told)
-			local given_noted = watching.text.note(given)
-			return watching.called(function(own_told) return own_add_name(watching.text.unwrap(given), own_told) end, watching.nothing, watcher.began, function(result)
+			local given_noted = watching.text.create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_add_name(watching.text.unwrap(given), own_told) end, watching.no_value, watcher.began, function(result)
 				local call = { does = "repository.Version.add_name", on = on(), given = given_noted, result = result } --: is(call, Version_add_name)
 				return call
 			end)(told)
@@ -225,7 +225,7 @@ function kinds.Version(watcher)
 		Version_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
 end
 function texts.Version(value)
 	--: is(value, Version)
@@ -242,11 +242,11 @@ end
 
 function kinds.NamedVersion(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(repository.NamedVersion, NamedVersion))
+	--: returns(watching.ValueWrapper(repository.NamedVersion, NamedVersion))
 	local function note(value)
 		--: is(value, repository.NamedVersion)
 		--: returns(NamedVersion)
-		local own = { name = value.name, version = kinds.Version(watcher).note(value.version), remove = value.remove } --: is(own, NamedVersion)
+		local own = { name = value.name, version = kinds.Version(watcher).create_observed_value(value.version), remove = value.remove } --: is(own, NamedVersion)
 		if keeps(watcher, "Version.description") then NamedVersion_whole[own] = value end
 		return own
 	end
@@ -264,7 +264,7 @@ function kinds.NamedVersion(watcher)
 		local wrapped = {
 			name = value.name,
 			version = kinds.Version(watcher).wrap(value.version),
-			remove = watching.called(own_remove, watching.nothing, watcher.began, function(result)
+			remove = watching.wrap_async_function(own_remove, watching.no_value, watcher.began, function(result)
 				local call = { does = "repository.NamedVersion.remove", on = on(), result = result } --: is(call, NamedVersion_remove)
 				return call
 			end),
@@ -273,7 +273,7 @@ function kinds.NamedVersion(watcher)
 		NamedVersion_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
 end
 function texts.NamedVersion(value)
 	--: is(value, NamedVersion)
@@ -291,11 +291,11 @@ end
 
 function kinds.SomeToSave(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(repository.SomeToSave, SomeToSave))
+	--: returns(watching.ValueWrapper(repository.SomeToSave, SomeToSave))
 	local function note(value)
 		--: is(value, repository.SomeToSave)
 		--: returns(SomeToSave)
-		local own = { description = watching.content(keeps(watcher, "SomeToSave.description")).note(value.description), changes = value.changes } --: is(own, SomeToSave)
+		local own = { description = watching.content(keeps(watcher, "SomeToSave.description")).create_observed_value(value.description), changes = value.changes } --: is(own, SomeToSave)
 		return own
 	end
 	local function unwrap(value)
@@ -311,7 +311,7 @@ function kinds.SomeToSave(watcher)
 			changes = watching.list(kinds.Change(watcher)).wrap(value.changes),
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, note = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
 end
 function texts.SomeToSave(value)
 	--: is(value, SomeToSave)
@@ -327,11 +327,11 @@ end
 
 function kinds.PartToSave(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(repository.PartToSave, PartToSave))
+	--: returns(watching.ValueWrapper(repository.PartToSave, PartToSave))
 	local function note(value)
 		--: is(value, repository.PartToSave)
 		--: returns(PartToSave)
-		local own = { change = value.change, content = watching.optional(watching.content(keeps(watcher, "PartToSave.content"))).note(value.content) } --: is(own, PartToSave)
+		local own = { change = value.change, content = watching.optional(watching.content(keeps(watcher, "PartToSave.content"))).create_observed_value(value.content) } --: is(own, PartToSave)
 		return own
 	end
 	local function unwrap(value)
@@ -347,7 +347,7 @@ function kinds.PartToSave(watcher)
 			content = value.content,
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, note = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
 end
 function texts.PartToSave(value)
 	--: is(value, PartToSave)
@@ -363,11 +363,11 @@ end
 
 function kinds.PartsToSave(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(repository.PartsToSave, PartsToSave))
+	--: returns(watching.ValueWrapper(repository.PartsToSave, PartsToSave))
 	local function note(value)
 		--: is(value, repository.PartsToSave)
 		--: returns(PartsToSave)
-		local own = { description = watching.content(keeps(watcher, "PartsToSave.description")).note(value.description), parts = watching.list(kinds.PartToSave(watcher)).note(value.parts) } --: is(own, PartsToSave)
+		local own = { description = watching.content(keeps(watcher, "PartsToSave.description")).create_observed_value(value.description), parts = watching.list(kinds.PartToSave(watcher)).create_observed_value(value.parts) } --: is(own, PartsToSave)
 		return own
 	end
 	local function unwrap(value)
@@ -383,7 +383,7 @@ function kinds.PartsToSave(watcher)
 			parts = watching.list(kinds.PartToSave(watcher)).wrap(value.parts),
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, note = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
 end
 function texts.PartsToSave(value)
 	--: is(value, PartsToSave)
@@ -399,7 +399,7 @@ end
 
 function kinds.Conflict(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(repository.Conflict, repository.Conflict))
+	--: returns(watching.ValueWrapper(repository.Conflict, repository.Conflict))
 	local function unwrap(value)
 		--: is(value, repository.Conflict)
 		--: returns(repository.Conflict)
@@ -418,13 +418,13 @@ function kinds.Conflict(watcher)
 			ours = watching.optional(kinds.FileThen(watcher)).wrap(value.ours),
 			theirs = watching.optional(kinds.FileThen(watcher)).wrap(value.theirs),
 			settle = function(given, told)
-			local given_noted = watching.content(keeps(watcher, "Conflict.settle")).note(given)
-			return watching.called(function(own_told) return own_settle(watching.content(keeps(watcher, "Conflict.settle")).unwrap(given), own_told) end, watching.nothing, watcher.began, function(result)
+			local given_noted = watching.content(keeps(watcher, "Conflict.settle")).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_settle(watching.content(keeps(watcher, "Conflict.settle")).unwrap(given), own_told) end, watching.no_value, watcher.began, function(result)
 				local call = { does = "repository.Conflict.settle", on = on(), given = given_noted, result = result } --: is(call, Conflict_settle)
 				return call
 			end)(told)
 		end,
-			settle_by_removing = watching.called(own_settle_by_removing, watching.nothing, watcher.began, function(result)
+			settle_by_removing = watching.wrap_async_function(own_settle_by_removing, watching.no_value, watcher.began, function(result)
 				local call = { does = "repository.Conflict.settle_by_removing", on = on(), result = result } --: is(call, Conflict_settle_by_removing)
 				return call
 			end),
@@ -433,7 +433,7 @@ function kinds.Conflict(watcher)
 		Conflict_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Conflict(value)
 	--: is(value, repository.Conflict)
@@ -453,7 +453,7 @@ end
 
 function kinds.Conflicted(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(repository.Conflicted, repository.Conflicted))
+	--: returns(watching.ValueWrapper(repository.Conflicted, repository.Conflicted))
 	local function unwrap(value)
 		--: is(value, repository.Conflicted)
 		--: returns(repository.Conflicted)
@@ -470,13 +470,13 @@ function kinds.Conflicted(watcher)
 			is = "conflicted",
 			conflicts = watching.list(kinds.Conflict(watcher)).wrap(value.conflicts),
 			finish = function(given, told)
-			local given_noted = watching.content(keeps(watcher, "Conflicted.finish")).note(given)
-			return watching.called(function(own_told) return own_finish(watching.content(keeps(watcher, "Conflicted.finish")).unwrap(given), own_told) end, kinds.Version(watcher), watcher.began, function(result)
+			local given_noted = watching.content(keeps(watcher, "Conflicted.finish")).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_finish(watching.content(keeps(watcher, "Conflicted.finish")).unwrap(given), own_told) end, kinds.Version(watcher), watcher.began, function(result)
 				local call = { does = "repository.Conflicted.finish", on = on(), given = given_noted, result = result } --: is(call, Conflicted_finish)
 				return call
 			end)(told)
 		end,
-			give_up = own_give_up and watching.called(own_give_up, watching.nothing, watcher.began, function(result)
+			give_up = own_give_up and watching.wrap_async_function(own_give_up, watching.no_value, watcher.began, function(result)
 				local call = { does = "repository.Conflicted.give_up", on = on(), result = result } --: is(call, Conflicted_give_up)
 				return call
 			end) or nil,
@@ -485,7 +485,7 @@ function kinds.Conflicted(watcher)
 		Conflicted_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Conflicted(value)
 	--: is(value, repository.Conflicted)
@@ -503,11 +503,11 @@ end
 
 function kinds.MergedVersion(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(repository.MergedVersion, MergedVersion))
+	--: returns(watching.ValueWrapper(repository.MergedVersion, MergedVersion))
 	local function note(value)
 		--: is(value, repository.MergedVersion)
 		--: returns(MergedVersion)
-		local own = { is = "merged", version = kinds.Version(watcher).note(value.version) } --: is(own, MergedVersion)
+		local own = { is = "merged", version = kinds.Version(watcher).create_observed_value(value.version) } --: is(own, MergedVersion)
 		return own
 	end
 	local function unwrap(value)
@@ -523,7 +523,7 @@ function kinds.MergedVersion(watcher)
 			version = kinds.Version(watcher).wrap(value.version),
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, note = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
 end
 function texts.MergedVersion(value)
 	--: is(value, MergedVersion)
@@ -539,8 +539,8 @@ end
 
 function kinds.NothingNew(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(repository.NothingNew, repository.NothingNew))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(repository.NothingNew, repository.NothingNew))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.NothingNew(_)
 	--: is(_, repository.NothingNew)
@@ -550,13 +550,13 @@ end
 
 function kinds.Merged(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(repository.Merged, Merged))
+	--: returns(watching.ValueWrapper(repository.Merged, Merged))
 	local function note(value)
 		--: is(value, repository.Merged)
 		--: returns(Merged)
-		if value.is == "merged" then return kinds.MergedVersion(watcher).note(value)
-		elseif value.is == "nothing new" then return kinds.NothingNew(watcher).note(value)
-		else return kinds.Conflicted(watcher).note(value) end
+		if value.is == "merged" then return kinds.MergedVersion(watcher).create_observed_value(value)
+		elseif value.is == "nothing new" then return kinds.NothingNew(watcher).create_observed_value(value)
+		else return kinds.Conflicted(watcher).create_observed_value(value) end
 	end
 	local function unwrap(value)
 		--: is(value, repository.Merged)
@@ -572,7 +572,7 @@ function kinds.Merged(watcher)
 		elseif value.is == "nothing new" then return kinds.NothingNew(watcher).wrap(value)
 		else return kinds.Conflicted(watcher).wrap(value) end
 	end
-	return { wrap = wrap, unwrap = unwrap, note = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
 end
 function texts.Merged(value)
 	--: is(value, Merged)
@@ -592,7 +592,7 @@ end
 
 function kinds.Branch(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(repository.Branch, repository.Branch))
+	--: returns(watching.ValueWrapper(repository.Branch, repository.Branch))
 	local function unwrap(value)
 		--: is(value, repository.Branch)
 		--: returns(repository.Branch)
@@ -610,22 +610,22 @@ function kinds.Branch(watcher)
 		local wrapped = {
 			name = value.name,
 			is_current = value.is_current,
-			list_versions = watching.listed(own_list_versions, kinds.Version(watcher), watcher.began, function(part, result)
+			list_versions = watching.wrap_list_function(own_list_versions, kinds.Version(watcher), watcher.began, function(part, result)
 				local call = { does = "repository.Branch.list_versions", on = on(), part = part, result = result } --: is(call, Branch_list_versions)
 				return call
 			end, 1),
 			merge = function(given, told)
-			local given_noted = watching.content(keeps(watcher, "Branch.merge")).note(given)
-			return watching.called(function(own_told) return own_merge(watching.content(keeps(watcher, "Branch.merge")).unwrap(given), own_told) end, kinds.Merged(watcher), watcher.began, function(result)
+			local given_noted = watching.content(keeps(watcher, "Branch.merge")).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_merge(watching.content(keeps(watcher, "Branch.merge")).unwrap(given), own_told) end, kinds.Merged(watcher), watcher.began, function(result)
 				local call = { does = "repository.Branch.merge", on = on(), given = given_noted, result = result } --: is(call, Branch_merge)
 				return call
 			end)(told)
 		end,
-			switch_to = own_switch_to and watching.called(own_switch_to, watching.nothing, watcher.began, function(result)
+			switch_to = own_switch_to and watching.wrap_async_function(own_switch_to, watching.no_value, watcher.began, function(result)
 				local call = { does = "repository.Branch.switch_to", on = on(), result = result } --: is(call, Branch_switch_to)
 				return call
 			end) or nil,
-			remove = own_remove and watching.called(own_remove, watching.nothing, watcher.began, function(result)
+			remove = own_remove and watching.wrap_async_function(own_remove, watching.no_value, watcher.began, function(result)
 				local call = { does = "repository.Branch.remove", on = on(), result = result } --: is(call, Branch_remove)
 				return call
 			end) or nil,
@@ -634,7 +634,7 @@ function kinds.Branch(watcher)
 		Branch_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Branch(value)
 	--: is(value, repository.Branch)
@@ -651,7 +651,7 @@ end
 
 function kinds.Branches(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(repository.Branches, repository.Branches))
+	--: returns(watching.ValueWrapper(repository.Branches, repository.Branches))
 	local function unwrap(value)
 		--: is(value, repository.Branches)
 		--: returns(repository.Branches)
@@ -665,13 +665,13 @@ function kinds.Branches(watcher)
 		local kept = {} --: is(kept, List(repository.Branches))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			list = watching.called(own_list, watching.list(kinds.Branch(watcher)), watcher.began, function(result)
+			list = watching.wrap_async_function(own_list, watching.list(kinds.Branch(watcher)), watcher.began, function(result)
 				local call = { does = "repository.Branches.list", on = on(), result = result } --: is(call, Branches_list)
 				return call
 			end),
 			add = function(given, told)
-			local given_noted = watching.text.note(given)
-			return watching.called(function(own_told) return own_add(watching.text.unwrap(given), own_told) end, kinds.Branch(watcher), watcher.began, function(result)
+			local given_noted = watching.text.create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_add(watching.text.unwrap(given), own_told) end, kinds.Branch(watcher), watcher.began, function(result)
 				local call = { does = "repository.Branches.add", on = on(), given = given_noted, result = result } --: is(call, Branches_add)
 				return call
 			end)(told)
@@ -681,7 +681,7 @@ function kinds.Branches(watcher)
 		Branches_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Branches(_)
 	--: is(_, repository.Branches)
@@ -698,8 +698,8 @@ end
 
 function kinds.GotAll(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(repository.GotAll, repository.GotAll))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(repository.GotAll, repository.GotAll))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.GotAll(_)
 	--: is(_, repository.GotAll)
@@ -709,7 +709,7 @@ end
 
 function kinds.NeedsLogin(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(repository.NeedsLogin, repository.NeedsLogin))
+	--: returns(watching.ValueWrapper(repository.NeedsLogin, repository.NeedsLogin))
 	local function unwrap(value)
 		--: is(value, repository.NeedsLogin)
 		--: returns(repository.NeedsLogin)
@@ -725,8 +725,8 @@ function kinds.NeedsLogin(watcher)
 			is = "needs login",
 			for_what = value.for_what,
 			go_on = function(given, told)
-			local given_noted = watching.login.note(given)
-			return watching.called(function(own_told) return own_go_on(watching.login.unwrap(given), own_told) end, kinds.Got(watcher), watcher.began, function(result)
+			local given_noted = watching.login.create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_go_on(watching.login.unwrap(given), own_told) end, kinds.Got(watcher), watcher.began, function(result)
 				local call = { does = "repository.NeedsLogin.go_on", on = on(), given = given_noted, result = result } --: is(call, NeedsLogin_go_on)
 				return call
 			end)(told)
@@ -736,7 +736,7 @@ function kinds.NeedsLogin(watcher)
 		NeedsLogin_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.NeedsLogin(value)
 	--: is(value, repository.NeedsLogin)
@@ -753,7 +753,7 @@ end
 
 function kinds.Got(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(repository.Got, repository.Got))
+	--: returns(watching.ValueWrapper(repository.Got, repository.Got))
 	local function unwrap(value)
 		--: is(value, repository.Got)
 		--: returns(repository.Got)
@@ -766,7 +766,7 @@ function kinds.Got(watcher)
 		if value.is == "done" then return kinds.GotAll(watcher).wrap(value)
 		else return kinds.NeedsLogin(watcher).wrap(value) end
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Got(value)
 	--: is(value, repository.Got)
@@ -784,7 +784,7 @@ end
 
 function kinds.Source(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(repository.Source, repository.Source))
+	--: returns(watching.ValueWrapper(repository.Source, repository.Source))
 	local function unwrap(value)
 		--: is(value, repository.Source)
 		--: returns(repository.Source)
@@ -801,15 +801,15 @@ function kinds.Source(watcher)
 		local wrapped = {
 			name = value.name,
 			address = value.address,
-			get_versions = watching.called(own_get_versions, kinds.Got(watcher), watcher.began, function(result)
+			get_versions = watching.wrap_async_function(own_get_versions, kinds.Got(watcher), watcher.began, function(result)
 				local call = { does = "repository.Source.get_versions", on = on(), result = result } --: is(call, Source_get_versions)
 				return call
 			end),
-			send_versions = watching.called(own_send_versions, kinds.Got(watcher), watcher.began, function(result)
+			send_versions = watching.wrap_async_function(own_send_versions, kinds.Got(watcher), watcher.began, function(result)
 				local call = { does = "repository.Source.send_versions", on = on(), result = result } --: is(call, Source_send_versions)
 				return call
 			end),
-			remove = own_remove and watching.called(own_remove, watching.nothing, watcher.began, function(result)
+			remove = own_remove and watching.wrap_async_function(own_remove, watching.no_value, watcher.began, function(result)
 				local call = { does = "repository.Source.remove", on = on(), result = result } --: is(call, Source_remove)
 				return call
 			end) or nil,
@@ -818,7 +818,7 @@ function kinds.Source(watcher)
 		Source_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Source(value)
 	--: is(value, repository.Source)
@@ -835,8 +835,8 @@ end
 
 function kinds.NewSource(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(repository.NewSource, repository.NewSource))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(repository.NewSource, repository.NewSource))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.NewSource(value)
 	--: is(value, repository.NewSource)
@@ -846,7 +846,7 @@ end
 
 function kinds.Sources(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(repository.Sources, repository.Sources))
+	--: returns(watching.ValueWrapper(repository.Sources, repository.Sources))
 	local function unwrap(value)
 		--: is(value, repository.Sources)
 		--: returns(repository.Sources)
@@ -860,13 +860,13 @@ function kinds.Sources(watcher)
 		local kept = {} --: is(kept, List(repository.Sources))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			list = watching.called(own_list, watching.list(kinds.Source(watcher)), watcher.began, function(result)
+			list = watching.wrap_async_function(own_list, watching.list(kinds.Source(watcher)), watcher.began, function(result)
 				local call = { does = "repository.Sources.list", on = on(), result = result } --: is(call, Sources_list)
 				return call
 			end),
 			add = own_add and function(given, told)
-			local given_noted = kinds.NewSource(watcher).note(given)
-			return watching.called(function(own_told) return own_add(kinds.NewSource(watcher).unwrap(given), own_told) end, kinds.Source(watcher), watcher.began, function(result)
+			local given_noted = kinds.NewSource(watcher).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_add(kinds.NewSource(watcher).unwrap(given), own_told) end, kinds.Source(watcher), watcher.began, function(result)
 				local call = { does = "repository.Sources.add", on = on(), given = given_noted, result = result } --: is(call, Sources_add)
 				return call
 			end)(told)
@@ -876,7 +876,7 @@ function kinds.Sources(watcher)
 		Sources_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Sources(_)
 	--: is(_, repository.Sources)
@@ -893,7 +893,7 @@ end
 
 function kinds.Repository(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(repository.Repository, repository.Repository))
+	--: returns(watching.ValueWrapper(repository.Repository, repository.Repository))
 	local function unwrap(value)
 		--: is(value, repository.Repository)
 		--: returns(repository.Repository)
@@ -915,48 +915,48 @@ function kinds.Repository(watcher)
 		local function on() return kept[1] or value end
 		local wrapped = {
 			is_seen_by_others = value.is_seen_by_others,
-			list_versions = watching.listed(own_list_versions, kinds.Version(watcher), watcher.began, function(part, result)
+			list_versions = watching.wrap_list_function(own_list_versions, kinds.Version(watcher), watcher.began, function(part, result)
 				local call = { does = "repository.Repository.list_versions", on = on(), part = part, result = result } --: is(call, Repository_list_versions)
 				return call
 			end, 1),
-			list_unsaved = watching.called(own_list_unsaved, watching.list(kinds.Change(watcher)), watcher.began, function(result)
+			list_unsaved = watching.wrap_async_function(own_list_unsaved, watching.list(kinds.Change(watcher)), watcher.began, function(result)
 				local call = { does = "repository.Repository.list_unsaved", on = on(), result = result } --: is(call, Repository_list_unsaved)
 				return call
 			end),
-			list_open_merges = watching.called(own_list_open_merges, watching.list(kinds.Conflicted(watcher)), watcher.began, function(result)
+			list_open_merges = watching.wrap_async_function(own_list_open_merges, watching.list(kinds.Conflicted(watcher)), watcher.began, function(result)
 				local call = { does = "repository.Repository.list_open_merges", on = on(), result = result } --: is(call, Repository_list_open_merges)
 				return call
 			end),
 			save_version = function(given, told)
-			local given_noted = watching.content(keeps(watcher, "Repository.save_version")).note(given)
-			return watching.called(function(own_told) return own_save_version(watching.content(keeps(watcher, "Repository.save_version")).unwrap(given), own_told) end, kinds.Version(watcher), watcher.began, function(result)
+			local given_noted = watching.content(keeps(watcher, "Repository.save_version")).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_save_version(watching.content(keeps(watcher, "Repository.save_version")).unwrap(given), own_told) end, kinds.Version(watcher), watcher.began, function(result)
 				local call = { does = "repository.Repository.save_version", on = on(), given = given_noted, result = result } --: is(call, Repository_save_version)
 				return call
 			end)(told)
 		end,
 			save_some = function(given, told)
-			local given_noted = kinds.SomeToSave(watcher).note(given)
-			return watching.called(function(own_told) return own_save_some(kinds.SomeToSave(watcher).unwrap(given), own_told) end, kinds.Version(watcher), watcher.began, function(result)
+			local given_noted = kinds.SomeToSave(watcher).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_save_some(kinds.SomeToSave(watcher).unwrap(given), own_told) end, kinds.Version(watcher), watcher.began, function(result)
 				local call = { does = "repository.Repository.save_some", on = on(), given = given_noted, result = result } --: is(call, Repository_save_some)
 				return call
 			end)(told)
 		end,
 			save_parts = own_save_parts and function(given, told)
-			local given_noted = kinds.PartsToSave(watcher).note(given)
-			return watching.called(function(own_told) return own_save_parts(kinds.PartsToSave(watcher).unwrap(given), own_told) end, kinds.Version(watcher), watcher.began, function(result)
+			local given_noted = kinds.PartsToSave(watcher).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_save_parts(kinds.PartsToSave(watcher).unwrap(given), own_told) end, kinds.Version(watcher), watcher.began, function(result)
 				local call = { does = "repository.Repository.save_parts", on = on(), given = given_noted, result = result } --: is(call, Repository_save_parts)
 				return call
 			end)(told)
 		end or nil,
-			take_in_what_others_saved = own_take_in_what_others_saved and watching.called(own_take_in_what_others_saved, kinds.Merged(watcher), watcher.began, function(result)
+			take_in_what_others_saved = own_take_in_what_others_saved and watching.wrap_async_function(own_take_in_what_others_saved, kinds.Merged(watcher), watcher.began, function(result)
 				local call = { does = "repository.Repository.take_in_what_others_saved", on = on(), result = result } --: is(call, Repository_take_in_what_others_saved)
 				return call
 			end) or nil,
-			undo_last = own_undo_last and watching.called(own_undo_last, watching.nothing, watcher.began, function(result)
+			undo_last = own_undo_last and watching.wrap_async_function(own_undo_last, watching.no_value, watcher.began, function(result)
 				local call = { does = "repository.Repository.undo_last", on = on(), result = result } --: is(call, Repository_undo_last)
 				return call
 			end) or nil,
-			list_names = own_list_names and watching.called(own_list_names, watching.list(kinds.NamedVersion(watcher)), watcher.began, function(result)
+			list_names = own_list_names and watching.wrap_async_function(own_list_names, watching.list(kinds.NamedVersion(watcher)), watcher.began, function(result)
 				local call = { does = "repository.Repository.list_names", on = on(), result = result } --: is(call, Repository_list_names)
 				return call
 			end) or nil,
@@ -967,7 +967,7 @@ function kinds.Repository(watcher)
 		Repository_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Repository(value)
 	--: is(value, repository.Repository)

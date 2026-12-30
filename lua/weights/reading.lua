@@ -43,7 +43,7 @@ local M = {}
 --:   present_bytes = Optional(Number),
 --:   expected_bytes = Number,
 --: }
---: local Shown = entries.Shown
+--: local Shown = entries.JsonDocumentView
 --: Read = {
 --:   facts = Facts,
 --:   entries = List(Entry),
@@ -96,19 +96,19 @@ local function list_facts(facts, type_label)
 		--: returns()
 		if n then out[#out + 1] = entries.source(name, json.number(n)) end
 	end
-	entries.add(out, "Format", facts.format)
+	entries.add_text(out, "Format", facts.format)
 	local present = facts.present_bytes
-	if present then entries.add(out, "Truncated file", tensors.write_bytes(present) .. " of " .. tensors.write_bytes(facts.expected_bytes)) end
-	entries.add(out, "Name", facts.name)
-	entries.add(out, "Architecture", facts.architecture)
-	entries.add(out, "Base model", facts.base_model)
-	if facts.tensor_count > 0 then entries.add(out, "Parameters", tensors.write_count(facts.parameters)) end
-	entries.add(out, type_label, facts.quantization)
+	if present then entries.add_text(out, "Truncated file", tensors.write_bytes(present) .. " of " .. tensors.write_bytes(facts.expected_bytes)) end
+	entries.add_text(out, "Name", facts.name)
+	entries.add_text(out, "Architecture", facts.architecture)
+	entries.add_text(out, "Base model", facts.base_model)
+	if facts.tensor_count > 0 then entries.add_text(out, "Parameters", tensors.write_count(facts.parameters)) end
+	entries.add_text(out, type_label, facts.quantization)
 	add_number("Context length", facts.context_length)
 	add_number("Network rank", facts.network_rank)
 	add_number("Network alpha", facts.network_alpha)
-	entries.add(out, "Resolution", facts.resolution)
-	if facts.tensor_count > 0 then entries.add(out, "Tensor data", tensors.write_bytes(facts.data_bytes)) end
+	entries.add_text(out, "Resolution", facts.resolution)
+	if facts.tensor_count > 0 then entries.add_text(out, "Tensor data", tensors.write_bytes(facts.data_bytes)) end
 	return out
 end
 
@@ -177,18 +177,18 @@ local function read_safetensors(header, size)
 end
 
 local function read(file, name, told, is_brief)
-	--: is(file, files.File); is(name, Optional(String)); is(told, results.Told(Optional(Read))); is(is_brief, Boolean)
-	--: returns(results.Running)
-	local steps, size, is_over = results.steps(), file.size_bytes, false
+	--: is(file, files.File); is(name, Optional(String)); is(told, results.ResultCallback(Optional(Read))); is(is_brief, Boolean)
+	--: returns(results.Operation)
+	local steps, size, is_over = results.create_operation_sequence(), file.size_bytes, false
 	if not size then
-		told(results.done(nil))
-		return steps.running
+		told(results.success(nil))
+		return steps.operation
 	end
 	local function part(at, count, give)
 		--: is(at, Number); is(count, Number); is(give, Function({ String }, {}))
 		--: returns()
 		if is_over then return end
-		steps.now(file.read_part({ from_byte = at, count_bytes = count }, function(got)
+		steps.set_current_operation(file.read_part({ from_byte = at, count_bytes = count }, function(got)
 			if got.is == "done" then return give(got.value) end
 			is_over = true
 			told(got)
@@ -202,7 +202,7 @@ local function read(file, name, told, is_brief)
 			if at + count <= #begins then return give(begins:sub(at + 1, at + count)) end
 			part(at, count, give)
 		end
-		--: is(need, tensors.Need)
+		--: is(need, tensors.ByteRangeReader)
 		local function fail(why)
 			--: is(why, Optional(String))
 			--: returns()
@@ -212,36 +212,36 @@ local function read(file, name, told, is_brief)
 		if gguf.matches(begins) or ending == "gguf" then
 			return gguf.read(size, need, function(header, why)
 				if not header then return fail(why) end
-				if not is_over then told(results.done(read_gguf(header, size))) end
+				if not is_over then told(results.success(read_gguf(header, size))) end
 			end, is_brief)
 		end
 		if safetensors.matches(begins) or ending == "safetensors" then
 			return safetensors.read(size, need, function(header, why)
 				if not header then return fail(why) end
-				if not is_over then told(results.done(read_safetensors(header, size))) end
+				if not is_over then told(results.success(read_safetensors(header, size))) end
 			end)
 		end
-		told(results.done(nil))
+		told(results.success(nil))
 	end)
-	return steps.running
+	return steps.operation
 end
 
 function M.read(file, name, told)
-	--: is(file, files.File); is(name, Optional(String)); is(told, results.Told(Optional(Read)))
-	--: returns(results.Running)
+	--: is(file, files.File); is(name, Optional(String)); is(told, results.ResultCallback(Optional(Read)))
+	--: returns(results.Operation)
 	return read(file, name, told, false)
 end
 
 -- What pdog.ways.facts takes.
-function M.show(file, name, told)
-	--: is(file, files.File); is(name, Optional(String)); is(told, results.Told(Optional(Shown)))
-	--: returns(results.Running)
+function M.read_json_view(file, name, told)
+	--: is(file, files.File); is(name, Optional(String)); is(told, results.ResultCallback(Optional(Shown)))
+	--: returns(results.Operation)
 	return read(file, name, function(found)
 		if found.is ~= "done" then return told(found) end
 		local own = found.value
 		local shown = nil --: is(shown, Optional(Shown))
 		if own then shown = { json = entries.write(own.entries), open = own.open } end
-		told(results.done(shown))
+		told(results.success(shown))
 	end, false)
 end
 
@@ -284,14 +284,14 @@ function M.find_by(others)
 	--: is(others, file_finding.ReadProperties)
 	--: returns(file_finding.ReadProperties)
 	local function read_properties(file, name, told)
-		--: is(file, files.File); is(name, Optional(String)); is(told, results.Told(Optional(List(property.Property))))
+		--: is(file, files.File); is(name, Optional(String)); is(told, results.ResultCallback(Optional(List(property.Property))))
 		if not name or not M.is_named(name) then return others.read(file, name, told) end
 		return read(file, name, function(found)
 			-- Without them, the file can still be found by its name.
-			if found.is == "failed" then return told(results.done(nil)) end
+			if found.is == "failed" then return told(results.success(nil)) end
 			if found.is ~= "done" then return told(found) end
 			local own = found.value
-			told(results.done(own and list_properties(own.facts) or nil))
+			told(results.success(own and list_properties(own.facts) or nil))
 		end, true)
 	end
 	--: is(read_properties, file_finding.ReadPropertiesOf)

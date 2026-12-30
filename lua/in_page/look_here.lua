@@ -12,8 +12,8 @@ local look_layers = require("pdog.look_layers")
 local M = {}
 
 --: local Fields = declared.Fields
---: Options = { browser = browsers.Window, look = look_layers.Look, computer = Fields, share = String, changed = Function({}, {}), log = Function({ String }, {}) }
---: Look = { changes = look_changes.Changing, reset = Function({}, {}), has_any = Function({}, { Boolean }) }
+--: Options = { browser = browsers.Window, look = look_layers.AppearanceLayers, computer = Fields, share = String, changed = Function({}, {}), log = Function({ String }, {}) }
+--: Look = { changes = look_changes.AppearanceEditor, reset = Function({}, {}), has_any = Function({}, { Boolean }) }
 
 -- What is about single things is kept as this and the name of the share.
 local ALL = "settings"
@@ -75,8 +75,8 @@ function M.new(o)
 		read()
 		show()
 	end)
-	return { changes = look_changes.new({ look = look, again = function() end, fields = fields, write = function(all)
-		mine = declared.fields_at(declared.applied(fields(), all), { "appearance" })
+	return { changes = look_changes.new({ appearance_layers = look, refresh_settings = function() end, fields = fields, write = function(all)
+		mine = declared.fields_at(declared.apply_changes(fields(), all), { "appearance" })
 		keep()
 		show()
 		return nil

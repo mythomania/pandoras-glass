@@ -19,7 +19,7 @@ local texts = require("unicode.texts")
 local thing = require("pdog.thing")
 local transfer = require("in_page.transfer")
 
---: Options = { palette = List(color_choosers.Named), boards = Function({ Function({ board_views.BoardViews }, {}) }, {}), side = carried.Side, file_of = Function({ thing.Thing }, { Optional(files.File) }), image_of = Function({ String, Function({ Optional(paints.Image) }, {}) }, {}), let_go = Function({ paints.Image }, {}), browser = browsers.Window }
+--: Options = { palette = List(color_choosers.NamedColor), boards = Function({ Function({ board_views.BoardViews }, {}) }, {}), side = carried.Endpoint, file_of = Function({ thing.Resource }, { Optional(files.File) }), image_of = Function({ String, Function({ Optional(paints.Image) }, {}) }, {}), let_go = Function({ paints.Image }, {}), browser = browsers.Window }
 --: Embedded = { image = Optional(paints.Image), why = String }
 
 -- Bytes: as pdog.opening_boards has it.
@@ -32,33 +32,33 @@ return function(o)
 		-- The one for pages needs no bytes.
 		return ids(function() return "" end)
 	end, change = function(around, format, edits, told)
-		local file = o.file_of(around.thing)
+		local file = o.file_of(around.resource)
 		if not file then return told(nil, {}, "it isn't a file") end
 		-- The window only writes over a file that it has read.
 		around.read_again(function(content)
-			if content.is ~= "done" then return told(nil, {}, results.why(content)) end
+			if content.is ~= "done" then return told(nil, {}, results.error_message_from_result(content)) end
 			o.boards(function(there)
 				there.change({ file = file, format = format, edits = edits }, function(result)
-					if result.is ~= "done" then return told(nil, {}, results.why(result)) end
+					if result.is ~= "done" then return told(nil, {}, results.error_message_from_result(result)) end
 					told(result.value.content, result.value.unfit, nil)
 				end)
 			end)
 		end)
 	end, read = function(around, format, text, told)
-		local steps, file = results.steps(), o.file_of(around.thing)
+		local steps, file = results.create_operation_sequence(), o.file_of(around.resource)
 		if not file then
 			told(nil, "it isn't a file")
 			return function() end
 		end
 		o.boards(function(there)
 			if steps.is_stopped() then return end
-			steps.now(there.read({ file = file, text = text, format = format }, function(result)
+			steps.set_current_operation(there.read({ file = file, text = text, format = format }, function(result)
 				if result.is == "stopped" then return end
-				if result.is ~= "done" then return told(nil, results.why(result)) end
+				if result.is ~= "done" then return told(nil, results.error_message_from_result(result)) end
 				told(kind.read(json.read(result.value)), nil)
 			end))
 		end)
-		return function() steps.running.stop() end
+		return function() steps.operation.cancel() end
 	end, pictures = function(told)
 		local all, is_closed = {}, false --: is(all, Map(String, Embedded))
 		return { picture = function(address)
@@ -86,13 +86,13 @@ return function(o)
 			end
 			all = {}
 		end }
-	end, take = function(given, _, told)
+	end, read_pasted_items = function(given, _, told)
 		-- Files of this device: only a picture can be on a board, as the computer doesn't have the others.
-		local all, out, why = transfer.files_of(given), {}, nil --: is(out, List(clipboards.Came)); is(why, Optional(String))
+		local all, out, why = transfer.files_of(given), {}, nil --: is(out, List(clipboards.PastedItem)); is(why, Optional(String))
 		local function add(name, text, picture, wide, high)
 			--: is(name, String); is(text, Optional(String)); is(picture, Optional(String)); is(wide, Number); is(high, Number)
 			--: returns()
-			out[#out + 1] = { text = text, link = nil, picture = picture, wide = wide, high = high, path = nil, name = name }
+			out[#out + 1] = { text = text, link = nil, picture = picture, width_px = wide, height_px = high, path = nil, name = name }
 		end
 		local function go(i)
 			--: is(i, Number)
@@ -129,6 +129,6 @@ return function(o)
 			if text then add("", text, nil, 0, 0) end
 			told(out, nil)
 		end)
-	end, small = nil } --: is(opener, board_way.Opener)
+	end, create_thumbnail = nil } --: is(opener, board_way.Opener)
 	return opener
 end

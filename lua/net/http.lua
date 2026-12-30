@@ -21,10 +21,10 @@ local M = {}
 --: Header = { String, String }
 --: Request = { method = String, target = String, headers = List(Header), body = String, silent_ms = Optional(Number) }
 --: Head = { status = Number, reason = String, headers = Map(String, String) }
---: Ending = { is = OneOf("whole", "unreachable", "cut", "odd"), why = String }
---: Hearing = { head = Function({ Head }, {}), body = Function({ String }, {}), ended = Function({ Ending }, {}), sent = Optional(Function({ Number, Optional(Number) }, {})) }
+--: Ending = { is = OneOf("whole", "unreachable", "cut", "odd"), error_message = String }
+--: Hearing = { head = Function({ Head }, {}), body = Function({ String }, {}), on_ended = Function({ Ending }, {}), on_upload_progress = Optional(Function({ Number, Optional(Number) }, {})) }
 --: Decoder = { push = Method({ String, Function({ String }, {}) }, { Optional(Boolean), Optional(String) }), finish = Method({}, { Optional(Boolean), Optional(String) }) }
---: Tools = { now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), decoder = Function({}, { Decoder }) }
+--: HttpClientDependencies = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), decoder = Function({}, { Decoder }) }
 
 local SILENT_MS = 60000
 M.SILENT_MS = SILENT_MS
@@ -155,8 +155,8 @@ local function chunks(emit)
 end
 
 function M.ask(tools, reach, request, hearing)
-	--: is(tools, Tools)
-	--: is(reach, streams.Reach)
+	--: is(tools, HttpClientDependencies)
+	--: is(reach, streams.Connector)
 	--: is(request, Request)
 	--: is(hearing, Hearing)
 	--: returns(Function({}, { Boolean }))
@@ -172,15 +172,15 @@ function M.ask(tools, reach, request, hearing)
 		--: returns()
 		if is_over then return end
 		is_over = true
-		tools.wake(on_silence, nil)
+		tools.schedule(on_silence, nil)
 		if link then link:close() end
-		hearing.ended({ is = kind, why = why })
+		hearing.on_ended({ is = kind, error_message = why })
 	end
 	function on_silence()
 		if not link then cancel() end
 		finish(is_sent and "cut" or "unreachable", "no data for " .. silent_ms / 1000 .. " s")
 	end
-	local function alive() tools.wake(on_silence, tools.now_ms() + silent_ms) end
+	local function alive() tools.schedule(on_silence, tools.now_ms() + silent_ms) end
 
 	local head_text, head, left, push = "", nil, nil, nil
 	--: is(head, Optional(Head))
@@ -264,7 +264,7 @@ function M.ask(tools, reach, request, hearing)
 		local start = table.concat(parts)
 		local sent = 0
 		local own_link = streams.link(stream, {
-			got = function(data)
+			on_data = function(data)
 				if is_over then return end
 				alive()
 				local ok, trouble = pcall(function()
@@ -274,18 +274,18 @@ function M.ask(tools, reach, request, hearing)
 				if not ok and is_over then error(trouble or "", 0) end
 				if not ok then finish("odd", trouble) end
 			end,
-			ended = function(reason)
+			on_ended = function(reason)
 				if is_over then return end
 				-- Without a length, the end is that of the connection.
 				if head and not left and not push and reason == "closed" then return whole() end
 				finish(is_sent and "cut" or "unreachable", reason == "closed" and "the connection ended early" or reason)
 			end,
-			sent = function(count)
+			on_bytes_sent = function(count)
 				alive()
 				sent = sent + count
 				-- With the first byte of a body, something can already happen.
 				if sent >= #start then is_sent = true end
-				local told = hearing.sent
+				local told = hearing.on_upload_progress
 				if told and request.body ~= "" then told(math.max(0, sent - #start), #request.body) end
 			end,
 		})
@@ -297,7 +297,7 @@ function M.ask(tools, reach, request, hearing)
 	return function()
 		if is_over then return is_sent end
 		is_over = true
-		tools.wake(on_silence, nil)
+		tools.schedule(on_silence, nil)
 		if link then link:close() else cancel() end
 		return is_sent
 	end

@@ -37,7 +37,7 @@ local LABEL = "position:absolute;font:11px/1 system-ui,sans-serif;color:#fff;tex
 
 --: From = {
 --:   spectrograms = Function({ Function({ spectrograms.Spectrograms }, {}) }, {}),
---:   file_of = Function({ thing.Thing }, { files.File }),
+--:   file_of = Function({ thing.Resource }, { files.File }),
 --:   bytes = asking.Bytes,
 --: }
 
@@ -50,33 +50,33 @@ local function percent(share)
 end
 
 function M.new(browser, put_there, from)
-	--: is(browser, browsers.Window); is(put_there, Function({ Function({ browsers.Element }, {}) }, { shown.Shown })); is(from, From)
-	--: returns(way.Way)
+	--: is(browser, browsers.Window); is(put_there, Function({ Function({ browsers.Element }, {}) }, { shown.DocumentView })); is(from, From)
+	--: returns(way.Viewer)
 	local function open(around, told)
-		--: is(around, way.Around); is(told, Function({ Optional(way.View) }, {}))
+		--: is(around, way.ViewerContext); is(told, Function({ Optional(way.View) }, {}))
 		--: returns()
-		local type_ = contents.media_type(around.thing.name)
+		local type_ = contents.media_type(around.resource.name)
 		local node = browser.document.createElement("video")
 		local video = browser.HTMLVideoElement.of(node)
 		if not type_ or not video then return told(nil) end
 		local noted, trouble = changes.new(), nil --: is(trouble, Optional(String))
-		local worked, at = pcall(function() return values.number(values.fields(around.saved).at) end)
+		local worked, at = pcall(function() return values.number(values.fields(around.saved_state).at) end)
 		at = worked and at or 0
-		node.setAttribute("aria-label", around.thing.name)
+		node.setAttribute("aria-label", around.resource.name)
 		video.controls, video.preload = true, "metadata"
-		video.src = contents.address(browser, around.part, type_)
+		video.src = contents.address(browser, around.viewed_part, type_)
 		if at > 0 then video.currentTime = at end
-		video.listen.loadedmetadata(function() noted:wrote("size") end)
-		video.listen.play(function() noted:wrote("playing") end)
+		video.listen.loadedmetadata(function() noted:record_change("size") end)
+		video.listen.play(function() noted:record_change("playing") end)
 		video.listen.pause(function()
-			noted:wrote("playing")
-			around.keep()
+			noted:record_change("playing")
+			around.on_state_changed()
 		end)
-		video.listen.volumechange(function() noted:wrote("playing") end)
+		video.listen.volumechange(function() noted:record_change("playing") end)
 		video.listen.error(function()
 			local why = video.error
 			trouble = why and why.code == NETWORK and "The connection was lost while playing." or "This browser can't play this file. “Download” saves it on this device."
-			noted:wrote("says")
+			noted:record_change("says")
 		end)
 		local function toggle()
 			-- A browser can refuse to play before the user has done something in the page. Then its controls are there to begin.
@@ -85,7 +85,7 @@ function M.new(browser, put_there, from)
 		local function action(id, run)
 			--: is(id, String); is(run, Function({}, {}))
 			--: returns(invoking.Action)
-			return { id = id, needs = {}, run = function(_, context)
+			return { id = id, required_parameters = {}, run = function(_, context)
 				run()
 				context.finish()
 			end }
@@ -115,10 +115,10 @@ function M.new(browser, put_there, from)
 			return list
 		end
 		local function show(look, picture)
-			--: is(look, spectrograms.Look); is(picture, String)
+			--: is(look, spectrograms.SpectrogramInfo); is(picture, String)
 			--: returns()
 			local new, image, line = browser.document.createElement("figure"), browser.document.createElement("img"), browser.document.createElement("div")
-			local name = ("Spectrogram of %s: frequencies up to %s over %s"):format(around.thing.name, scales.hertz(look.rate / 2), scales.clock(look.seconds, false))
+			local name = ("Spectrogram of %s: frequencies up to %s over %s"):format(around.resource.name, scales.hertz(look.rate / 2), scales.clock(look.seconds, false))
 			new.style.cssText = ("position:relative;inline-size:min(100%%,%dpx);block-size:%dpx;margin-block-start:8px;overflow:hidden;cursor:pointer;"):format(PICTURE_WIDE, PICTURE_HIGH)
 			image.setAttribute("alt", name)
 			image.setAttribute("src", picture)
@@ -159,12 +159,12 @@ function M.new(browser, put_there, from)
 				follow()
 			end)
 			figure = new
-			noted:wrote("size")
+			noted:record_change("size")
 			if place then place.append(new) end
 		end
 		-- Asks the computer until it answers, as it may be measuring: told(value), or nothing if there is none.
 		local function patiently(call, told)
-			--: is(call, Function({ results.Told(T) }, { results.Running })); is(told, Function({ T }, {}))
+			--: is(call, Function({ results.ResultCallback(T) }, { results.Operation })); is(told, Function({ T }, {}))
 			--: returns()
 			local function go()
 				if is_closed then return end
@@ -182,9 +182,9 @@ function M.new(browser, put_there, from)
 		end
 		if is_sound then
 			from.spectrograms(function(there)
-				local file = from.file_of(around.part)
-				patiently(function(hear) return there.look(file, hear) end, function(look)
-					--: is(look, spectrograms.Look)
+				local file = from.file_of(around.viewed_part)
+				patiently(function(hear) return there.read_info(file, hear) end, function(look)
+					--: is(look, spectrograms.SpectrogramInfo)
 					patiently(function(hear) return there.read(file, hear) end, function(content)
 						--: is(content, String)
 						local made = browser.URL.createObjectURL(browser.Blob.new({ from.bytes.bytes_of(content) }, { type = "image/jpeg" }))
@@ -203,8 +203,8 @@ function M.new(browser, put_there, from)
 			return WIDE, HIGH
 		end
 		told({ page = function()
-			local name = around.thing.name
-			return { title = name, look = around.seen("unknown", around.thing).unknown, top = {}, main = { kind = "document", key = "film", document = "film", label = name } }
+			local name = around.resource.name
+			return { title = name, style_sheet = around.get_theme("unknown", around.resource).unknown, top = {}, main = { kind = "document", key = "film", document = "film", label = name } }
 		end, documents = function() return document end, size = function(w, h)
 			local wide, high = size()
 			local by = math.min(1, (w or wide) / wide, (h or high) / high)
@@ -212,17 +212,17 @@ function M.new(browser, put_there, from)
 		end, shape = function()
 			local wide, high = size()
 			return video.videoWidth > 0 and wide / high or nil
-		end, says = function()
+		end, get_status_message = function()
 			noted:read("says")
 			return trouble
 		end, actions = function() return actions end, label = function(id)
 			noted:read("playing")
 			if id == "play_pause" then return video.paused and "Play" or "Pause" end
 			return id == "mute" and video.muted and "Unmute" or nil
-		end, out = function()
+		end, serialize_state = function()
 			local now = video.ended and 0 or video.currentTime --: is(now, Number)
 			return { is = "object", fields = { at = now } }
-		end, looked = way.nothing, close = function(done)
+		end, check_for_changes = way.do_nothing, close = function(done)
 			is_closed = true
 			local made = address
 			if made then browser.URL.revokeObjectURL(made) end
@@ -232,9 +232,9 @@ function M.new(browser, put_there, from)
 			video.load()
 			done()
 		end })
-		if around.saved == nil then toggle() end
+		if around.saved_state == nil then toggle() end
 	end
-	local own = { id = "film", shows = "files.file.File", open = open, small = nil } --: is(own, way.Way)
+	local own = { id = "film", supported_type_name = "files.file.File", open = open, create_thumbnail = nil } --: is(own, way.Viewer)
 	return own
 end
 

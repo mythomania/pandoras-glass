@@ -16,10 +16,10 @@ local NAME = "org.freedesktop.UDisks2.NVMe.Controller"
 --:     SubsystemNQN = Optional(String),
 --:     FGUID = Optional(String),
 --:     NVMeRevision = Optional(String),
---:     UnallocatedCapacity = Optional(wire.Whole),
---:     SmartUpdated = Optional(wire.Whole),
+--:     UnallocatedCapacity = Optional(wire.Integer64),
+--:     SmartUpdated = Optional(wire.Integer64),
 --:     SmartCriticalWarning = Optional(List(String)),
---:     SmartPowerOnHours = Optional(wire.Whole),
+--:     SmartPowerOnHours = Optional(wire.Integer64),
 --:     SmartTemperature = Optional(Number),
 --:     SmartSelftestStatus = Optional(String),
 --:     SmartSelftestPercentRemaining = Optional(Number),
@@ -35,7 +35,7 @@ local writing = {}
 function reading.aDsvE(from)
 	--: is(from, wire.Reader)
 	--: returns(Map(String, values.Variant))
-	local map = wire.map(from, calls.reading.s, values.read_variant)
+	local map = wire.map(from, calls.readers.s, values.read_variant)
 	--: is(map, Map(String, values.Variant))
 	return map
 end
@@ -43,7 +43,7 @@ end
 function reading.as(from)
 	--: is(from, wire.Reader)
 	--: returns(List(String))
-	local list = wire.items(from, 4, calls.reading.s)
+	local list = wire.items(from, 4, calls.readers.s)
 	--: is(list, List(String))
 	return list
 end
@@ -56,25 +56,25 @@ function writing.aDsvE(to, value)
 end
 
 function call.SmartUpdate(object, options_, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(options_, Map(String, values.Variant))
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "SmartUpdate", signature = "a{sv}", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "SmartUpdate", signature = "a{sv}", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		writing.aDsvE(to, options_)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.SmartGetAttributes(object, options_, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(options_, Map(String, values.Variant))
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(SmartGetAttributesAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "SmartGetAttributes", signature = "a{sv}", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "SmartGetAttributes", signature = "a{sv}", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		writing.aDsvE(to, options_)
@@ -87,158 +87,158 @@ function call.SmartGetAttributes(object, options_, options, done)
 end
 
 function call.SmartSelftestStart(object, type_, options_, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(type_, String)
 	--: is(options_, Map(String, values.Variant))
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "SmartSelftestStart", signature = "sa{sv}", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "SmartSelftestStart", signature = "sa{sv}", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(type_)
 		writing.aDsvE(to, options_)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.SmartSelftestAbort(object, options_, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(options_, Map(String, values.Variant))
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "SmartSelftestAbort", signature = "a{sv}", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "SmartSelftestAbort", signature = "a{sv}", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		writing.aDsvE(to, options_)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.SanitizeStart(object, action, options_, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(action, String)
 	--: is(options_, Map(String, values.Variant))
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "SanitizeStart", signature = "sa{sv}", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "SanitizeStart", signature = "sa{sv}", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(action)
 		writing.aDsvE(to, options_)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function read.State(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "State", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "State", "s", calls.readers.s, options, done)
 end
 
 function read.ControllerID(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "ControllerID", "q", calls.reading.q, options, done)
+	return calls.read(object, NAME, "ControllerID", "q", calls.readers.q, options, done)
 end
 
 function read.SubsystemNQN(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "SubsystemNQN", "ay", calls.reading.ay, options, done)
+	return calls.read(object, NAME, "SubsystemNQN", "ay", calls.readers.ay, options, done)
 end
 
 function read.FGUID(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "FGUID", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "FGUID", "s", calls.readers.s, options, done)
 end
 
 function read.NVMeRevision(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "NVMeRevision", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "NVMeRevision", "s", calls.readers.s, options, done)
 end
 
 function read.UnallocatedCapacity(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "UnallocatedCapacity", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "UnallocatedCapacity", "t", calls.readers.t, options, done)
 end
 
 function read.SmartUpdated(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "SmartUpdated", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "SmartUpdated", "t", calls.readers.t, options, done)
 end
 
 function read.SmartCriticalWarning(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(String)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "SmartCriticalWarning", "as", reading.as, options, done)
 end
 
 function read.SmartPowerOnHours(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "SmartPowerOnHours", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "SmartPowerOnHours", "t", calls.readers.t, options, done)
 end
 
 function read.SmartTemperature(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "SmartTemperature", "q", calls.reading.q, options, done)
+	return calls.read(object, NAME, "SmartTemperature", "q", calls.readers.q, options, done)
 end
 
 function read.SmartSelftestStatus(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "SmartSelftestStatus", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "SmartSelftestStatus", "s", calls.readers.s, options, done)
 end
 
 function read.SmartSelftestPercentRemaining(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "SmartSelftestPercentRemaining", "i", calls.reading.i, options, done)
+	return calls.read(object, NAME, "SmartSelftestPercentRemaining", "i", calls.readers.i, options, done)
 end
 
 function read.SanitizeStatus(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "SanitizeStatus", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "SanitizeStatus", "s", calls.readers.s, options, done)
 end
 
 function read.SanitizePercentRemaining(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "SanitizePercentRemaining", "i", calls.reading.i, options, done)
+	return calls.read(object, NAME, "SanitizePercentRemaining", "i", calls.readers.i, options, done)
 end
 
 local ROWS = {
@@ -347,13 +347,13 @@ end
 
 -- All of its properties, now and whenever some change (dbus.live).
 local function follow(object, options, tell)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
-	--: returns(live.Live)
+	--: returns(live.MirrorSubscription)
 	local none = {}
 	--: is(none, Properties)
-	return live.kept(object, NAME, options, none, read_onto, tell)
+	return live.mirror_typed_properties(object, NAME, options, none, read_onto, tell)
 end
 
 return { call = call, read = read, NAME = NAME, follow = follow }

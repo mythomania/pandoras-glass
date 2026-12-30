@@ -10,11 +10,11 @@ local nearby = require("nearby.nearby_device")
 local results = require("results")
 local services = require("dbus.service")
 
---: local Nothing = results.Nothing
+--: local Nothing = results.NoValue
 --: Known = { path = String, own = device_made.Properties }
 
 local ROOT = "/modules/kdeconnect"
-local OPTIONS = { within = bus_outcomes.WITHIN_MS } --: is(OPTIONS, services.Options)
+local OPTIONS = { timeout_ms = bus_outcomes.WITHIN_MS } --: is(OPTIONS, services.CallOptions)
 -- PairState (core/pairstate.h). A request ends by itself after 30 s, on both sides (core/pairinghandler.cpp).
 local NOT_PAIRED, PAIRED = 0, 3
 local AGAIN_MS = 1000
@@ -23,16 +23,16 @@ local WHAT = { smartphone = "phone", phone = "phone", tablet = "tablet", desktop
 --: is(WHAT, Map(String, String))
 
 return function(tools, service)
-	--: is(tools, results.Tools)
+	--: is(tools, results.EventLoop)
 	--: is(service, services.Service)
 	local daemon = service.object(ROOT)
 
 	local function pair(path, told)
 		--: is(path, String)
-		--: is(told, results.Told(nearby.Pairing))
-		--: returns(results.Running)
-		local device, steps, tell, ended = service.object(path), results.steps(), told, nil
-		--: is(tell, Optional(results.Told(nearby.Pairing))); is(ended, Optional(results.Result(nearby.Pairing)))
+		--: is(told, results.ResultCallback(nearby.Pairing))
+		--: returns(results.Operation)
+		local device, steps, tell, ended = service.object(path), results.create_operation_sequence(), told, nil
+		--: is(tell, Optional(results.ResultCallback(nearby.Pairing))); is(ended, Optional(results.Result(nearby.Pairing)))
 		local stop_state, stop_failed = function() end, function() end
 		local function finish(result)
 			--: is(result, results.Result(nearby.Pairing))
@@ -52,21 +52,21 @@ return function(tools, service)
 			device_made.call.cancelPairing(device, OPTIONS, function() end)
 			finish(result)
 		end
-		local stopped = { stop = function()
+		local stopped = { cancel = function()
 			if ended then return end
-			steps.running.stop()
-			give_up({ is = "unclear", why = "it was stopped on the way" })
-		end } --: is(stopped, results.Running)
+			steps.operation.cancel()
+			give_up({ is = "unclear", error_message = "it was stopped on the way" })
+		end } --: is(stopped, results.Operation)
 		local function fail(trouble)
-			--: is(trouble, results.Trouble)
+			--: is(trouble, results.ErrorResult)
 			--: returns()
 			finish(trouble)
 		end
 		stop_state = device_made.hear.pairStateChanged(device, function(signal, problem)
-			if not signal then return finish(bus_outcomes.trouble(problem, true)) end
+			if not signal then return finish(bus_outcomes.error_result_from_problem(problem, true)) end
 			if signal.pairState == PAIRED then
 				local paired = { is = "paired" } --: is(paired, nearby.Paired)
-				return finish(results.done(paired))
+				return finish(results.success(paired))
 			end
 			if signal.pairState == NOT_PAIRED then finish(results.failed("the other device didn't agree")) end
 		end)
@@ -79,12 +79,12 @@ return function(tools, service)
 				local step = { is = "compare", code = code, go_on = function(whether, told_again)
 					if not whether then give_up(results.failed("it isn't the same")) end
 					local result = ended
-					if result then return results.later(tools, told_again, result) end
+					if result then return results.deliver_later(tools, told_again, result) end
 					tell = told_again
 					return stopped
 				end }
 				--: is(step, nearby.Compare)
-				own(results.done(step))
+				own(results.success(step))
 			end)
 		end)
 		return stopped
@@ -101,8 +101,8 @@ return function(tools, service)
 	end
 
 	local function find(steps, fail, next_)
-		--: is(steps, results.Steps)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(steps, results.OperationSequence)
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ List(Known) }, {}))
 		--: returns()
 		bus_outcomes.ask(steps, false, function(done) return daemon_made.call.devices(daemon, false, false, OPTIONS, done) end, fail, function(answer)
@@ -136,8 +136,8 @@ return function(tools, service)
 	end
 
 	return { list = function(told)
-		--: is(told, results.Told(List(nearby.NearbyDevice)))
-		local steps = results.steps()
+		--: is(told, results.ResultCallback(List(nearby.NearbyDevice)))
+		local steps = results.create_operation_sequence()
 		find(steps, told, function(found)
 			local all = {} --: is(all, List(nearby.NearbyDevice))
 			for i, one in ipairs(found) do all[i] = device_of(one) end
@@ -145,14 +145,14 @@ return function(tools, service)
 				if a.belongs_here ~= b.belongs_here then return a.belongs_here end
 				return a.name < b.name
 			end)
-			told(results.done(all))
+			told(results.success(all))
 		end)
-		return steps.running
+		return steps.operation
 	end, look_around = function(follower)
 		--: is(follower, results.Follower(nearby.NearbyDevice))
 		local steady, is_first, is_stopped, is_looking, wants_more, known = results.steady(follower), true, false, false, false, {}
 		--: is(known, Map(String, String))
-		local steps = results.steps()
+		local steps = results.create_operation_sequence()
 		local look = function() end
 		look = function()
 			if is_stopped then return end
@@ -164,25 +164,25 @@ return function(tools, service)
 			find(steps, function(trouble)
 				is_looking = false
 				if is_stopped then return end
-				steady.interrupted(results.why(trouble))
-				tools.wake(look, tools.now_ms() + AGAIN_MS)
+				steady.interrupted(results.error_message_from_result(trouble))
+				tools.schedule(look, tools.now_ms() + AGAIN_MS)
 			end, function(found)
 				is_looking = false
 				if is_stopped then return end
-				steady.started({ can_have_missed_some = not is_first })
+				steady.started({ can_have_missed_events = not is_first })
 				is_first = false
 				for _, one in ipairs(found) do
 					local own = device_of(one)
 					local now = ("%s %s %s"):format(own.name, tostring(own.belongs_here), tostring(one.own.isReachable))
 					if known[one.path] ~= now then
 						known[one.path] = now
-						if one.own.isReachable and not is_stopped then steady.heard(own) end
+						if one.own.isReachable and not is_stopped then steady.on_event(own) end
 					end
 				end
 				if wants_more then look() end
 			end)
 		end
-		local function soon() if not is_stopped then tools.wake(look, tools.now_ms()) end end
+		local function soon() if not is_stopped then tools.schedule(look, tools.now_ms()) end end
 		local stops = { daemon_made.hear.deviceListChanged(daemon, soon), daemon_made.hear.deviceVisibilityChanged(daemon, soon) }
 		--: is(stops, List(Function({}, {})))
 		-- It says once more to the whole network that it's there, which the others answer.
@@ -192,8 +192,8 @@ return function(tools, service)
 			if is_stopped then return end
 			is_stopped = true
 			for _, stop in ipairs(stops) do stop() end
-			tools.wake(look, nil)
-			steps.running.stop()
+			tools.schedule(look, nil)
+			steps.operation.cancel()
 		end }
 	end, radio = nil }
 end

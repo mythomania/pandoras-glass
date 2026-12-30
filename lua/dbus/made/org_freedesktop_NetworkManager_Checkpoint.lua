@@ -10,7 +10,7 @@ local NAME = "org.freedesktop.NetworkManager.Checkpoint"
 
 -- Each may be missing: many programs leave out what they don't have, and what isn't of the type that was described is left out here.
 --: Properties = { Devices = Optional(List(String)),
---:     Created = Optional(wire.Whole),
+--:     Created = Optional(wire.Integer64),
 --:     RollbackTimeout = Optional(Number) }
 --: Row = { signature = String, read = Function({ wire.Reader, Properties }, {}) }
 
@@ -20,33 +20,33 @@ local reading = {}
 function reading.ao(from)
 	--: is(from, wire.Reader)
 	--: returns(List(String))
-	local list = wire.items(from, 4, calls.reading.o)
+	local list = wire.items(from, 4, calls.readers.o)
 	--: is(list, List(String))
 	return list
 end
 
 function read.Devices(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(String)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Devices", "ao", reading.ao, options, done)
 end
 
 function read.Created(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Created", "x", calls.reading.x, options, done)
+	return calls.read(object, NAME, "Created", "x", calls.readers.x, options, done)
 end
 
 function read.RollbackTimeout(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "RollbackTimeout", "u", calls.reading.u, options, done)
+	return calls.read(object, NAME, "RollbackTimeout", "u", calls.readers.u, options, done)
 end
 
 local ROWS = {
@@ -89,13 +89,13 @@ end
 
 -- All of its properties, now and whenever some change (dbus.live).
 local function follow(object, options, tell)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
-	--: returns(live.Live)
+	--: returns(live.MirrorSubscription)
 	local none = {}
 	--: is(none, Properties)
-	return live.kept(object, NAME, options, none, read_onto, tell)
+	return live.mirror_typed_properties(object, NAME, options, none, read_onto, tell)
 end
 
 return { read = read, NAME = NAME, follow = follow }

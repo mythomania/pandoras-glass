@@ -18,25 +18,25 @@ local function quoted(text)
 end
 
 return function(tools, reach, name)
-	--: is(tools, results.Tools)
-	--: is(reach, streams.Reach)
+	--: is(tools, results.EventLoop)
+	--: is(reach, streams.Connector)
 	--: is(name, String)
 
 	-- Says these commands, one after the other, and gives what came for all of them. began: called once they are said, for what can take any time;
 	-- nil: it's to be answered soon.
 	local function say(steps, commands, is_change, began, fail, next_)
-		--: is(steps, results.Steps)
+		--: is(steps, results.OperationSequence)
 		--: is(commands, List(String))
 		--: is(is_change, Boolean)
 		--: is(began, Optional(Function({}, {})))
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ Answer }, {}))
 		--: returns()
 		local is_over, was_said, close = false, false, function() end
 		local expire = function() end
 		local function finish()
 			is_over = true
-			tools.wake(expire, nil)
+			tools.schedule(expire, nil)
 			close()
 		end
 		local function lost(why)
@@ -44,15 +44,15 @@ return function(tools, reach, name)
 			--: returns()
 			if is_over then return end
 			finish()
-			if is_change and was_said then fail({ is = "unclear", why = why }) else fail({ is = "not now", why = why, again_in_ms = nil }) end
+			if is_change and was_said then fail({ is = "unclear", error_message = why }) else fail({ is = "not now", error_message = why, again_in_ms = nil }) end
 		end
 		expire = function() lost("MPD doesn't answer") end
-		if not began then tools.wake(expire, tools.now_ms() + PATIENCE_MS) end
+		if not began then tools.schedule(expire, tools.now_ms() + PATIENCE_MS) end
 		local cancel = reach.open(function(stream, why)
 			if not stream then return lost(why or "it can't be reached") end
 			local rest, answer, is_greeted = "", {}, false
 			--: is(answer, Answer)
-			local link = streams.link(stream, { got = function(data)
+			local link = streams.link(stream, { on_data = function(data)
 				rest = rest .. data
 				while not is_over do
 					local line, after = rest:match("^([^\n]*)\n(.*)$")
@@ -72,24 +72,24 @@ return function(tools, reach, name)
 						if key and content then answer[#answer + 1] = { key = key, content = content } end
 					end
 				end
-			end, ended = lost, sent = nil })
+			end, on_ended = lost, on_bytes_sent = nil })
 			close = function() link:close() end
 			was_said = true
 			-- As a list, all of them are done or none after the first that fails.
 			link:send("command_list_begin\n" .. table.concat(commands, "\n") .. "\ncommand_list_end\n")
 			if began then began() end
 		end)
-		steps.now({ stop = function()
+		steps.set_current_operation({ cancel = function()
 			if is_over then return end
 			finish()
 			cancel()
-			if is_change and was_said then fail({ is = "unclear", why = "it was stopped on the way" }) else fail({ is = "stopped" }) end
+			if is_change and was_said then fail({ is = "unclear", error_message = "it was stopped on the way" }) else fail({ is = "stopped" }) end
 		end })
 	end
 
 	local function look(steps, fail, next_)
-		--: is(steps, results.Steps)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(steps, results.OperationSequence)
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ players.Playing, Boolean }, {}))
 		--: returns()
 		say(steps, { "status", "currentsong" }, false, nil, fail, function(answer)
@@ -107,65 +107,65 @@ return function(tools, reach, name)
 
 	local function doing(command)
 		--: is(command, String)
-		--: returns(Function({ results.Told(results.Nothing) }, { results.Running }))
+		--: returns(Function({ results.ResultCallback(results.NoValue) }, { results.Operation }))
 		return function(told)
-			--: is(told, results.Told(results.Nothing))
-			local steps = results.steps()
-			say(steps, { command }, true, nil, told, function() told(results.nothing) end)
-			return steps.running
+			--: is(told, results.ResultCallback(results.NoValue))
+			local steps = results.create_operation_sequence()
+			say(steps, { command }, true, nil, told, function() told(results.success_without_value) end)
+			return steps.operation
 		end
 	end
 
 	local function find_playing(told)
-		--: is(told, results.Told(players.Playing))
-		--: returns(results.Running)
-		local steps = results.steps()
-		look(steps, told, function(playing) told(results.done(playing)) end)
-		return steps.running
+		--: is(told, results.ResultCallback(players.Playing))
+		--: returns(results.Operation)
+		local steps = results.create_operation_sequence()
+		look(steps, told, function(playing) told(results.success(playing)) end)
+		return steps.operation
 	end
 	local function play(told)
-		--: is(told, results.Told(results.Nothing))
-		--: returns(results.Running)
-		local steps = results.steps()
+		--: is(told, results.ResultCallback(results.NoValue))
+		--: returns(results.Operation)
+		local steps = results.create_operation_sequence()
 		look(steps, told, function(_, is_any)
 			if not is_any then return told(results.failed("there is nothing to play")) end
-			say(steps, { "play" }, true, nil, told, function() told(results.nothing) end)
+			say(steps, { "play" }, true, nil, told, function() told(results.success_without_value) end)
 		end)
-		return steps.running
+		return steps.operation
 	end
 	local function jump_to(at_seconds, told)
 		--: is(at_seconds, Number)
-		--: is(told, results.Told(results.Nothing))
-		--: returns(results.Running)
-		local steps = results.steps()
+		--: is(told, results.ResultCallback(results.NoValue))
+		--: returns(results.Operation)
+		local steps = results.create_operation_sequence()
 		look(steps, told, function(playing)
 			local long = playing.length_seconds
 			if playing.is_now == "stopped" then return told(results.failed("nothing is playing")) end
 			if at_seconds < 0 or long and at_seconds > long then return told(results.failed("it isn't that long")) end
-			say(steps, { ("seekcur %.3f"):format(at_seconds) }, true, nil, told, function() told(results.nothing) end)
+			say(steps, { ("seekcur %.3f"):format(at_seconds) }, true, nil, told, function() told(results.success_without_value) end)
 		end)
-		return steps.running
+		return steps.operation
 	end
 	local function change_volume(volume, told)
 		--: is(volume, Number)
-		--: is(told, results.Told(results.Nothing))
-		--: returns(results.Running)
-		if volume < 0 or volume > 1 then return results.later(tools, told, results.failed("a volume is from 0 to 1")) end
+		--: is(told, results.ResultCallback(results.NoValue))
+		--: returns(results.Operation)
+		if volume < 0 or volume > 1 then return results.deliver_later(tools, told, results.failed("a volume is from 0 to 1")) end
 		return doing(("setvol %d"):format(math.floor(volume * 100 + 0.5)))(told)
 	end
 
 	local function follow(follower)
 		--: is(follower, results.Follower(players.Playing))
-		--: returns(results.Running)
-		local steady, steps, is_stopped, is_first = results.steady(follower), results.steps(), false, true
-		local looking = results.steps()
+		--: returns(results.Operation)
+		local steady, steps, is_stopped, is_first = results.steady(follower), results.create_operation_sequence(), false, true
+		local looking = results.create_operation_sequence()
 		local again = function() end
 		local function fail(trouble)
-			--: is(trouble, results.Trouble)
+			--: is(trouble, results.ErrorResult)
 			--: returns()
 			if is_stopped then return end
-			steady.interrupted(results.why(trouble))
-			tools.wake(again, tools.now_ms() + 1000)
+			steady.interrupted(results.error_message_from_result(trouble))
+			tools.schedule(again, tools.now_ms() + 1000)
 		end
 		again = function()
 			if is_stopped then return end
@@ -173,30 +173,30 @@ return function(tools, reach, name)
 			say(steps, { "idle player mixer playlist" }, false, function()
 				look(looking, fail, function(playing)
 					if is_stopped then return end
-					steady.started({ can_have_missed_some = not is_first })
+					steady.started({ can_have_missed_events = not is_first })
 					is_first = false
-					steady.heard(playing)
+					steady.on_event(playing)
 				end)
 			end, fail, function() again() end)
 		end
 		again()
-		return { stop = function()
+		return { cancel = function()
 			is_stopped = true
-			tools.wake(again, nil)
-			steps.running.stop()
-			looking.running.stop()
+			tools.schedule(again, nil)
+			steps.operation.cancel()
+			looking.operation.cancel()
 		end }
 	end
 
 	return { list = function(told)
-		--: is(told, results.Told(List(players.Player)))
-		local steps = results.steps()
+		--: is(told, results.ResultCallback(List(players.Player)))
+		local steps = results.create_operation_sequence()
 		look(steps, told, function(playing)
 			local player = { name = name, find_playing = find_playing, play = play, pause = doing("pause 1"), stop = doing("stop"), skip = doing("next"), skip_back = doing("previous"), jump_to = jump_to,
 				change_volume = playing.volume and change_volume or nil, follow = follow }
 			--: is(player, players.Player)
-			told(results.done({ player }))
+			told(results.success({ player }))
 		end)
-		return steps.running
+		return steps.operation
 	end }
 end

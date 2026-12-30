@@ -118,7 +118,7 @@ function Kb:mods_mask()
 	return band(self.keymap:resolve(self.mods), 0xff)
 end
 
-function Kb:repeats(code)
+function Kb:key_repeats(code)
 	local key = self.keymap.keys[code]
 	return key and key.repeats or false
 end

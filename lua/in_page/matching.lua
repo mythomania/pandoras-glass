@@ -12,23 +12,23 @@ local weak = require("web.weak")
 local M = {}
 
 --: local Wanted = markup.Element
---: local Piece = markup.Piece
+--: local Piece = markup.HtmlNode
 --: local Element = browsers.Element
---: Origin = { node = Element, from = markup.From }
+--: Origin = { node = Element, from = markup.ElementOrigin }
 -- write(node, text): gives a field another text, which the browser can take back. put(parent, node, before): moves or inserts it, so that what it has loaded stays if the browser can do that.
 --: Native = { write = Function({ Element, String }, {}), put = Function({ Element, Element, Optional(Element) }, {}) }
 --: Matcher = { match = Function({ Element, Wanted }, {}), match_all = Function({ Element, List(Piece), Optional(Element) }, {}), origin = Function({ Optional(browsers.EventTarget) }, { Optional(Origin) }), leave = Function({ Element }, {}) }
 
 local SVG = "http://www.w3.org/2000/svg"
 
-local made = weak.create() --: is(made, weak.Weak(Element, Wanted))
-M.guests = weak.create() --: is(M.guests, weak.Weak(Element, Boolean))
+local made = weak.create() --: is(made, weak.WeakTable(Element, Wanted))
+M.foreign_elements = weak.create() --: is(M.foreign_elements, weak.WeakTable(Element, Boolean))
 
 -- That one, or the next that isn't a guest.
 local function own(node)
 	--: is(node, Optional(Element))
 	--: returns(Optional(Element))
-	while node and M.guests.get(node) do node = node.nextElementSibling end
+	while node and M.foreign_elements.get(node) do node = node.nextElementSibling end
 	return node
 end
 
@@ -46,28 +46,28 @@ function M.new(browser, native)
 
 	-- What the person can change is said by properties; the attributes are only what it begins with.
 	local function set_state(node, from)
-		--: is(node, Element); is(from, Optional(markup.From))
+		--: is(node, Element); is(from, Optional(markup.ElementOrigin))
 		--: returns()
 		if not from then return end
 		local input = browser.HTMLInputElement.of(node)
 		if from.is == "one" then
-			if input then input.checked = from.key == from.of.value end
+			if input then input.checked = from.key == from.choice_element.value end
 			return
 		elseif from.is ~= "thing" then return end
-		local thing = from.thing
+		local thing = from.page_element
 		if thing.kind == "field" then
 			local text, now = thing.field:text(), input and input.value
 			local area = browser.HTMLTextAreaElement.of(node)
 			if area then now = area.value end
 			if now and now ~= text then
 				-- It would get the focus right after this.
-				if thing.field.asks then node.focus({ preventScroll = true }) end
+				if thing.field.is_focus_requested then node.focus({ preventScroll = true }) end
 				native.write(node, text)
 			end
 		elseif thing.kind == "check" then
 			if input then
-				input.checked = thing.checked == "true"
-				input.indeterminate = thing.checked == "mixed"
+				input.checked = thing.checked_state == "true"
+				input.indeterminate = thing.checked_state == "mixed"
 			end
 		elseif thing.kind == "range" then
 			-- While it's dragged, it's where the pointer is.
@@ -109,7 +109,7 @@ function M.new(browser, native)
 		local one = browser.Element.of(target)
 		while one do
 			local wanted = made.get(one)
-			local from = wanted and wanted.from
+			local from = wanted and wanted.element_origin
 			if from then return { node = one, from = from } end
 			one = one.parentElement
 		end
@@ -126,8 +126,8 @@ function M.new(browser, native)
 		local before = made.get(node)
 		made.set(node, piece)
 		set_attributes(node, piece, before)
-		local from, is_area = piece.from, piece.tag == "textarea"
-		local thing = from and from.is == "thing" and from.thing or nil
+		local from, is_area = piece.element_origin, piece.tag == "textarea"
+		local thing = from and from.is == "thing" and from.page_element or nil
 		-- A text is always alone.
 		local first, first_before = piece.children[1], before and before.children[1]
 		if first and first.kind == "words" then

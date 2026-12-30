@@ -53,8 +53,8 @@ local sources = require("finding.sources")
 
 local M = {}
 
---: local Running = results.Running
---: local Nothing = results.Nothing
+--: local Running = results.Operation
+--: local Nothing = results.NoValue
 --: Written = { is = "written", path = String, content = results.Content(String) }
 --: Part = { old_text = results.Content(String), new_text = results.Content(String) }
 --: FileEdited = { is = "edited", path = String, parts = List(Part) }
@@ -79,7 +79,7 @@ local M = {}
 -- A Password, as an agent can ask for one: no log ever has it.
 --: Chosen = { text = results.Password(String) }
 --: WaitForPermission = { is = "permission", does = Doing }
---: WaitForAnswer = { is = "question", questions = List(Question), answer = Optional(Function({ List(List(Chosen)), results.Told(Nothing) }, { Running })), decline_to_answer = Optional(Function({ results.Told(Nothing) }, { Running })) }
+--: WaitForAnswer = { is = "question", questions = List(Question), answer = Optional(Function({ List(List(Chosen)), results.ResultCallback(Nothing) }, { Running })), decline_to_answer = Optional(Function({ results.ResultCallback(Nothing) }, { Running })) }
 --: Wait = OneOf(WaitForPermission, WaitForAnswer)
 --: Idle = { is = "idle" }
 --: Working = { is = "working" }
@@ -93,17 +93,17 @@ local M = {}
 --: Happening = OneOf(Added, EntryChanged, Writing, StateChanged)
 --: About = { program_name = String, title = Optional(results.Content(String)), directory = Optional(String), model_name = Optional(String), started_at_unix_seconds = Optional(Number), changed_at_unix_seconds = Optional(Number) }
 --: Usage = { input_tokens = Number, cached_input_tokens = Number, output_tokens = Number, estimated_us_dollars = Optional(Number) }
---: Talk = { hears_while_working = Boolean, send_text = Function({ results.Content(String), results.Told(Entry) }, { Running }), stop_working = results.Idempotent(Function({ results.Told(Nothing) }, { Running })), end_session = results.Idempotent(Function({ results.Told(Nothing) }, { Running })) }
---: Session = { key = results.Key(String), about = About, list_entries = results.ReadOnly(Function({ results.Told(results.Part(Entry)) }, { Running })), find_usage = Optional(results.ReadOnly(Function({ results.Told(Usage) }, { Running }))), follow = Optional(results.ReadOnly(Function({ results.Follower(Happening) }, { Running }))), talk = Optional(Talk) }
---: WayToAllow = { allows_what = String, is_only_once = Boolean, allow_it = results.Idempotent(Function({ results.Told(Nothing) }, { Running })) }
---: Request = { does = Doing, why = Optional(results.Content(String)), who_asks = Optional(String), is_same_as = Function({ Request }, { Boolean }), hears_reason = Boolean, ways_to_allow = List(WayToAllow), refuse = results.Idempotent(Function({ results.Content(String), results.Told(Nothing) }, { Running })) }
+--: Talk = { hears_while_working = Boolean, send_text = Function({ results.Content(String), results.ResultCallback(Entry) }, { Running }), stop_working = results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running })), end_session = results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running })) }
+--: Session = { key = results.Key(String), about = About, list_entries = results.ReadOnly(Function({ results.ResultCallback(results.ListPage(Entry)) }, { Running })), find_usage = Optional(results.ReadOnly(Function({ results.ResultCallback(Usage) }, { Running }))), follow = Optional(results.ReadOnly(Function({ results.Follower(Happening) }, { Running }))), talk = Optional(Talk) }
+--: WayToAllow = { allows_what = String, is_only_once = Boolean, allow_it = results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running })) }
+--: Request = { does = Doing, why = Optional(results.Content(String)), who_asks = Optional(String), is_same_as = Function({ Request }, { Boolean }), hears_reason = Boolean, ways_to_allow = List(WayToAllow), refuse = results.Idempotent(Function({ results.Content(String), results.ResultCallback(Nothing) }, { Running })) }
 --: Asked = { is = "asked", request = Request }
 --: Settled = { is = "settled", request = Request }
 --: Asking = OneOf(Asked, Settled)
 --: Permissions = { follow_requests = results.ReadOnly(Function({ results.Follower(Asking) }, { Running })) }
---: SavedSessions = { list_sessions = results.ReadOnly(Function({ results.Told(results.Part(Session)) }, { Running })), find_one = results.ReadOnly(Function({ String, results.Told(Optional(Session)) }, { Running })) }
+--: SavedSessions = { list_sessions = results.ReadOnly(Function({ results.ResultCallback(results.ListPage(Session)) }, { Running })), find_one = results.ReadOnly(Function({ String, results.ResultCallback(Optional(Session)) }, { Running })) }
 --: Started = { session = Session, permissions = Permissions }
---: Agent = { start_session = Function({ results.Told(Started) }, { Running }), list_running = results.ReadOnly(Function({ results.Told(results.Part(Started)) }, { Running })), go_on = Optional(Function({ Session, results.Told(Started) }, { Running })), go_on_from = Optional(Function({ Entry, results.Told(Started) }, { Running })) }
+--: Agent = { start_session = Function({ results.ResultCallback(Started) }, { Running }), list_running = results.ReadOnly(Function({ results.ResultCallback(results.ListPage(Started)) }, { Running })), go_on = Optional(Function({ Session, results.ResultCallback(Started) }, { Running })), go_on_from = Optional(Function({ Entry, results.ResultCallback(Started) }, { Running })) }
 
 local function without_answers(state)
 	--: is(state, State)
@@ -123,9 +123,9 @@ function M.only_reading(session)
 	local follow = session.follow
 	return { key = session.key, about = session.about, list_entries = session.list_entries, find_usage = session.find_usage, follow = follow and function(follower)
 		--: is(follower, results.Follower(Happening))
-		return follow({ started = follower.started, interrupted = follower.interrupted, heard = function(happening)
+		return follow({ started = follower.started, interrupted = follower.interrupted, on_event = function(happening)
 			--: is(happening, Happening)
-			if happening.is == "state" then follower.heard({ is = "state", state = without_answers(happening.state) }) else follower.heard(happening) end
+			if happening.is == "state" then follower.on_event({ is = "state", state = without_answers(happening.state) }) else follower.on_event(happening) end
 		end })
 	end }
 end
@@ -174,14 +174,14 @@ end
 
 function M.findable(saved)
 	--: is(saved, SavedSessions)
-	--: returns(finding.Findable(Session))
+	--: returns(finding.SearchableSource(Session))
 	return finding.by_looking(saved.list_sessions, M.properties_of)
 end
 
 function M.source(tools, saved)
-	--: is(tools, results.Tools); is(saved, SavedSessions)
+	--: is(tools, results.EventLoop); is(saved, SavedSessions)
 	--: returns(sources.Source(Session))
-	return sources.listed({ tools = tools, list = saved.list_sessions, key_of = function(session) return session.key end, find_one = saved.find_one, properties_of = M.properties_of, follow = nil, again_ms = sources.AGAIN_MS })
+	return sources.create_source_from_list({ event_loop = tools, list = saved.list_sessions, get_key = function(session) return session.key end, find_one = saved.find_one, properties_of = M.properties_of, follow = nil, again_ms = sources.AGAIN_MS })
 end
 
 return M

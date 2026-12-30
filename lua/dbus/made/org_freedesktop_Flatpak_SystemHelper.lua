@@ -27,7 +27,7 @@ function writing.as(to, value)
 end
 
 function call.Deploy(object, repo_path, flags, ref, origin, subpaths, previous_ids, installation, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(repo_path, String)
 	--: is(flags, Number)
 	--: is(ref, String)
@@ -35,10 +35,10 @@ function call.Deploy(object, repo_path, flags, ref, origin, subpaths, previous_i
 	--: is(subpaths, List(String))
 	--: is(previous_ids, List(String))
 	--: is(installation, String)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "Deploy", signature = "ayussasass", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "Deploy", signature = "ayussasass", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:ay(repo_path)
@@ -48,20 +48,20 @@ function call.Deploy(object, repo_path, flags, ref, origin, subpaths, previous_i
 		writing.as(to, subpaths)
 		writing.as(to, previous_ids)
 		to:s(installation)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.DeployAppstream(object, repo_path, flags, origin, arch, installation, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(repo_path, String)
 	--: is(flags, Number)
 	--: is(origin, String)
 	--: is(arch, String)
 	--: is(installation, String)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "DeployAppstream", signature = "ayusss", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "DeployAppstream", signature = "ayusss", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:ay(repo_path)
@@ -69,36 +69,36 @@ function call.DeployAppstream(object, repo_path, flags, origin, arch, installati
 		to:s(origin)
 		to:s(arch)
 		to:s(installation)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.Uninstall(object, flags, ref, installation, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(flags, Number)
 	--: is(ref, String)
 	--: is(installation, String)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "Uninstall", signature = "uss", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "Uninstall", signature = "uss", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:u(flags)
 		to:s(ref)
 		to:s(installation)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.InstallBundle(object, bundle_path, flags, remote, installation, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(bundle_path, String)
 	--: is(flags, Number)
 	--: is(remote, String)
 	--: is(installation, String)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(InstallBundleAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "InstallBundle", signature = "ayuss", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "InstallBundle", signature = "ayuss", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:ay(bundle_path)
@@ -114,16 +114,16 @@ function call.InstallBundle(object, bundle_path, flags, remote, installation, op
 end
 
 function call.ConfigureRemote(object, flags, remote, config, gpg_key, installation, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(flags, Number)
 	--: is(remote, String)
 	--: is(config, String)
 	--: is(gpg_key, String)
 	--: is(installation, String)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "ConfigureRemote", signature = "ussays", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "ConfigureRemote", signature = "ussays", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:u(flags)
@@ -131,39 +131,39 @@ function call.ConfigureRemote(object, flags, remote, config, gpg_key, installati
 		to:s(config)
 		to:ay(gpg_key)
 		to:s(installation)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.Configure(object, flags, key, value, installation, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(flags, Number)
 	--: is(key, String)
 	--: is(value, String)
 	--: is(installation, String)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "Configure", signature = "usss", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "Configure", signature = "usss", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:u(flags)
 		to:s(key)
 		to:s(value)
 		to:s(installation)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.UpdateRemote(object, flags, remote, installation, summary_path, summary_sig_path, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(flags, Number)
 	--: is(remote, String)
 	--: is(installation, String)
 	--: is(summary_path, String)
 	--: is(summary_sig_path, String)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "UpdateRemote", signature = "ussayay", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "UpdateRemote", signature = "ussayay", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:u(flags)
@@ -171,130 +171,130 @@ function call.UpdateRemote(object, flags, remote, installation, summary_path, su
 		to:s(installation)
 		to:ay(summary_path)
 		to:ay(summary_sig_path)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.RemoveLocalRef(object, flags, remote, ref, installation, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(flags, Number)
 	--: is(remote, String)
 	--: is(ref, String)
 	--: is(installation, String)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "RemoveLocalRef", signature = "usss", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "RemoveLocalRef", signature = "usss", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:u(flags)
 		to:s(remote)
 		to:s(ref)
 		to:s(installation)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.PruneLocalRepo(object, flags, installation, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(flags, Number)
 	--: is(installation, String)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "PruneLocalRepo", signature = "us", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "PruneLocalRepo", signature = "us", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:u(flags)
 		to:s(installation)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.RunTriggers(object, flags, installation, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(flags, Number)
 	--: is(installation, String)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "RunTriggers", signature = "us", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "RunTriggers", signature = "us", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:u(flags)
 		to:s(installation)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.EnsureRepo(object, flags, installation, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(flags, Number)
 	--: is(installation, String)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "EnsureRepo", signature = "us", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "EnsureRepo", signature = "us", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:u(flags)
 		to:s(installation)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.UpdateSummary(object, flags, installation, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(flags, Number)
 	--: is(installation, String)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "UpdateSummary", signature = "us", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "UpdateSummary", signature = "us", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:u(flags)
 		to:s(installation)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.GenerateOciSummary(object, flags, origin, installation, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(flags, Number)
 	--: is(origin, String)
 	--: is(installation, String)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "GenerateOciSummary", signature = "uss", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "GenerateOciSummary", signature = "uss", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:u(flags)
 		to:s(origin)
 		to:s(installation)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.CancelPull(object, flags, installation, src_dir, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(flags, Number)
 	--: is(installation, String)
 	--: is(src_dir, String)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "CancelPull", signature = "uss", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "CancelPull", signature = "uss", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:u(flags)
 		to:s(installation)
 		to:s(src_dir)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.GetRevokefsFd(object, flags, installation, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(flags, Number)
 	--: is(installation, String)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(GetRevokefsFdAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "GetRevokefsFd", signature = "us", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "GetRevokefsFd", signature = "us", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:u(flags)
@@ -308,11 +308,11 @@ function call.GetRevokefsFd(object, flags, installation, options, done)
 end
 
 function read.version(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "version", "u", calls.reading.u, options, done)
+	return calls.read(object, NAME, "version", "u", calls.readers.u, options, done)
 end
 
 local ROWS = {
@@ -343,13 +343,13 @@ end
 
 -- All of its properties, now and whenever some change (dbus.live).
 local function follow(object, options, tell)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
-	--: returns(live.Live)
+	--: returns(live.MirrorSubscription)
 	local none = {}
 	--: is(none, Properties)
-	return live.kept(object, NAME, options, none, read_onto, tell)
+	return live.mirror_typed_properties(object, NAME, options, none, read_onto, tell)
 end
 
 return { call = call, read = read, NAME = NAME, follow = follow }

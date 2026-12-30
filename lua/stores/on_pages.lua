@@ -11,12 +11,12 @@ local stores = require("stores.store")
 
 local M = {}
 
---: Options = { tools = results.Tools, web = pages.Web, name = String, search_page_address = String }
+--: Options = { tools = results.EventLoop, web = pages.Web, name = String, search_page_address = String }
 
 local function price_of(fact)
-	--: is(fact, facts.Fact)
+	--: is(fact, facts.StructuredDataItem)
 	--: returns(Optional(stores.Price))
-	local offer = facts.thing(fact, "offers")
+	local offer = facts.find_nested_item(fact, "offers")
 	if not offer then return nil end
 	local currency, text = facts.text(offer, "priceCurrency"), facts.text(offer, "price") or facts.text(offer, "lowPrice")
 	if not currency or not text then return nil end
@@ -25,7 +25,7 @@ local function price_of(fact)
 end
 
 local function is_a(fact, kinds)
-	--: is(fact, facts.Fact)
+	--: is(fact, facts.StructuredDataItem)
 	--: is(kinds, Set(String))
 	--: returns(Boolean)
 	for _, one in ipairs(fact.kinds) do if kinds[one] then return true end end
@@ -41,11 +41,11 @@ function M.offers(web, page)
 	local all = {}
 	--: is(all, List(stores.Offer))
 	local function add(fact, depth)
-		--: is(fact, facts.Fact)
+		--: is(fact, facts.StructuredDataItem)
 		--: is(depth, Number)
 		--: returns()
 		if is_a(fact, THINGS) then
-			local maker = facts.thing(fact, "brand") or facts.thing(fact, "manufacturer") or facts.thing(fact, "author")
+			local maker = facts.find_nested_item(fact, "brand") or facts.find_nested_item(fact, "manufacturer") or facts.find_nested_item(fact, "author")
 			local by = maker and facts.text(maker, "name") or facts.text(fact, "brand")
 			local said = facts.text(fact, "url") or ""
 			-- If the structured data has a relative address, uses the link on the page that ends with it.
@@ -62,7 +62,7 @@ function M.offers(web, page)
 			all[#all + 1] = { title = facts.text(fact, "name") or "", text = own_text, makers = by and { by } or {}, price = price_of(fact), page_address = address, look = function(told)
 				return web.open(address, function(result)
 					if result.is ~= "done" then return told(result) end
-					told(results.done(stores.details(result.value.text, tags, released)))
+					told(results.success(stores.details(result.value.text, tags, released)))
 				end)
 			end }
 			return
@@ -70,7 +70,7 @@ function M.offers(web, page)
 		if depth > 4 then return end
 		for _, one in ipairs(fact.properties) do
 			if one.is == "text" then continue end
-			add(one.thing, depth + 1)
+			add(one.nested_item, depth + 1)
 		end
 	end
 	for _, one in ipairs(page.facts) do add(one, 1) end
@@ -83,32 +83,32 @@ function M.store(options)
 	local web = options.web
 	local function part_of(page)
 		--: is(page, pages.Page)
-		--: returns(results.Done(results.Part(stores.Offer)))
+		--: returns(results.Success(results.ListPage(stores.Offer)))
 		local next_link = nil
 		--: is(next_link, Optional(pages.Link))
 		for _, link in ipairs(page.links) do if (" " .. link.relation .. " "):find(" next ", 1, true) then next_link = link end end
 		local following = next_link
-		return results.part(M.offers(web, page), following and function(told)
+		return results.list_page_result(M.offers(web, page), following and function(told)
 			return following.open(function(result) if result.is == "done" then told(part_of(result.value)) else told(result) end end)
 		end or nil)
 	end
 	return { name = options.name, search = function(words, told)
-		local steps = results.steps()
-		steps.now(web.open(options.search_page_address, function(result)
+		local steps = results.create_operation_sequence()
+		steps.set_current_operation(web.open(options.search_page_address, function(result)
 			if result.is ~= "done" then return told(result) end
 			for _, form in ipairs(result.value.forms) do
 				local field, count = nil, 0
 				--: is(field, Optional(pages.Field))
 				for _, one in ipairs(form.fields) do if one.is == "text" then field, count = one, count + 1 end end
 				if field and count == 1 then
-					return steps.now(form.send({ { field = field, values = { words } } }, function(found)
+					return steps.set_current_operation(form.submit({ { field = field, values = { words } } }, function(found)
 						if found.is == "done" then told(part_of(found.value)) else told(found) end
 					end))
 				end
 			end
 			told(results.failed("there is nothing to search with on that page"))
 		end))
-		return steps.running
+		return steps.operation
 	end }
 end
 

@@ -13,16 +13,16 @@ local files = require("files.file")
 local folders = require("folders.folder")
 local results = require("results")
 
---: local Running = results.Running
+--: local Running = results.Operation
 -- way, width, height: how it's stored (picture.finish). step_x, step_y: how large its blocks are there
 --: Area = { x = Number, y = Number, width = Number, height = Number }
---: Jpeg = { way = Number, width = Number, height = Number, step_x = Number, step_y = Number }
---: Look = { is_png = Boolean, is_jpeg = Boolean, formats = Optional(List(String)), jpeg = Optional(Jpeg) }
---: Wanted = { file = files.File, part = Optional(Area), is_bare = Boolean, is_png = Boolean, is_jpeg = Optional(Boolean), format = Optional(String), step = Optional(String), most_bytes = Optional(Number), number = Optional(Number), enlarged_by = Optional(Number), shapes = Optional(List(boards.Item)) }
---: Made = { id = String, is_png = Boolean, format = Optional(String), said = Optional(String) }
+--: Jpeg = { exif_orientation = Number, width = Number, height = Number, step_x = Number, step_y = Number }
+--: ImageFormatInfo = { is_png = Boolean, is_jpeg = Boolean, formats = Optional(List(String)), jpeg = Optional(Jpeg) }
+--: Wanted = { file = files.File, crop_rectangle = Optional(Area), should_remove_metadata = Boolean, is_png = Boolean, is_jpeg = Optional(Boolean), format = Optional(String), quality_preset = Optional(String), most_bytes = Optional(Number), number = Optional(Number), enlarged_by = Optional(Number), shapes = Optional(List(boards.Item)) }
+--: Made = { id = String, is_png = Boolean, format = Optional(String), message = Optional(String) }
 --: ToAdd = { id = String, folder = folders.Folder, name = String }
 --: ToReplace = { id = String, file = files.File }
 --: Before = { id = String, is_in_trash = Boolean }
---: PictureEdits = { look = results.Lasting(Function({ files.File, results.Told(Look) }, { Running })), make = Function({ Wanted, results.Told(Made) }, { Running }), read = results.ReadOnly(Function({ String, results.Told(results.Content(String)) }, { Running })), add = Function({ ToAdd, results.Told(results.Nothing) }, { Running }), replace = Function({ ToReplace, results.Told(Before) }, { Running }) }
+--: PictureEdits = { read_format_info = results.ImmutableResult(Function({ files.File, results.ResultCallback(ImageFormatInfo) }, { Running })), create_edited_image = Function({ Wanted, results.ResultCallback(Made) }, { Running }), read = results.ReadOnly(Function({ String, results.ResultCallback(results.Content(String)) }, { Running })), save_as_new_file = Function({ ToAdd, results.ResultCallback(results.NoValue) }, { Running }), replace = Function({ ToReplace, results.ResultCallback(Before) }, { Running }) }
 
 return {}

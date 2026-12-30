@@ -14,19 +14,19 @@ local M = {}
 local BYTES, MESSAGES, LONGEST = 256 * 1024, 100, 4 * 2 ^ 20
 
 function M.read(file, from, told)
-	--: is(file, files.File); is(from, Optional(String)); is(told, results.Told(Piece))
-	--: returns(results.Running)
-	local steps = results.steps()
+	--: is(file, files.File); is(from, Optional(String)); is(told, results.ResultCallback(Piece))
+	--: returns(results.Operation)
+	local steps = results.create_operation_sequence()
 	local start = from and tonumber(from) or nil
 	if from and not start then
 		told(results.failed("Unknown position in the chat."))
-		return steps.running
+		return steps.operation
 	end
 	-- hear(line, the byte after it), with the line without its end.
 	local function first_line(count, hear)
 		--: is(count, Number); is(hear, Function({ String, Number }, {}))
 		--: returns()
-		steps.now(file.read_part({ from_byte = 0, count_bytes = count }, function(got)
+		steps.set_current_operation(file.read_part({ from_byte = 0, count_bytes = count }, function(got)
 			if got.is ~= "done" then return told(got) end
 			local stop = got.value:find("\n", 1, true)
 			if stop then return hear(got.value:sub(1, stop - 1), stop) end
@@ -39,19 +39,19 @@ function M.read(file, from, told)
 	local function skip(front, at)
 		--: is(front, String); is(at, Number)
 		--: returns()
-		steps.now(file.read_part({ from_byte = at, count_bytes = LONGEST }, function(got)
+		steps.set_current_operation(file.read_part({ from_byte = at, count_bytes = LONGEST }, function(got)
 			if got.is ~= "done" then return told(got) end
 			local stop = got.value:find("\n", 1, true)
 			if not stop and #got.value == LONGEST then return skip(front, at + LONGEST) end
 			local markdown = front .. ("*A message larger than %d MiB isn't shown.*\n"):format(LONGEST / 2 ^ 20)
 			local piece = { markdown = markdown, next = stop and ("%d"):format(at + stop) or nil } --: is(piece, Piece)
-			told(results.done(piece))
+			told(results.success(piece))
 		end))
 	end
 	local function piece(front, at, count)
 		--: is(front, String); is(at, Number); is(count, Number)
 		--: returns()
-		steps.now(file.read_part({ from_byte = at, count_bytes = count }, function(got)
+		steps.set_current_operation(file.read_part({ from_byte = at, count_bytes = count }, function(got)
 			if got.is ~= "done" then return told(got) end
 			local part, all, done, is_end = got.value, {}, 0, #got.value < count --: is(all, List(chats.Message))
 			while done < #part and #all < MESSAGES do
@@ -60,7 +60,7 @@ function M.read(file, from, told)
 				local line = part:sub(done + 1, (stop or #part + 1) - 1)
 				done = stop or #part
 				if line:find("%S") then
-					all[#all + 1] = chats.message(line) or { name = "Unreadable line", is_user = false, is_system = true, sent = nil, text = "", swipes = {}, chosen = nil }
+					all[#all + 1] = chats.message(line) or { name = "Unreadable line", is_user = false, is_system = true, send_date = nil, text = "", swipes = {}, selected_swipe_index = nil }
 				end
 			end
 			if done == 0 and #part > 0 then
@@ -70,7 +70,7 @@ function M.read(file, from, told)
 			local is_last = is_end and done >= #part
 			local said = #all > 0 and chats.markdown(all) or is_last and not from and "*No messages.*" or ""
 			local made = { markdown = front .. said .. "\n", next = not is_last and ("%d"):format(at + done) or nil } --: is(made, Piece)
-			told(results.done(made))
+			told(results.success(made))
 		end))
 	end
 	first_line(64 * 1024, function(line, after)
@@ -78,7 +78,7 @@ function M.read(file, from, told)
 		local header = chats.header(line) or unknown
 		piece(chats.front(header) .. "\n\n", start or after, BYTES)
 	end)
-	return steps.running
+	return steps.operation
 end
 
 return M

@@ -286,7 +286,7 @@ local function each_rule(node, f)
 end
 
 -- The rules that are used in a rule, in the order in which they are written.
-function M.used(grammar, name)
+function M.list_referenced_rules(grammar, name)
 	--: is(grammar, Grammar)
 	--: is(name, String)
 	--: returns(List(String))
@@ -650,7 +650,7 @@ function M.speaker(grammar, options)
 	local function type_of_part(one)
 		--: is(one, Part)
 		--: returns(Type)
-		if one.is_many then return { is = "list", of = one.type } end
+		if one.is_many then return { is = "list", element_type = one.type } end
 		return one.type
 	end
 	-- One field that has a rule's name is itself.
@@ -668,8 +668,8 @@ function M.speaker(grammar, options)
 		if only then return type_of_part(only) end
 		local fields = {}
 		--: is(fields, List(types.Field))
-		for _, one in ipairs(parts) do fields[#fields + 1] = { name = one.name, type = type_of_part(one), is_required = not one.is_optional } end
-		return { is = "record", fields = fields, others = nil }
+		for _, one in ipairs(parts) do fields[#fields + 1] = { name = one.name, data_type = type_of_part(one), is_required = not one.is_optional } end
+		return { is = "record", fields = fields, additional_fields_type = nil }
 	end
 
 	-- Where in a row the word is that names the rest of it, and what comes after it.
@@ -709,7 +709,7 @@ function M.speaker(grammar, options)
 				if choices then for _, one in ipairs(choices) do texts[#texts + 1] = one end else is_open = true end
 				return
 			end
-			local shown = types.show(own, {}, 9)
+			local shown = types.format_type(own, {}, 9)
 			if not seen[shown] then
 				seen[shown] = true
 				list[#list + 1] = own
@@ -822,7 +822,7 @@ function M.speaker(grammar, options)
 		local kind, body, value = kind_of(name), rules[name], values[name]
 		if value then return value.type end
 		if kind == "text" or not body then return { is = "text" } end
-		if kind == "number" then return { is = "number", is_whole = true, least = 0 } end
+		if kind == "number" then return { is = "number", is_integer = true, min_value = 0 } end
 		local called = grammar.called[name] or name
 		if not names[called] then
 			names[called] = types.anything("")
@@ -1214,7 +1214,7 @@ function M.speaker(grammar, options)
 		local parts = parts_of(rest_of(body, rest))
 		local fields, only = {}, lone(parts)
 		--: is(fields, List(types.Field))
-		for _, one in ipairs(parts) do fields[#fields + 1] = { name = one.name, type = type_of_part(one), is_required = not one.is_optional } end
+		for _, one in ipairs(parts) do fields[#fields + 1] = { name = one.name, data_type = type_of_part(one), is_required = not one.is_optional } end
 		return { word = called, fields = fields, only = only and only.name }
 	end
 

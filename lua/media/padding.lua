@@ -19,7 +19,7 @@ function M.padded(memory, step)
 	local old_x, new_x = kernels.padding(step.kernel, own.width_px, frame.width_px)
 	local old_y, new_y = kernels.padding(step.kernel, own.height_px, frame.height_px)
 	local wide = { left_px = 0, top_px = 0, width_px = own.width_px + 2 * old_x, height_px = own.height_px + 2 * old_y } --: is(wide, images.Frame)
-	local padded = images.copied(memory, step.image, wide, function(x, y) return max(0, min(own.width_px - 1, x - old_x)), max(0, min(own.height_px - 1, y - old_y)) end)
+	local padded = images.remap_image(memory, step.image, wide, function(x, y) return max(0, min(own.width_px - 1, x - old_x)), max(0, min(own.height_px - 1, y - old_y)) end)
 	return padded, new_x, new_y, frame.width_px + 2 * new_x, frame.height_px + 2 * new_y
 end
 

@@ -205,13 +205,13 @@ function M.reader(names)
 	end
 end
 
-function M.each(element, hear)
+function M.visit_elements(element, hear)
 	--: is(element, Element)
 	--: is(hear, Function({ Element }, { Optional(Boolean) }))
 	--: returns()
 	for _, node in ipairs(element.nodes) do
 		if node.is == "text" then continue end
-		if not hear(node.element) then M.each(node.element, hear) end
+		if not hear(node.element) then M.visit_elements(node.element, hear) end
 	end
 end
 

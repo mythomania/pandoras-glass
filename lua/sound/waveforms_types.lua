@@ -5,17 +5,17 @@ local file_types = require("files.file_types")
 local own = {
 	["sound.waveforms.Waveform"] = { is = "record",
 		fields = {
-			{ name = "levels", kind = { is = "list", of = { is = "number" } } },
-			{ name = "seconds", kind = { is = "number" } },
+			{ name = "levels", data_type = { is = "list", element_type = { is = "number" } } },
+			{ name = "seconds", data_type = { is = "number" } },
 		},
 		functions = {},
 		key = nil, counts_as = {  } },
 	["sound.waveforms.Waveforms"] = { is = "record",
 		fields = {},
 		functions = {
-			{ name = "read", does = "reads", destroys = false, way = "called", takes = { is = "type", name = "files.file.File" }, gives = { is = "type", name = "sound.waveforms.Waveform" }, is_optional = false },
+			{ name = "read", side_effects = "reads", destroys = false, response_type = "called", parameter_type = { is = "type", name = "files.file.File" }, result_type = { is = "type", name = "sound.waveforms.Waveform" }, is_optional = false },
 		},
 		key = nil, counts_as = {  } },
 } --: is(own, described.Types)
 
-return described.with(own, { file_types })
+return described.merge(own, { file_types })

@@ -50,7 +50,7 @@ local M = {}
 --: Mixing = OneOf("light", "sRGB")
 --: Kernel = OneOf("lanczos3", "triangle", "nearest")
 --: Blend = OneOf("normal", "multiply", "screen", "add")
---: PictureSource = { width_px = Number, height_px = Number, seconds = Optional(Number), read = results.ReadOnly(Function({ Number, results.Told(images.Image) }, { results.Running })) }
+--: PictureSource = { width_px = Number, height_px = Number, seconds = Optional(Number), read = results.ReadOnly(Function({ Number, results.ResultCallback(images.Image) }, { results.Operation })) }
 --: Font = { content = results.Content(String) }
 --: Stop = { at = Number, color = images.Color }
 
@@ -98,7 +98,7 @@ function M.frame_at(picture, at)
 	if picture.is == "given" then return { left_px = 0, top_px = 0, width_px = picture.source.width_px, height_px = picture.source.height_px }
 	elseif picture.is == "color" or picture.is == "gradient" or picture.is == "noise" or picture.is == "text" then return nil
 	elseif picture.is == "SVG" then return { left_px = 0, top_px = 0, width_px = picture.width_px, height_px = picture.height_px }
-	elseif picture.is == "framed" then return { left_px = values.at(picture.left_px, at), top_px = values.at(picture.top_px, at), width_px = values.at(picture.width_px, at), height_px = values.at(picture.height_px, at) }
+	elseif picture.is == "framed" then return { left_px = values.evaluate_at(picture.left_px, at), top_px = values.evaluate_at(picture.top_px, at), width_px = values.evaluate_at(picture.width_px, at), height_px = values.evaluate_at(picture.height_px, at) }
 	elseif picture.is == "in time" then return M.frame_at(picture.picture, picture.from_seconds + at * picture.speed)
 	elseif picture.is == "laid" then return M.frame_at(picture.below, at) or M.frame_at(picture.above, at)
 	elseif picture.is == "mixed" then return M.frame_at(picture.from, at) or M.frame_at(picture.to, at)
@@ -119,9 +119,9 @@ function M.frame_at(picture, at)
 	end
 	local frame = M.frame_at(picture.picture, at)
 	if not frame then return nil end
-	if picture.is == "moved" then return { left_px = frame.left_px + values.at(picture.right_px, at), top_px = frame.top_px + values.at(picture.down_px, at), width_px = frame.width_px, height_px = frame.height_px }
+	if picture.is == "moved" then return { left_px = frame.left_px + values.evaluate_at(picture.right_px, at), top_px = frame.top_px + values.evaluate_at(picture.down_px, at), width_px = frame.width_px, height_px = frame.height_px }
 	elseif picture.is == "resized" then return { left_px = frame.left_px * picture.width_px / frame.width_px, top_px = frame.top_px * picture.height_px / frame.height_px, width_px = picture.width_px, height_px = picture.height_px }
-	elseif picture.is == "turned" then return M.turned_frame(frame, values.at(picture.degrees_clockwise, at))
+	elseif picture.is == "turned" then return M.turned_frame(frame, values.evaluate_at(picture.degrees_clockwise, at))
 	else return frame end
 end
 function M.frame_of(picture)
@@ -251,7 +251,7 @@ function M.changed_only(picture, changed, mask, from_seconds, to_seconds)
 	--: is(mask, Optional(Picture))
 	--: is(from_seconds, Number); is(to_seconds, Number)
 	--: returns(Picture)
-	return { is = "mixed", from = picture, to = changed, share = values.only(from_seconds, to_seconds), mask = mask, mixing = nil }
+	return { is = "mixed", from = picture, to = changed, share = values.create_rectangular_pulse(from_seconds, to_seconds), mask = mask, mixing = nil }
 end
 
 local function first_problem(list)
@@ -306,7 +306,7 @@ local function own_problem(picture)
 	else return nil end
 end
 
-function M.inside(picture)
+function M.list_child_images(picture)
 	--: is(picture, Picture)
 	--: returns(List(Picture))
 	local list = {} --: is(list, List(Picture))
@@ -327,7 +327,7 @@ function M.problem_of(picture)
 	--: returns(Optional(String))
 	local problem = own_problem(picture)
 	if problem then return problem end
-	for _, one in ipairs(M.inside(picture)) do
+	for _, one in ipairs(M.list_child_images(picture)) do
 		problem = M.problem_of(one)
 		if problem then return problem end
 	end

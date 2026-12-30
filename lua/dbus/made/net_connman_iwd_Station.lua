@@ -63,7 +63,7 @@ end
 function reading.ao(from)
 	--: is(from, wire.Reader)
 	--: returns(List(String))
-	local list = wire.items(from, 4, calls.reading.o)
+	local list = wire.items(from, 4, calls.readers.o)
 	--: is(list, List(String))
 	return list
 end
@@ -83,33 +83,33 @@ function writing.ao(to, value)
 end
 
 function call.ConnectHiddenNetwork(object, name, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(name, String)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "ConnectHiddenNetwork", signature = "s", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "ConnectHiddenNetwork", signature = "s", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(name)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.Disconnect(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "Disconnect", signature = "", within = options.within, no_start = options.no_start,
-		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.nothing, done)
+	return calls.call(object, { interface = NAME, member = "Disconnect", signature = "", timeout_ms = options.timeout_ms, no_start = options.no_start,
+		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.read_empty_reply, done)
 end
 
 function call.GetOrderedNetworks(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(GetOrderedNetworksAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "GetOrderedNetworks", signature = "", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "GetOrderedNetworks", signature = "", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "a(on)", function(from)
 		--: is(from, wire.Reader)
 		local all = { networks = reading.aSonE(from) }
@@ -119,11 +119,11 @@ function call.GetOrderedNetworks(object, options, done)
 end
 
 function call.GetHiddenAccessPoints(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(GetHiddenAccessPointsAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "GetHiddenAccessPoints", signature = "", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "GetHiddenAccessPoints", signature = "", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "a(sns)", function(from)
 		--: is(from, wire.Reader)
 		local all = { accesspoints = reading.aSsnsE(from) }
@@ -133,87 +133,87 @@ function call.GetHiddenAccessPoints(object, options, done)
 end
 
 function call.Scan(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "Scan", signature = "", within = options.within, no_start = options.no_start,
-		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.nothing, done)
+	return calls.call(object, { interface = NAME, member = "Scan", signature = "", timeout_ms = options.timeout_ms, no_start = options.no_start,
+		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.read_empty_reply, done)
 end
 
 function call.RegisterSignalLevelAgent(object, path, levels, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(path, String)
 	--: is(levels, List(Number))
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "RegisterSignalLevelAgent", signature = "oan", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "RegisterSignalLevelAgent", signature = "oan", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:o(path)
 		writing.an(to, levels)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.UnregisterSignalLevelAgent(object, path, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(path, String)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "UnregisterSignalLevelAgent", signature = "o", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "UnregisterSignalLevelAgent", signature = "o", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:o(path)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function read.ConnectedNetwork(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "ConnectedNetwork", "o", calls.reading.o, options, done)
+	return calls.read(object, NAME, "ConnectedNetwork", "o", calls.readers.o, options, done)
 end
 
 function read.ConnectedAccessPoint(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "ConnectedAccessPoint", "o", calls.reading.o, options, done)
+	return calls.read(object, NAME, "ConnectedAccessPoint", "o", calls.readers.o, options, done)
 end
 
 function read.Scanning(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Scanning", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "Scanning", "b", calls.readers.b, options, done)
 end
 
 function read.State(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "State", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "State", "s", calls.readers.s, options, done)
 end
 
 function read.Affinities(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(String)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Affinities", "ao", reading.ao, options, done)
 end
 
 function write.Affinities(object, value, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(value, List(String))
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.write(object, NAME, "Affinities", "ao", function(to)
 		--: is(to, wire.Writer)
@@ -273,13 +273,13 @@ end
 
 -- All of its properties, now and whenever some change (dbus.live).
 local function follow(object, options, tell)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
-	--: returns(live.Live)
+	--: returns(live.MirrorSubscription)
 	local none = {}
 	--: is(none, Properties)
-	return live.kept(object, NAME, options, none, read_onto, tell)
+	return live.mirror_typed_properties(object, NAME, options, none, read_onto, tell)
 end
 
 return { call = call, read = read, write = write, NAME = NAME, follow = follow }

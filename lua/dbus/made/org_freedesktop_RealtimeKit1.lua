@@ -9,7 +9,7 @@ local wire = require("dbus.wire")
 local NAME = "org.freedesktop.RealtimeKit1"
 
 -- Each may be missing: many programs leave out what they don't have, and what isn't of the type that was described is left out here.
---: Properties = { RTTimeUSecMax = Optional(wire.Whole),
+--: Properties = { RTTimeUSecMax = Optional(wire.Integer64),
 --:     MaxRealtimePriority = Optional(Number),
 --:     MinNiceLevel = Optional(Number) }
 --: Row = { signature = String, read = Function({ wire.Reader, Properties }, {}) }
@@ -18,136 +18,136 @@ local call = {}
 local read = {}
 
 function call.MakeThreadRealtime(object, thread, priority, options, done)
-	--: is(object, services.Object)
-	--: is(thread, wire.Whole)
+	--: is(object, services.ObjectProxy)
+	--: is(thread, wire.Integer64)
 	--: is(priority, Number)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "MakeThreadRealtime", signature = "tu", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "MakeThreadRealtime", signature = "tu", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:t(thread)
 		to:u(priority)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.MakeThreadRealtimeWithPID(object, process, thread, priority, options, done)
-	--: is(object, services.Object)
-	--: is(process, wire.Whole)
-	--: is(thread, wire.Whole)
+	--: is(object, services.ObjectProxy)
+	--: is(process, wire.Integer64)
+	--: is(thread, wire.Integer64)
 	--: is(priority, Number)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "MakeThreadRealtimeWithPID", signature = "ttu", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "MakeThreadRealtimeWithPID", signature = "ttu", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:t(process)
 		to:t(thread)
 		to:u(priority)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.MakeThreadHighPriority(object, thread, nice_level, options, done)
-	--: is(object, services.Object)
-	--: is(thread, wire.Whole)
+	--: is(object, services.ObjectProxy)
+	--: is(thread, wire.Integer64)
 	--: is(nice_level, Number)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "MakeThreadHighPriority", signature = "ti", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "MakeThreadHighPriority", signature = "ti", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:t(thread)
 		to:i(nice_level)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.MakeThreadHighPriorityWithPID(object, process, thread, nice_level, options, done)
-	--: is(object, services.Object)
-	--: is(process, wire.Whole)
-	--: is(thread, wire.Whole)
+	--: is(object, services.ObjectProxy)
+	--: is(process, wire.Integer64)
+	--: is(thread, wire.Integer64)
 	--: is(nice_level, Number)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "MakeThreadHighPriorityWithPID", signature = "tti", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "MakeThreadHighPriorityWithPID", signature = "tti", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:t(process)
 		to:t(thread)
 		to:i(nice_level)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.ResetKnown(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "ResetKnown", signature = "", within = options.within, no_start = options.no_start,
-		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.nothing, done)
+	return calls.call(object, { interface = NAME, member = "ResetKnown", signature = "", timeout_ms = options.timeout_ms, no_start = options.no_start,
+		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.read_empty_reply, done)
 end
 
 function call.ResetAll(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "ResetAll", signature = "", within = options.within, no_start = options.no_start,
-		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.nothing, done)
+	return calls.call(object, { interface = NAME, member = "ResetAll", signature = "", timeout_ms = options.timeout_ms, no_start = options.no_start,
+		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.read_empty_reply, done)
 end
 
 function call.Suspend(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "Suspend", signature = "", within = options.within, no_start = options.no_start,
-		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.nothing, done)
+	return calls.call(object, { interface = NAME, member = "Suspend", signature = "", timeout_ms = options.timeout_ms, no_start = options.no_start,
+		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.read_empty_reply, done)
 end
 
 function call.Resume(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "Resume", signature = "", within = options.within, no_start = options.no_start,
-		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.nothing, done)
+	return calls.call(object, { interface = NAME, member = "Resume", signature = "", timeout_ms = options.timeout_ms, no_start = options.no_start,
+		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.read_empty_reply, done)
 end
 
 function call.Exit(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "Exit", signature = "", within = options.within, no_start = options.no_start,
-		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.nothing, done)
+	return calls.call(object, { interface = NAME, member = "Exit", signature = "", timeout_ms = options.timeout_ms, no_start = options.no_start,
+		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.read_empty_reply, done)
 end
 
 function read.RTTimeUSecMax(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "RTTimeUSecMax", "x", calls.reading.x, options, done)
+	return calls.read(object, NAME, "RTTimeUSecMax", "x", calls.readers.x, options, done)
 end
 
 function read.MaxRealtimePriority(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "MaxRealtimePriority", "i", calls.reading.i, options, done)
+	return calls.read(object, NAME, "MaxRealtimePriority", "i", calls.readers.i, options, done)
 end
 
 function read.MinNiceLevel(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "MinNiceLevel", "i", calls.reading.i, options, done)
+	return calls.read(object, NAME, "MinNiceLevel", "i", calls.readers.i, options, done)
 end
 
 local ROWS = {
@@ -190,13 +190,13 @@ end
 
 -- All of its properties, now and whenever some change (dbus.live).
 local function follow(object, options, tell)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
-	--: returns(live.Live)
+	--: returns(live.MirrorSubscription)
 	local none = {}
 	--: is(none, Properties)
-	return live.kept(object, NAME, options, none, read_onto, tell)
+	return live.mirror_typed_properties(object, NAME, options, none, read_onto, tell)
 end
 
 return { call = call, read = read, NAME = NAME, follow = follow }

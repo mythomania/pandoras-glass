@@ -42,15 +42,15 @@ local M = {}
 
 --: Root = { at = String, name = String, folder = folders.Folder, path = Optional(String) }
 -- rank: how well the name fits: 1 for the same, with or without what is behind its last dot, 2 if it begins with it, 3 if it has all words, 4 if only the path has them, 5 for what isn't found by its name
---: Found = { thing = thing.Thing, places = List(String), line = Optional(String), rank = Number }
+--: Found = { thing = thing.Resource, places = List(String), line = Optional(String), rank = Number }
 -- place: the index that knows the root's names, if there is one. known: the names that are kept of it, if it has no index
---: Walk = { root = Root, list = Function({ results.Told(results.Part(folder_finding.Found)) }, { results.Running }), place = Optional(file_search.Place), known = Optional(known_names.Known) }
---: Options = { tools = results.Tools, reach = reaching.Reach, types = described.Types, roots = Function({}, { List(Root) }), read_properties = Optional(file_finding.ReadProperties), folder_at = Optional(left_out.FolderAt), index = Optional(Function({ String }, { Optional(file_search.Place) })), names = Optional(known_names.KnownNames), titled = Optional(Boolean), kind_of = Optional(Function({ String }, { Optional(property_kind.Kind) })) }
+--: Walk = { root = Root, list = Function({ results.ResultCallback(results.ListPage(folder_finding.FolderSearchResult)) }, { results.Operation }), place = Optional(file_search.Place), known = Optional(known_names.Known) }
+--: Options = { tools = results.EventLoop, reach = reaching.ResourceClient, types = described.Types, roots = Function({}, { List(Root) }), read_properties = Optional(file_finding.ReadProperties), folder_at = Optional(left_out.GetFolder), index = Optional(Function({ String }, { Optional(file_search.Place) })), names = Optional(known_names.KnownNames), titled = Optional(Boolean), kind_of = Optional(Function({ String }, { Optional(property_kind.PropertyType) })) }
 --: Only = {
 --:   these = List(String),
 --:   with_inside = List(String),
 --: }
---: Look = Function({ String, Function({ List(Found) }, {}), Function({ Boolean }, {}), Optional(String), Optional(Only) }, { results.Running })
+--: Look = Function({ String, Function({ List(Found) }, {}), Function({ Boolean }, {}), Optional(String), Optional(Only) }, { results.Operation })
 -- What of a folder a search is about. is_meant: the folder itself, as an entry. all: and everything in it. below: by name, what of each of these entries
 --: Wanted = {
 --:   is_meant = Boolean,
@@ -70,24 +70,24 @@ local MOST = 300
 -- Skips hidden entries, at any depth: those that the system marks as hidden, and names that begin with a dot.
 local seen = nil --: is(seen, Optional(Function({ folders.Folder }, { folders.Folder })))
 local function without(told)
-	--: is(told, results.Told(results.Part(folders.Entry)))
-	--: returns(results.Told(results.Part(folders.Entry)))
+	--: is(told, results.ResultCallback(results.ListPage(folders.Entry)))
+	--: returns(results.ResultCallback(results.ListPage(folders.Entry)))
 	local function hear(listed)
-		--: is(listed, results.Result(results.Part(folders.Entry)))
+		--: is(listed, results.Result(results.ListPage(folders.Entry)))
 		if listed.is ~= "done" then return told(listed) end
 		local out, more = {}, listed.value.list_more
 		--: is(out, List(folders.Entry))
 		for _, one in ipairs(listed.value.items) do
 			if one.name:sub(1, 1) == "." or one.is_hidden then continue end
 			if one.is == "folder" and seen then
-				out[#out + 1] = folders.subfolder(one.name, seen(one), { changed_at_unix_seconds = one.changed_at_unix_seconds, told_by = one.told_by, is_same_as = one.is_same_as, is_same_place = one.is_same_place })
+				out[#out + 1] = folders.subfolder(one.name, seen(one), { changed_at_unix_seconds = one.changed_at_unix_seconds, entity_tag = one.entity_tag, is_same_as = one.is_same_as, is_same_place = one.is_same_place })
 			else out[#out + 1] = one end
 		end
-		local list_more = nil --: is(list_more, Optional(Function({ results.Told(results.Part(folders.Entry)) }, { results.Running })))
+		local list_more = nil --: is(list_more, Optional(Function({ results.ResultCallback(results.ListPage(folders.Entry)) }, { results.Operation })))
 		if more then list_more = function(told_more) return more(without(told_more)) end end
-		told(results.part(out, list_more, listed.value.losses))
+		told(results.list_page_result(out, list_more, listed.value.losses))
 	end
-	--: is(hear, results.Told(results.Part(folders.Entry)))
+	--: is(hear, results.ResultCallback(results.ListPage(folders.Entry)))
 	return hear
 end
 local function visible(folder)
@@ -100,13 +100,13 @@ seen = visible
 -- The part of a folder that `wanted` names. It lists the folder, so what the folder leaves out stays left out. A folder on the way to something is an entry of it
 -- as well, as there is no other way to what is in it; whoever asked takes of what is found only what was asked about.
 local function only_these(tools, folder, wanted)
-	--: is(tools, results.Tools); is(folder, folders.Folder); is(wanted, Wanted)
+	--: is(tools, results.EventLoop); is(folder, folders.Folder); is(wanted, Wanted)
 	--: returns(folders.Folder)
 	local function some(told)
-		--: is(told, results.Told(results.Part(folders.Entry)))
-		--: returns(results.Told(results.Part(folders.Entry)))
+		--: is(told, results.ResultCallback(results.ListPage(folders.Entry)))
+		--: returns(results.ResultCallback(results.ListPage(folders.Entry)))
 		local function hear(listed)
-			--: is(listed, results.Result(results.Part(folders.Entry)))
+			--: is(listed, results.Result(results.ListPage(folders.Entry)))
 			if listed.is ~= "done" then return told(listed) end
 			local out, more = {}, listed.value.list_more --: is(out, List(folders.Entry))
 			for _, one in ipairs(listed.value.items) do
@@ -115,16 +115,16 @@ local function only_these(tools, folder, wanted)
 				if below.all or below.is_meant and one.is ~= "folder" then out[#out + 1] = one
 				elseif one.is == "folder" then
 					-- A folder that is meant by itself isn't listed.
-					local empty = { list = function(hear) return results.later(tools, hear, results.part({}, nil, {})) end, find_one = one.find_one } --: is(empty, folders.Folder)
+					local empty = { list = function(hear) return results.deliver_later(tools, hear, results.list_page_result({}, nil, {})) end, find_one = one.find_one } --: is(empty, folders.Folder)
 					local inside = next(below.below) and only_these(tools, one, below) or empty
-					out[#out + 1] = folders.subfolder(one.name, inside, { changed_at_unix_seconds = one.changed_at_unix_seconds, told_by = one.told_by, is_same_as = one.is_same_as, is_same_place = one.is_same_place })
+					out[#out + 1] = folders.subfolder(one.name, inside, { changed_at_unix_seconds = one.changed_at_unix_seconds, entity_tag = one.entity_tag, is_same_as = one.is_same_as, is_same_place = one.is_same_place })
 				else continue end
 			end
-			local list_more = nil --: is(list_more, Optional(Function({ results.Told(results.Part(folders.Entry)) }, { results.Running })))
+			local list_more = nil --: is(list_more, Optional(Function({ results.ResultCallback(results.ListPage(folders.Entry)) }, { results.Operation })))
 			if more then list_more = function(told_more) return more(some(told_more)) end end
-			told(results.part(out, list_more, listed.value.losses))
+			told(results.list_page_result(out, list_more, listed.value.losses))
 		end
-		--: is(hear, results.Told(results.Part(folders.Entry)))
+		--: is(hear, results.ResultCallback(results.ListPage(folders.Entry)))
 		return hear
 	end
 	return { list = function(told) return folder.list(some(told)) end, find_one = folder.find_one }
@@ -205,7 +205,7 @@ function M.new(o)
 					if name and one.name ~= name or not property.fits({ one }, { wanted }) then continue end
 					if one.is == "text" then return line_with(one.text, sought[1]) or words_of.line(one.text:sub(1, 200):gsub("[\192-\255]?[\128-\191]*$", "")) end
 					if one.is == "time" then
-						local day = days.parts(one.unix_seconds)
+						local day = days.date_and_time_from_clock(one.unix_seconds)
 						return ("Taken %04d-%02d-%02d"):format(day.year, day.month, day.day)
 					end
 				end
@@ -224,23 +224,23 @@ function M.new(o)
 		end
 		local function read_text(file, _, told)
 			--: is(file, files.File)
-			--: is(told, results.Told(Optional(results.Content(String))))
+			--: is(told, results.ResultCallback(Optional(results.Content(String))))
 			local size = file.size_bytes
-			if not size or size > MOST_BYTES then return results.later(o.tools, told, results.done(nil)) end
-			local steps = results.steps()
-			steps.now(file.read_part({ from_byte = 0, count_bytes = BEGINS }, function(begun)
+			if not size or size > MOST_BYTES then return results.deliver_later(o.tools, told, results.success(nil)) end
+			local steps = results.create_operation_sequence()
+			steps.set_current_operation(file.read_part({ from_byte = 0, count_bytes = BEGINS }, function(begun)
 				if begun.is ~= "done" then return told(begun) end
 				local id = text_files.recognized(begun.value, nil, BEGINS)
-				if not id then return told(results.done(nil)) end
-				steps.now(file.read(function(read)
+				if not id then return told(results.success(nil)) end
+				steps.set_current_operation(file.read(function(read)
 					if read.is ~= "done" then return told(read) end
 					-- What comes later in it can say more.
 					local text = text_files.decoded(read.value, text_files.recognized(read.value, nil, nil) or id)
 					lines[file] = line_with(text, sought[1])
-					told(results.done(text))
+					told(results.success(text))
 				end))
 			end))
-			return steps.running
+			return steps.operation
 		end
 		--: is(read_text, file_finding.ReadText)
 		-- The words that a name can have. `sought` also has the values that are typed for one property, such as the "x100" of camera:x100, which no name answers for.
@@ -251,7 +251,7 @@ function M.new(o)
 		local reads_all, only_names, is_left_out = reads_what == "all" or has_conditions, reads_what == "names", false --: is(is_left_out, Boolean)
 		local function ended() told_end(is_left_out) end
 		local sources, by_name, walks, all_indexed = {}, {}, {}, true
-		--: is(sources, List(finding.Source(folder_finding.Found))); is(by_name, Map(String, Root)); is(walks, List(Walk)); is(all_indexed, Boolean)
+		--: is(sources, List(finding.Source(folder_finding.FolderSearchResult))); is(by_name, Map(String, Root)); is(walks, List(Walk)); is(all_indexed, Boolean)
 		for i, root in ipairs(o.roots()) do
 			local name = tostring(i)
 			by_name[name] = root
@@ -260,7 +260,7 @@ function M.new(o)
 			local shown, rules = visible(root.folder), nil --: is(rules, Optional(left_out.Rules))
 			local among = only and path and wanted_below(wanted_below(nil, path, only.these, false), path, only.with_inside, true) or nil
 			if only and not among then continue end
-			if folder_at and path then shown, rules = left_out.without(o.tools, folder_at, path) end
+			if folder_at and path then shown, rules = left_out.create_filtered_folder(o.tools, folder_at, path) end
 			if among then shown = only_these(o.tools, shown, among) end
 			local walk = folder_finding.findable(o.tools, shown, read_text, read_properties)
 			local place = index and path and index(path)
@@ -274,9 +274,9 @@ function M.new(o)
 					continue
 				end
 			end
-			sources[#sources + 1] = { name = name, findable = place and asked and folder_indexed.findable({ tools = o.tools, index = place.index, below = place.below, walk = walk, read_text = read_text, read_properties = read_properties }) or walk }
+			sources[#sources + 1] = { name = name, findable = place and asked and folder_indexed.findable({ event_loop = o.tools, index = place.index, path_prefix = place.below, walk = walk, read_text = read_text, read_properties = read_properties }) or walk }
 		end
-		local steps, count, taken = results.steps(), 0, {} --: is(taken, Set(String))
+		local steps, count, taken = results.create_operation_sequence(), 0, {} --: is(taken, Set(String))
 		local folded = {} --: is(folded, List(String))
 		for i, word in ipairs(plain) do folded[i] = unicode_texts.fold(word) end
 		local function found_of(root, entry, names, rank)
@@ -288,7 +288,7 @@ function M.new(o)
 			local there = thing.in_folder(reach, at, entry.name)
 			if not type_ or taken[there] then return nil end
 			taken[there] = true
-			local own = { at = there, seen = there, type = type_, name = entry.name, value = {}, can = {} } --: is(own, thing.Thing)
+			local own = { address = there, versioned_address = there, type_name = type_, name = entry.name, value = {}, can = {} } --: is(own, thing.Resource)
 			return { thing = own, places = places, line = entry.is == "file" and lines[entry.file] or nil, rank = rank }
 		end
 		-- The same of a name that is kept. Whether it's a file or something else that isn't a folder shows when it's opened.
@@ -300,7 +300,7 @@ function M.new(o)
 			local there = thing.in_folder(reach, at, hit.name)
 			if taken[there] then return nil end
 			taken[there] = true
-			local own = { at = there, seen = there, type = hit.is_folder and "folders.folder.Subfolder" or "folders.folder.PlacedFile", name = hit.name, value = {}, can = {} } --: is(own, thing.Thing)
+			local own = { address = there, versioned_address = there, type_name = hit.is_folder and "folders.folder.Subfolder" or "folders.folder.PlacedFile", name = hit.name, value = {}, can = {} } --: is(own, thing.Resource)
 			local found = { thing = own, places = places, line = nil, rank = rank } --: is(found, Found)
 			return found
 		end
@@ -317,8 +317,8 @@ function M.new(o)
 				if not walk or not by_words then return next_() end
 				-- An index that is whole knows the names, so the work is for those that fit, not for all that the folder has. What changed since and isn't in it yet is found by its text's search.
 				local place = walk.place
-				if place and o.names and not walk.known and place.index.state().is_whole then
-					return steps.now(place.index.find_names(place.below, plain, MOST_KEYS, function(listed)
+				if place and o.names and not walk.known and place.index.state().has_completed_pass then
+					return steps.set_current_operation(place.index.find_names(place.below, plain, MOST_KEYS, function(listed)
 						if listed.is == "stopped" then return end
 						if listed.is ~= "done" then return next_walk() end
 						local paths, ranks = {}, {} --: is(paths, List(String)); is(ranks, Map(String, Number))
@@ -330,7 +330,7 @@ function M.new(o)
 							if rank and (counts[rank] or 0) < MOST_NAMES then paths[#paths + 1], ranks[path], counts[rank] = path, rank, (counts[rank] or 0) + 1 end
 						end
 						if #paths == 0 then return next_walk() end
-						steps.now(place.index.fetch(place.below, paths, function(fetched)
+						steps.set_current_operation(place.index.fetch(place.below, paths, function(fetched)
 							if fetched.is == "stopped" then return end
 							local out = {} --: is(out, List(Found))
 							for _, one in ipairs(fetched.is == "done" and fetched.value or {}) do
@@ -367,7 +367,7 @@ function M.new(o)
 				end
 				if known and known.is_whole() then return from_known(known) end
 				local function heard_names(told)
-					--: is(told, results.Result(results.Part(folder_finding.Found)))
+					--: is(told, results.Result(results.ListPage(folder_finding.FolderSearchResult)))
 					if told.is == "stopped" then return end
 					if told.is ~= "done" then return next_walk() end
 					local out = {} --: is(out, List(Found))
@@ -381,12 +381,12 @@ function M.new(o)
 						add(out)
 					end
 					local more = told.value.list_more
-					if more then steps.now(more(heard_names)) else next_walk() end
+					if more then steps.set_current_operation(more(heard_names)) else next_walk() end
 				end
-				--: is(heard_names, results.Told(results.Part(folder_finding.Found)))
+				--: is(heard_names, results.ResultCallback(results.ListPage(folder_finding.FolderSearchResult)))
 				-- Walking while the names are listed for the first time would list the folder twice at once.
-				if known then return steps.now(known.whole(function(is_whole) if is_whole then from_known(known) else steps.now(walk.list(heard_names)) end end)) end
-				steps.now(walk.list(heard_names))
+				if known then return steps.set_current_operation(known.whole(function(is_whole) if is_whole then from_known(known) else steps.set_current_operation(walk.list(heard_names)) end end)) end
+				steps.set_current_operation(walk.list(heard_names))
 			end
 			next_walk()
 		end
@@ -408,23 +408,23 @@ function M.new(o)
 				end
 				local function by_text()
 					if lines[file] or not word then return done() end
-					steps.now(read_text(file, entry.name, function(read) if read.is == "stopped" then return else done() end end))
+					steps.set_current_operation(read_text(file, entry.name, function(read) if read.is == "stopped" then return else done() end end))
 				end
 				if not read_properties then return by_text() end
-				steps.now(read_properties.read(file, entry.name, function(read) if read.is == "stopped" then return else by_text() end end))
+				steps.set_current_operation(read_properties.read(file, entry.name, function(read) if read.is == "stopped" then return else by_text() end end))
 			end
 			go_on()
 		end
 		local after_contents = ended
 		local function heard(told)
-			--: is(told, results.Result(results.Part(finding.Arrival(folder_finding.Found))))
+			--: is(told, results.Result(results.ListPage(finding.Arrival(folder_finding.FolderSearchResult))))
 			if told.is ~= "done" then return after_contents() end
 			local out, entries = {}, {} --: is(out, List(Found)); is(entries, List(folders.Entry))
 			for _, one in ipairs(told.value.items) do
 				local root = by_name[one.source_name]
 				if one.is == "found" and root then
-					local entry = one.thing.entry
-					local found = found_of(root, entry, one.thing.folder_names, rank_of(entry.name, one.thing.folder_names, folded) or 5)
+					local entry = one.item.entry
+					local found = found_of(root, entry, one.item.folder_names, rank_of(entry.name, one.item.folder_names, folded) or 5)
 					if found then entries[#entries + 1], out[#out + 1] = entry, found end
 				else continue end
 			end
@@ -432,16 +432,16 @@ function M.new(o)
 			local more = told.value.list_more
 			add_lines(out, entries, function()
 				add(out)
-				if more and count < MOST then steps.now(more(heard)) else after_contents() end
+				if more and count < MOST then steps.set_current_operation(more(heard)) else after_contents() end
 			end)
 		end
-		--: is(heard, results.Told(results.Part(finding.Arrival(folder_finding.Found))))
+		--: is(heard, results.ResultCallback(results.ListPage(finding.Arrival(folder_finding.FolderSearchResult))))
 		local function find_contents(next_)
 			--: is(next_, Function({}, {}))
 			--: returns()
 			after_contents = next_
 			if only_names and #folded > 0 or #sources == 0 then return next_() end
-			steps.now(finding.all(o.tools, sources).find(conditions, heard))
+			steps.set_current_operation(finding.combine_sources(o.tools, sources).find_items(conditions, heard))
 		end
 		if all_indexed then find_contents(function() find_names(ended) end)
 		else
@@ -450,7 +450,7 @@ function M.new(o)
 				find_contents(ended)
 			end)
 		end
-		return steps.running
+		return steps.operation
 	end
 end
 

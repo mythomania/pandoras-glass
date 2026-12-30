@@ -20,39 +20,39 @@ local results = require("results")
 local sound_graph = require("sounds.sound_graph")
 
 --: Identity = {
---:   gives = Boolean,
---:   kind = String,
+--:   is_source = Boolean,
+--:   endpoint_type = String,
 --:   application = String,
---:   about = Optional(String),
+--:   stream_description = Optional(String),
 --:   program_file = Optional(String),
 --:   icon_name = Optional(String),
---:   said = Optional(String),
+--:   last_stream_description = Optional(String),
 --: }
---: Remembered = {
---:   from = Identity,
---:   to = Identity,
+--: SavedConnection = {
+--:   source = Identity,
+--:   destination = Identity,
 --: }
---: Fitting = {
---:   from = Identity,
---:   to = Identity,
+--: MatchedConnection = {
+--:   source = Identity,
+--:   destination = Identity,
 --:   from_keys = List(String),
 --:   to_keys = List(String),
 --: }
 --: Looked = {
---:   remembered = List(Fitting),
+--:   remembered = List(MatchedConnection),
 --: }
 --: Remembering = {
---:   kept = Remembered,
+--:   kept = SavedConnection,
 --:   is_new = Boolean,
 --: }
 --: Changed = {}
---: Keeper = {
+--: ConnectionStore = {
 --:   graph = sound_graph.SoundGraph,
---:   look = results.ReadOnly(Function({ results.Told(Looked) }, { results.Running })),
---:   follow = results.ReadOnly(Function({ results.Follower(Changed) }, { results.Running })),
---:   remember = results.Idempotent(Function({ sound_graph.Pair, results.Told(Remembering) }, { results.Running })),
---:   add = results.Idempotent(Function({ Remembered, results.Told(results.Nothing) }, { results.Running })),
---:   forget = results.Idempotent(Function({ Remembered, results.Told(results.Nothing) }, { results.Running })),
+--:   read_connections = results.ReadOnly(Function({ results.ResultCallback(Looked) }, { results.Operation })),
+--:   follow = results.ReadOnly(Function({ results.Follower(Changed) }, { results.Operation })),
+--:   remember = results.Idempotent(Function({ sound_graph.Pair, results.ResultCallback(Remembering) }, { results.Operation })),
+--:   add_connection = results.Idempotent(Function({ SavedConnection, results.ResultCallback(results.NoValue) }, { results.Operation })),
+--:   forget = results.Idempotent(Function({ SavedConnection, results.ResultCallback(results.NoValue) }, { results.Operation })),
 --: }
 
 return {}

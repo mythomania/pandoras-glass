@@ -281,7 +281,7 @@ function Screen:copy_cells(source, target, from, to, at)
 	end
 	if text[1] == "" then text[1] = " " end
 	if source.text[to + 1] == "" then text[#text] = " " end
-	rows_of.part(target, at, at + to - from)
+	rows_of.clear_split_characters(target, at, at + to - from)
 	for i, own in ipairs(text) do
 		target.text[at + i - 1] = own
 		target.styles[at + i - 1] = styles[i] or looks.plain()
@@ -331,7 +331,7 @@ function Screen:put(text, cells)
 	end
 	local row, x, style = self:row(self.y), self.x, self.pen:style()
 	if self.ansi[4] and x >= self.left and x <= self.right and x + cells <= limit then self:copy_cells(row, row, x, limit - cells, x + cells) end
-	rows_of.part(row, x, x + cells - 1)
+	rows_of.clear_split_characters(row, x, x + cells - 1)
 	row.text[x], row.styles[x] = text, style
 	if cells == 2 then row.text[x + 1], row.styles[x + 1] = "", style end
 	if x + cells - 1 > row.used then row.used = x + cells - 1 end
@@ -405,7 +405,7 @@ function Screen:point(cp, text)
 	--: is(text, String)
 	--: returns()
 	if cp < 160 then return end
-	local cells, can_join = widths.of(cp)
+	local cells, can_join = widths.get_cell_width(cp)
 	if (can_join or cells == 0) and self:join(cp, text, cells) or cells == 0 then return end
 	self:put(text, cells)
 	self.single_set = nil
@@ -435,7 +435,7 @@ function Screen:join(cp, text, cells)
 	row.used, row.version = max(row.used, column + was - 1), row.version + 1
 	-- An emoji that would be shown as text otherwise takes two cells as an emoji.
 	if cp == 0xFE0F and was == 1 and self.dec[2027] and not self.is_past and self.x == column + 1 and self.x <= self.right and (points[1] or 0) > 0xA8 then
-		rows_of.part(row, self.x, self.x)
+		rows_of.clear_split_characters(row, self.x, self.x)
 		row.text[self.x], row.styles[self.x] = "", row.styles[column] or looks.plain()
 		row.used = max(row.used, self.x)
 		if self.x == self.right then self.is_past = true else self.x = self.x + 1 end
@@ -1300,7 +1300,7 @@ local ACTS = {
 	a = function(s, n) s:go(s.x + n(1, 1), s.y) end,
 	b = function(s, n, _, _, text)
 		if not text then return end
-		local cells = widths.of(utf8.decode(text)[1] or 32)
+		local cells = widths.get_cell_width(utf8.decode(text)[1] or 32)
 		for _ = 1, min(n(1, 1), s.columns * s.count) do s:put(text, max(1, cells)) end
 		s.repeated = nil
 	end,
@@ -1431,7 +1431,7 @@ local ACTS = {
 		local text, style = utf8.char(cp), s.pen:style()
 		for y = area.top, area.bottom do
 			local row = s:row(y)
-			rows_of.part(row, area.left, area.right)
+			rows_of.clear_split_characters(row, area.left, area.right)
 			for column = area.left, area.right do row.text[column], row.styles[column] = text, style end
 			row.used, row.version = max(row.used, area.right), row.version + 1
 		end

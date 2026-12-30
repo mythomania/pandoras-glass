@@ -14,13 +14,13 @@ local PREFIX = "background:"
 M.PREFIX = PREFIX
 
 function M.file(side, name, told)
-	--: is(side, carried.Side); is(name, String); is(told, Function({ Optional(files.File), String }, {}))
+	--: is(side, carried.Endpoint); is(name, String); is(told, Function({ Optional(files.File), String }, {}))
 	--: returns()
 	carried.ask(side, PREFIX .. name, "", "reads", nil, folder_carried.Folder(side), function(there)
-		if there.is ~= "done" then return told(nil, results.why(there)) end
+		if there.is ~= "done" then return told(nil, results.error_message_from_result(there)) end
 		local folder = there.value --: is(folder, folders.Folder)
 		folder.list(function(listed)
-			if listed.is ~= "done" then return told(nil, results.why(listed)) end
+			if listed.is ~= "done" then return told(nil, results.error_message_from_result(listed)) end
 			local entry = listed.value.items[1]
 			if entry and entry.is == "file" then told(entry.file, "") else told(nil, "Background image not found.") end
 		end)

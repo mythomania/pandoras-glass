@@ -11,8 +11,8 @@ local services = require("dbus.service")
 local AT_ONCE = 4
 
 return function(object, options, each, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(each, Function({ String, Optional(descriptions.Description), Optional(problems.Problem) }, { Boolean }))
 	--: is(done, Function({}, {}))
 	local waiting, seen, stops, open, is_stopped = { object.path }, {}, {}, 0, false
@@ -23,7 +23,7 @@ return function(object, options, each, done)
 		while not is_stopped and open < AT_ONCE and #waiting > 0 do
 			local path = table.remove(waiting) or ""
 			open = open + 1
-			stops[path] = object.at(path).describe(options, function(description, problem)
+			stops[path] = object.get_object(path).describe(options, function(description, problem)
 				open = open - 1
 				stops[path] = nil
 				local goes_down = each(path, description, problem)

@@ -20,8 +20,8 @@ local M = {}
 --: local Page = notebooks.Page
 --: local Notebook = notebooks.Notebook
 --: local NewNote = notebooks.NewNote
---: LossOfNote = { title = results.Content(String), loss = results.Loss }
---: Plan = { count_notes = Number, count_files = Number, losses = List(LossOfNote), move = Function({ results.Told(notebooks.Changed) }, { results.Running }) }
+--: LossOfNote = { title = results.Content(String), loss = results.DataLoss }
+--: Plan = { count_notes = Number, count_files = Number, losses = List(LossOfNote), move = Function({ results.ResultCallback(notebooks.Changed) }, { results.Operation }) }
 -- number: of a text in the blocks.
 --: LinkThere = { number = Number, from_byte = Number, to_byte = Number, is_embedded = Boolean, to = notebooks.Target, spot = Optional(notebooks.Spot) }
 --: Moving = { page = Page, new = NewNote, links = List(LinkThere), is_out = Boolean }
@@ -61,7 +61,7 @@ local function copied(blocks, without)
 				for k, item in ipairs(block.items) do items[k] = { blocks = inner(item.blocks), is_checked = item.is_checked } end
 				all[i] = { is = "list", items = items, is_numbered = block.is_numbered, first_number = block.first_number }
 			elseif block.is == "quote" then all[i] = { is = "quote", blocks = inner(block.blocks) }
-			elseif block.is == "group" then all[i] = { is = "group", what = block.what, blocks = inner(block.blocks) }
+			elseif block.is == "group" then all[i] = { is = "group", group_role = block.group_role, blocks = inner(block.blocks) }
 			elseif block.is == "table" then
 				local rows = {}
 				--: is(rows, List(List(documents.Cell)))
@@ -89,22 +89,22 @@ end
 local function said(one)
 	--: is(one, property.Property)
 	--: returns(String)
-	if one.is == "text" then return one.text elseif one.is == "number" then return tostring(one.number) elseif one.is == "time" then return tostring(one.unix_seconds) else return tostring(one.is_so) end
+	if one.is == "text" then return one.text elseif one.is == "number" then return tostring(one.number) elseif one.is == "time" then return tostring(one.unix_seconds) else return tostring(one.is_true) end
 end
 
 function M.plan(from, to, told)
-	--: is(from, Notebook); is(to, Notebook); is(told, results.Told(Plan))
-	--: returns(results.Running)
+	--: is(from, Notebook); is(to, Notebook); is(told, results.ResultCallback(Plan))
+	--: returns(results.Operation)
 	local steps = results.steps_with_progress()
 	local all, losses, showing, files = {}, {}, {}, {}
 	--: is(all, List(Moving)); is(losses, List(LossOfNote)); is(showing, List(Showing)); is(files, List(notebooks.AttachedFile))
 	local function lose(title, what, why, content)
 		--: is(title, String); is(what, String); is(why, String); is(content, Optional(String))
 		--: returns()
-		losses[#losses + 1] = { title = title, loss = { what = what, content = content, why = why } }
+		losses[#losses + 1] = { title = title, loss = { lost_item_description = what, content = content, reason = why } }
 	end
 	local function pass(result)
-		--: is(result, results.Trouble)
+		--: is(result, results.ErrorResult)
 		--: returns()
 		told(result)
 	end
@@ -116,8 +116,8 @@ function M.plan(from, to, told)
 		--: is(own, List(notebooks.Edit))
 		for i, one in ipairs(edits) do own[i] = one end
 		if steps.is_stopped() then return told({ is = "stopped" }) end
-		steps.now(to.foresee(own, function(result)
-			if result.is == "done" then next_(result.value) elseif result.is == "failed" then no(result.why) else pass(result) end
+		steps.set_current_operation(to.foresee(own, function(result)
+			if result.is == "done" then next_(result.value) elseif result.is == "failed" then no(result.error_message) else pass(result) end
 		end))
 	end
 
@@ -131,7 +131,7 @@ function M.plan(from, to, told)
 			at = at + 1
 			local now, was, title = foreseen.pages[at], own.page, own.page.note.title
 			if not now then continue end
-			for _, loss in ipairs(comparing.lost(own.new.blocks, now.document.blocks)) do
+			for _, loss in ipairs(comparing.find_data_losses(own.new.blocks, now.document.blocks)) do
 				losses[#losses + 1] = { title = title, loss = loss }
 				known[loss.content or ""] = true
 			end
@@ -155,14 +155,14 @@ function M.plan(from, to, told)
 				else
 					if one.task.due and not new.task.due then lose(title, "when a task is due", "it has a different format there, and would only be text", one.task.title) end
 					if one.task.priority and not new.task.priority then lose(title, "the priority of a task", "it has a different format there, and would only be text", one.task.title) end
-					if one.task.comes_back and not new.task.comes_back then lose(title, "the repetition of a task", "it has a different format there, and would only be text", one.task.title) end
+					if one.task.is_recurring and not new.task.is_recurring then lose(title, "the repetition of a task", "it has a different format there, and would only be text", one.task.title) end
 				end
 			end
 		end
 		-- Of these it isn't said in which note, and most of them were seen already.
 		for _, loss in ipairs(foreseen.losses) do if not loss.content or not known[loss.content] then losses[#losses + 1] = { title = "", loss = loss } end end
 		local plan = { count_notes = #notes, count_files = #files, losses = losses, move = function(told_)
-			--: is(told_, results.Told(notebooks.Changed))
+			--: is(told_, results.ResultCallback(notebooks.Changed))
 			local own, added = results.steps_with_progress(), {}
 			--: is(added, List(notebooks.AttachedFile))
 			local function write()
@@ -180,17 +180,17 @@ function M.plan(from, to, told)
 				local edits = {}
 				--: is(edits, List(notebooks.Edit))
 				for i, one in ipairs(notes) do edits[i] = one end
-				own.now(to.change(edits, told_))
+				own.set_current_operation(to.change(edits, told_))
 			end
 			local function go_on()
 				--: returns()
 				local file, add = files[#added + 1], to.add_file
 				if own.is_stopped() then return told_({ is = "stopped" }) end
 				if not file or not add then return write() end
-				own.tell_progress({ done = #added, total = #files, unit = "files" })
-				own.now(file.read(function(content)
+				own.report_progress({ completed_count = #added, total = #files, unit = "files" })
+				own.set_current_operation(file.read(function(content)
 					if content.is ~= "done" then return told_(content) end
-					own.now(add({ name = file.name, content = content.value }, function(result)
+					own.set_current_operation(add({ name = file.name, content = content.value }, function(result)
 						if result.is ~= "done" then return told_(result) end
 						added[#added + 1] = result.value
 						go_on()
@@ -198,9 +198,9 @@ function M.plan(from, to, told)
 				end))
 			end
 			go_on()
-			return own.running
+			return own.operation
 		end } --: is(plan, Plan)
-		told(results.done(plan))
+		told(results.success(plan))
 	end
 
 	-- Once each note is known to be possible there: what leads from one to the other.
@@ -365,7 +365,7 @@ function M.plan(from, to, told)
 			local target = link.to
 			if target.is ~= "note" then return go_on() end
 			if steps.is_stopped() then return told({ is = "stopped" }) end
-			steps.now(target.open(function(spot)
+			steps.set_current_operation(target.open(function(spot)
 				if spot.is == "done" then link.spot = spot.value elseif spot.is == "failed" then link.spot = nil else return pass(spot) end
 				go_on()
 			end))
@@ -373,7 +373,7 @@ function M.plan(from, to, told)
 		go_on()
 	end
 
-	steps.now(results.list_all(function(hear) return from.find({}, hear) end, function(listed)
+	steps.set_current_operation(results.list_all(function(hear) return from.find_items({}, hear) end, function(listed)
 		--: is(listed, results.Result(List(Note)))
 		if listed.is ~= "done" then return told(listed) end
 		local at = 0
@@ -383,8 +383,8 @@ function M.plan(from, to, told)
 			local note = listed.value[at]
 			if not note then return fit_all(1) end
 			if steps.is_stopped() then return told({ is = "stopped" }) end
-			steps.tell_progress({ done = at - 1, total = #listed.value, unit = "pages" })
-			steps.now(note.read(function(page)
+			steps.report_progress({ completed_count = at - 1, total = #listed.value, unit = "pages" })
+			steps.set_current_operation(note.read(function(page)
 				if page.is == "done" then take(page.value, go_on)
 				-- It was removed meanwhile.
 				elseif page.is == "failed" then go_on()
@@ -393,7 +393,7 @@ function M.plan(from, to, told)
 		end
 		go_on()
 	end))
-	return steps.running
+	return steps.operation
 end
 
 return M

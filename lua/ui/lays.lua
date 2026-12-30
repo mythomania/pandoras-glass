@@ -11,13 +11,13 @@ local types = require("ui.lays.types")
 
 local M = {}
 
---: Lay = OneOf(down.Down, across.Across, places.Places, tiles.Tiles)
+--: LayoutStyle = OneOf(down.Down, across.Across, places.Places, tiles.Tiles)
 
 local made = {}
---: is(made, Map(Lay, types.Arrangement))
+--: is(made, Map(LayoutStyle, types.Arrangement))
 
 local function make(lay)
-	--: is(lay, Lay)
+	--: is(lay, LayoutStyle)
 	--: returns(types.Arrangement)
 	if lay.kind == "down" then return down(lay)
 	elseif lay.kind == "across" then return across(lay)
@@ -27,8 +27,8 @@ end
 
 M.NONE = down({ kind = "down" })
 
-function M.of(lay)
-	--: is(lay, Lay)
+function M.layout_from_style(lay)
+	--: is(lay, LayoutStyle)
 	--: returns(types.Arrangement)
 	local known = made[lay]
 	if not known then

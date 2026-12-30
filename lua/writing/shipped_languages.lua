@@ -15,7 +15,7 @@ local M = {}
 -- Those that have an outline.scm of their own, or of the language that `outline` names. A page can't look for the files.
 M.outlined = " bash c cpp c-sharp css dart elisp elixir fish glsl go groovy haskell hcl hlsl ini java javascript julia kotlin lua make markdown nix ocaml odin perl php powershell python r ruby rust scala solidity sql swift toml tsx typescript typst vim zig "
 
-M.all = {
+M.languages = {
 	{ name = "ada", label = "Ada", endings = "adb ads ada", line = "--" },
 	{ name = "agda", label = "Agda", endings = "agda", line = "--", around = { "{-", "-}" } },
 	{ name = "asciidoc", label = "AsciiDoc", endings = "adoc asciidoc", also = "adoc", line = "//" },
@@ -120,6 +120,6 @@ M.all = {
 	{ name = "yuri", label = "Yuri", endings = "yuri", line = HASH },
 	{ name = "zig", label = "Zig", short_strings = '"', endings = "zig zon", line = "//" },
 }
---: is(M.all, List(Said))
+--: is(M.languages, List(Said))
 
 return M

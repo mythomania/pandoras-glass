@@ -31,17 +31,17 @@ local M = {}
 
 --: local Board = boards.Board
 --: local Item = boards.Item
---: local Place = boards.Place
+--: local Place = boards.RotatedRectangle
 --: local Point = boards.Point
 --: local Edit = boards.Edit
---: Options = { can_change = Function({}, { Boolean }), refused = Function({}, {}), plane = planes.Plane, origin = Function({}, { Number, Number }), board = Function({}, { Optional(Board) }), edit = Function({ List(Edit), String }, {}), changed = Function({}, {}), drag_of = Function({ String }, { Optional(String) }), open = Function({ Item }, {}), open_empty = Function({ Number, Number }, {}), new_id = Function({}, { String }) }
+--: Options = { can_change = Function({}, { Boolean }), refused = Function({}, {}), plane = planes.Plane, origin = Function({}, { Number, Number }), board = Function({}, { Optional(Board) }), edit = Function({ List(Edit), String }, {}), on_display_changed = Function({}, {}), find_drag_action = Function({ String }, { Optional(String) }), open = Function({ Item }, {}), open_empty = Function({ Number, Number }, {}), new_id = Function({}, { String }) }
 --: Selecting = {
---:   hand = planes.Hand,
+--:   hand = planes.PlaneTool,
 --:   key = Function({ String }, { Boolean }),
---:   hold = Function({ String, Boolean, Optional(String) }, { Boolean }),
+--:   handle_drag_key = Function({ String, Boolean, Optional(String) }, { Boolean }),
 --:   is_keyed = Function({}, { Boolean }),
---:   shown = Function({}, { Optional(Board), Optional(painting.Moved) }),
---:   chosen = Function({}, { List(String) }),
+--:   get_displayed_board = Function({}, { Optional(Board), Optional(painting.ItemTranslation) }),
+--:   get_selected_ids = Function({}, { List(String) }),
 --:   choose = Function({ List(String) }, {}),
 --:   choose_all = Function({}, {}),
 --:   remove = Function({ Optional(String) }, {}),
@@ -100,14 +100,14 @@ end
 local function is_on(item, point_x, point_y, near)
 	--: is(item, Item); is(point_x, Number); is(point_y, Number); is(near, Number)
 	--: returns(Boolean)
-	local place, what = item.place, item.what
+	local place, what = item.rectangle, item.content
 	local x, y = around(point_x, point_y, place.x + place.width / 2, place.y + place.height / 2, -place.turned_radians)
 	if x < place.x - near or y < place.y - near or x > place.x + place.width + near or y > place.y + place.height + near then
 		-- The name of a group is above it.
 		return what.is == "group" and what.text ~= "" and x >= place.x and x <= place.x + place.width and y < place.y and y >= place.y - 24
 	end
-	if what.is == "line" or what.is == "stroke" then return is_near(changing.points(item), x, y, near + (item.look.line_width or 2) / 2) end
-	local is_filled = what.is ~= "group" and (item.look.fill ~= nil or what.is ~= "shape")
+	if what.is == "line" or what.is == "stroke" then return is_near(changing.get_absolute_points(item), x, y, near + (item.style.line_width or 2) / 2) end
+	local is_filled = what.is ~= "group" and (item.style.fill ~= nil or what.is ~= "shape")
 	local u, v, wide, high = x - place.x - place.width / 2, y - place.y - place.height / 2, place.width / 2, place.height / 2
 	local kind = what.is == "shape" and what.shape or "rectangle"
 	local function is_in(by)
@@ -127,11 +127,11 @@ local function together(board, item)
 	--: is(board, Board); is(item, Item)
 	--: returns(List(String))
 	local outer = nil --: is(outer, Optional(String))
-	for _, one in ipairs(item.belongs.groups) do outer = one end
+	for _, one in ipairs(item.metadata.groups) do outer = one end
 	if not outer then return { item.id } end
 	local out = {} --: is(out, List(String))
 	for _, one in ipairs(board.items) do
-		for _, group in ipairs(one.belongs.groups) do if group == outer then out[#out + 1] = one.id break end end
+		for _, group in ipairs(one.metadata.groups) do if group == outer then out[#out + 1] = one.id break end end
 	end
 	return out
 end
@@ -142,7 +142,7 @@ local function box_of(items)
 	--: returns(Place)
 	local left, top, right, bottom = math.huge, math.huge, -math.huge, -math.huge
 	for _, one in ipairs(items) do
-		local at = one.place
+		local at = one.rectangle
 		local c, s = abs(cos(at.turned_radians)), abs(sin(at.turned_radians))
 		local w, h, x, y = at.width * c + at.height * s, at.width * s + at.height * c, at.x + at.width / 2, at.y + at.height / 2
 		left, top, right, bottom = min(left, x - w / 2), min(top, y - h / 2), max(right, x + w / 2), max(bottom, y + h / 2)
@@ -163,7 +163,7 @@ function M.top(board, x, y, near)
 		for i = #board.items, 1, -1 do
 			local one = board.items[i]
 			-- Groups are drawn behind all others.
-			if one and (one.what.is == "group") == (is_group == 1) and not one.belongs.is_locked and is_on(one, x, y, near) then return one end
+			if one and (one.content.is == "group") == (is_group == 1) and not one.metadata.is_locked and is_on(one, x, y, near) then return one end
 		end
 	end
 	return nil
@@ -174,12 +174,12 @@ function M.holder(board, x, y, near)
 	--: is(board, Board); is(x, Number); is(y, Number); is(near, Number)
 	--: returns(Optional(String))
 	local top = top_at(board, x, y, near)
-	local kind = top and top.what.is or "line"
+	local kind = top and top.content.is or "line"
 	if top and kind ~= "line" and kind ~= "stroke" and kind ~= "group" and kind ~= "unknown" then return top.id end
 	local best, least = nil, math.huge --: is(best, Optional(String))
 	for _, one in ipairs(board.items) do
-		local place, is_shape = one.place, one.what.is == "shape"
-		if not is_shape or one.belongs.is_locked or place.width * place.height >= least then continue end
+		local place, is_shape = one.rectangle, one.content.is == "shape"
+		if not is_shape or one.metadata.is_locked or place.width * place.height >= least then continue end
 		local own_x, own_y = around(x, y, place.x + place.width / 2, place.y + place.height / 2, -place.turned_radians)
 		if own_x >= place.x and own_y >= place.y and own_x <= place.x + place.width and own_y <= place.y + place.height then best, least = one.id, place.width * place.height end
 	end
@@ -195,7 +195,7 @@ function M.new(o)
 	local open_again = nil --: is(open_again, Optional(Function({}, {})))
 	-- shown, shown_moved: what shown() gave last. from_board: what that was made of. is_stale: the drag went on since. plan: of the drag, from its first movement on.
 	local shown, shown_moved, from_board, is_stale, plan = nil, nil, nil, true, nil
-	--: is(shown, Optional(Board)); is(shown_moved, Optional(painting.Moved)); is(from_board, Optional(Board)); is(is_stale, Boolean); is(plan, Optional(Plan))
+	--: is(shown, Optional(Board)); is(shown_moved, Optional(painting.ItemTranslation)); is(from_board, Optional(Board)); is(is_stale, Boolean); is(plan, Optional(Plan))
 	-- selection: counts the changes of `selected`. of_items: what is selected on of_board, as of change of_selection: asked for at each drawing, and going through 20,000 items takes longer than drawing them.
 	-- ids_known, box_known: the ids of of_items and the box around them, once they were asked for.
 	local selection, of_board, of_selection, of_items = 0, nil, -1, {} --: is(of_board, Optional(Board)); is(of_items, List(Item))
@@ -227,7 +227,7 @@ function M.new(o)
 		--: returns()
 		selected, selection = {}, selection + 1
 		for _, id in ipairs(ids) do selected[id] = true end
-		o.changed()
+		o.on_display_changed()
 	end
 
 	-- Of what is selected. unit: of the board per logical pixel.
@@ -236,7 +236,7 @@ function M.new(o)
 		--: returns(Optional(Place))
 		local only = items[1]
 		if not only then return nil end
-		local place = only.place
+		local place = only.rectangle
 		if items[2] then
 			place = items == of_items and box_known or box_of(items)
 			if items == of_items then box_known = place end
@@ -250,8 +250,8 @@ function M.new(o)
 		local out, only, frame = {}, items[1], frame_of(items, unit) --: is(out, List(Handle))
 		if not only or not frame or not o.can_change() then return out end
 		local is_one = items[2] == nil
-		if is_one and only.what.is == "line" then
-			for i, one in ipairs(changing.points(only)) do out[#out + 1] = { is = "point", across = 0, down = 0, x = one.x, y = one.y, number = i } end
+		if is_one and only.content.is == "line" then
+			for i, one in ipairs(changing.get_absolute_points(only)) do out[#out + 1] = { is = "point", across = 0, down = 0, x = one.x, y = one.y, number = i } end
 			return out
 		end
 		local x, y = frame.x + frame.width / 2, frame.y + frame.height / 2
@@ -262,7 +262,7 @@ function M.new(o)
 			out[#out + 1] = { is = is, across = across, down = down, x = new_x, y = new_y, number = 0 }
 		end
 		-- One text has letters of one size, so it's only resized as a whole.
-		local what = only.what
+		local what = only.content
 		local is_whole = not is_one or what.is == "text" and not what.is_wrapped
 		for down = -1, 1 do
 			for across = -1, 1 do
@@ -271,7 +271,7 @@ function M.new(o)
 				if is_corner or (across ~= 0 or down ~= 0) and is_long and not is_whole then add("side", across, down, x + across * frame.width / 2, y + down * frame.height / 2) end
 			end
 		end
-		if is_one and only.what.is ~= "group" and boards.can_have(board, "turned") then add("turn", 0, -1, x, frame.y - ABOVE * unit) end
+		if is_one and only.content.is ~= "group" and boards.supports_feature(board, "turned") then add("turn", 0, -1, x, frame.y - ABOVE * unit) end
 		return out
 	end
 	local function handle_at(board, items, x, y, unit, near)
@@ -290,9 +290,9 @@ function M.new(o)
 		--: is(board, Board); is(items, List(Item)); is(dx, Number); is(dy, Number)
 		--: returns(Map(String, Place))
 		local places, numbers = {}, boards.numbers(board) --: is(places, Map(String, Place))
-		for _, id in ipairs(changing.with_inside(board, ids_of(items))) do
+		for _, id in ipairs(changing.list_ids_with_descendants(board, ids_of(items))) do
 			local one = board.items[numbers[id] or 0]
-			if one then places[id] = moved_by(one.place, dx, dy) end
+			if one then places[id] = moved_by(one.rectangle, dx, dy) end
 		end
 		return places
 	end
@@ -301,21 +301,21 @@ function M.new(o)
 		--: is(board, Board); is(items, List(Item)); is(places, Map(String, Place))
 		--: returns(List(Edit))
 		local out = {} --: is(out, List(Edit))
-		if not boards.can_have(board, "frames") then return out end
+		if not boards.supports_feature(board, "frames") then return out end
 		local frames = {} --: is(frames, List(Item))
 		for _, one in ipairs(board.items) do
-			local is_frame = one.what.is == "group"
+			local is_frame = one.content.is == "group"
 			if is_frame then frames[#frames + 1] = one end
 		end
 		for _, item in ipairs(items) do
-			local place, own = places[item.id], item.belongs
-			if not place or item.what.is == "group" or item.what.is == "line" then continue end
+			local place, own = places[item.id], item.metadata
+			if not place or item.content.is == "group" or item.content.is == "line" then continue end
 			local x, y, frame = place.x + place.width / 2, place.y + place.height / 2, nil --: is(frame, Optional(String))
 			for _, one in ipairs(frames) do
-				local at = places[one.id] or one.place
+				local at = places[one.id] or one.rectangle
 				if x >= at.x and y >= at.y and x <= at.x + at.width and y <= at.y + at.height then frame = one.id end
 			end
-			if frame ~= own.frame then out[#out + 1] = { is = "belongs", id = item.id, belongs = { groups = own.groups, frame = frame, link = own.link, is_locked = own.is_locked } } end
+			if frame ~= own.frame then out[#out + 1] = { is = "belongs", id = item.id, metadata = { groups = own.groups, frame = frame, link = own.link, is_locked = own.is_locked } } end
 		end
 		return out
 	end
@@ -353,7 +353,7 @@ function M.new(o)
 		--: returns(Plan)
 		local dx, dy = shift_of(now)
 		local places, numbers = places_moved(board, chosen_in(board), dx, dy), boards.numbers(board)
-		local edits, times, rigid, soft, went, items, has = changing.moved(board, places), {}, {}, {}, {}, {}, {}
+		local edits, times, rigid, soft, went, items, has = changing.create_transform_edits(board, places), {}, {}, {}, {}, {}, {}
 		--: is(times, Map(String, Number)); is(rigid, Set(String)); is(soft, Set(String)); is(went, Set(String)); is(items, List(Item)); is(has, Set(String))
 		local function take(id)
 			--: is(id, Optional(String))
@@ -370,21 +370,21 @@ function M.new(o)
 			local id = one.id
 			local item, to = board.items[numbers[id] or 0], nil --: is(to, Optional(Place))
 			if not item then continue end
-			if one.is == "place" then to = one.place else end
-			local was, what = item.place, item.what
+			if one.is == "place" then to = one.rectangle else end
+			local was, what = item.rectangle, item.content
 			if to and times[id] == 1 and abs(to.x - was.x - dx) < SAME and abs(to.y - was.y - dy) < SAME and to.width == was.width and to.height == was.height and to.turned_radians == was.turned_radians then rigid[id] = true
 			elseif not soft[id] then
 				soft[id] = true
 				take(id)
 				local line = what.is == "line" and what or nil
 				if line then
-					take(line.from.thing)
-					take(line.to.thing)
+					take(line.source_end.connected_item_id)
+					take(line.target_end.connected_item_id)
 				end
 			end
 		end
 		for id in pairs(places) do went[id] = true end
-		local small = items[1] and { items = items, holds = board.holds, background = board.background } or nil --: is(small, Optional(Board))
+		local small = items[1] and { items = items, supported_features = board.supported_features, background = board.background } or nil --: is(small, Optional(Board))
 		return { board = board, rigid = rigid, soft = soft, went = went, small = small }
 	end
 	-- What the drag does to those that it doesn't only shift.
@@ -393,8 +393,8 @@ function M.new(o)
 		--: returns(List(Edit))
 		local small, out, places = known.small, {}, {} --: is(out, List(Edit)); is(places, Map(String, Place))
 		if not small then return out end
-		for _, one in ipairs(small.items) do if known.went[one.id] then places[one.id] = moved_by(one.place, dx, dy) end end
-		for _, one in ipairs(changing.moved(small, places)) do
+		for _, one in ipairs(small.items) do if known.went[one.id] then places[one.id] = moved_by(one.rectangle, dx, dy) end end
+		for _, one in ipairs(changing.create_transform_edits(small, places)) do
 			if one.is == "add" then continue end
 			if known.soft[one.id] then out[#out + 1] = one end
 		end
@@ -412,29 +412,29 @@ function M.new(o)
 		if now.is == "move" then
 			dx, dy = shift_of(now)
 			local places = places_moved(board, items, dx, dy)
-			local out = changing.moved(board, places)
+			local out = changing.create_transform_edits(board, places)
 			for _, one in ipairs(reframed(board, items, places)) do out[#out + 1] = one end
 			return out, "move " .. name
 		elseif not handle or now.is ~= "handle" then return none, "" end
 		if handle.is == "point" then
-			local points, what = changing.points(only), only.what
+			local points, what = changing.get_absolute_points(only), only.content
 			if what.is ~= "line" then return none, "" end
-			local count, from, to = #points, what.from, what.to
+			local count, from, to = #points, what.source_end, what.target_end
 			for i in ipairs(points) do if i == handle.number then points[i] = now.now end end
 			if handle.number == 1 or handle.number == count then
 				-- An end holds on to what it's dropped on.
 				local thing, other = M.holder(board, now.now.x, now.now.y, NEAR * now.unit), handle.number == 1 and to or from
 				-- Not both to the same one.
-				if thing == other.thing then thing = nil end
-				if not thing and not boards.can_have(board, "free ends") then return none, "" end
+				if thing == other.connected_item_id then thing = nil end
+				if not thing and not boards.supports_feature(board, "free ends") then return none, "" end
 				local old = handle.number == 1 and from or to
-				local new = { thing = thing, has_arrow = old.has_arrow, is_aimed = thing ~= nil } --: is(new, boards.End)
+				local new = { connected_item_id = thing, has_arrow = old.has_arrow, is_aimed = thing ~= nil } --: is(new, boards.LineEnd)
 				if handle.number == 1 then from = new else to = new end
 				if count == 2 then
 					local numbers = boards.numbers(board)
-					local first, last = board.items[numbers[from.thing or ""] or 0], board.items[numbers[to.thing or ""] or 0]
+					local first, last = board.items[numbers[from.connected_item_id or ""] or 0], board.items[numbers[to.connected_item_id or ""] or 0]
 					local a, b = points[1] or now.now, points[2] or now.now
-					local start, stop = boards.ends(first and first.place or { x = a.x, y = a.y, width = 0, height = 0, turned_radians = 0 }, last and last.place or { x = b.x, y = b.y, width = 0, height = 0, turned_radians = 0 })
+					local start, stop = boards.get_line_endpoints(first and first.rectangle or { x = a.x, y = a.y, width = 0, height = 0, turned_radians = 0 }, last and last.rectangle or { x = b.x, y = b.y, width = 0, height = 0, turned_radians = 0 })
 					points = { first and from.is_aimed and start or a, last and to.is_aimed and stop or b }
 				end
 			end
@@ -442,37 +442,37 @@ function M.new(o)
 		end
 		local places = {} --: is(places, Map(String, Place))
 		if handle.is == "turn" then
-			local place = only.place
+			local place = only.rectangle
 			local radians = atan2(now.now.y - place.y - place.height / 2, now.now.x - place.x - place.width / 2) + pi / 2
 			if now.shift then radians = floor(radians / TURNS + 0.5) * TURNS end
 			radians = radians % (2 * pi)
 			places[only.id] = { x = place.x, y = place.y, width = place.width, height = place.height, turned_radians = radians }
-			return changing.moved(board, places), "turn item"
+			return changing.create_transform_edits(board, places), "turn item"
 		end
 		if not items[2] then
-			local what = only.what
-			places[only.id] = resized(moved_by(only.place, 0, 0), handle, handle.x + dx - handle.across * BESIDE * now.unit, handle.y + dy - handle.down * BESIDE * now.unit, now.shift or what.is == "picture" or what.is == "text" and not what.is_wrapped)
-			return changing.moved(board, places), "resize item"
+			local what = only.content
+			places[only.id] = resized(moved_by(only.rectangle, 0, 0), handle, handle.x + dx - handle.across * BESIDE * now.unit, handle.y + dy - handle.down * BESIDE * now.unit, now.shift or what.is == "picture" or what.is == "text" and not what.is_wrapped)
+			return changing.create_transform_edits(board, places), "resize item"
 		end
 		-- All of them by the same, so that nothing gets out of place.
 		local box = box_of(items)
 		local new = resized(box, handle, handle.x + dx - handle.across * BESIDE * now.unit, handle.y + dy - handle.down * BESIDE * now.unit, true)
 		local by = box.width > 0 and new.width / box.width or box.height > 0 and new.height / box.height or 1
 		for _, one in ipairs(items) do
-			local at = one.place
+			local at = one.rectangle
 			places[one.id] = { x = new.x + (at.x - box.x) * by, y = new.y + (at.y - box.y) * by, width = at.width * by, height = at.height * by, turned_radians = at.turned_radians }
 		end
-		return changing.moved(board, places), "resize " .. name
+		return changing.create_transform_edits(board, places), "resize " .. name
 	end
 
 	local function update()
 		--: returns()
 		is_stale = true
 		if not drag then plan = nil end
-		o.changed()
+		o.on_display_changed()
 	end
 	local function show()
-		--: returns(Optional(Board), Optional(painting.Moved))
+		--: returns(Optional(Board), Optional(painting.ItemTranslation))
 		local board, now = o.board(), drag
 		-- Also when the board was changed meanwhile, such as by undoing.
 		if board == from_board and not is_stale then return shown, shown_moved end
@@ -501,14 +501,14 @@ function M.new(o)
 		for _, id in ipairs(now.before) do selected[id] = true end
 		local known = {} --: is(known, Set(String))
 		for _, one in ipairs(board.items) do
-			if one.belongs.is_locked then continue end
-			local at = one.place
+			if one.metadata.is_locked then continue end
+			local at = one.rectangle
 			-- Cheaper than its corners, for very many.
 			if at.x + at.width < left or at.x > right or at.y + at.height < top or at.y > bottom then continue end
 			local box = at.turned_radians == 0 and at or box_of({ one })
 			if box.x >= left and box.y >= top and box.x + box.width <= right and box.y + box.height <= bottom then
 				local outer = nil --: is(outer, Optional(String))
-				for _, group in ipairs(one.belongs.groups) do outer = group end
+				for _, group in ipairs(one.metadata.groups) do outer = group end
 				if not outer then selected[one.id] = true elseif not known[outer] then
 					known[outer] = true
 					for _, id in ipairs(together(board, one)) do selected[id] = true end
@@ -518,19 +518,19 @@ function M.new(o)
 	end
 
 	local function point_of(at)
-		--: is(at, planes.At)
+		--: is(at, planes.PlanePointerEvent)
 		--: returns(Point)
 		local x, y = o.origin()
 		return { x = at.x + x, y = at.y + y }
 	end
 	-- In the window: the plane moves with it while it's panned.
 	local function seen_at(at)
-		--: is(at, planes.At)
+		--: is(at, planes.PlanePointerEvent)
 		--: returns(Point)
 		return { x = plane.left + at.x / at.unit, y = plane.top + at.y / at.unit }
 	end
 	local function input_of(at)
-		--: is(at, planes.At)
+		--: is(at, planes.PlanePointerEvent)
 		--: returns(String)
 		return "content:" .. (at.button == "middle" and "middle+" or at.shift and "shift+" or at.ctrl and "ctrl+" or "") .. "drag"
 	end
@@ -545,7 +545,7 @@ function M.new(o)
 	-- The key that is down for a drag: what the drag is called with it, what it does, and whether a drag has begun since.
 	local keyed = nil --: is(keyed, Optional({ id = String, input = String, is_used = Boolean }))
 
-	local hand = { takes_middle = true, begin = function(at)
+	local hand = { takes_middle = true, on_pointer_down = function(at)
 		local board, p = o.board(), point_of(at)
 		if not board then return end
 		local near = at.device == "touch" and NEAR_FINGER or NEAR
@@ -557,7 +557,7 @@ function M.new(o)
 			update()
 		end
 		local with_key = at.button ~= "middle" and keyed or nil
-		local does = o.drag_of(with_key and with_key.input or input_of(at))
+		local does = o.find_drag_action(with_key and with_key.input or input_of(at))
 		if at.button == "middle" then
 			if does == "pan view" then start("pan", nil, nil) end
 			return
@@ -626,7 +626,7 @@ function M.new(o)
 		if not now.is_moved then return end
 		if now.is == "area" then sweep(board, now) end
 		update()
-	end, done = function()
+	end, on_pointer_up = function()
 		local board, now = o.board(), drag
 		local taken, opens = now and now.taken, now and now.opens
 		drag = nil
@@ -671,12 +671,12 @@ function M.new(o)
 			if handle.is == "turn" then return now and "grabbing" or "grab" elseif handle.is == "point" then return "crosshair" end
 			-- The side that it's at as it's seen.
 			local only = items[1]
-			local radians = only and not items[2] and only.place.turned_radians or 0
+			local radians = only and not items[2] and only.rectangle.turned_radians or 0
 			local eighth = floor((atan2(handle.down, handle.across) + radians) / (pi / 4) + 0.5) % 8
 			return eighth == 0 and "right_resize" or eighth == 1 and "bottom_right_resize" or eighth == 2 and "bottom_resize" or eighth == 3 and "bottom_left_resize" or eighth == 4 and "left_resize" or eighth == 5 and "top_left_resize" or eighth == 6 and "top_resize" or "top_right_resize"
 		end
 		return o.can_change() and (top_at(board, p.x, p.y, NEAR * at.unit) or is_in_frame(frame_of(items, at.unit), p.x, p.y)) and "move" or nil
-	end } --: is(hand, planes.Hand)
+	end } --: is(hand, planes.PlaneTool)
 
 	local function move_by(dx, dy)
 		--: is(dx, Number); is(dy, Number)
@@ -689,17 +689,17 @@ function M.new(o)
 			return true
 		end
 		local places = places_moved(board, items, dx, dy)
-		local edits = changing.moved(board, places)
+		local edits = changing.create_transform_edits(board, places)
 		for _, one in ipairs(reframed(board, items, places)) do edits[#edits + 1] = one end
 		o.edit(edits, items[2] and ("move %d items"):format(#items) or "move item")
 		update()
 		return true
 	end
 
-	return { hand = hand, hold = function(id, is_down, input)
+	return { hand = hand, handle_drag_key = function(id, is_down, input)
 		local now = keyed
 		if is_down then
-			if not input or o.drag_of(input) ~= id then return false end
+			if not input or o.find_drag_action(input) ~= id then return false end
 			keyed = { id = id, input = input, is_used = false }
 			return true
 		end
@@ -720,12 +720,12 @@ function M.new(o)
 			return true
 		end
 		return false
-	end, shown = show, chosen = function()
+	end, get_displayed_board = show, get_selected_ids = function()
 		local board = o.board()
 		return board and ids_of(chosen_in(board)) or {}
 	end, choose = choose, choose_all = function()
 		local board, out = o.board(), {} --: is(out, List(String))
-		for _, one in ipairs(board and board.items or {}) do if not one.belongs.is_locked then out[#out + 1] = one.id end end
+		for _, one in ipairs(board and board.items or {}) do if not one.metadata.is_locked then out[#out + 1] = one.id end end
 		choose(out)
 	end, remove = function(verb)
 		local board = o.board()
@@ -738,9 +738,9 @@ function M.new(o)
 		local items = board and chosen_in(board) or {}
 		if not board or not items[1] then return nil end
 		local has, out = {}, {} --: is(has, Set(String)); is(out, List(Item))
-		for _, id in ipairs(changing.with_inside(board, ids_of(items))) do has[id] = true end
+		for _, id in ipairs(changing.list_ids_with_descendants(board, ids_of(items))) do has[id] = true end
 		for _, one in ipairs(board.items) do if has[one.id] then out[#out + 1] = one end end
-		return { items = out, holds = board.holds, background = nil }
+		return { items = out, supported_features = board.supported_features, background = nil }
 	end, paste = function(source, x, y, letters)
 		local board, last = o.board(), pasted_at
 		if not board then return 0 end
@@ -755,7 +755,7 @@ function M.new(o)
 		local board = o.board()
 		local items = board and chosen_in(board) or {}
 		if not board or not items[1] then return end
-		local edits, ids = changing.copies(board, changing.with_inside(board, ids_of(items)), o.new_id, BY, BY)
+		local edits, ids = changing.copies(board, changing.list_ids_with_descendants(board, ids_of(items)), o.new_id, BY, BY)
 		if not edits[1] then return end
 		o.edit(edits, items[2] and ("duplicate %d items"):format(#items) or "duplicate item")
 		choose(ids)
@@ -790,7 +790,7 @@ function M.new(o)
 		local items, unit = chosen_in(board), 1 / scale
 		local only, whole = items[1], frame_of(items, unit)
 		if whole and moved then whole = moved_by(whole, moved.dx, moved.dy) end
-		local is_line = only ~= nil and items[2] == nil and only.what.is == "line"
+		local is_line = only ~= nil and items[2] == nil and only.content.is == "line"
 		if whole and not is_line then frame(whole) end
 		if not now or now.is == "area" or now.is == "pan" then
 			for _, one in ipairs(handles_of(board, items, unit)) do

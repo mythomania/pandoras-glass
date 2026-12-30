@@ -64,7 +64,7 @@ function M.is_secret(types)
 	return false
 end
 
-function M.chosen(types)
+function M.select_media_types_to_read(types)
 	--: is(types, List(String))
 	--: returns(List(String))
 	local there, out, is_in, others = set_of(types), {}, {}, {}
@@ -99,7 +99,7 @@ function M.chosen(types)
 	return out
 end
 
-function M.ending(type_)
+function M.file_extension_from_media_type(type_)
 	--: is(type_, String)
 	--: returns(String)
 	return ENDINGS[type_] or M.is_text(type_) and ".txt" or ".bin"

@@ -7,7 +7,7 @@ local looks = require("ui.looks")
 
 local M = {}
 
---: Dialogs = { dialog = color_choosers.Dialog, pick_color = Optional(color_choosers.Pick) }
+--: Dialogs = { dialog = color_choosers.Dialog, pick_color = Optional(color_choosers.ScreenColorPicker) }
 
 local function shorter(color)
 	--: is(color, Number)
@@ -21,7 +21,7 @@ function M.new(browser)
 	local document, eye_dropper = browser.document, browser.EyeDropper
 	local last = nil --: is(last, Optional(browsers.Element))
 	return { dialog = function(now, trying, got)
-		--: is(now, Number); is(trying, color_choosers.Trying); is(got, Function({ Number }, {}))
+		--: is(now, Number); is(trying, color_choosers.ColorPreviewCallback); is(got, Function({ Number }, {}))
 		if last then last.remove() end
 		local node, from = document.createElement("input"), document.activeElement
 		node.setAttribute("type", "color")

@@ -29,7 +29,7 @@ local WIDE = 264
 local QUIET = 4
 local MINUTE_MS = 60000
 
---: Options = { handing = servers.Handing, invite = Optional(Function({}, { String })), about = Optional(Function({ devices.Listed }, { String })), gives = String, copy = Function({ String }, {}), timers = timers.Timers, memory = memories.Memory }
+--: Options = { hosted_site = servers.Handing, invite = Optional(Function({}, { String })), describe_access = Optional(Function({ devices.Listed }, { String })), access_description = String, copy = Function({ String }, {}), timers = timers.Timers, memory = memories.Memory }
 
 local Connecting = {}
 Connecting.__index = Connecting
@@ -69,12 +69,12 @@ local function current(self)
 	--: returns(String)
 	local o, noted = self.o, self.noted
 	noted:read("link")
-	local left = o.handing:left(self.link)
+	local left = o.hosted_site:left(self.link)
 	if not left then
-		self.link = o.invite and o.invite() or o.handing:invite()
+		self.link = o.invite and o.invite() or o.hosted_site:invite()
 		self.code = not is_here(self.link) and code_of(o.memory, self.link) or nil
-		left = o.handing:left(self.link)
-		o.timers:after(left or 0, function() noted:wrote("link") end)
+		left = o.hosted_site:left(self.link)
+		o.timers:schedule_after(left or 0, function() noted:record_change("link") end)
 	end
 	return self.link
 end
@@ -124,47 +124,47 @@ local function now(self)
 	--: returns(Number)
 	self.noted:read("time")
 	if not self.ticks then
-		self.ticks, self.at = true, self.o.handing.devices.unix_time()
-		self.o.timers:after(MINUTE_MS, function()
+		self.ticks, self.at = true, self.o.hosted_site.devices.unix_time()
+		self.o.timers:schedule_after(MINUTE_MS, function()
 			self.ticks = false
-			self.noted:wrote("time")
+			self.noted:record_change("time")
 		end)
 	end
 	return self.at
 end
 
-function Connecting:things(look)
+function Connecting:create_elements(look)
 	--: is(look, looks.Sheet)
-	--: returns(List(things.Thing))
+	--: returns(List(things.PageElement))
 	local o, noted = self.o, self.noted
-	local connected, link = o.handing.devices:list(), current(self)
+	local connected, link = o.hosted_site.devices:list(), current(self)
 	noted:read("copied")
 	local scan = {
 		{ kind = "text", key = "how", text = self.code and "Scan the code or open the link on the other device. The link works once and expires after 5 minutes."
 			or "Open this link in a browser on this computer. It works once and expires after 5 minutes. Other devices can't reach this address." },
-		{ kind = "text", key = "address", look = look.address, text = link },
-		{ kind = "group", key = "actions", look = look.actions, children = { { kind = "button", key = "copy", text = self.copied == link and "Copied" or "Copy link", press = function()
+		{ kind = "text", key = "address", style_rule = look.address, text = link },
+		{ kind = "group", key = "actions", style_rule = look.actions, children = { { kind = "button", key = "copy", text = self.copied == link and "Copied" or "Copy link", press = function()
 			o.copy(link)
 			self.copied = link
-			noted:wrote("copied")
+			noted:record_change("copied")
 		end } } },
 	}
-	--: is(scan, List(things.Thing))
-	if self.code then table.insert(scan, 1, { kind = "picture", key = "code", look = look.code, picture = "code", label = "QR code of the link" }) end
+	--: is(scan, List(things.PageElement))
+	if self.code then table.insert(scan, 1, { kind = "picture", key = "code", style_rule = look.code, picture = "code", label = "QR code of the link" }) end
 	local all = {
 		{ kind = "heading", key = "title", text = "Connect a device" },
-		{ kind = "text", key = "gives", text = o.gives },
-		{ kind = "group", key = "scan", look = look.scan, children = scan },
+		{ kind = "text", key = "gives", text = o.access_description },
+		{ kind = "group", key = "scan", style_rule = look.scan, children = scan },
 		{ kind = "heading", key = "devices", text = #connected == 0 and "No devices connected" or #connected == 1 and "1 device" or ("%d devices"):format(#connected) },
 	}
-	--: is(all, List(things.Thing))
+	--: is(all, List(things.PageElement))
 	for _, device in ipairs(connected) do
-		local name, pages = name_of(device.says), o.handing:pages(device.id)
-		local reaches = o.about and o.about(device) .. ", " or ""
-		all[#all + 1] = { kind = "group", key = device.id, look = look.device, label = name, children = {
+		local name, pages = name_of(device.says), o.hosted_site:pages(device.id)
+		local reaches = o.describe_access and o.describe_access(device) .. ", " or ""
+		all[#all + 1] = { kind = "group", key = device.id, style_rule = look.device, label = name, children = {
 			{ kind = "text", key = "name", text = name },
-			{ kind = "text", key = "about", look = look.about, text = reaches .. (reaches == "" and "Connected " or "connected ") .. ago(now(self) - device.since) .. (pages > 0 and ", open now" or "") },
-			{ kind = "button", key = "end", text = "Disconnect", label = "Disconnect " .. name, press = function() o.handing:finish(device.id) end },
+			{ kind = "text", key = "about", style_rule = look.about, text = reaches .. (reaches == "" and "Connected " or "connected ") .. ago(now(self) - device.since) .. (pages > 0 and ", open now" or "") },
+			{ kind = "button", key = "end", text = "Disconnect", label = "Disconnect " .. name, press = function() o.hosted_site:finish(device.id) end },
 		} }
 	end
 	return all

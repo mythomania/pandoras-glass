@@ -14,7 +14,7 @@ local M = {}
 -- That many are remembered in each direction.
 local MOST = 50
 
---: LeftPlace = { of_path = String, left_place = fields.Place }
+--: LeftPlace = { of_path = String, left_place = fields.QuotedTextRange }
 --: Trail = { places_back = List(LeftPlace), places_forward = List(LeftPlace) }
 
 local trails = weak_map() --: is(trails, Map(fields.Field, Trail))
@@ -38,10 +38,10 @@ end
 local function here(field, files)
 	--: is(field, fields.Field); is(files, Optional(way.Files))
 	--: returns(LeftPlace)
-	local on, help = field.on, field.help
+	local on, help = field.edited_text, field.help
 	local from, to = on.caret, on.caret
 	if help then from, to = help:word_at(on.caret) end
-	return { of_path = files and files.path or "", left_place = { from_byte = from, to_byte = to, text = on:between(from, to) } }
+	return { of_path = files and files.path or "", left_place = { from_byte = from, to_byte = to, text = on:get_text_range(from, to) } }
 end
 
 local function go(field, files, spot)
@@ -57,25 +57,25 @@ local function go(field, files, spot)
 	end
 	if not path then
 		arrived(field)
-		field:show_place({ from_byte = place.from_byte, to_byte = place.to_byte, text = field.on:between(place.from_byte, place.to_byte) })
+		field:show_place({ from_byte = place.from_byte, to_byte = place.to_byte, text = field.edited_text:get_text_range(place.from_byte, place.to_byte) })
 	elseif files then
-		local seen = place.seen_place
+		local seen = place.source_excerpt
 		local text = seen and seen.name_text or ""
 		files.open(path, { from_byte = place.from_byte, to_byte = place.from_byte + #text, text = text }, arrived)
 	end
 end
 
 function M.visit(field, around, spots, title)
-	--: is(field, fields.Field); is(around, way.Around); is(spots, List(field_help.TextSpot)); is(title, String)
+	--: is(field, fields.Field); is(around, way.ViewerContext); is(spots, List(field_help.TextSpot)); is(title, String)
 	--: returns()
 	local first, choose, files = spots[1], around.choose_among, around.files
 	if not first then return end
 	if #spots == 1 or not choose then return go(field, files, first) end
 	local items = {} --: is(items, List(palettes.Item))
 	for i, one in ipairs(spots) do
-		local path, seen = one.spot_path or files and files.path or around.thing.name, one.spot_place.seen_place
+		local path, seen = one.spot_path or files and files.path or around.resource.name, one.spot_place.source_excerpt
 		local name = path:match("[^/]*$") or path
-		items[i] = { key = "place " .. i, label = seen and seen.line_text:match("^%s*(.-)%s*$") or name, note = seen and ("%s · Line %d"):format(name, seen.line_number) or nil, words = path, run = function() go(field, files, one) end }
+		items[i] = { key = "place " .. i, label = seen and seen.line_text:match("^%s*(.-)%s*$") or name, secondary_text = seen and ("%s · Line %d"):format(name, seen.line_number) or nil, search_terms = path, run = function() go(field, files, one) end }
 	end
 	choose(title, items)
 end

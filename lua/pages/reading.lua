@@ -18,7 +18,7 @@ local M = {}
 --: Fixed = { is = "fixed", pair = Pair }
 -- at: by which of these a browser finds it again: the number of the form, in the order of the page
 --: SeenForm = { at = Number, name = String, button = String, method = String, address = addresses.Address, media = String, fields = List(pages.Field), parts = List(OneOf(FormPart, Fixed)) }
---: Seen = { title = String, language = String, text = String, links = List(SeenLink), feeds = List(pages.Feed), facts = List(facts_of.Fact), forms = List(SeenForm) }
+--: Seen = { title = String, language = String, text = String, links = List(SeenLink), feeds = List(pages.Feed), facts = List(facts_of.StructuredDataItem), forms = List(SeenForm) }
 
 local FEEDS = { ["application/rss+xml"] = true, ["application/atom+xml"] = true, ["application/feed+json"] = true }
 --: is(FEEDS, Set(String))
@@ -51,7 +51,7 @@ local function form_of(element, base, labels, at)
 		--: is(inner, xml.Element)
 		--: is(label, String)
 		--: returns()
-		html.each(inner, function(one)
+		html.visit_elements(inner, function(one)
 			local said = one.attributes
 			local name, kind = said.name or "", (said.type or "text"):lower()
 			if one.name == "label" then
@@ -75,7 +75,7 @@ local function form_of(element, base, labels, at)
 				field.is, field.can_be_several, field.value = "choice", said.multiple ~= nil, ""
 				local first = nil
 				--: is(first, Optional(String))
-				html.each(one, function(option)
+				html.visit_elements(one, function(option)
 					if option.name ~= "option" then return false end
 					local value = option.attributes.value or html.text(option)
 					field.choices[#field.choices + 1] = { text = html.text(option), value = value }
@@ -109,26 +109,26 @@ local function form_of(element, base, labels, at)
 		end)
 	end
 	look(element, "")
-	return { at = at, name = own.name or own.id or "", button = button or "", method = (own.method or "get"):upper() == "POST" and "POST" or "GET", address = own.action and own.action ~= "" and addresses.inside(base, own.action) or base,
+	return { at = at, name = own.name or own.id or "", button = button or "", method = (own.method or "get"):upper() == "POST" and "POST" or "GET", address = own.action and own.action ~= "" and addresses.resolve_reference(base, own.action) or base,
 		media = (own.enctype or ""):lower(), fields = fields, parts = parts }
 end
 
-function M.reading(root, address)
+function M.extract(root, address)
 	--: is(root, xml.Element)
 	--: is(address, addresses.Address)
 	--: returns(Seen)
-	local seen = { title = "", language = "", text = html.text(root), links = {}, feeds = {}, facts = facts_of.of(root), forms = {} } --: is(seen, Seen)
+	local seen = { title = "", language = "", text = html.text(root), links = {}, feeds = {}, facts = facts_of.extract_items(root), forms = {} } --: is(seen, Seen)
 	local base, labels, forms = address, {}, {}
 	--: is(labels, Map(String, String)); is(forms, List(xml.Element))
-	html.each(root, function(one)
+	html.visit_elements(root, function(one)
 		local own = one.attributes
-		if one.name == "base" and own.href then base = addresses.inside(address, own.href) or base
+		if one.name == "base" and own.href then base = addresses.resolve_reference(address, own.href) or base
 		elseif one.name == "label" and own["for"] then labels[own["for"]] = html.text(one) end
 		return false
 	end)
-	html.each(root, function(one)
+	html.visit_elements(root, function(one)
 		local own = one.attributes
-		local leads_to = own.href and addresses.inside(base, own.href)
+		local leads_to = own.href and addresses.resolve_reference(base, own.href)
 		if one.name == "html" then seen.language = own.lang or ""
 		elseif one.name == "title" and seen.title == "" then seen.title = html.text(one)
 		elseif (one.name == "a" or one.name == "area") and leads_to then
@@ -144,7 +144,7 @@ function M.reading(root, address)
 	return seen
 end
 
-function M.with(form, answers)
+function M.create_form_data(form, answers)
 	--: is(form, SeenForm)
 	--: is(answers, List(pages.Answer))
 	--: returns(Optional(List(Pair)), Optional(String))

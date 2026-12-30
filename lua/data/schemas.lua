@@ -27,10 +27,10 @@ local M = {}
 --: local Json = json.Json
 --: local Settings = schema_settings.Settings
 --: Fetched = Function({ Optional(String), Optional(String), Optional(String) }, {})
---: Options = { settings = Function({}, { Settings }), may = Function({ String }, { Boolean }), list = Function({}, { Optional(String) }), home = String, read_local = Function({ String }, { Optional(String), Optional(String) }), kept = Function({ String }, { Optional(String) }), keep = Function({ String, String }, { Optional(String) }), fetch = Function({ String, Boolean, Function({ String }, { Boolean }), Fetched }, {}) }
+--: Options = { settings = Function({}, { Settings }), is_downloaded_automatically = Function({ String }, { Boolean }), list = Function({}, { Optional(String) }), home_folder_path = String, read_local = Function({ String }, { Optional(String), Optional(String) }), read_cached_schema = Function({ String }, { Optional(String) }), write_cached_schema = Function({ String, String }, { Optional(String) }), fetch = Function({ String, Boolean, Function({ String }, { Boolean }), Fetched }, {}) }
 --: Origin = OneOf("file", "settings", "list")
---: Found = { origin = Optional(Origin), description = Optional(descriptions.Description), needs = List(String), uses = List(String), why = Optional(String), unchecked = List(String) }
---: Schemas = { find = Function({ String, Optional(String), String, Optional(String) }, { Found }), get = Function({ List(String), Function({ Optional(String) }, {}) }, {}), is_always = Function({ String }, { Boolean }), site = Function({ String }, { String }) }
+--: SchemaLookupResult = { origin = Optional(Origin), description = Optional(descriptions.Description), missing_schema_urls = List(String), downloaded_schema_urls = List(String), error_message = Optional(String), unchecked = List(String) }
+--: Schemas = { find_schema = Function({ String, Optional(String), String, Optional(String) }, { SchemaLookupResult }), download_schemas = Function({ List(String), Function({ Optional(String) }, {}) }, {}), is_always = Function({ String }, { Boolean }), site = Function({ String }, { String }) }
 
 -- Of one schema (bytes), and how deep it may be.
 M.MOST_BYTES = 10 * 2 ^ 20
@@ -57,7 +57,7 @@ end
 function M.new(o)
 	--: is(o, Options)
 	--: returns(Schemas)
-	local built, built_with = {}, nil --: is(built, Map(String, Found)); is(built_with, Optional(Settings))
+	local built, built_with = {}, nil --: is(built, Map(String, SchemaLookupResult)); is(built_with, Optional(Settings))
 	-- Where what was asked for leads to instead, which has to be agreed to as well.
 	local leads = {} --: is(leads, Map(String, String))
 
@@ -67,13 +67,13 @@ function M.new(o)
 		--: returns(Optional(String), Optional(String))
 		local read = addresses.read(said)
 		if not read then
-			local path = said:gsub("^~/", function() return o.home .. "/" end)
+			local path = said:gsub("^~/", function() return o.home_folder_path .. "/" end)
 			if path:sub(1, 1) ~= "/" then
 				if not folder then return nil, "Enter the full path of the schema." end
 				path = folder .. "/" .. path
 			end
 			local base = addresses.read("file:///")
-			local at = base and addresses.inside(base, http.escape(path, "/"))
+			local at = base and addresses.resolve_reference(base, http.escape(path, "/"))
 			return at and addresses.write(at), nil
 		end
 		read.fragment = nil
@@ -107,8 +107,8 @@ function M.new(o)
 
 	local function build(all, origin)
 		--: is(all, List(String)); is(origin, Origin)
-		--: returns(Found)
-		local out = { origin = origin, needs = {}, uses = {}, unchecked = {} } --: is(out, Found)
+		--: returns(SchemaLookupResult)
+		local out = { origin = origin, missing_schema_urls = {}, downloaded_schema_urls = {}, unchecked = {} } --: is(out, SchemaLookupResult)
 		local parts, names, unchecked, seen, docs = {}, {}, {}, {}, {} --: is(parts, List(types.Type)); is(names, types.Names); is(unchecked, Set(String)); is(seen, Set(String)); is(docs, Map(String, Json))
 		local function get(address, is_local)
 			--: is(address, String); is(is_local, Boolean)
@@ -121,16 +121,16 @@ function M.new(o)
 				if not is_local then return nil end
 				text, why = o.read_local(path)
 			else
-				text = o.kept(address)
+				text = o.read_cached_schema(address)
 				if not text then
-					out.needs[#out.needs + 1] = leads[address] or address
+					out.missing_schema_urls[#out.missing_schema_urls + 1] = leads[address] or address
 					return nil
 				end
-				out.uses[#out.uses + 1] = address
+				out.downloaded_schema_urls[#out.downloaded_schema_urls + 1] = address
 			end
 			local value = nil --: is(value, Optional(Json))
 			if text then value, why = read(text) end
-			if value == nil then out.why = "Can't read the schema " .. (path or address) .. ": " .. (why or "") end
+			if value == nil then out.error_message = "Can't read the schema " .. (path or address) .. ": " .. (why or "") end
 			docs[address] = value
 			return value
 		end
@@ -138,31 +138,31 @@ function M.new(o)
 			local is_local = path_of(address) ~= nil
 			local document = get(address, is_local)
 			if document == nil then continue end
-			local reader = readers.reader(document, {}, { address = address, unchecked = unchecked, other = function(at)
+			local reader = readers.reader(document, {}, { address = address, unchecked = unchecked, find_document = function(at)
 				local own, why = whole(at, nil, false)
 				if not own then
-					out.why = out.why or why
+					out.error_message = out.error_message or why
 					return nil
 				end
 				return get(own, is_local)
 			end })
-			parts[#parts + 1] = reader.type(document, "")
+			parts[#parts + 1] = reader.read_type(document, "")
 			reader.finish()
 			for name, one in pairs(reader.names) do names[name] = one end
 		end
 		for word in pairs(unchecked) do out.unchecked[#out.unchecked + 1] = word end
 		table.sort(out.unchecked)
-		if #parts > 0 then out.description = { type = #parts == 1 and parts[1] or { is = "all", types = parts }, names = names, holds = function() return nil end, opens = {}, has_all = false, unchecked = out.unchecked } end
+		if #parts > 0 then out.description = { data_type = #parts == 1 and parts[1] or { is = "all", types = parts }, names = names, find_default_text = function() return nil end, initially_expanded_paths = {}, has_all = false, unchecked = out.unchecked } end
 		return out
 	end
 
-	local NONE = { needs = {}, uses = {}, unchecked = {} } --: is(NONE, Found)
+	local NONE = { missing_schema_urls = {}, downloaded_schema_urls = {}, unchecked = {} } --: is(NONE, SchemaLookupResult)
 	local function find(format, path, text, named)
 		--: is(format, String); is(path, Optional(String)); is(text, String); is(named, Optional(String))
-		--: returns(Found)
+		--: returns(SchemaLookupResult)
 		local now = o.settings()
 		if built_with ~= now then built, built_with = {}, now end
-		if now.off[format] then return NONE end
+		if now.disabled_formats[format] then return NONE end
 		local said, all, origin = schema_names.in_file(format, text, named), {}, "file" --: is(all, List(String)); is(origin, Origin)
 		if said == "none" then return NONE end
 		if said then
@@ -170,20 +170,20 @@ function M.new(o)
 			local is_entered = false
 			for _, one in ipairs(now.files) do is_entered = is_entered or one.address == said end
 			local address, why = whole(said, path and path:match("^(.*)/"), is_entered)
-			if not address then return { origin = "file", needs = {}, uses = {}, why = why, unchecked = {} } end
+			if not address then return { origin = "file", missing_schema_urls = {}, downloaded_schema_urls = {}, error_message = why, unchecked = {} } end
 			all[1] = address
 		elseif path then
 			for _, one in ipairs(now.files) do
 				if schema_names.fits({ one.pattern }, path) then
 					if one.address == "none" then return NONE end
 					local address, why = whole(one.address, nil, true)
-					if not address then return { origin = "settings", needs = {}, uses = {}, why = why, unchecked = {} } end
+					if not address then return { origin = "settings", missing_schema_urls = {}, downloaded_schema_urls = {}, error_message = why, unchecked = {} } end
 					all[#all + 1], origin = address, "settings"
 				end
 			end
 			if #all == 0 then
 				local list = o.list()
-				all, origin = list and schema_names.listed(list, path) or {}, "list"
+				all, origin = list and schema_names.find_listed_schema_urls(list, path) or {}, "list"
 			end
 		end
 		if #all == 0 then return NONE end
@@ -205,9 +205,9 @@ function M.new(o)
 	local function is_always(address)
 		--: is(address, String)
 		--: returns(Boolean)
-		return o.may(address) and not is_near(site(address))
+		return o.is_downloaded_automatically(address) and not is_near(site(address))
 	end
-	return { find = find, site = site, is_always = is_always, get = function(all, told)
+	return { find_schema = find, site = site, is_always = is_always, download_schemas = function(all, told)
 		--: is(all, List(String)); is(told, Function({ Optional(String) }, {}))
 		local left, trouble = #all, nil --: is(trouble, Optional(String))
 		if left == 0 then return told(nil) end
@@ -226,10 +226,10 @@ function M.new(o)
 				local no = why
 				if text then
 					local value, wrong = read(text)
-					no = value == nil and "Can't read the schema " .. one .. ": " .. (wrong or "") or o.keep(first, text)
+					no = value == nil and "Can't read the schema " .. one .. ": " .. (wrong or "") or o.write_cached_schema(first, text)
 				elseif leads_to then
 					local to, not_so = whole(leads_to, nil, false)
-					if to and o.kept(first) then no = "The schema has moved to " .. to .. "." elseif to then leads[first], no = to, nil else no = not_so end
+					if to and o.read_cached_schema(first) then no = "The schema has moved to " .. to .. "." elseif to then leads[first], no = to, nil else no = not_so end
 				else no = "Can't download " .. one .. ": " .. (why or "") end
 				trouble, left = trouble or no, left - 1
 				built = {}

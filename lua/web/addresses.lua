@@ -15,13 +15,13 @@ local function without_hash(at)
 	return at:match("^([^#]+)") or ""
 end
 
-function M.way_of(at, name, given)
+function M.create_call_address(at, name, given)
 	--: is(at, String); is(name, String); is(given, Optional(Json))
 	--: returns(String)
 	return without_hash(at) .. (name == "list_more" and "" or "/" .. name .. (given ~= nil and "=" .. percent.key(json.write_any(given)) or ""))
 end
 
-function M.beside(at, key)
+function M.create_sibling_address(at, key)
 	--: is(at, String); is(key, String)
 	--: returns(String)
 	return (without_hash(at):match("^(.*/)") or "") .. percent.key(key)

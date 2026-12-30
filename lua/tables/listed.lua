@@ -8,7 +8,7 @@ local walked = require("tables.walked")
 local M = {}
 
 function M.table(tools, listing, name)
-	--: is(tools, results.Tools); is(listing, tables.Listing); is(name, String)
+	--: is(tools, results.EventLoop); is(listing, tables.Listing); is(name, String)
 	--: returns(tables.Table)
 	local rows, at, has_hidden = {}, {}, false
 	--: is(rows, List(tables.Row)); is(at, Map(String, Number))
@@ -25,14 +25,14 @@ function M.table(tools, listing, name)
 	local names = { "Table" }
 	if has_hidden then names[2] = "Visibility" end
 	local columns = tables.columns(names, false)
-	local blocks = { size = math.max(1, #rows), guess = function() return #rows, true end, index_of = function(key) return at[key] end,
-		count = function(told) return results.later(tools, told, results.done(#rows)) end,
+	local blocks = { size = math.max(1, #rows), guess = function() return #rows, true end, find_row_index = function(key) return at[key] end,
+		count = function(told) return results.deliver_later(tools, told, results.success(#rows)) end,
 		read = function(i, told)
-			--: is(i, Number); is(told, results.Told(Optional(List(tables.Row))))
-			if i > 1 then return results.later(tools, told, results.done(nil)) end
-			return results.later(tools, told, results.done(rows))
+			--: is(i, Number); is(told, results.ResultCallback(Optional(List(tables.Row))))
+			if i > 1 then return results.deliver_later(tools, told, results.success(nil)) end
+			return results.deliver_later(tools, told, results.success(rows))
 		end } --: is(blocks, walked.Blocks)
-	local own = walked.new({ tools = tools, columns = columns, blocks = blocks })
+	local own = walked.new({ event_loop = tools, columns = columns, blocks = blocks })
 	return { name = name, columns = columns, kinds = {}, removes = false, read_rows = own.read_rows, count_rows = own.count_rows }
 end
 

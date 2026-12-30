@@ -7,12 +7,12 @@
 --   Heard: "assigned": how the person presses it now, for people; how: nil if there is no key for it. Where nobody says so, it isn't told. "pressed": time as in a window's events, nil if nobody knows
 
 --: Preferred = { key = String, shift = Boolean, ctrl = Boolean, alt = Boolean, super = Boolean }
---: Wish = { name = String, what = String, preferred = Optional(Preferred) }
---: Assigned = { is = "assigned", wish = Wish, how = Optional(String) }
---: Pressed = { is = "pressed", wish = Wish, time = Optional(Number) }
+--: ShortcutRequest = { name = String, description = String, preferred = Optional(Preferred) }
+--: Assigned = { is = "assigned", shortcut_request = ShortcutRequest, trigger_description = Optional(String) }
+--: Pressed = { is = "pressed", shortcut_request = ShortcutRequest, time = Optional(Number) }
 --: Heard = OneOf(Assigned, Pressed)
 local results = require("results")
 
---: Keys = { follow = Function({ List(Wish), results.Follower(Heard) }, { results.Running }) }
+--: Keys = { follow = Function({ List(ShortcutRequest), results.Follower(Heard) }, { results.Operation }) }
 
 return {}

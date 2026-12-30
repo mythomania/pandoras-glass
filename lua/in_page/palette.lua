@@ -30,30 +30,30 @@ function M.open(browser, bridge, put_backdrop, bound, log, options)
 	local pictures = bridge.addressed(options.pictures)
 	local put_on = sheets.new(browser, pictures, root)
 	modal.showModal()
-	showing.new(browser, bridge.native, { root = root, prefix = "palette:", signal = signal, kept = options.kept, page = options.page, pictures = pictures, large = function() return nil end, drawn = function() return nil end, share = function() return 1 end, wear = function(now)
-		local seen = options.seen()
-		fonts.put(dialog.style, seen.font, seen.code_font)
+	showing.new(browser, bridge.native, { root = root, prefix = "palette:", signal = signal, kept = options.ui_state, page = options.page, pictures = pictures, large = function() return nil end, drawn = function() return nil end, share = function() return 1 end, wear = function(now)
+		local seen = options.get_theme()
+		fonts.apply_font_styles(dialog.style, seen.font, seen.code_font)
 		dialog.style.setProperty("--edge", looks.hex(seen.line))
 		put_backdrop(dialog.style, "backdrop", seen.backdrop.finder, 0)
-		dialog.style.setProperty("--round", seen.round.window .. "px")
+		dialog.style.setProperty("--round", seen.corner_radii_px.window .. "px")
 		return put_on(now)
 	end })
 	dialog.listen.close(function()
 		gone.abort()
 		dialog.remove()
-		options.closed(nil)
+		options.on_closed(nil)
 	end, { signal = signal })
 	-- What is around it belongs to the dialog as well.
 	dialog.listen.click(function(e) if browser.Element.of(e.target) == dialog then modal.close() end end, { signal = signal })
 	dialog.listen.keydown(function(e)
 		if e.isComposing then return end
-		local name = bindings.of_key(keys.of(e))
-		if not name or not bindings.run(bound, options.commands, "palette", name, true, { is_held = false }) then return end
+		local name = bindings.of_key(keys.key_from_event(e))
+		if not name or not bindings.run(bound, options.commands, "palette", name, true, { is_button_pressed = false }) then return end
 		e.preventDefault()
 		e.stopPropagation()
 	end, { capture = true, signal = signal })
-	return { close = function() modal.close() end, pass_on = function() end, copy = function(offered)
-		if not copying.offered(browser, offered, false) then log("The browser didn't allow copying.") end
+	return { close = function() modal.close() end, allow_next_window_activation = function() end, copy = function(offered)
+		if not copying.write_to_clipboard(browser, offered, false) then log("The browser didn't allow copying.") end
 	end }, nil
 end
 

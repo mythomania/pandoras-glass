@@ -3,12 +3,12 @@ local place = require("places.place")
 local results = require("results")
 local watching = require("watching")
 
---: Places_find = { does = "place.Places.find", on = place.Places, given = place.PlaceSearch, part = Number, result = Optional(results.Result(watching.SomeOf(place.Place))) }
+--: Places_find = { does = "place.Places.find", on = place.Places, given = place.PlaceSearch, part = Number, result = Optional(results.Result(watching.ObservedListPage(place.Place))) }
 --: Places_find_at = { does = "place.Places.find_at", on = place.Places, given = place.Position, result = Optional(results.Result(place.Place)) }
 --: Ways_find_ways = { does = "place.Ways.find_ways", on = place.Ways, given = place.Trip, result = Optional(results.Result(List(place.Way))) }
 --: Weather_read_forecast = { does = "place.Weather.read_forecast", on = place.Weather, given = place.Position, result = Optional(results.Result(place.Forecast)) }
 --: Call = OneOf(Places_find, Places_find_at, Ways_find_ways, Weather_read_forecast)
---: Watcher = { began = watching.Began(Call) }
+--: Watcher = { began = watching.CallStartedCallback(Call) }
 --: Visitor = { Places = Optional(Function({ place.Places }, {})), Ways = Optional(Function({ place.Ways }, {})), Weather = Optional(Function({ place.Weather }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
@@ -19,8 +19,8 @@ local Weather_originals = weak_map() --: is(Weather_originals, Map(place.Weather
 
 function kinds.Position(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(place.Position, place.Position))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(place.Position, place.Position))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Position(value)
 	--: is(value, place.Position)
@@ -30,8 +30,8 @@ end
 
 function kinds.Place(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(place.Place, place.Place))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(place.Place, place.Place))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Place(value)
 	--: is(value, place.Place)
@@ -41,8 +41,8 @@ end
 
 function kinds.PlaceSearch(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(place.PlaceSearch, place.PlaceSearch))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(place.PlaceSearch, place.PlaceSearch))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.PlaceSearch(value)
 	--: is(value, place.PlaceSearch)
@@ -52,7 +52,7 @@ end
 
 function kinds.Places(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(place.Places, place.Places))
+	--: returns(watching.ValueWrapper(place.Places, place.Places))
 	local function unwrap(value)
 		--: is(value, place.Places)
 		--: returns(place.Places)
@@ -67,15 +67,15 @@ function kinds.Places(watcher)
 		local function on() return kept[1] or value end
 		local wrapped = {
 			find = function(given, told)
-			local given_noted = kinds.PlaceSearch(watcher).note(given)
-			return watching.listed(function(own_told) return own_find(kinds.PlaceSearch(watcher).unwrap(given), own_told) end, kinds.Place(watcher), watcher.began, function(part, result)
+			local given_noted = kinds.PlaceSearch(watcher).create_observed_value(given)
+			return watching.wrap_list_function(function(own_told) return own_find(kinds.PlaceSearch(watcher).unwrap(given), own_told) end, kinds.Place(watcher), watcher.began, function(part, result)
 				local call = { does = "place.Places.find", on = on(), given = given_noted, part = part, result = result } --: is(call, Places_find)
 				return call
 			end, 1)(told)
 		end,
 			find_at = function(given, told)
-			local given_noted = kinds.Position(watcher).note(given)
-			return watching.called(function(own_told) return own_find_at(kinds.Position(watcher).unwrap(given), own_told) end, kinds.Place(watcher), watcher.began, function(result)
+			local given_noted = kinds.Position(watcher).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_find_at(kinds.Position(watcher).unwrap(given), own_told) end, kinds.Place(watcher), watcher.began, function(result)
 				local call = { does = "place.Places.find_at", on = on(), given = given_noted, result = result } --: is(call, Places_find_at)
 				return call
 			end)(told)
@@ -85,7 +85,7 @@ function kinds.Places(watcher)
 		Places_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Places(_)
 	--: is(_, place.Places)
@@ -102,8 +102,8 @@ end
 
 function kinds.Trip(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(place.Trip, place.Trip))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(place.Trip, place.Trip))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Trip(value)
 	--: is(value, place.Trip)
@@ -113,8 +113,8 @@ end
 
 function kinds.Step(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(place.Step, place.Step))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(place.Step, place.Step))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Step(value)
 	--: is(value, place.Step)
@@ -124,8 +124,8 @@ end
 
 function kinds.Way(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(place.Way, place.Way))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(place.Way, place.Way))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Way(value)
 	--: is(value, place.Way)
@@ -135,8 +135,8 @@ end
 
 function kinds.By(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(place.By, place.By))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(place.By, place.By))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.By(value)
 	--: is(value, place.By)
@@ -146,7 +146,7 @@ end
 
 function kinds.Ways(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(place.Ways, place.Ways))
+	--: returns(watching.ValueWrapper(place.Ways, place.Ways))
 	local function unwrap(value)
 		--: is(value, place.Ways)
 		--: returns(place.Ways)
@@ -161,8 +161,8 @@ function kinds.Ways(watcher)
 		local wrapped = {
 			by = value.by,
 			find_ways = function(given, told)
-			local given_noted = kinds.Trip(watcher).note(given)
-			return watching.called(function(own_told) return own_find_ways(kinds.Trip(watcher).unwrap(given), own_told) end, watching.list(kinds.Way(watcher)), watcher.began, function(result)
+			local given_noted = kinds.Trip(watcher).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_find_ways(kinds.Trip(watcher).unwrap(given), own_told) end, watching.list(kinds.Way(watcher)), watcher.began, function(result)
 				local call = { does = "place.Ways.find_ways", on = on(), given = given_noted, result = result } --: is(call, Ways_find_ways)
 				return call
 			end)(told)
@@ -172,7 +172,7 @@ function kinds.Ways(watcher)
 		Ways_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Ways(value)
 	--: is(value, place.Ways)
@@ -189,8 +189,8 @@ end
 
 function kinds.Sky(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(place.Sky, place.Sky))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(place.Sky, place.Sky))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Sky(value)
 	--: is(value, place.Sky)
@@ -200,8 +200,8 @@ end
 
 function kinds.Hour(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(place.Hour, place.Hour))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(place.Hour, place.Hour))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Hour(value)
 	--: is(value, place.Hour)
@@ -211,8 +211,8 @@ end
 
 function kinds.Forecast(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(place.Forecast, place.Forecast))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(place.Forecast, place.Forecast))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Forecast(value)
 	--: is(value, place.Forecast)
@@ -222,7 +222,7 @@ end
 
 function kinds.Weather(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(place.Weather, place.Weather))
+	--: returns(watching.ValueWrapper(place.Weather, place.Weather))
 	local function unwrap(value)
 		--: is(value, place.Weather)
 		--: returns(place.Weather)
@@ -236,8 +236,8 @@ function kinds.Weather(watcher)
 		local function on() return kept[1] or value end
 		local wrapped = {
 			read_forecast = function(given, told)
-			local given_noted = kinds.Position(watcher).note(given)
-			return watching.called(function(own_told) return own_read_forecast(kinds.Position(watcher).unwrap(given), own_told) end, kinds.Forecast(watcher), watcher.began, function(result)
+			local given_noted = kinds.Position(watcher).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_read_forecast(kinds.Position(watcher).unwrap(given), own_told) end, kinds.Forecast(watcher), watcher.began, function(result)
 				local call = { does = "place.Weather.read_forecast", on = on(), given = given_noted, result = result } --: is(call, Weather_read_forecast)
 				return call
 			end)(told)
@@ -247,7 +247,7 @@ function kinds.Weather(watcher)
 		Weather_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Weather(_)
 	--: is(_, place.Weather)

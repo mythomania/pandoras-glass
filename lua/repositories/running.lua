@@ -17,40 +17,40 @@ local words = require("commands.words")
 
 local M = {}
 
---: Runner = { tools = results.Tools, program = commands.Program, place = places.Place, environment = List(String), is_busy = Function({ String }, { Boolean }), waiting = List(Function({}, {})), is_running = Boolean }
---: Options = { tools = results.Tools, program = commands.Program, place = places.Place, environment = List(String), is_busy = Function({ String }, { Boolean }) }
+--: Runner = { event_loop = results.EventLoop, program = commands.Program, working_directory = places.Place, environment = List(String), is_busy_message = Function({ String }, { Boolean }), waiting = List(Function({}, {})), is_running = Boolean }
+--: Options = { event_loop = results.EventLoop, program = commands.Program, working_directory = places.Place, environment = List(String), is_busy_message = Function({ String }, { Boolean }) }
 
 function M.new(options)
 	--: is(options, Options)
 	--: returns(Runner)
-	return { tools = options.tools, program = options.program, place = options.place, environment = options.environment, is_busy = options.is_busy, waiting = {}, is_running = false }
+	return { event_loop = options.event_loop, program = options.program, working_directory = options.working_directory, environment = options.environment, is_busy_message = options.is_busy_message, waiting = {}, is_running = false }
 end
 
---: How = { is_change = Boolean, input = Optional(String), environment = Optional(List(String)), network = Optional(Boolean) }
+--: How = { has_side_effects = Boolean, input = Optional(String), environment = Optional(List(String)), network = Optional(Boolean) }
 function M.ask(runner, steps, call, how, fail, next_)
 	--: is(runner, Runner)
-	--: is(steps, results.Steps)
+	--: is(steps, results.OperationSequence)
 	--: is(call, words.Call)
 	--: is(how, How)
-	--: is(fail, Function({ results.Trouble }, {}))
+	--: is(fail, Function({ results.ErrorResult }, {}))
 	--: is(next_, Function({ String, String }, {}))
 	--: returns()
 	local output, said, input, environment = {}, {}, how.input, {}
 	--: is(output, List(String)); is(said, List(String)); is(environment, List(String))
 	for _, one in ipairs(runner.environment) do environment[#environment + 1] = one end
 	for _, one in ipairs(how.environment or {}) do environment[#environment + 1] = one end
-	local own, why, refusal = runner.program:run(call, { directory = runner.place, environment = environment, input = input ~= nil, network = how.network, notes_files = nil }, {
-		output = function(bytes) output[#output + 1] = bytes end, said = function(bytes) said[#said + 1] = bytes end, ended = function(ending)
+	local own, why, refusal = runner.program:run(call, { directory = runner.working_directory, environment = environment, input = input ~= nil, network = how.network, notes_files = nil }, {
+		output = function(bytes) output[#output + 1] = bytes end, on_stderr = function(bytes) said[#said + 1] = bytes end, on_exit = function(ending)
 			if ending.code == 0 then return next_(table.concat(output), table.concat(said)) end
 			local words_said = table.concat(said):gsub("%s+$", "")
 			local code = ending.code
 			if code then
-				if runner.is_busy(words_said) then return fail({ is = "not now", why = words_said, again_in_ms = nil }) end
+				if runner.is_busy_message(words_said) then return fail({ is = "not now", error_message = words_said, again_in_ms = nil }) end
 				return fail(results.failed(words_said ~= "" and words_said or ("%s ended with %d"):format(runner.program.name, code)))
 			end
-			if how.is_change then return fail({ is = "unclear", why = runner.program.name .. " was ended while it changed something" }) end
+			if how.has_side_effects then return fail({ is = "unclear", error_message = runner.program.name .. " was ended while it changed something" }) end
 			if ending.stopped then return fail({ is = "stopped" }) end
-			fail({ is = "not now", why = runner.program.name .. " was ended", again_in_ms = nil })
+			fail({ is = "not now", error_message = runner.program.name .. " was ended", again_in_ms = nil })
 		end })
 	if own then
 		local running = own
@@ -58,32 +58,32 @@ function M.ask(runner, steps, call, how, fail, next_)
 			running:write(input)
 			running:finish_input()
 		end
-		return steps.now({ stop = function() running:stop() end })
+		return steps.set_current_operation({ cancel = function() running:stop() end })
 	end
 	local reason = why or "it can't be started"
-	runner.tools.wake(function()
-		if refusal == "not_now" then fail({ is = "not now", why = reason, again_in_ms = nil }) else fail(results.failed(reason)) end
-	end, runner.tools.now_ms())
+	runner.event_loop.schedule(function()
+		if refusal == "not_now" then fail({ is = "not now", error_message = reason, again_in_ms = nil }) else fail(results.failed(reason)) end
+	end, runner.event_loop.now_ms())
 end
 
 function M.run(runner, steps, call, fail, next_)
-	--: is(runner, Runner); is(steps, results.Steps); is(call, words.Call); is(fail, Function({ results.Trouble }, {}))
+	--: is(runner, Runner); is(steps, results.OperationSequence); is(call, words.Call); is(fail, Function({ results.ErrorResult }, {}))
 	--: is(next_, Function({ String }, {}))
 	--: returns()
-	M.ask(runner, steps, call, { is_change = true }, fail, function(output) next_(output) end)
+	M.ask(runner, steps, call, { has_side_effects = true }, fail, function(output) next_(output) end)
 end
-function M.look(runner, steps, call, fail, next_)
-	--: is(runner, Runner); is(steps, results.Steps); is(call, words.Call); is(fail, Function({ results.Trouble }, {}))
+function M.run_read_only(runner, steps, call, fail, next_)
+	--: is(runner, Runner); is(steps, results.OperationSequence); is(call, words.Call); is(fail, Function({ results.ErrorResult }, {}))
 	--: is(next_, Function({ String }, {}))
 	--: returns()
-	M.ask(runner, steps, call, { is_change = false }, fail, function(output) next_(output) end)
+	M.ask(runner, steps, call, { has_side_effects = false }, fail, function(output) next_(output) end)
 end
 
 function M.queued(runner, start, told)
 	--: is(runner, Runner)
-	--: is(start, Function({ results.Steps, results.Told(T) }, {})); is(told, results.Told(T))
-	--: returns(results.Running)
-	local steps, has_begun, is_over = results.steps(), false, false
+	--: is(start, Function({ results.OperationSequence, results.ResultCallback(T) }, {})); is(told, results.ResultCallback(T))
+	--: returns(results.Operation)
+	local steps, has_begun, is_over = results.create_operation_sequence(), false, false
 	local function go_on()
 		local following = table.remove(runner.waiting, 1)
 		runner.is_running = following ~= nil
@@ -101,13 +101,13 @@ function M.queued(runner, start, told)
 	runner.waiting[#runner.waiting + 1] = begin
 	if not runner.is_running then
 		runner.is_running = true
-		runner.tools.wake(go_on, runner.tools.now_ms())
+		runner.event_loop.schedule(go_on, runner.event_loop.now_ms())
 	end
-	return { stop = function()
-		if has_begun then return steps.running.stop() end
+	return { cancel = function()
+		if has_begun then return steps.operation.cancel() end
 		if is_over then return end
 		is_over = true
-		runner.tools.wake(function() told({ is = "stopped" }) end, runner.tools.now_ms())
+		runner.event_loop.schedule(function() told({ is = "stopped" }) end, runner.event_loop.now_ms())
 	end }
 end
 
@@ -115,8 +115,8 @@ function M.clash(folder, tracked, wanted, steps, fail, next_)
 	--: is(folder, folders.Folder)
 	--: is(tracked, Set(String))
 	--: is(wanted, List(String))
-	--: is(steps, results.Steps)
-	--: is(fail, Function({ results.Trouble }, {}))
+	--: is(steps, results.OperationSequence)
+	--: is(fail, Function({ results.ErrorResult }, {}))
 	--: is(next_, Function({ Optional(String) }, {}))
 	--: returns()
 	-- Only the folders on the way to a path that isn't tracked yet are looked into, and what is where a file is to be.
@@ -138,7 +138,7 @@ function M.clash(folder, tracked, wanted, steps, fail, next_)
 		--: is(is_inside, Boolean)
 		--: is(done, Function({ Optional(String) }, {}))
 		--: returns()
-		steps.now(results.list_all(at.list, function(listed)
+		steps.set_current_operation(results.list_all(at.list, function(listed)
 			--: is(listed, results.Result(List(folders.Entry)))
 			if listed.is ~= "done" then return fail(listed) end
 			local left = listed.value

@@ -46,7 +46,7 @@ function M.all_that_was_done_with_one_file()
 	local world = neighbors.new(support)
 	local folder = folder_watched.Folder(world.folder(world.directory().path), world.watcher)
 	local function do_it(start) return world.value(start) end
-	local function find(name) return do_it(function(told) return require("folders.folder").find(folder, name, told) end) end
+	local function find(name) return do_it(function(told) return require("folders.folder").get_entry(folder, name, told) end) end
 	local inner = do_it(function(told) return folder.add_folder("inner", told) end)
 	do_it(function(told) return folder.add_file({ name = "a", content = "1" }, told) end)
 	local other = do_it(function(told) return folder.add_file({ name = "b", content = "1" }, told) end)
@@ -56,7 +56,7 @@ function M.all_that_was_done_with_one_file()
 	do_it(other.remove)
 	do_it(function(told) return moved.file.replace("2", told) end)
 	-- A log of several interfaces: those of a chat are in it, too.
-	local chat = chat_watched.Chat({ can_have_lines = false, send_text = function(_, told) return results.later(world.tools, told, results.failed("no")) end, list_people = function() end, follow_messages = function() end }, world.watcher)
+	local chat = chat_watched.Chat({ can_have_lines = false, send_text = function(_, told) return results.deliver_later(world.tools, told, results.failed("no")) end, list_people = function() end, follow_messages = function() end }, world.watcher)
 	world.ask(function(told) return chat.send_text("hi", told) end)
 	local calls = {}
 	for _, one in ipairs(world.log) do if not one.call.does:find("^chat") and one.call.result then calls[#calls + 1] = one.call end end
@@ -74,10 +74,10 @@ function M.followers_and_parts()
 	local world, heard, follower = neighbors.new(support), {}, nil
 	local message
 	message = { sender_name = "bob", text = "hi", said_at_unix_seconds = 1, is_mine = false, is_same_as = function(other) return other == message end }
-	local function rest(told) return results.later(world.tools, told, results.part({ message }, nil)) end
+	local function rest(told) return results.deliver_later(world.tools, told, results.list_page_result({ message }, nil)) end
 	local function no() error("not asked for") end
 	local chat = chat_watched.Chat({ can_have_lines = false, send_text = no, list_people = no, follow_messages = function(own) follower = own return { stop = function() heard[#heard + 1] = "stop" end } end,
-		list_messages = function(told) return results.later(world.tools, told, results.part({ message, message }, rest)) end }, with_all(world))
+		list_messages = function(told) return results.deliver_later(world.tools, told, results.list_page_result({ message, message }, rest)) end }, with_all(world))
 	eq(chat.send_file, nil)
 	local running = chat.follow_messages({ started = function() heard[#heard + 1] = "started" end, heard = function(own) heard[#heard + 1] = own.is .. " " .. own.message.text end, interrupted = function(why) heard[#heard + 1] = why end })
 	follower.started({ can_have_missed_some = true })
@@ -106,9 +106,9 @@ end
 function M.content_is_only_there_if_somebody_wants_that()
 	local world = neighbors.new(support)
 	local message
-	message = { sender_name = "bob", text = "private", said_at_unix_seconds = 1, is_mine = false, is_same_as = function(other) return other == message end, remove = function(told) return results.later(world.tools, told, results.nothing) end }
+	message = { sender_name = "bob", text = "private", said_at_unix_seconds = 1, is_mine = false, is_same_as = function(other) return other == message end, remove = function(told) return results.deliver_later(world.tools, told, results.success_without_value) end }
 	local plain = world.folder(world.directory().path)
-	local chat = { can_have_lines = false, send_text = function(_, told) return results.later(world.tools, told, results.done(message)) end, list_people = function() end, follow_messages = function() end }
+	local chat = { can_have_lines = false, send_text = function(_, told) return results.deliver_later(world.tools, told, results.success(message)) end, list_people = function() end, follow_messages = function() end }
 	local function all(watcher)
 		world.log = {}
 		watcher = { began = require("watching").entries(world.tools, function(entry) world.log[#world.log + 1] = entry end), keeps_content = watcher }

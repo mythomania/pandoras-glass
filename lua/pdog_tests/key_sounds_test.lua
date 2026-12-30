@@ -123,7 +123,7 @@ local function decode(pack, files)
 			requested[#requested + 1] = from_sample .. "+" .. count
 			callback_samples(floats(count * file.channels))
 		end, close = function() closed = closed + 1 end })
-	end }, read_pack_file = function(names, callback) callback(results.done(names[#names])) end, start_timer = function(delay_ms, on_timeout)
+	end }, read_pack_file = function(names, callback) callback(results.success(names[#names])) end, start_timer = function(delay_ms, on_timeout)
 		local timer = { delay_ms = delay_ms, on_timeout = on_timeout }
 		timers[timer] = true
 		return function() timers[timer] = nil end

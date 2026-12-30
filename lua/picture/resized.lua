@@ -21,7 +21,7 @@ local WHITE = 0xffffffff
 local CUBIC = scalings.bicubic.larger
 
 --: ResizingTools = { pixel_memory = memories.Memory, run_in_slices = Function({ Function({ Function({}, {}) }, {}), Function({ Optional(String) }, {}) }, {}) }
---: ResizedPart = { resize_plan = resizing.ResizePlan, read_resized = Function({ pictures.Wanted, pictures.Shown }, {}) }
+--: ResizedPart = { resize_plan = resizing.ResizePlan, read_resized = Function({ pictures.ImageReadOptions, pictures.ImageReadCallback }, {}) }
 -- Pixel i is the sum of `pixels_each` ones of the source, from first_pixels[i] on, times pixel_weights[i * pixels_each...].
 --: ResampledAxis = { first_pixels = memories.Int32s, pixel_weights = memories.Doubles, pixels_each = Number }
 -- argb_pixels: 0xAARRGGBB, or deep_channels: red, green, blue, alpha.
@@ -35,7 +35,7 @@ local function axis(memory, from, to)
 	--: returns(ResampledAxis)
 	local ratio = from / to
 	local stretch = max(1, ratio)
-	local reach = CUBIC.reach * stretch
+	local reach = CUBIC.support_radius * stretch
 	local count = min(from, from == to and 1 or 2 * ceil(reach))
 	local froms, weights = memory.Int32s(to), memory.Doubles(to * count)
 	for i = 0, to - 1 do
@@ -55,7 +55,7 @@ end
 
 -- The pixels of an area of the result, into argb_pixels or deep_channels.
 local function scale(tools, it, area, is_deep, done)
-	--: is(tools, ResizingTools); is(it, Resampling); is(area, pictures.Part); is(is_deep, Boolean); is(done, Function({ Optional(RawPixels), Optional(String) }, {}))
+	--: is(tools, ResizingTools); is(it, Resampling); is(area, pictures.ImageRectangle); is(is_deep, Boolean); is(done, Function({ Optional(RawPixels), Optional(String) }, {}))
 	--: returns()
 	local memory, wide = tools.pixel_memory, area.width
 	local px, deep = memory.UInt32s(is_deep and 0 or wide * area.height), is_deep and memory.UInt16s(wide * area.height * 4) or nil
@@ -181,43 +181,43 @@ end
 
 
 function M.new(tools, picture, part, plan)
-	--: is(tools, ResizingTools); is(picture, pictures.Picture); is(part, pictures.Part); is(plan, resizing.ResizePlan)
+	--: is(tools, ResizingTools); is(picture, pictures.Picture); is(part, pictures.ImageRectangle); is(plan, resizing.ResizePlan)
 	--: returns(ResizedPart)
 	-- One without pixels, such as an SVG, is drawn larger, so that it's as sharp as it can be.
 	local by = max(1, min(2 ^ -picture.finest, ceil(max(plan.scaled_width / part.width, plan.scaled_height / part.height))))
 	local across, down = axis(tools.pixel_memory, part.width * by, plan.scaled_width), axis(tools.pixel_memory, part.height * by, plan.scaled_height)
 	local x, y = placed(plan)
 	local function read_resized(wanted, done)
-		--: is(wanted, pictures.Wanted); is(done, pictures.Shown)
+		--: is(wanted, pictures.ImageReadOptions); is(done, pictures.ImageReadCallback)
 		--: returns()
-		local all = { x = 0, y = 0, width = plan.result_width, height = plan.result_height } --: is(all, pictures.Part)
-		local area, is_deep = wanted.part or all, wanted.is_deep == true
+		local all = { x = 0, y = 0, width = plan.result_width, height = plan.result_height } --: is(all, pictures.ImageRectangle)
+		local area, is_deep = wanted.crop_rectangle or all, wanted.is_deep == true
 		local length, lengths = nil, nil --: is(length, Optional(Number)); is(lengths, Optional(List(Number)))
 		scale(tools, { axis_across = across, axis_down = down, begins_x = x, begins_y = y, all_columns = plan.scaled_width, all_rows = plan.scaled_height, beside_argb = WHITE, may_be_transparent = picture.has_alpha, is_unmultiplied = true, fetch_pixels = function(from_x, from_y, wide, high, told)
 			if picture.is_closed then return told(nil, "the image is closed") end
 			-- Whole pixels of the picture, of which each is `by` ones here.
 			local left, top = floor(from_x / by), floor(from_y / by)
 			local own_wide, own_high = ceil((from_x + wide) / by) - left, ceil((from_y + high) / by) - top
-			local request = { number = wanted.number, part = { x = part.x + left, y = part.y + top, width = own_wide, height = own_high }, size = { width = own_wide * by, height = own_high * by }, is_stored = true, is_deep = is_deep and by == 1 } --: is(request, pictures.Wanted)
+			local request = { number = wanted.number, crop_rectangle = { x = part.x + left, y = part.y + top, width = own_wide, height = own_high }, size = { width = own_wide * by, height = own_high * by }, is_stored = true, is_deep = is_deep and by == 1 } --: is(request, pictures.ImageReadOptions)
 			picture:read(request, function(image, why)
 				if not image then return told(nil, why) end
 				length, lengths = image.length, image.lengths
-				if by == 1 then return told({ argb_pixels = image.px, deep_channels = image.deep }, nil) end
+				if by == 1 then return told({ argb_pixels = image.px, deep_channels = image.rgba16_pixels }, nil) end
 				local px = tools.pixel_memory.UInt32s(wide * high)
 				for row = 0, high - 1 do px:copy(row * wide, image.px, (row + from_y - top * by) * image.w + from_x - left * by, wide) end
 				told({ argb_pixels = px, deep_channels = nil }, nil)
 			end)
 		end }, area, is_deep, function(pixels, why)
 			if not pixels then return done(nil, why) end
-			done({ px = pixels.argb_pixels, deep = pixels.deep_channels, w = area.width, h = area.height, number = wanted.number or 0, length = length, lengths = lengths, width = plan.result_width, height = plan.result_height, of = nil }, nil)
+			done({ px = pixels.argb_pixels, rgba16_pixels = pixels.deep_channels, w = area.width, h = area.height, number = wanted.number or 0, length = length, lengths = lengths, width = plan.result_width, height = plan.result_height, image_info = nil }, nil)
 		end)
 	end
 	return { resize_plan = plan, read_resized = read_resized }
 end
 
-function M.over(tools, over, part, plan)
-	--: is(tools, ResizingTools); is(over, Function({ pictures.Part }, { memories.UInt32s })); is(part, pictures.Part); is(plan, resizing.ResizePlan)
-	--: returns(Function({ pictures.Part }, { memories.UInt32s }))
+function M.resize_overlay(tools, over, part, plan)
+	--: is(tools, ResizingTools); is(over, Function({ pictures.ImageRectangle }, { memories.UInt32s })); is(part, pictures.ImageRectangle); is(plan, resizing.ResizePlan)
+	--: returns(Function({ pictures.ImageRectangle }, { memories.UInt32s }))
 	local memory = tools.pixel_memory
 	local across, down = axis(memory, part.width, plan.scaled_width), axis(memory, part.height, plan.scaled_height)
 	local x, y = placed(plan)

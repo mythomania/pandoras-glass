@@ -26,7 +26,7 @@ local values = require("web.values")
 local M = {}
 
 --: local Json = json.Json
---: extends(edits.Saved, fields.Saved)
+--: extends(edits.SavedTextState, fields.SavedFieldState)
 -- more: the states of other windows that were closed with unsaved changes, the last one last.
 --: Entry = { texts = Map(String, Number), how = Optional(Json), more = List(Json), is_unsaved = Boolean, seen = Number }
 -- A long text that is still being written. steps: the edits since. whole(): all of it was added. failed(why): writing it failed.
@@ -36,7 +36,7 @@ local M = {}
 -- A text that was edited since the program started. waiting: the part of its last step that isn't written yet. since: when that began.
 --: Live = { key = String, name = String, number = Optional(Number), waiting = Optional(OneOf(journals.New, journals.More)), since = Number }
 --: Options = { journal = journals.Journal, saved = Optional(Json), unix_time = Function({}, { Number }), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), changed = Function({}, {}), trouble = Function({ String }, {}) }
---: Written_ = { stands = Function({ String, Json, Boolean }, {}), took = Function({ String }, {}), left = Function({ String, Json, Boolean, Boolean }, {}), forget = Function({ Function({ String }, { Boolean }) }, {}), unsaved = Function({}, { List(String) }), is_unsaved = Function({ String }, { Boolean }), texts = Function({ String }, { Map(String, fields.Saved) }), heard = Function({ String, String, String, edits.Edit, fields.Field }, {}), adopt = Function({ String, String, fields.Saved }, {}), before = Function({ String }, { Optional(Json) }), closed = Function({ String, Json, Boolean, Boolean }, {}), settle = Function({}, {}), moved = Function({ Function({ String }, { Optional(String) }) }, {}), out = Function({}, { Json }) }
+--: Written_ = { stands = Function({ String, Json, Boolean }, {}), took = Function({ String }, {}), left = Function({ String, Json, Boolean, Boolean }, {}), forget = Function({ Function({ String }, { Boolean }) }, {}), unsaved = Function({}, { List(String) }), is_unsaved = Function({ String }, { Boolean }), texts = Function({ String }, { Map(String, fields.SavedFieldState) }), heard = Function({ String, String, String, edits.Edit, fields.Field }, {}), adopt = Function({ String, String, fields.SavedFieldState }, {}), before = Function({ String }, { Optional(Json) }), closed = Function({ String, Json, Boolean, Boolean }, {}), settle = Function({}, {}), moved = Function({ Function({ String }, { Optional(String) }) }, {}), out = Function({}, { Json }) }
 
 local DAYS = 60
 -- The most that can be lost if the program or computer crashes (ms).
@@ -236,7 +236,7 @@ function M.new(o)
 	end
 	local out = {
 		texts = function(key)
-			local found, entry = {}, all[key] --: is(found, Map(String, fields.Saved))
+			local found, entry = {}, all[key] --: is(found, Map(String, fields.SavedFieldState))
 			if entry then
 				entry.seen = o.unix_time()
 				for name, number in pairs(entry.texts) do
@@ -250,7 +250,7 @@ function M.new(o)
 		adopt = function(key, name, saved)
 			local one = { key = key, name = name, number = nil, waiting = nil, since = 0 } --: is(one, Live)
 			live[key .. "\n" .. name] = one
-			begin(one, { content = saved.content, anchor = saved.anchor, caret = saved.caret, affinity = saved.affinity, done = saved.done, undone = saved.undone })
+			begin(one, { content = saved.content, anchor = saved.anchor, caret = saved.caret, affinity = saved.affinity, undo_stack = saved.undo_stack, redo_stack = saved.redo_stack })
 		end,
 		heard = function(key, name, how, edit, field)
 			local place = key .. "\n" .. name
@@ -262,16 +262,16 @@ function M.new(o)
 			end
 			if how == "anew" then
 				one.waiting = nil
-				if one.number then begin(one, field.on:state()) end
+				if one.number then begin(one, field.edited_text:state()) end
 				return
 			end
 			if not one.number then
-				local state = field.on:state()
+				local state = field.edited_text:state()
 				if how == "new" then
 					-- Save the state from before this step.
-					table.remove(state.done)
+					table.remove(state.undo_stack)
 					state.content = edits.taken_back(state.content, edit)
-					local before = edit.before[#edit.before]
+					local before = edit.selections_before[#edit.selections_before]
 					if before then state.anchor, state.caret = before.anchor, before.caret end
 					wait(one, { is = "new", edit = edit })
 				end

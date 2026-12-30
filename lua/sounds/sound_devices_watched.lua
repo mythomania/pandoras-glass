@@ -3,20 +3,20 @@ local sound_devices = require("sounds.sound_devices")
 local results = require("results")
 local watching = require("watching")
 
---: Plug_choose = { does = "sound_devices.Plug.choose", on = sound_devices.Plug, result = Optional(results.Result(results.Nothing)) }
+--: Plug_choose = { does = "sound_devices.Plug.choose", on = sound_devices.Plug, result = Optional(results.Result(results.NoValue)) }
 --: Levels_find_level = { does = "sound_devices.Levels.find_level", on = sound_devices.Levels, result = Optional(results.Result(sound_devices.Level)) }
---: Levels_change_volume = { does = "sound_devices.Levels.change_volume", on = sound_devices.Levels, given = Number, result = Optional(results.Result(results.Nothing)) }
---: Levels_change_is_muted = { does = "sound_devices.Levels.change_is_muted", on = sound_devices.Levels, given = Boolean, result = Optional(results.Result(results.Nothing)) }
---: SoundDevice_make_usual = { does = "sound_devices.SoundDevice.make_usual", on = sound_devices.SoundDevice, result = Optional(results.Result(results.Nothing)) }
---: Playing_move_to = { does = "sound_devices.Playing.move_to", on = sound_devices.Playing, given = sound_devices.SoundDevice, result = Optional(results.Result(results.Nothing)) }
---: Recording_stop = { does = "sound_devices.Recording.stop", on = sound_devices.Recording, result = Optional(results.Result(results.Nothing)) }
+--: Levels_change_volume = { does = "sound_devices.Levels.change_volume", on = sound_devices.Levels, given = Number, result = Optional(results.Result(results.NoValue)) }
+--: Levels_change_is_muted = { does = "sound_devices.Levels.change_is_muted", on = sound_devices.Levels, given = Boolean, result = Optional(results.Result(results.NoValue)) }
+--: SoundDevice_make_usual = { does = "sound_devices.SoundDevice.make_usual", on = sound_devices.SoundDevice, result = Optional(results.Result(results.NoValue)) }
+--: Playing_move_to = { does = "sound_devices.Playing.move_to", on = sound_devices.Playing, given = sound_devices.SoundDevice, result = Optional(results.Result(results.NoValue)) }
+--: Recording_stop = { does = "sound_devices.Recording.stop", on = sound_devices.Recording, result = Optional(results.Result(results.NoValue)) }
 --: SoundDevices_list_outputs = { does = "sound_devices.SoundDevices.list_outputs", on = sound_devices.SoundDevices, result = Optional(results.Result(List(sound_devices.SoundDevice))) }
 --: SoundDevices_list_inputs = { does = "sound_devices.SoundDevices.list_inputs", on = sound_devices.SoundDevices, result = Optional(results.Result(List(sound_devices.SoundDevice))) }
 --: SoundDevices_list_playing = { does = "sound_devices.SoundDevices.list_playing", on = sound_devices.SoundDevices, result = Optional(results.Result(List(sound_devices.Playing))) }
---: SoundDevices_list_recording = { does = "sound_devices.SoundDevices.list_recording", on = sound_devices.SoundDevices, result = Optional(results.Result(watching.SeenWithLosses(List(sound_devices.Recording)))) }
---: SoundDevices_follow = { does = "sound_devices.SoundDevices.follow", on = sound_devices.SoundDevices, heard = Optional(watching.Heard(sound_devices.SomethingChanged)) }
+--: SoundDevices_list_recording = { does = "sound_devices.SoundDevices.list_recording", on = sound_devices.SoundDevices, result = Optional(results.Result(watching.ObservedWithDataLosses(List(sound_devices.Recording)))) }
+--: SoundDevices_follow = { does = "sound_devices.SoundDevices.follow", on = sound_devices.SoundDevices, heard = Optional(watching.SubscriptionEvent(sound_devices.SomethingChanged)) }
 --: Call = OneOf(Plug_choose, Levels_find_level, Levels_change_volume, Levels_change_is_muted, SoundDevice_make_usual, Playing_move_to, Recording_stop, SoundDevices_list_outputs, SoundDevices_list_inputs, SoundDevices_list_playing, SoundDevices_list_recording, SoundDevices_follow)
---: Watcher = { began = watching.Began(Call) }
+--: Watcher = { began = watching.CallStartedCallback(Call) }
 --: Visitor = { Plug = Optional(Function({ sound_devices.Plug }, {})), Levels = Optional(Function({ sound_devices.Levels }, {})), SoundDevice = Optional(Function({ sound_devices.SoundDevice }, {})), Playing = Optional(Function({ sound_devices.Playing }, {})), Recording = Optional(Function({ sound_devices.Recording }, {})), SoundDevices = Optional(Function({ sound_devices.SoundDevices }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
@@ -30,8 +30,8 @@ local SoundDevices_originals = weak_map() --: is(SoundDevices_originals, Map(sou
 
 function kinds.Level(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(sound_devices.Level, sound_devices.Level))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(sound_devices.Level, sound_devices.Level))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Level(value)
 	--: is(value, sound_devices.Level)
@@ -41,7 +41,7 @@ end
 
 function kinds.Plug(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(sound_devices.Plug, sound_devices.Plug))
+	--: returns(watching.ValueWrapper(sound_devices.Plug, sound_devices.Plug))
 	local function unwrap(value)
 		--: is(value, sound_devices.Plug)
 		--: returns(sound_devices.Plug)
@@ -57,7 +57,7 @@ function kinds.Plug(watcher)
 			name = value.name,
 			is_plugged_in = value.is_plugged_in,
 			is_used = value.is_used,
-			choose = watching.called(own_choose, watching.nothing, watcher.began, function(result)
+			choose = watching.wrap_async_function(own_choose, watching.no_value, watcher.began, function(result)
 				local call = { does = "sound_devices.Plug.choose", on = on(), result = result } --: is(call, Plug_choose)
 				return call
 			end),
@@ -66,7 +66,7 @@ function kinds.Plug(watcher)
 		Plug_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Plug(value)
 	--: is(value, sound_devices.Plug)
@@ -83,7 +83,7 @@ end
 
 function kinds.Levels(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(sound_devices.Levels, sound_devices.Levels))
+	--: returns(watching.ValueWrapper(sound_devices.Levels, sound_devices.Levels))
 	local function unwrap(value)
 		--: is(value, sound_devices.Levels)
 		--: returns(sound_devices.Levels)
@@ -98,20 +98,20 @@ function kinds.Levels(watcher)
 		local kept = {} --: is(kept, List(sound_devices.Levels))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			find_level = watching.called(own_find_level, kinds.Level(watcher), watcher.began, function(result)
+			find_level = watching.wrap_async_function(own_find_level, kinds.Level(watcher), watcher.began, function(result)
 				local call = { does = "sound_devices.Levels.find_level", on = on(), result = result } --: is(call, Levels_find_level)
 				return call
 			end),
 			change_volume = function(given, told)
-			local given_noted = watching.number.note(given)
-			return watching.called(function(own_told) return own_change_volume(watching.number.unwrap(given), own_told) end, watching.nothing, watcher.began, function(result)
+			local given_noted = watching.number.create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_change_volume(watching.number.unwrap(given), own_told) end, watching.no_value, watcher.began, function(result)
 				local call = { does = "sound_devices.Levels.change_volume", on = on(), given = given_noted, result = result } --: is(call, Levels_change_volume)
 				return call
 			end)(told)
 		end,
 			change_is_muted = own_change_is_muted and function(given, told)
-			local given_noted = watching.boolean.note(given)
-			return watching.called(function(own_told) return own_change_is_muted(watching.boolean.unwrap(given), own_told) end, watching.nothing, watcher.began, function(result)
+			local given_noted = watching.boolean.create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_change_is_muted(watching.boolean.unwrap(given), own_told) end, watching.no_value, watcher.began, function(result)
 				local call = { does = "sound_devices.Levels.change_is_muted", on = on(), given = given_noted, result = result } --: is(call, Levels_change_is_muted)
 				return call
 			end)(told)
@@ -121,7 +121,7 @@ function kinds.Levels(watcher)
 		Levels_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Levels(_)
 	--: is(_, sound_devices.Levels)
@@ -138,7 +138,7 @@ end
 
 function kinds.SoundDevice(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(sound_devices.SoundDevice, sound_devices.SoundDevice))
+	--: returns(watching.ValueWrapper(sound_devices.SoundDevice, sound_devices.SoundDevice))
 	local function unwrap(value)
 		--: is(value, sound_devices.SoundDevice)
 		--: returns(sound_devices.SoundDevice)
@@ -155,7 +155,7 @@ function kinds.SoundDevice(watcher)
 			is_usual = value.is_usual,
 			plugs = watching.list(kinds.Plug(watcher)).wrap(value.plugs),
 			levels = watching.optional(kinds.Levels(watcher)).wrap(value.levels),
-			make_usual = own_make_usual and watching.called(own_make_usual, watching.nothing, watcher.began, function(result)
+			make_usual = own_make_usual and watching.wrap_async_function(own_make_usual, watching.no_value, watcher.began, function(result)
 				local call = { does = "sound_devices.SoundDevice.make_usual", on = on(), result = result } --: is(call, SoundDevice_make_usual)
 				return call
 			end) or nil,
@@ -164,7 +164,7 @@ function kinds.SoundDevice(watcher)
 		SoundDevice_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.SoundDevice(value)
 	--: is(value, sound_devices.SoundDevice)
@@ -183,7 +183,7 @@ end
 
 function kinds.Playing(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(sound_devices.Playing, sound_devices.Playing))
+	--: returns(watching.ValueWrapper(sound_devices.Playing, sound_devices.Playing))
 	local function unwrap(value)
 		--: is(value, sound_devices.Playing)
 		--: returns(sound_devices.Playing)
@@ -200,8 +200,8 @@ function kinds.Playing(watcher)
 			about = value.about,
 			levels = watching.optional(kinds.Levels(watcher)).wrap(value.levels),
 			move_to = own_move_to and function(given, told)
-			local given_noted = kinds.SoundDevice(watcher).note(given)
-			return watching.called(function(own_told) return own_move_to(kinds.SoundDevice(watcher).unwrap(given), own_told) end, watching.nothing, watcher.began, function(result)
+			local given_noted = kinds.SoundDevice(watcher).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_move_to(kinds.SoundDevice(watcher).unwrap(given), own_told) end, watching.no_value, watcher.began, function(result)
 				local call = { does = "sound_devices.Playing.move_to", on = on(), given = given_noted, result = result } --: is(call, Playing_move_to)
 				return call
 			end)(told)
@@ -211,7 +211,7 @@ function kinds.Playing(watcher)
 		Playing_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Playing(value)
 	--: is(value, sound_devices.Playing)
@@ -229,7 +229,7 @@ end
 
 function kinds.Recording(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(sound_devices.Recording, sound_devices.Recording))
+	--: returns(watching.ValueWrapper(sound_devices.Recording, sound_devices.Recording))
 	local function unwrap(value)
 		--: is(value, sound_devices.Recording)
 		--: returns(sound_devices.Recording)
@@ -246,7 +246,7 @@ function kinds.Recording(watcher)
 			about = value.about,
 			from_name = value.from_name,
 			is_of_output = value.is_of_output,
-			stop = own_stop and watching.called(own_stop, watching.nothing, watcher.began, function(result)
+			stop = own_stop and watching.wrap_async_function(own_stop, watching.no_value, watcher.began, function(result)
 				local call = { does = "sound_devices.Recording.stop", on = on(), result = result } --: is(call, Recording_stop)
 				return call
 			end) or nil,
@@ -255,7 +255,7 @@ function kinds.Recording(watcher)
 		Recording_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Recording(value)
 	--: is(value, sound_devices.Recording)
@@ -272,8 +272,8 @@ end
 
 function kinds.SomethingChanged(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(sound_devices.SomethingChanged, sound_devices.SomethingChanged))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(sound_devices.SomethingChanged, sound_devices.SomethingChanged))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.SomethingChanged(_)
 	--: is(_, sound_devices.SomethingChanged)
@@ -283,7 +283,7 @@ end
 
 function kinds.SoundDevices(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(sound_devices.SoundDevices, sound_devices.SoundDevices))
+	--: returns(watching.ValueWrapper(sound_devices.SoundDevices, sound_devices.SoundDevices))
 	local function unwrap(value)
 		--: is(value, sound_devices.SoundDevices)
 		--: returns(sound_devices.SoundDevices)
@@ -300,23 +300,23 @@ function kinds.SoundDevices(watcher)
 		local kept = {} --: is(kept, List(sound_devices.SoundDevices))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			list_outputs = watching.called(own_list_outputs, watching.list(kinds.SoundDevice(watcher)), watcher.began, function(result)
+			list_outputs = watching.wrap_async_function(own_list_outputs, watching.list(kinds.SoundDevice(watcher)), watcher.began, function(result)
 				local call = { does = "sound_devices.SoundDevices.list_outputs", on = on(), result = result } --: is(call, SoundDevices_list_outputs)
 				return call
 			end),
-			list_inputs = watching.called(own_list_inputs, watching.list(kinds.SoundDevice(watcher)), watcher.began, function(result)
+			list_inputs = watching.wrap_async_function(own_list_inputs, watching.list(kinds.SoundDevice(watcher)), watcher.began, function(result)
 				local call = { does = "sound_devices.SoundDevices.list_inputs", on = on(), result = result } --: is(call, SoundDevices_list_inputs)
 				return call
 			end),
-			list_playing = watching.called(own_list_playing, watching.list(kinds.Playing(watcher)), watcher.began, function(result)
+			list_playing = watching.wrap_async_function(own_list_playing, watching.list(kinds.Playing(watcher)), watcher.began, function(result)
 				local call = { does = "sound_devices.SoundDevices.list_playing", on = on(), result = result } --: is(call, SoundDevices_list_playing)
 				return call
 			end),
-			list_recording = watching.called(own_list_recording, watching.with_losses(watching.list(kinds.Recording(watcher))), watcher.began, function(result)
+			list_recording = watching.wrap_async_function(own_list_recording, watching.with_losses(watching.list(kinds.Recording(watcher))), watcher.began, function(result)
 				local call = { does = "sound_devices.SoundDevices.list_recording", on = on(), result = result } --: is(call, SoundDevices_list_recording)
 				return call
 			end),
-			follow = own_follow and watching.followed(own_follow, kinds.SomethingChanged(watcher), watcher.began, function(heard)
+			follow = own_follow and watching.observe_subscription(own_follow, kinds.SomethingChanged(watcher), watcher.began, function(heard)
 				local call = { does = "sound_devices.SoundDevices.follow", on = on(), heard = heard } --: is(call, SoundDevices_follow)
 				return call
 			end) or nil,
@@ -325,7 +325,7 @@ function kinds.SoundDevices(watcher)
 		SoundDevices_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.SoundDevices(_)
 	--: is(_, sound_devices.SoundDevices)

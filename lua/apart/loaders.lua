@@ -80,7 +80,7 @@ return function(files, architecture)
 			end
 			for _, one in ipairs(said.paths) do
 				for directory in one:gmatch("[^:]+") do
-					if files.kind(directory .. "/" .. name) then return directory .. "/" .. name end
+					if files.find_file_type(directory .. "/" .. name) then return directory .. "/" .. name end
 				end
 			end
 		end

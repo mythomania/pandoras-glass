@@ -10,10 +10,10 @@ local styles = require("formatting.style")
 
 local M = {}
 
-function M.listed()
+function M.get_allowed_gaps()
 	--: returns(Map(String, String))
 	local out = {} --: is(out, Map(String, String))
-	for _, one in ipairs(list.places) do
+	for _, one in ipairs(list.gap_positions) do
 		local allowed, name = one:match("^(%l+)\t(.*)$")
 		if allowed and name then out[name] = allowed end
 	end
@@ -57,7 +57,7 @@ function M.questions(grammar, choices)
 		--: is(one, styles.Known)
 		at[name], known[#known + 1] = one, one
 	end
-	for _, one in ipairs(list.places) do
+	for _, one in ipairs(list.gap_positions) do
 		local allowed, inside, after, before = one:match("^(%l+)\t(%S+)\t(%S+)\t(%S+)$")
 		-- Nothing stands before the end of an annotation, which is empty.
 		if allowed and inside and after and before and before ~= "annotation_end" then add(inside, after, before, allowed) end

@@ -13,19 +13,19 @@ local M = {}
 local ink, white, line, accent = looks.color("ink", 0xff20242b), looks.color("white", 0xffffffff), looks.color("line", 0xffc3c9d4), looks.color("accent", 0xff2f6fde)
 M.look = looks.sheet({
 	page = { fill = white, color = ink },
-	top = { lay = { kind = "down", gap = 0.5 }, across = 1, down = 0.5 },
-	actions = { lay = { kind = "across", gap = 0.5 } },
-	button = { fill = white, line = line, across = 0.5, down = 0.25, when = { { active = true, ring = accent } } },
-	plane = { when = { { active = true, ring = accent } } },
-	marks = { most_h = 7 },
-	row = { across = 0.5, when = { { chosen = true, fill = line } } },
-	mark = { line = line, when = { { chosen = true, line = accent } } },
+	top = { layout = { kind = "down", gap_rem = 0.5 }, padding_inline_rem = 1, padding_block_rem = 0.5 },
+	actions = { layout = { kind = "across", gap_rem = 0.5 } },
+	button = { fill = white, line = line, padding_inline_rem = 0.5, padding_block_rem = 0.25, conditional_styles = { { active = true, ring = accent } } },
+	plane = { conditional_styles = { { active = true, ring = accent } } },
+	marks = { max_height_rem = 7 },
+	row = { padding_inline_rem = 0.5, conditional_styles = { { is_selected_or_checked = true, fill = line } } },
+	mark = { line = line, conditional_styles = { { is_selected_or_checked = true, line = accent } } },
 })
 
 -- Two that overlap, and two that are far from there.
 M.MARKS = { { key = "a", x = 100, y = 150, w = 200, h = 300 }, { key = "b", x = 250, y = 200, w = 300, h = 200 }, { key = "c", x = 900, y = 1500, w = 250, h = 250 },
 	{ key = "d", x = 10, y = 1700, w = 60, h = 40 } }
---: is(M.MARKS, List(planes.Mark))
+--: is(M.MARKS, List(planes.PlaneMark))
 
 -- What a person gave last, and asks for another.
 function M.areas(plane, noted)
@@ -41,11 +41,11 @@ function M.areas(plane, noted)
 	end
 	return function()
 		noted:read("area")
-		return (plane:gives() and "gives " or "has ") .. words(plane:gives() and plane:area() or last)
+		return (plane:is_selecting_area() and "gives " or "has ") .. words(plane:is_selecting_area() and plane:area() or last)
 	end, function(is_new)
 		plane:give(function(area)
 			last = area or last
-			noted:wrote("area")
+			noted:record_change("area")
 		end, not is_new and last or nil)
 	end
 end
@@ -63,7 +63,7 @@ function M.list(kept)
 		return nil, false
 	end, name = function(key) return key end }
 	--: is(source, controls.Source)
-	return lists.new({ name = "Marks", source = source, asked = kept:asking():of(source), choice = kept:choice("marks"), open = function() end })
+	return lists.new({ name = "Marks", source = source, source_queries = kept:get_item_queries():create_queries_for_source(source), choice = kept:choice("marks"), open = function() end })
 end
 
 local NAME = {}
@@ -71,7 +71,7 @@ local NAME = {}
 local function row(key)
 	--: is(key, String)
 	--: returns(List(things.Cell))
-	return { { look = NAME, text = key } }
+	return { { style_rule = NAME, text = key } }
 end
 
 -- turned: how often somebody went on to the next one. w, h: of the plane.
@@ -87,24 +87,24 @@ function M.page(model)
 		--: is(text, String)
 		--: is(press, Function({}, {}))
 		--: is(keys, Optional(List(String)))
-		--: returns(things.Thing)
+		--: returns(things.PageElement)
 		return { kind = "button", key = key, text = text, press = press, keys = keys }
 	end
-	return { title = "A plane", look = look, top = {
-		{ kind = "text", key = "last", text = ("%d%%, turned %d"):format(math.floor(plane:shows() * 100 + 0.5), model.turned()) },
-		{ kind = "group", key = "actions", look = look.actions, children = {
+	return { title = "A plane", style_sheet = look, top = {
+		{ kind = "text", key = "last", text = ("%d%%, turned %d"):format(math.floor(plane:get_scale() * 100 + 0.5), model.turned()) },
+		{ kind = "group", key = "actions", style_rule = look.actions, children = {
 			button("back", "Back", function() model.turn(-1) end, { "left" }),
 			button("next", "Next", function() model.turn(1) end, { "right" }),
-			button("smaller", "Smaller", function() plane:by(0.8) end, nil),
-			button("larger", "Larger", function() plane:by(1.25) end, nil),
+			button("smaller", "Smaller", function() plane:zoom_by(0.8) end, nil),
+			button("larger", "Larger", function() plane:zoom_by(1.25) end, nil),
 			button("whole", "Whole", function() plane:fit("whole") end, nil),
 			button("wide", "Wide", function() plane:fit("wide") end, nil),
 			button("new", "New", function() model.give(true) end, nil),
 			button("change", "Change", function() model.give(false) end, nil),
 			button("keep", "Keep", function() plane:keep() end, nil),
-			button("leave", "Leave", function() plane:leave() end, nil),
+			button("leave", "Leave", function() plane:cancel_area_selection() end, nil),
 		} },
-		{ kind = "table", key = "marks", look = look.marks, name = "Marks", columns = { { name = "Name" } }, source = model.list.o.source, row = row, list = model.list },
+		{ kind = "table", key = "marks", style_rule = look.marks, name = "Marks", columns = { { name = "Name" } }, source = model.list.list_options.source, row = row, list = model.list },
 	}, main = { kind = "plane", key = "map", label = "Map", w = model.w, h = model.h, picture = "map", plane = plane, marks = M.MARKS, list = model.list } }
 end
 

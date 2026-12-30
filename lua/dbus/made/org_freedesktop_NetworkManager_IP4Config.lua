@@ -31,7 +31,7 @@ local reading = {}
 function reading.au(from)
 	--: is(from, wire.Reader)
 	--: returns(List(Number))
-	local list = wire.items(from, 4, calls.reading.u)
+	local list = wire.items(from, 4, calls.readers.u)
 	--: is(list, List(Number))
 	return list
 end
@@ -47,7 +47,7 @@ end
 function reading.aDsvE(from)
 	--: is(from, wire.Reader)
 	--: returns(Map(String, values.Variant))
-	local map = wire.map(from, calls.reading.s, values.read_variant)
+	local map = wire.map(from, calls.readers.s, values.read_variant)
 	--: is(map, Map(String, values.Variant))
 	return map
 end
@@ -63,110 +63,110 @@ end
 function reading.as(from)
 	--: is(from, wire.Reader)
 	--: returns(List(String))
-	local list = wire.items(from, 4, calls.reading.s)
+	local list = wire.items(from, 4, calls.readers.s)
 	--: is(list, List(String))
 	return list
 end
 
 function read.Addresses(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(List(Number))), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Addresses", "aau", reading.aau, options, done)
 end
 
 function read.AddressData(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(Map(String, values.Variant))), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "AddressData", "aa{sv}", reading.aaDsvE, options, done)
 end
 
 function read.Gateway(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Gateway", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "Gateway", "s", calls.readers.s, options, done)
 end
 
 function read.Routes(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(List(Number))), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Routes", "aau", reading.aau, options, done)
 end
 
 function read.RouteData(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(Map(String, values.Variant))), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "RouteData", "aa{sv}", reading.aaDsvE, options, done)
 end
 
 function read.Nameservers(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(Number)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Nameservers", "au", reading.au, options, done)
 end
 
 function read.NameserverData(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(Map(String, values.Variant))), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "NameserverData", "aa{sv}", reading.aaDsvE, options, done)
 end
 
 function read.Domains(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(String)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Domains", "as", reading.as, options, done)
 end
 
 function read.Searches(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(String)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Searches", "as", reading.as, options, done)
 end
 
 function read.DnsOptions(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(String)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "DnsOptions", "as", reading.as, options, done)
 end
 
 function read.DnsPriority(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "DnsPriority", "i", calls.reading.i, options, done)
+	return calls.read(object, NAME, "DnsPriority", "i", calls.readers.i, options, done)
 end
 
 function read.WinsServers(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(Number)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "WinsServers", "au", reading.au, options, done)
 end
 
 function read.WinsServerData(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(String)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "WinsServerData", "as", reading.as, options, done)
@@ -272,13 +272,13 @@ end
 
 -- All of its properties, now and whenever some change (dbus.live).
 local function follow(object, options, tell)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
-	--: returns(live.Live)
+	--: returns(live.MirrorSubscription)
 	local none = {}
 	--: is(none, Properties)
-	return live.kept(object, NAME, options, none, read_onto, tell)
+	return live.mirror_typed_properties(object, NAME, options, none, read_onto, tell)
 end
 
 return { read = read, NAME = NAME, follow = follow }

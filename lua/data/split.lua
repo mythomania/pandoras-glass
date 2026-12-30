@@ -15,7 +15,7 @@ local M = {}
 --: local Doc = language.Doc
 --: local Edit = language.Edit
 --: local Entry = language.Entry
---: local Inside = language.Inside
+--: local Inside = language.ContainerContent
 --: local Mistake = language.Mistake
 -- has_sections: what stands above the first line in brackets is in the record itself, and what stands below one is in that.
 -- is_alone(text): whether what a part says never depends on others, even if something is wrong in it.
@@ -44,20 +44,20 @@ local function moved(one, by)
 	--: is(one, Entry); is(by, Number)
 	--: returns(Entry)
 	local comma = one.comma
-	return { key = one.key, kind = one.kind, name = one.name, name_from = one.name_from + by, name_to = one.name_to + by, value_from = one.value_from + by, value_to = one.value_to + by, from = one.from + by, to = one.to + by, first = one.first + by, last = one.last + by,
-		index = one.index, count = one.count, comma = comma and comma + by, has_above = one.has_above, behind = one.behind, why = one.why, note = one.note }
+	return { key = one.key, node_type = one.node_type, name = one.name, name_from = one.name_from + by, name_to = one.name_to + by, value_from = one.value_from + by, value_to = one.value_to + by, start_byte = one.start_byte + by, end_byte = one.end_byte + by, first = one.first + by, full_end_byte = one.full_end_byte + by,
+		index = one.index, count = one.count, comma = comma and comma + by, has_above = one.has_above, trailing_comment = one.trailing_comment, error_message = one.error_message, info_message = one.info_message }
 end
 
 -- The entry with this key in a document that is read, or nil.
 local function entry_in(doc, key)
 	--: is(doc, Doc); is(key, String)
 	--: returns(Optional(Entry))
-	local inside = doc.inside(WHOLE, "")
+	local inside = doc.get_container_content(WHOLE, "")
 	while true do
 		local one = inside.item(inside.item_of(key) or 0)
 		if not one or one.key == key then return one end
 		if not holds_others(one) then return nil end
-		inside = doc.inside(one.value_from, one.key)
+		inside = doc.get_container_content(one.value_from, one.key)
 	end
 end
 
@@ -75,7 +75,7 @@ local function made_of(doc)
 	return made
 end
 -- By the function that reads, which others that take more pasted languages have, too.
-local asked = weak_map() --: is(asked, Map(Function({ pieces.Pieces, Optional(language.Before), language.Pause }, { Doc }), Options))
+local asked = weak_map() --: is(asked, Map(Function({ pieces.PieceTree, Optional(language.Before), language.Pause }, { Doc }), Options))
 
 function M.language(whole, o)
 	--: is(whole, language.Language); is(o, Options)
@@ -99,7 +99,7 @@ function M.language(whole, o)
 			table.remove(open, 1)
 			first.doc, first.insides = nil, {}
 		end
-		local doc = there or whole.read(pieces.of(core.text), nil, nil)
+		local doc = there or whole.read(pieces.from_text(core.text), nil, nil)
 		core.doc = doc
 		return doc
 	end
@@ -115,16 +115,16 @@ function M.language(whole, o)
 	end
 
 	local function document(content, text, top, cores)
-		--: is(content, pieces.Pieces); is(text, String); is(top, Whole); is(cores, Map(String, Core))
+		--: is(content, pieces.PieceTree); is(text, String); is(top, Whole); is(cores, Map(String, Core))
 		--: returns(Doc)
 		-- What the part has of the list or record that it's a part of.
 		local function own_inside(part)
 			--: is(part, Part)
 			--: returns(Inside)
 			local doc = doc_of(part.core)
-			if part.path == "" then return doc.inside(WHOLE, "") end
+			if part.path == "" then return doc.get_container_content(WHOLE, "") end
 			local one = entry_in(doc, part.path)
-			return one and doc.inside(one.value_from, one.key) or doc.inside(WHOLE, "")
+			return one and doc.get_container_content(one.value_from, one.key) or doc.get_container_content(WHOLE, "")
 		end
 		-- Whether the text of a part has this in a place where one of its own names can be.
 		local function can_have(part, name)
@@ -230,7 +230,7 @@ function M.language(whole, o)
 				items[i] = own
 				if one.index > 0 then entries[#entries + 1] = own end
 			end
-			return language.inside({ at = inside.at + part.from, key = key_from(part, all, inside.key), kind = inside.kind, items = items, entries = entries, ends = inside.ends + part.from, is_closed = inside.is_closed })
+			return language.create_container_content({ at = inside.at + part.from, key = key_from(part, all, inside.key), kind = inside.node_type, items = items, entries = entries, ends = inside.ends + part.from, is_closed = inside.is_closed })
 		end
 		-- Those of a part, as they are in the whole. -2: no list or record begins there.
 		local function own_items(part, all)
@@ -288,7 +288,7 @@ function M.language(whole, o)
 				local inner = part.inner
 				return inner and frame_of(inner) or own_items(part, all).item(i - part.items_before)
 			end
-			local own = { at = frame and frame.value_from or WHOLE, key = all.key, kind = all.kind, count = count, size = size, entry = function(i)
+			local own = { at = frame and frame.value_from or WHOLE, key = all.key, node_type = all.kind, count = count, size = size, entry = function(i)
 				--: is(i, Number)
 				local part = i >= 1 and i <= count and part_with(all, i, false) or nil
 				if not part then return nil end
@@ -299,7 +299,7 @@ function M.language(whole, o)
 				local part = part_near(all, place)
 				if not part then return 0 end
 				local inner = part.inner
-				if inner then return part.items_before + (frame_of(inner).from <= place and 1 or 0) end
+				if inner then return part.items_before + (frame_of(inner).start_byte <= place and 1 or 0) end
 				return part.items_before + own_items(part, all).item_at(place)
 			end, item_of = function(key)
 				--: is(key, String)
@@ -371,9 +371,9 @@ function M.language(whole, o)
 			local over, over_part, off = all.over, all.over_part, inner and 0 or last.from
 			-- What a comment behind the last one ends is a part of what that one is in, but not of its value.
 			-- The value of what stands in several places of a TOML text ends with the first.
-			if inner or last.path == "/0" or last == deepest then out.value_to = max(out.value_to, (inner and ending.to or ending.value_to) + off) end
-			out.to = max(out.to, out.value_to, over and ending.last + off or ending.to + off)
-			out.last = max(out.last, ending.last + off)
+			if inner or last.path == "/0" or last == deepest then out.value_to = max(out.value_to, (inner and ending.end_byte or ending.value_to) + off) end
+			out.end_byte = max(out.end_byte, out.value_to, over and ending.full_end_byte + off or ending.end_byte + off)
+			out.full_end_byte = max(out.full_end_byte, ending.full_end_byte + off)
 			if over and over_part then
 				counted(over)
 				out.index = over_part.entries_before + 1
@@ -391,7 +391,7 @@ function M.language(whole, o)
 			local frame, items, entries = frame_of(top), {}, {} --: is(items, List(Entry)); is(entries, List(Entry))
 			local first, last = leaf_of(top, false), leaf_of(top, true)
 			for i, part in ipairs({ first, last }) do
-				local inside, is_past = doc_of(part.core).inside(WHOLE, ""), false
+				local inside, is_past = doc_of(part.core).get_container_content(WHOLE, ""), false
 				for k = 1, inside.size do
 					local one = inside.item(k)
 					if not one then break end
@@ -401,13 +401,13 @@ function M.language(whole, o)
 						if i == 1 then break end
 					elseif i == 1 or is_past then
 						local own = moved(one, part.from)
-						if one.kind == "comment" then own.key = "/~c" .. #items + 1 end
+						if one.node_type == "comment" then own.key = "/~c" .. #items + 1 end
 						items[#items + 1] = own
 						if own.index > 0 then entries[#entries + 1] = own end
 					end
 				end
 			end
-			local out = language.inside({ at = WHOLE, key = "", kind = "file", items = items, entries = entries, ends = #text, is_closed = true })
+			local out = language.create_container_content({ at = WHOLE, key = "", kind = "file", items = items, entries = entries, ends = #text, is_closed = true })
 			top_inside = out
 			return out
 		end
@@ -428,7 +428,7 @@ function M.language(whole, o)
 		local function alone(one)
 			--: is(one, Entry)
 			--: returns(Optional(Part), Optional(Whole))
-			local part, all = part_at(one.from)
+			local part, all = part_at(one.start_byte)
 			if one.key:sub(1, #all.key + 1) ~= all.key .. "/" or all.kind ~= "file" and #all.key == 0 then return nil, nil end
 			return part, all
 		end
@@ -445,7 +445,7 @@ function M.language(whole, o)
 				local inner = part.inner
 				if not inner then
 					local known = insides_of(part)
-					local there = known[at] or whole_inside(part, now, doc_of(part.core).inside(at - part.from, key), false)
+					local there = known[at] or whole_inside(part, now, doc_of(part.core).get_container_content(at - part.from, key), false)
 					known[at] = there
 					return there
 				end
@@ -479,14 +479,14 @@ function M.language(whole, o)
 			local edit, why = act(doc_of(part.core))
 			if not edit then return nil, why end
 			for _, one in ipairs(edit.parts) do if o.has_sections and part.from > 0 and one.pos == 0 and one.inserted:find("%S") and not one.inserted:find("^%s*%[") then return nil, NOT_HERE end end
-			local new = parts.with(part.core.text, parts.in_order(edit.parts))
+			local new = parts.apply_parts(part.core.text, parts.in_order(edit.parts))
 			local form = new and o.form(new, part.path)
 			if not form and new ~= text then
 				-- It may stand differently among the others than alone.
-				local held = new and entry_in(whole.read(pieces.of(new), nil, nil), part.path)
+				local held = new and entry_in(whole.read(pieces.from_text(new), nil, nil), part.path)
 				if part.path ~= "" and (not held or held.count == 0) then return nil, NOT_HERE end
 			end
-			local made = {} --: is(made, List(edits.Part))
+			local made = {} --: is(made, List(edits.TextReplacement))
 			for i, one in ipairs(edit.parts) do made[i] = { pos = one.pos + part.from, removed = one.removed, inserted = one.inserted } end
 			local key = edit.key
 			return { parts = made, key = key and key_from(part, all, key), after = edit.after + part.from, lost = edit.lost }, nil
@@ -496,7 +496,7 @@ function M.language(whole, o)
 			--: returns(Optional(Edit), Optional(String))
 			local first = all[1]
 			if not first then return nil, parts.NO_CHANGE end
-			local made, lost, before = {}, 0, 0 --: is(made, List(edits.Part))
+			local made, lost, before = {}, 0, 0 --: is(made, List(edits.TextReplacement))
 			for i, edit in ipairs(all) do
 				lost = lost + edit.lost
 				for _, one in ipairs(edit.parts) do
@@ -608,14 +608,14 @@ function M.language(whole, o)
 			return or_whole(edit, why, function(doc) return doc.add_all(places) end)
 		end
 		local mistakes = nil --: is(mistakes, Optional(List(Mistake)))
-		local doc = { content = content, between = function(from, to) return text:sub(from + 1, to) end, whole = function() return text end, inside = inside, around = function(place)
+		local doc = { content = content, get_text_range = function(from, to) return text:sub(from + 1, to) end, whole = function() return text end, get_container_content = inside, around = function(place)
 			--: is(place, Number)
 			local out, now = {}, top --: is(out, List(Entry))
 			-- Before the first word of a part, one is still in what is above.
 			local lowest, over = part_at(place)
 			local all = doc_of(lowest.core).around(place - lowest.from)
 			local begin = all[#all]
-			if lowest.from > 0 and begin and (begin.from > place - lowest.from or begin.key == lowest.path and lowest ~= over.parts[1] and own_items(lowest, over).item_at(place) == 0) then place = lowest.from - 1 end
+			if lowest.from > 0 and begin and (begin.start_byte > place - lowest.from or begin.key == lowest.path and lowest ~= over.parts[1] and own_items(lowest, over).item_at(place) == 0) then place = lowest.from - 1 end
 			while true do
 				local part = part_near(now, place)
 				if not part then return out end
@@ -658,11 +658,11 @@ function M.language(whole, o)
 					local own = core.mistakes
 					if not own then
 						-- Not to keep all of them.
-						own = (core.doc or whole.read(pieces.of(core.text), nil, nil)).mistakes(nil)
+						own = (core.doc or whole.read(pieces.from_text(core.text), nil, nil)).mistakes(nil)
 						core.mistakes = own
 						if pause then pause() end
 					end
-					for _, one in ipairs(own) do out[#out + 1] = { at = one.at + part.from, why = one.why } end
+					for _, one in ipairs(own) do out[#out + 1] = { byte_offset = one.byte_offset + part.from, error_message = one.error_message } end
 				end
 			end
 			look(top)
@@ -740,11 +740,11 @@ function M.language(whole, o)
 				if count < b.entries_before + b.entries - a.entries_before then
 					local edit = gone(own)
 					if not edit then break end
-					if behind and behind.from >= own.to then
+					if behind and behind.start_byte >= own.to then
 						local by = 0
 						for _, one in ipairs(edit.parts) do by = by + #one.inserted - #one.removed end
 						edit.key = all.kind == "record" and behind.key or all.key .. "/" .. begins - 1
-						edit.after = (holds_others(behind) and behind.from or behind.value_from) + by
+						edit.after = (holds_others(behind) and behind.start_byte or behind.value_from) + by
 					end
 					return edit, nil
 				end
@@ -829,10 +829,10 @@ function M.language(whole, o)
 		return copied(was.top)
 	end
 	local function read(content, before, pause)
-		--: is(content, pieces.Pieces); is(before, Optional(language.Before)); is(pause, language.Pause)
+		--: is(content, pieces.PieceTree); is(before, Optional(language.Before)); is(pause, language.Pause)
 		--: returns(Doc)
 		if pieces.length(content) < LEAST then return whole.read(content, before, pause) end
-		local text = pieces.whole(content)
+		local text = pieces.get_text(content)
 		local was = before and made_of(before.doc)
 		local top = was and before and changed(was, text, before, false) or nil
 		local cores = was and was.cores or {} --: is(cores, Map(String, Core))
@@ -867,14 +867,14 @@ function M.language(whole, o)
 		local own, one = near(doc, entry)
 		if own then return whole.glimpse(own, one) end
 		-- What is seen of it is in its first part.
-		local inside, seen = doc.inside(entry.value_from, entry.key), {} --: is(seen, List(String))
+		local inside, seen = doc.get_container_content(entry.value_from, entry.key), {} --: is(seen, List(String))
 		local long = 0
 		for i = 1, inside.count do
 			local each = inside.entry(i)
 			if not each or long > 200 then break end
-			local said = (each.name and each.name .. ": " or "") .. (holds_others(each) and (each.kind == "list" and "[" or "{") or "")
+			local said = (each.name and each.name .. ": " or "") .. (holds_others(each) and (each.node_type == "list" and "[" or "{") or "")
 			local inner, inner_one = near(doc, each)
-			said = said .. (inner and whole.glimpse(inner, inner_one) or "") .. (holds_others(each) and (each.kind == "list" and "]" or "}") or "")
+			said = said .. (inner and whole.glimpse(inner, inner_one) or "") .. (holds_others(each) and (each.node_type == "list" and "]" or "}") or "")
 			seen[#seen + 1], long = said, long + #said
 		end
 		return table.concat(seen, ", ")
@@ -892,7 +892,7 @@ function M.language(whole, o)
 	return out
 end
 
-function M.is_cut(spoken, text)
+function M.can_split_text(spoken, text)
 	--: is(spoken, language.Language); is(text, String)
 	--: returns(Boolean)
 	local o = asked[spoken.read]

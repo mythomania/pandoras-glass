@@ -11,7 +11,7 @@ Cropped.__index = Cropped
 
 function M.new(picture, part)
 	--: is(picture, larges.Source)
-	--: is(part, pictures.Part)
+	--: is(part, pictures.ImageRectangle)
 	--: returns(Cropped)
 	local cropped = setmetatable({ of = picture, part = part, width = part.width, height = part.height, count = picture.count, has_alpha = picture.has_alpha, finest = picture.finest }, Cropped)
 	larges.say_part(cropped, picture, part)
@@ -19,12 +19,12 @@ function M.new(picture, part)
 end
 
 function Cropped:read(wanted, done)
-	--: is(wanted, pictures.Wanted)
-	--: is(done, pictures.Shown)
-	local part, of = self.part, wanted.part
-	local all = { number = wanted.number, size = wanted.size, fit = wanted.fit, is_stored = wanted.is_stored, is_mean = wanted.is_mean,
-		part = { x = part.x + (of and of.x or 0), y = part.y + (of and of.y or 0), width = of and of.width or part.width, height = of and of.height or part.height } }
-	--: is(all, pictures.Wanted)
+	--: is(wanted, pictures.ImageReadOptions)
+	--: is(done, pictures.ImageReadCallback)
+	local part, of = self.part, wanted.crop_rectangle
+	local all = { number = wanted.number, size = wanted.size, fit = wanted.fit, is_stored = wanted.is_stored, should_average_pixels = wanted.should_average_pixels,
+		crop_rectangle = { x = part.x + (of and of.x or 0), y = part.y + (of and of.y or 0), width = of and of.width or part.width, height = of and of.height or part.height } }
+	--: is(all, pictures.ImageReadOptions)
 	return self.of:read(all, done)
 end
 --: extends(Cropped, larges.Source)

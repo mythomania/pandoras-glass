@@ -15,13 +15,13 @@ local files = require("files.file")
 local results = require("results")
 
 --: local File = files.File
---: local Running = results.Running
+--: local Running = results.Operation
 --: What = { format = String, text = results.Content(String), file = Optional(File), is_once = Boolean, from = Optional(String) }
 --: Beginning = { format = String, file = File }
 --: Rendered = { html = results.Content(String), css = String, next = Optional(String) }
 --: Block = { format = String, text = results.Content(String), number = Number }
 --: Picture = { format = String, file = Optional(File), address = results.Content(String), is_once = Boolean }
---: RenderedTexts = { read = results.ReadOnly(Function({ What, results.Told(Rendered) }, { Running })), read_beginning = results.ReadOnly(Function({ Beginning, results.Told(Rendered) }, { Running })), find_block = results.ReadOnly(Function({ Block, results.Told(Optional(Number)) }, { Running })),
---:   load_picture = results.Lasting(Function({ Picture, results.Told(File) }, { Running })), allow_pictures = Optional(results.Idempotent(Function({ File, results.Told(results.Nothing) }, { Running }))) }
+--: RenderedTexts = { read = results.ReadOnly(Function({ What, results.ResultCallback(Rendered) }, { Running })), read_beginning = results.ReadOnly(Function({ Beginning, results.ResultCallback(Rendered) }, { Running })), find_block = results.ReadOnly(Function({ Block, results.ResultCallback(Optional(Number)) }, { Running })),
+--:   load_picture = results.ImmutableResult(Function({ Picture, results.ResultCallback(File) }, { Running })), allow_pictures = Optional(results.Idempotent(Function({ File, results.ResultCallback(results.NoValue) }, { Running }))) }
 
 return {}

@@ -15,11 +15,11 @@ local tables = require("tables.table")
 
 local M = {}
 
---: local Running = results.Running
+--: local Running = results.Operation
 --: local Row = tables.Row
---: Blocks = { size = Number, read = Function({ Number, results.Told(Optional(List(Row))) }, { Running }), count = Function({ results.Told(Number) }, { Running }), guess = Function({}, { Number, Boolean }), index_of = Function({ String }, { Optional(Number) }) }
---: Options = { tools = results.Tools, columns = List(tables.Column), blocks = Blocks }
---: Walked = { read_rows = Function({ tables.Asked, results.Told(tables.Rows) }, { Running }), count_rows = Function({ List(property.Condition), results.Told(Number) }, { Running }) }
+--: Blocks = { size = Number, read = Function({ Number, results.ResultCallback(Optional(List(Row))) }, { Running }), count = Function({ results.ResultCallback(Number) }, { Running }), guess = Function({}, { Number, Boolean }), find_row_index = Function({ String }, { Optional(Number) }) }
+--: Options = { event_loop = results.EventLoop, columns = List(tables.Column), blocks = Blocks }
+--: SequentialTableReader = { read_rows = Function({ tables.RowsRequest, results.ResultCallback(tables.RowPage) }, { Running }), count_rows = Function({ List(property.Condition), results.ResultCallback(Number) }, { Running }) }
 -- at: the rows that were found, by their place in the table. place_of: the way back.
 --: Found = { sign = String, at = List(Number), place_of = Map(Number, Number) }
 
@@ -56,7 +56,7 @@ local function merge(list, into, own, count, is_before)
 end
 
 function M.in_slices(tools, steps, step, next_)
-	--: is(tools, results.Tools); is(steps, results.Steps); is(step, Function({ Number }, { Optional(Number) })); is(next_, Function({}, {}))
+	--: is(tools, results.EventLoop); is(steps, results.OperationSequence); is(step, Function({ Number }, { Optional(Number) })); is(next_, Function({}, {}))
 	--: returns()
 	local at = 1
 	local function go()
@@ -68,13 +68,13 @@ function M.in_slices(tools, steps, step, next_)
 			if not following then return next_() end
 			at = following
 		until tools.now_ms() >= ends_ms
-		tools.wake(go, tools.now_ms())
+		tools.schedule(go, tools.now_ms())
 	end
 	go()
 end
 
 function M.sort(tools, steps, list, is_before, tell, next_)
-	--: is(tools, results.Tools); is(steps, results.Steps); is(list, List(Number)); is(is_before, Function({ Number, Number }, { Boolean })); is(tell, Function({ Number }, {})); is(next_, Function({}, {}))
+	--: is(tools, results.EventLoop); is(steps, results.OperationSequence); is(list, List(Number)); is(is_before, Function({ Number, Number }, { Boolean })); is(tell, Function({ Number }, {})); is(next_, Function({}, {}))
 	--: returns()
 	local count = #list
 	-- Passes over the whole list, of which there have been so many.
@@ -128,7 +128,7 @@ end
 --: Ensure = Function({ Function({}, { Boolean }), Function({}, {}) }, {})
 --: Waiting = { is_enough = Function({}, { Boolean }), go = Function({}, {}) }
 function M.reader(tools, advance, is_over)
-	--: is(tools, results.Tools); is(advance, Function({ Function({}, {}) }, {})); is(is_over, Function({}, { Boolean }))
+	--: is(tools, results.EventLoop); is(advance, Function({ Function({}, {}) }, {})); is(is_over, Function({}, { Boolean }))
 	--: returns(Ensure)
 	local waiting, is_busy = {}, false
 	--: is(waiting, List(Waiting))
@@ -138,7 +138,7 @@ function M.reader(tools, advance, is_over)
 		waiting = {}
 		for _, one in ipairs(before) do if is_over() or one.is_enough() then one.go() else waiting[#waiting + 1] = one end end
 		is_busy = #waiting > 0
-		if is_busy then advance(function() tools.wake(go_on, tools.now_ms()) end) end
+		if is_busy then advance(function() tools.schedule(go_on, tools.now_ms()) end) end
 	end
 	return function(is_enough, next_)
 		--: is(is_enough, Function({}, { Boolean })); is(next_, Function({}, {}))
@@ -175,9 +175,9 @@ local function sign_of(conditions, order)
 		end
 		add(one.name ~= nil, one.name or "")
 		if one.is == "text has" or one.is == "text is" then add(one.text)
-		elseif one.is == "number from to" then add(one.from or "", one.to or "")
+		elseif one.is == "number from to" then add(one.min_number or "", one.max_number or "")
 		elseif one.is == "time from before" then add(one.from_unix_seconds or "", one.before_unix_seconds or "")
-		elseif one.is == "is so" then add(one.is_so)
+		elseif one.is == "is so" then add(one.is_true)
 		else add("") end
 	end
 	for _, one in ipairs(conditions) do about(one) end
@@ -189,26 +189,26 @@ M.sign_of = sign_of
 
 -- Nobody is told before the function that they called has returned.
 local function soon(tools, steps, start)
-	--: is(tools, results.Tools); is(steps, results.Steps); is(start, Function({}, {}))
-	--: returns(results.Steps)
-	tools.wake(start, tools.now_ms())
+	--: is(tools, results.EventLoop); is(steps, results.OperationSequence); is(start, Function({}, {}))
+	--: returns(results.OperationSequence)
+	tools.schedule(start, tools.now_ms())
 	return steps
 end
 
 function M.new(o)
 	--: is(o, Options)
-	--: returns(Walked)
-	local tools, blocks, columns = o.tools, o.blocks, o.columns
+	--: returns(SequentialTableReader)
+	local tools, blocks, columns = o.event_loop, o.blocks, o.columns
 	local size = blocks.size
 	local kept, order_of_use, questions = {}, {}, {}
 	--: is(kept, Map(Number, List(Row))); is(order_of_use, List(Number)); is(questions, List(Found))
 	-- next_(rows of the block, or nil past the end)
 	local function block(steps, i, fail, next_)
-		--: is(steps, results.Steps); is(i, Number); is(fail, Function({ results.Trouble }, {})); is(next_, Function({ Optional(List(Row)) }, {}))
+		--: is(steps, results.OperationSequence); is(i, Number); is(fail, Function({ results.ErrorResult }, {})); is(next_, Function({ Optional(List(Row)) }, {}))
 		--: returns()
 		local known = kept[i]
 		if known then return next_(known) end
-		steps.now(blocks.read(i, function(read)
+		steps.set_current_operation(blocks.read(i, function(read)
 			if read.is ~= "done" then return fail(read) end
 			local rows = read.value
 			if rows then
@@ -231,7 +231,7 @@ function M.new(o)
 	-- Goes through all rows once.
 	local function find(steps, conditions, order, tell, fail, next_)
 		--: is(tell, Function({ results.Progress }, {}))
-		--: is(steps, results.Steps); is(conditions, List(property.Condition)); is(order, List(tables.Order)); is(fail, Function({ results.Trouble }, {})); is(next_, Function({ Found }, {}))
+		--: is(steps, results.OperationSequence); is(conditions, List(property.Condition)); is(order, List(tables.Order)); is(fail, Function({ results.ErrorResult }, {})); is(next_, Function({ Found }, {}))
 		--: returns()
 		local sign = sign_of(conditions, order)
 		for i, one in ipairs(questions) do
@@ -283,7 +283,7 @@ function M.new(o)
 					return M.sort(tools, steps, at, function(a, b)
 						for k, one in ipairs(order) do
 							local values = by[k]
-							local how = values and tables.compare(tables.given(values[a]), tables.given(values[b])) or 0
+							local how = values and tables.compare(tables.value_or_nothing(values[a]), tables.value_or_nothing(values[b])) or 0
 							if how ~= 0 then
 								-- Nothing comes last, whichever way it goes: whoever sorts wants to see what is there.
 								local is_nothing = values and values[a] == nil or false
@@ -293,7 +293,7 @@ function M.new(o)
 							end
 						end
 						return false
-					end, function(part) tell({ done = math.floor((READING + (1 - READING) * part) * 1000), total = 1000, unit = "rows" }) end, finish)
+					end, function(part) tell({ completed_count = math.floor((READING + (1 - READING) * part) * 1000), total = 1000, unit = "rows" }) end, finish)
 				end
 				for k, row in ipairs(rows) do
 					if fits(row.values) then
@@ -301,22 +301,22 @@ function M.new(o)
 						at[#at + 1] = index
 						for n, number in ipairs(wanted) do
 							local values, column = by[n], columns[number]
-							local value = tables.read(row.values[number], column and column.reads)
-							if values and tables.kind(value) ~= "nothing" then values[index] = value end
+							local value = tables.read(row.values[number], column and column.interpreted_type)
+							if values and tables.get_value_type(value) ~= "nothing" then values[index] = value end
 						end
 					end
 				end
 				if tools.now_ms() < ends_ms then return go(i + 1) end
-				tools.wake(function()
+				tools.schedule(function()
 					ends_ms = tools.now_ms() + SLICE_MS
 					local all = blocks.guess()
-					tell({ done = math.floor(math.min(1, i * size / math.max(1, all)) * (#order > 0 and READING or 1) * 1000), total = 1000, unit = "rows" })
+					tell({ completed_count = math.floor(math.min(1, i * size / math.max(1, all)) * (#order > 0 and READING or 1) * 1000), total = 1000, unit = "rows" })
 					go(i + 1)
 				end, tools.now_ms())
 			end
 			local known = kept[i]
 			if known then return look(known) end
-			steps.now(blocks.read(i, function(read)
+			steps.set_current_operation(blocks.read(i, function(read)
 				if read.is ~= "done" then return fail(read) end
 				look(read.value)
 			end))
@@ -327,23 +327,23 @@ function M.new(o)
 	local function sliced(row, at, from, to)
 		--: is(row, Row); is(at, Number); is(from, Number); is(to, Number)
 		--: returns(Row)
-		local values, looks = row.values, row.looks
+		local values, looks = row.values, row.cell_styles
 		if from > 1 or to < #values then
 			local own_values, own_looks = {}, {}
-			--: is(own_values, List(tables.Value)); is(own_looks, List(tables.Look))
+			--: is(own_values, List(tables.Value)); is(own_looks, List(tables.CellStyle))
 			for i = from, math.min(to, #values) do
-				own_values[#own_values + 1] = tables.given(values[i])
+				own_values[#own_values + 1] = tables.value_or_nothing(values[i])
 				own_looks[#own_looks + 1] = looks and looks[i] or {}
 			end
 			values, looks = own_values, looks and own_looks or nil
 		end
-		return { key = row.key, at = at, number = row.number, values = values, looks = looks, is_hidden = row.is_hidden, high = row.high, is_high_fixed = row.is_high_fixed }
+		return { key = row.key, sort_position = at, number = row.number, values = values, cell_styles = looks, is_hidden = row.is_hidden, height_in_default_rows = row.height_in_default_rows, is_high_fixed = row.is_high_fixed }
 	end
 
 	local function read_rows(asked, told)
-		--: is(asked, tables.Asked); is(told, results.Told(tables.Rows))
+		--: is(asked, tables.RowsRequest); is(told, results.ResultCallback(tables.RowPage))
 		--: returns(Running)
-		local steps, place, count = results.steps_with_progress(), asked.place, math.max(1, asked.count)
+		local steps, place, count = results.steps_with_progress(), asked.row_position, math.max(1, asked.count)
 		-- all: how many there are, or a guess. is_whole: whether it isn't one. row_at(i): the place in the table of the i-th row that was asked for
 		local function tell(first, last, all, is_whole, row_at)
 			--: is(first, Number); is(last, Number); is(all, Number); is(is_whole, Boolean); is(row_at, Function({ Number }, { Optional(Number) }))
@@ -358,9 +358,9 @@ function M.new(o)
 				local index = i <= last and row_at(i) or nil
 				if not index then
 					local ended, whole = i - 1, is_whole and all or math.max(all, i)
-					local told_rows = { rows = rows, from = whole > 0 and (first - 1) / whole or 0, to = whole > 0 and math.min(1, ended / whole) or 1, is_first = first == 1, is_last = is_whole and ended >= all }
-					--: is(told_rows, tables.Rows)
-					return told(results.done(told_rows))
+					local told_rows = { rows = rows, start_fraction = whole > 0 and (first - 1) / whole or 0, end_fraction = whole > 0 and math.min(1, ended / whole) or 1, is_first = first == 1, is_last = is_whole and ended >= all }
+					--: is(told_rows, tables.RowPage)
+					return told(results.success(told_rows))
 				end
 				block(steps, math.floor((index - 1) / size) + 1, told, function(own)
 					local row = own and own[(index - 1) % size + 1]
@@ -383,10 +383,10 @@ function M.new(o)
 			if place.is == "first" then return tell(1, count, all, is_whole, row_at)
 			elseif place.is == "last" then return tell(all - count + 1, all, all, is_whole, row_at)
 			elseif place.is == "about" then
-				local first = math.floor((place.part or 0) * all) + 1
+				local first = math.floor((place.fraction or 0) * all) + 1
 				return tell(math.min(first, all - count + 1), math.max(first, 1) + count - 1, all, is_whole, row_at)
 			end
-			local own = blocks.index_of(place.key or "")
+			local own = blocks.find_row_index(place.key or "")
 			-- is_it: whether the one at that index is the row, or else the first behind it.
 			local function beside(index, is_it)
 				--: is(index, Number); is(is_it, Boolean)
@@ -406,7 +406,7 @@ function M.new(o)
 				end
 				return beside(low, false)
 			end
-			find(steps, {}, asked.order, steps.tell_progress, told, function(every)
+			find(steps, {}, asked.order, steps.report_progress, told, function(every)
 				local at = every.place_of[own]
 				if not at then return told(results.failed("this row no longer exists")) end
 				while every.at[at] and not index_of(every.at[at] or 0) do at = at + 1 end
@@ -421,7 +421,7 @@ function M.new(o)
 		if #asked.conditions == 0 and #asked.order == 0 then
 			-- Where the end is has to be known only for these.
 			if place.is == "last" or place.is == "about" then
-				steps.now(blocks.count(function(counted)
+				steps.set_current_operation(blocks.count(function(counted)
 					if counted.is ~= "done" then return told(counted) end
 					by_place(counted.value, true, as_it_is, as_it_is)
 				end))
@@ -429,24 +429,24 @@ function M.new(o)
 				local all, is_whole = blocks.guess()
 				by_place(all, is_whole, as_it_is, as_it_is)
 			end) end
-			return steps.running
+			return steps.operation
 		end
 		soon(tools, steps, function()
-			find(steps, asked.conditions, asked.order, steps.tell_progress, told, function(found)
+			find(steps, asked.conditions, asked.order, steps.report_progress, told, function(found)
 				by_place(#found.at, true, function(i) return found.at[i] end, function(i) return found.place_of[i] end)
 			end)
 		end)
-		return steps.running
+		return steps.operation
 	end
 
 	return { read_rows = read_rows, count_rows = function(conditions, told)
-		--: is(conditions, List(property.Condition)); is(told, results.Told(Number))
+		--: is(conditions, List(property.Condition)); is(told, results.ResultCallback(Number))
 		if #conditions == 0 then return blocks.count(told) end
-		local steps = results.steps()
+		local steps = results.create_operation_sequence()
 		soon(tools, steps, function()
-			find(steps, conditions, {}, function() end, told, function(found) told(results.done(#found.at)) end)
+			find(steps, conditions, {}, function() end, told, function(found) told(results.success(#found.at)) end)
 		end)
-		return steps.running
+		return steps.operation
 	end }
 end
 

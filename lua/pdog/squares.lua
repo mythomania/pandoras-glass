@@ -58,7 +58,7 @@ local M = {}
 --:   root = Optional(String),
 --: }
 --: Squares = {
---:   thing = Function({}, { things.Thing }),
+--:   thing = Function({}, { things.PageElement }),
 --:   go_into = Function({}, { Boolean }),
 --:   go_out = Function({}, { Boolean }),
 --:   keep_still = Function({ Boolean }, {}),
@@ -253,9 +253,9 @@ function M.new(o)
 	local function target()
 		--: returns(Optional(String))
 		local active = choice.active
-		if active and choice:has(active) and is_below(active, root) then return active end
+		if active and choice:is_key_selected(active) and is_below(active, root) then return active end
 		local first = nil --: is(first, Optional(String))
-		for key in pairs(choice:all()) do if is_below(key, root) and (not first or key < first) then first = key end end
+		for key in pairs(choice:get_selected_keys()) do if is_below(key, root) and (not first or key < first) then first = key end end
 		if first then return first end
 		local held, at = pin, pointer
 		if held then return held.key end
@@ -266,7 +266,7 @@ function M.new(o)
 		return now
 	end
 	local function point(at)
-		--: is(at, planes.At)
+		--: is(at, planes.PlanePointerEvent)
 		--: returns()
 		local held, was = pin, over
 		pointer = { x = at.x, y = at.y, unit = at.unit }
@@ -275,7 +275,7 @@ function M.new(o)
 		if is_moved then pin = nil end
 		if is_moved or was ~= over and not pin then o.changed() end
 	end
-	local hand = { begin = function(at)
+	local hand = { on_pointer_down = function(at)
 		point(at)
 		if pin then
 			pin = nil
@@ -288,34 +288,34 @@ function M.new(o)
 		elseif at.ctrl then
 			choice:toggle(key)
 		else
-			choice:only({ key })
+			choice:select_only({ key })
 			choice:activate(key)
 			if at.count == 2 then o.open(key) end
 		end
 		o.changed()
-	end, move = point, done = function() end, cancel = function() return false end, cursor = function(at)
+	end, move = point, on_pointer_up = function() end, cancel = function() return false end, cursor = function(at)
 		if at then point(at) end
 		return nil
-	end } --: is(hand, planes.Hand)
+	end } --: is(hand, planes.PlaneTool)
 
 	local own = { thing = function()
 		-- Asked so that this is made again once the plane has another room.
-		plane:shows()
+		plane:get_scale()
 		if plane.hand ~= hand then
-			plane:use(hand)
+			plane:set_tool(hand)
 			plane:fit("all")
 		end
 		local w, h = make()
-		local marks, lit = {}, pin and pin.key or over --: is(marks, List(planes.Mark))
+		local marks, lit = {}, pin and pin.key or over --: is(marks, List(planes.PlaneMark))
 		for i, one in ipairs(shown) do
-			marks[i] = { key = one.key, look = o.rule(one.look), states = lit ~= nil and one.key == lit and lit ~= root and TARGET or nil, x = one.x, y = one.y, w = one.w, h = one.h, text = one.text }
+			marks[i] = { key = one.key, style_rule = o.rule(one.look), states = lit ~= nil and one.key == lit and lit ~= root and TARGET or nil, x = one.x, y = one.y, w = one.w, h = one.h, text = one.text }
 		end
-		local thing = { kind = "plane", key = "squares", look = o.rule("squares"), label = o.label, w = w, h = h, plane = plane, marks = marks, list = o.list } --: is(thing, things.Thing)
+		local thing = { kind = "plane", key = "squares", style_rule = o.rule("squares"), label = o.label, w = w, h = h, plane = plane, marks = marks, list = o.list } --: is(thing, things.PageElement)
 		return thing
 	end, go_into = function()
 		local to = target()
 		if not to or not is_below(to, root) then return false end
-		local rest = root == "" and to or texts.after(to, root .. "/") or ""
+		local rest = root == "" and to or texts.strip_prefix(to, root .. "/") or ""
 		local name = rest:match("^[^/]+")
 		local next_root = name and (root == "" and name or root .. "/" .. name)
 		local area = next_root and areas.area(next_root)
@@ -347,7 +347,7 @@ function M.new(o)
 		for _, one in ipairs(shown) do if one.key == part then return one.of end end
 		return part
 	end, leave = function()
-		if plane.hand == hand then plane:use(nil) end
+		if plane.hand == hand then plane:set_tool(nil) end
 		pin, pointer, over, made = nil, nil, nil, nil
 	end } --: is(own, Squares)
 	return own

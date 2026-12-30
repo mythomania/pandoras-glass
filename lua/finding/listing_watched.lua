@@ -7,12 +7,12 @@ local property_watched = require("finding.property_watched")
 
 --: Place = OneOf("Text.text", "TextHas.text", "TextIs.text", "UnreadText.read")
 --: Row = { key = String, name = String, properties = List(property_watched.Property) }
---: Changes = { rows = List(Row), gone = List(String) }
---: Listing_list = { does = "listing.Listing.list", on = listing.Listing, part = Number, result = Optional(results.Result(watching.SomeOf(Row))) }
+--: ListChanges = { rows = List(Row), deleted_keys = List(String) }
+--: Listing_list = { does = "listing.Listing.list", on = listing.Listing, part = Number, result = Optional(results.Result(watching.ObservedListPage(Row))) }
 --: Listing_find_one = { does = "listing.Listing.find_one", on = listing.Listing, given = String, result = Optional(results.Result(Optional(Row))) }
---: Listing_follow_changes = { does = "listing.Listing.follow_changes", on = listing.Listing, heard = Optional(watching.Heard(Changes)) }
+--: Listing_follow_changes = { does = "listing.Listing.follow_changes", on = listing.Listing, heard = Optional(watching.SubscriptionEvent(ListChanges)) }
 --: Call = OneOf(Listing_list, Listing_find_one, Listing_follow_changes, property_watched.Call)
---: Watcher = { began = watching.Began(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
+--: Watcher = { began = watching.CallStartedCallback(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
 --: Visitor = { Listing = Optional(Function({ listing.Listing }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
@@ -39,20 +39,20 @@ local function property_visitor(visitor)
 end
 local function kind_property_Property(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(property.Property, property_watched.Property))
+	--: returns(watching.ValueWrapper(property.Property, property_watched.Property))
 	return property_watched.kinds.Property(property_watcher(watcher))
 end
 
 function kinds.Row(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(listing.Row, Row))
+	--: returns(watching.ValueWrapper(listing.Row, Row))
 	local function note(value)
 		--: is(value, listing.Row)
 		--: returns(Row)
-		local own = { key = value.key, name = value.name, properties = watching.list(kind_property_Property(watcher)).note(value.properties) } --: is(own, Row)
+		local own = { key = value.key, name = value.name, properties = watching.list(kind_property_Property(watcher)).create_observed_value(value.properties) } --: is(own, Row)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.Row(value)
 	--: is(value, Row)
@@ -62,24 +62,24 @@ end
 
 function kinds.Changes(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(listing.Changes, Changes))
+	--: returns(watching.ValueWrapper(listing.ListChanges, ListChanges))
 	local function note(value)
-		--: is(value, listing.Changes)
-		--: returns(Changes)
-		local own = { rows = watching.list(kinds.Row(watcher)).note(value.rows), gone = value.gone } --: is(own, Changes)
+		--: is(value, listing.ListChanges)
+		--: returns(ListChanges)
+		local own = { rows = watching.list(kinds.Row(watcher)).create_observed_value(value.rows), deleted_keys = value.deleted_keys } --: is(own, ListChanges)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.Changes(value)
-	--: is(value, Changes)
+	--: is(value, ListChanges)
 	--: returns(String)
-	return watching.fields("Changes", watching.field("rows", watching.list_text(texts.Row)(value.rows)) .. watching.field("gone", watching.list_text(watching.quoted)(value.gone)))
+	return watching.fields("Changes", watching.field("rows", watching.list_text(texts.Row)(value.rows)) .. watching.field("gone", watching.list_text(watching.quoted)(value.deleted_keys)))
 end
 
 function kinds.Listing(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(listing.Listing, listing.Listing))
+	--: returns(watching.ValueWrapper(listing.Listing, listing.Listing))
 	local function unwrap(value)
 		--: is(value, listing.Listing)
 		--: returns(listing.Listing)
@@ -94,18 +94,18 @@ function kinds.Listing(watcher)
 		local kept = {} --: is(kept, List(listing.Listing))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			list = watching.listed(own_list, kinds.Row(watcher), watcher.began, function(part, result)
+			list = watching.wrap_list_function(own_list, kinds.Row(watcher), watcher.began, function(part, result)
 				local call = { does = "listing.Listing.list", on = on(), part = part, result = result } --: is(call, Listing_list)
 				return call
 			end, 1),
 			find_one = function(given, told)
-			local given_noted = watching.text.note(given)
-			return watching.called(function(own_told) return own_find_one(watching.text.unwrap(given), own_told) end, watching.optional(kinds.Row(watcher)), watcher.began, function(result)
+			local given_noted = watching.text.create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_find_one(watching.text.unwrap(given), own_told) end, watching.optional(kinds.Row(watcher)), watcher.began, function(result)
 				local call = { does = "listing.Listing.find_one", on = on(), given = given_noted, result = result } --: is(call, Listing_find_one)
 				return call
 			end)(told)
 		end,
-			follow_changes = own_follow_changes and watching.followed(own_follow_changes, kinds.Changes(watcher), watcher.began, function(heard)
+			follow_changes = own_follow_changes and watching.observe_subscription(own_follow_changes, kinds.Changes(watcher), watcher.began, function(heard)
 				local call = { does = "listing.Listing.follow_changes", on = on(), heard = heard } --: is(call, Listing_follow_changes)
 				return call
 			end) or nil,
@@ -114,7 +114,7 @@ function kinds.Listing(watcher)
 		Listing_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Listing(_)
 	--: is(_, listing.Listing)

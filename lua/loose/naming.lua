@@ -11,7 +11,7 @@ local ENDINGS = { ["image/png"] = { "png" }, ["image/jpeg"] = { "jpg", "jpeg", "
 -- Most file systems allow 255 bytes. What follows is for a number that makes it unique, and the ending.
 local LONGEST = 200
 
-function M.ending(type_)
+function M.file_extension_from_media_type(type_)
 	--: is(type_, Optional(String))
 	--: returns(String)
 	local known = ENDINGS[type_ or ""]
@@ -53,7 +53,7 @@ function M.of_bytes(name, address, type_)
 	-- A browser gives a JPEG as PNG, too, and the name is still that of the JPEG.
 	local is_other = false
 	for _, all in pairs(ENDINGS) do for _, one in ipairs(all) do if ending and ending:lower() == one then is_other = true end end end
-	return (is_other and own or out) .. M.ending(type_)
+	return (is_other and own or out) .. M.file_extension_from_media_type(type_)
 end
 
 return M

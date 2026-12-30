@@ -66,7 +66,7 @@ function M.new(opts)
 		c.fcntl_F_SETFL(ours, c.O_NONBLOCK)
 		return setmetatable({ own = connect(ours), id = id, is_open = true }, Other), nil
 	end
-	--: is(start, companions.Start)
+	--: is(start, companions.StartWorkerProcess)
 	return { start = start }
 end
 
@@ -85,15 +85,15 @@ function M.inside(c, memory, parent, architecture, root)
 	return { disk_folders = function(is_low)
 		--: is(is_low, Boolean)
 		local watch = watching({ c = c, memory = memory, socket = socket })
-		local disk = folders({ start = start, wake = socket.wake, now_ms = process.now_ms, watch = watch.file, is_low = is_low })
-		return { at = disk.at, close = function()
+		local disk = folders({ start = start, schedule = socket.schedule, now_ms = process.now_ms, watch = watch.file, is_low = is_low })
+		return { at = disk.get_folder, close = function()
 			disk.close()
 			watch.close()
 		end }
 	end, take_low_priority = function()
 		-- The lowest. The disk follows it (ioprio_set(2), "Notes").
 		c.setpriority(c.PRIO_PROCESS, 0, 19)
-	end, memory = memory, files = files.on_disk(), random = files.random, now_ms = process.now_ms, unix_time = process.unix_time, wait = socket.wait, wake = socket.wake, parent = connections(c, memory, socket)(fd) }, socket
+	end, memory = memory, files = files.on_disk(), random = files.random, now_ms = process.now_ms, unix_time = process.unix_time, wait = socket.wait, wake = socket.schedule, parent = connections(c, memory, socket)(fd) }, socket
 end
 
 return M

@@ -31,7 +31,7 @@ local function pair(text, usual)
 	return a, n[2] or a
 end
 
-function M.reach(steps, sx, sy)
+function M.calculate_influence_radius_px(steps, sx, sy)
 	--: is(steps, List(Primitive)); is(sx, Number); is(sy, Number)
 	--: returns(Number)
 	local far, by = 0, max(sx, sy)
@@ -429,7 +429,7 @@ function M.blend(top, below, from, count, mode)
 	--: is(top, memories.Floats); is(below, memories.Floats); is(from, Number); is(count, Number); is(mode, String)
 	--: returns()
 	local name = mode:gsub("-", "_")
-	local separable, whole = blending.separable[name], blending.whole[name]
+	local separable, whole = blending.separable[name], blending.non_separable[name]
 	for i = 4 * from, 4 * (from + count) - 4, 4 do
 		local as = top:get(i + 3)
 		if as > 0 then

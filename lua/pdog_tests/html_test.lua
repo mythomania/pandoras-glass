@@ -78,12 +78,12 @@ function T.trees_are_those_of_browsers()
 				if context then
 					local kind, word = context:match("^(%a+) (%S+)$")
 					local at = kind == "svg" and tree.element(word or "", {}, -1, "svg") or kind == "math" and tree.element(word or "", {}, -1, "math") or tree.element(context, {}, -1, "html")
-					local root, contents = html.piece(source, at)
+					local root, contents = html.parse_fragment(source, at)
 					got = joined(lines_of(root, contents, 0))
 				else
 					local page, contents = html.read(source)
 					local all = tree.element("", {}, -1, "html")
-					tree.add(all, page.root)
+					tree.append_child(all, page.root)
 					got = joined(lines_of(all, contents, 0))
 				end
 				if got == expected(wanted) then right = right + 1 elseif not DIFFERENT[name .. " " .. number] then
@@ -198,7 +198,7 @@ end
 local function quiet(source)
 	--: is(source, String)
 	--: returns(String)
-	return html.written(html.quieted((html.read(source))).root)
+	return html.serialize(html.quieted((html.read(source))).root)
 end
 
 function T.a_quieted_page_keeps_what_is_shown()
@@ -212,10 +212,10 @@ end
 
 function T.what_is_written_is_the_same_again()
 	for _, source in ipairs({ "<pre>\n\nx</pre><textarea>\n\n&lt;b></textarea>", '<p title="&quot;&nbsp;<&amp;">a&nbsp;&lt;<br>b', "<svg viewBox='0 0 1 1'><foreignObject><p>x</foreignObject></svg>", "<style>a > b & c</style><xmp><b></xmp>" }) do
-		local once = html.written(html.read(source).root)
-		eq(html.written(html.read(once).root), once)
+		local once = html.serialize(html.read(source).root)
+		eq(html.serialize(html.read(once).root), once)
 	end
-	eq(html.written(html.read('<p b="1" a=\'"<>\'>&amp;&lt;&gt;"').root), '<html><head></head><body><p a="&quot;&lt;&gt;" b="1">&amp;&lt;&gt;"</p></body></html>')
+	eq(html.serialize(html.read('<p b="1" a=\'"<>\'>&amp;&lt;&gt;"').root), '<html><head></head><body><p a="&quot;&lt;&gt;" b="1">&amp;&lt;&gt;"</p></body></html>')
 end
 
 function T.elements_know_where_they_began()
@@ -223,7 +223,7 @@ function T.elements_know_where_they_began()
 	local page = html.read(source)
 	local places = {}
 	--: is(places, List(String))
-	for i, element in ipairs(tree.all(page.root, nil)) do places[i] = element.name .. " " .. element.from_byte end
+	for i, element in ipairs(tree.list_elements_by_name(page.root, nil)) do places[i] = element.name .. " " .. element.from_byte end
 	eq(table.concat(places, ", "), "head -1, body 17, b 25, p 29, b 25")
 	eq(source:sub(26, 28), "<b>")
 end
@@ -272,13 +272,13 @@ function T.hostile_pages_are_read()
 			end
 		end
 		assert(deepest <= 513, part .. " is " .. deepest .. " deep")
-		html.written(html.quieted(page).root)
+		html.serialize(html.quieted(page).root)
 	end
 	-- Each paragraph opens all of the formats again.
 	local formats = {}
 	--: is(formats, List(String))
 	for i = 1, 500 do formats[i] = "<b a=" .. i .. ">" end
-	assert(#tree.all(html.read(table.concat(formats) .. ("<p>x"):rep(20000)).root, nil) < 400000)
+	assert(#tree.list_elements_by_name(html.read(table.concat(formats) .. ("<p>x"):rep(20000)).root, nil) < 400000)
 end
 
 return T

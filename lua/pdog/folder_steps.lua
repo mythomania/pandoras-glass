@@ -33,7 +33,7 @@ local M = {}
 --:   follow = following.Follow,
 --:   read = Optional(Function({ String, listed.Listed }, { Optional(arranging.Read) })),
 --:   at_of = Function({ String }, { String }),
---:   seen = Function({ String, String }, { seens.Seen }),
+--:   seen = Function({ String, String }, { seens.Theme }),
 --: }
 --: extends(PlaceOptions, Options)
 --: Places = {
@@ -66,14 +66,14 @@ function M.new(o, how)
 	--: returns(stepping.Stepping)
 	-- all: what was listed last; nil: nothing yet, or the folder can't be listed.
 	local all, order, is_shown = nil, arranged.new(), false --: is(all, Optional(listed.Listed))
-	local supply = arranging.supply(listed.of({}), nil)
+	local supply = arranging.supply(listed.snapshot_from_items({}), nil)
 	local hearers, stop_following = {}, nil --: is(hearers, List(Function({}, {}))); is(stop_following, Optional(Function({}, {})))
 	local function look(done)
 		--: is(done, Function({}, {}))
 		--: returns()
 		o.list(how.at, all, function(now)
 			all = now
-			local there = now or listed.of({})
+			local there = now or listed.snapshot_from_items({})
 			supply = arranging.supply(there, o.read and o.read(how.at, there) or nil)
 			if is_shown then order.came(supply) else order.show(supply, arranging.filing(arranging.FOLDER, function() return supply end, how.sort, how.filter, o.clock())) end
 			is_shown = true
@@ -86,7 +86,7 @@ function M.new(o, how)
 		--: returns(Optional(stepping.Known))
 		local key = order.key_at(index)
 		local one = key and all and all.thing(key)
-		return one and { at = one.at, name = one.name } or nil
+		return one and { at = one.address, name = one.name } or nil
 	end
 	local own = { step = function(from, by, told)
 		look(function()
@@ -129,7 +129,7 @@ function M.read(o, saved)
 	return M.new(o, { at = at, sort = read(fields.sort), filter = read(fields.filter) })
 end
 
-function M.places(o)
+function M.create_neighbor_navigation_factory(o)
 	--: is(o, PlaceOptions)
 	--: returns(Places)
 	local kind = arranging.FOLDER

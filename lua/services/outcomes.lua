@@ -8,43 +8,43 @@ local services = require("net.service")
 
 local M = {}
 
---: extends(services.Call, results.Running)
+--: extends(services.Call, results.Operation)
 
 function M.no_answer(is_change)
 	--: is(is_change, Boolean)
-	--: returns(results.Trouble)
-	if is_change then return { is = "unclear", why = "the answer can't be understood" } end
-	return { is = "failed", why = "the answer can't be understood" }
+	--: returns(results.ErrorResult)
+	if is_change then return { is = "unclear", error_message = "the answer can't be understood" } end
+	return { is = "failed", error_message = "the answer can't be understood" }
 end
 
-function M.trouble(outcome, is_change)
-	--: is(outcome, services.Outcome)
+function M.error_result_from_outcome(outcome, is_change)
+	--: is(outcome, services.CallOutcome)
 	--: is(is_change, Boolean)
-	--: returns(results.Trouble)
-	if outcome.is == "refused" then return { is = "failed", why = outcome.why ~= "" and outcome.why or outcome.code } end
-	if outcome.is == "not now" then return { is = "not now", why = outcome.why, again_in_ms = outcome.after_ms } end
-	if outcome.is == "wrong" then return { is = "failed", why = table.concat(outcome.problems, "; ") } end
+	--: returns(results.ErrorResult)
+	if outcome.is == "refused" then return { is = "failed", error_message = outcome.error_message ~= "" and outcome.error_message or outcome.code } end
+	if outcome.is == "not now" then return { is = "not now", error_message = outcome.error_message, again_in_ms = outcome.after_ms } end
+	if outcome.is == "wrong" then return { is = "failed", error_message = table.concat(outcome.problems, "; ") } end
 	if outcome.is == "stopped" then
-		if is_change and outcome.was_sent then return { is = "unclear", why = "it was stopped on the way" } end
+		if is_change and outcome.was_sent then return { is = "unclear", error_message = "it was stopped on the way" } end
 		return { is = "stopped" }
 	end
 	if outcome.is == "unclear" then
-		if is_change then return { is = "unclear", why = outcome.why } end
-		return { is = "not now", why = outcome.why, again_in_ms = nil }
+		if is_change then return { is = "unclear", error_message = outcome.error_message } end
+		return { is = "not now", error_message = outcome.error_message, again_in_ms = nil }
 	end
 	if outcome.is == "broken" then
-		if is_change then return { is = "unclear", why = outcome.why } end
-		return { is = "failed", why = outcome.why }
+		if is_change then return { is = "unclear", error_message = outcome.error_message } end
+		return { is = "failed", error_message = outcome.error_message }
 	end
 	return M.no_answer(is_change)
 end
 
 function M.expect(is_change, fail, next_)
 	--: is(is_change, Boolean)
-	--: is(fail, Function({ results.Trouble }, {})); is(next_, Function({ T }, {}))
-	--: returns(Function({ Optional(T), services.Outcome }, {}))
+	--: is(fail, Function({ results.ErrorResult }, {})); is(next_, Function({ T }, {}))
+	--: returns(Function({ Optional(T), services.CallOutcome }, {}))
 	return function(answer, outcome)
-		if answer == nil then return fail(M.trouble(outcome, is_change)) end
+		if answer == nil then return fail(M.error_result_from_outcome(outcome, is_change)) end
 		next_(answer)
 	end
 end

@@ -81,11 +81,11 @@ local KEPT = "private, no-cache"
 --: local Header = http.Header
 --: Connection = { read = Method({ Number }, { Optional(String), Optional(String) }), write = Method({ String }, { Optional(Number), Optional(String) }), watch = Method({ Optional(Function({}, {})), Optional(String) }, {}), close = Method({}, {}), drop = Method({}, {}) }
 --: Listener = { port = Number, close = Method({}, {}) }
---: Content = { type = String, body = String, keep = Optional(Boolean), headers = Optional(Map(String, String)), status = Optional(Number) }
+--: Content = { media_type = String, body = String, keep = Optional(Boolean), headers = Optional(Map(String, String)), status = Optional(Number) }
 --: First = Function({ List(String) }, { String })
---: Options = { listen = Function({ Number, Function({ Connection }, {}), Optional(String) }, { Optional(Listener), Optional(String) }), wake = Function({ Function({}, {}), Optional(Number) }, {}), memory = memories.Memory, now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), random = Function({ Number }, { String }), log = Function({ String }, {}) }
+--: Options = { listen = Function({ Number, Function({ Connection }, {}), Optional(String) }, { Optional(Listener), Optional(String) }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), memory = memories.Memory, now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), random = Function({ Number }, { String }), log = Function({ String }, {}) }
 --: Address = { origin = String, prefix = String }
---: What = { name = String, port = Number, places = Optional(List(String)), origins = Function({ Number }, { List(String) }), content = Function({ String, String, First }, { Optional(Content) }), reached = Optional(Function({ String }, { Optional(reaching.Beginnings) })), only_reads = Optional(Function({ String }, { Boolean })), things = Function({ String }, { lines.Things }), stamp = String, records = Optional(lines.Records), is_going = Optional(Function({}, { Boolean })), devices = Optional(devices_of.Saved), keep = Optional(Function({ devices_of.Saved }, {})) }
+--: What = { name = String, port = Number, listen_addresses = Optional(List(String)), origins = Function({ Number }, { List(String) }), content = Function({ String, String, First }, { Optional(Content) }), get_root_writers = Optional(Function({ String }, { Optional(reaching.RootWriters) })), only_reads = Optional(Function({ String }, { Boolean })), get_shared_objects = Function({ String }, { lines.Things }), stamp = String, records = Optional(lines.Records), is_going = Optional(Function({}, { Boolean })), devices = Optional(devices_of.Saved), save_devices = Optional(Function({ devices_of.Saved }, {})) }
 
 local SAFE = {
 	{ "Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; media-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; frame-src 'self'" },
@@ -136,7 +136,7 @@ else if (kept && here.startsWith(kept)) keep(null);
 ]]
 
 -- to: the byte after the last one; nil: as many as there are.
---: Giving = { read = Function({ Number, Number, results.Told(String) }, { results.Running }), at = Number, to = Optional(Number), is_reading = Boolean }
+--: Giving = { read = Function({ Number, Number, results.ResultCallback(String) }, { results.Operation }), at = Number, to = Optional(Number), is_reading = Boolean }
 --: Coming = { request = http.Request, parts = List(String), missing = Number }
 
 local function is_here(link)
@@ -266,7 +266,7 @@ local function answer(self, status, more, body, without_body, keep, own, safe)
 	for _, header in ipairs(safe or SAFE) do headers[#headers + 1] = { header[1], own and own[header[1]] or header[2] } end
 	for _, header in ipairs(more) do headers[#headers + 1] = header end
 	self.state = "ending"
-	send(self, http.answer(status, headers, body, without_body))
+	send(self, http.serialize_response(status, headers, body, without_body))
 	finish(self)
 end
 
@@ -340,7 +340,7 @@ local function open_line(self, request, device, connect)
 	self.state, self.is_line = "line", true
 	local upgrade = { { "Upgrade", "websocket" }, { "Connection", "Upgrade" }, { "Sec-WebSocket-Accept", hash.base64(hash.sha1(key .. HANDSHAKE)) } }
 	--: is(upgrade, List(Header))
-	send(self, http.answer(101, upgrade, ""))
+	send(self, http.serialize_response(101, upgrade, ""))
 	if self.state ~= "line" then return end
 	-- A page can't see why a request was refused, only why a connection ended.
 	if not device then
@@ -395,7 +395,7 @@ local function pour(self)
 		giving.is_reading = false
 		-- The browser sees that it's incomplete, as the size was said before, or the end of the last part is missing.
 		if part.is ~= "done" or to and #part.value < count then
-			self.log("a file couldn't be sent to its end: " .. (part.is ~= "done" and part.is ~= "stopped" and part.why or "it's shorter than expected"))
+			self.log("a file couldn't be sent to its end: " .. (part.is ~= "done" and part.is ~= "stopped" and part.error_message or "it's shorter than expected"))
 			return close(self, true)
 		end
 		local bytes = part.value
@@ -406,7 +406,7 @@ local function pour(self)
 		if is_last then finish(self) end
 	end)
 	if self.giving == giving and giving.is_reading then
-		self.leave = running.stop
+		self.leave = running.cancel
 		watch(self)
 	end
 end
@@ -443,7 +443,7 @@ local function give_content(self, request, stream)
 		local first, last = http.range(request, size, tag)
 		if last == true then
 			headers[#headers + 1] = { "Content-Range", ("bytes */%.0f"):format(size) }
-			send(self, http.answer(416, headers, ""))
+			send(self, http.serialize_response(416, headers, ""))
 			return finish(self)
 		end
 		if first and type(last) == "number" then
@@ -452,7 +452,7 @@ local function give_content(self, request, stream)
 		end
 	end
 	if tag and status == 200 and request.headers["if-none-match"] == tag then
-		send(self, http.answer(304, headers, ""))
+		send(self, http.serialize_response(304, headers, ""))
 		return finish(self)
 	end
 	self.state, self.is_content, self.moved = "giving", true, self.now_ms()
@@ -488,7 +488,7 @@ local function give_reached(self, request, heard, may_keep)
 	--: is(headers, List(Header))
 	if heard.again_in_seconds then headers[2] = { "Retry-After", ("%d"):format(heard.again_in_seconds) } end
 	if not may_keep then
-		if #body >= PACKED_FROM and heard.type == "application/json" and http.takes(request, "gzip") then
+		if #body >= PACKED_FROM and heard.type == "application/json" and http.accepts_encoding(request, "gzip") then
 			headers[#headers + 1] = { "Content-Encoding", "gzip" }
 			body = self.handing.gzip(body)
 		end
@@ -501,7 +501,7 @@ local function give_reached(self, request, heard, may_keep)
 	-- What a 304 leaves out stays as it was (RFC 9111, section 3.2).
 	if request.headers["if-none-match"] == tag then return answer(self, 304, headers, "", nil, keep, nil, {}) end
 	headers[#headers + 1] = { "Vary", "Accept-Encoding" }
-	if #body >= PACKED_FROM and heard.type == "application/json" and http.takes(request, "gzip") then
+	if #body >= PACKED_FROM and heard.type == "application/json" and http.accepts_encoding(request, "gzip") then
 		headers[#headers + 1] = { "Content-Encoding", "gzip" }
 		body = self.handing.gzip(body)
 	end
@@ -517,7 +517,7 @@ local function calls_of(self, device)
 		local begins = beginnings and beginnings(device)
 		if not begins then return nil end
 		calls = calls_module.new({ now_ms = self.now_ms, random = self.random, began_ms = self.began_ms, soon = function() self:soon() end,
-			reached = reaching.new({ begins = begins, log = self.log, change_key = not (reads and reads(device)) and function() return hash.hex(self.random(16)) end or nil }) })
+			reached = reaching.new({ root_writers = begins, log = self.log, change_key = not (reads and reads(device)) and function() return hash.hex(self.random(16)) end or nil }) })
 		self.calls[device] = calls
 	end
 	calls:used()
@@ -576,10 +576,10 @@ local function reach_content(self, request, device, path)
 	local running = calls:content(percent.decoded(at), function(found)
 		self.leave = nil
 		if self.state ~= "asked" then return end
-		if found.is ~= "done" then return plain(self, found.is == "not now" and 503 or 404, found.is ~= "stopped" and found.why or "It was stopped.") end
+		if found.is ~= "done" then return plain(self, found.is == "not now" and 503 or 404, found.is ~= "stopped" and found.error_message or "It was stopped.") end
 		give_content(self, request, found.value)
 	end)
-	if self.state == "asked" then self.leave = running.stop end
+	if self.state == "asked" then self.leave = running.cancel end
 end
 
 -- The device that a request comes from, or nil; its own path; and the rest of the address, which is all of it if it has none.
@@ -654,7 +654,7 @@ local function respond(self, request)
 		--: is(about, List(Header))
 		if (kind:find("^text/") or kind == "application/json") and #body >= PACKED_FROM then
 			about[2] = { "Vary", "Accept-Encoding" }
-			if http.takes(request, "gzip") then
+			if http.accepts_encoding(request, "gzip") then
 				about[3] = { "Content-Encoding", "gzip" }
 				-- What is kept is the same for all.
 				local packed = handing.packed[body] or handing.gzip(body)
@@ -677,7 +677,7 @@ local function respond(self, request)
 	-- What gave it may have ended the device.
 	if self.state == "over" then return end
 	if not content then return plain(self, 404, "Not found.") end
-	give(content.status or 200, content.type, content.body, content.keep, content.headers)
+	give(content.status or 200, content.media_type, content.body, content.keep, content.headers)
 end
 
 -- A request that is whole.
@@ -860,7 +860,7 @@ function Server:hand_out(what)
 	local listeners, troubles, port, is_open = {}, {}, what.port, false
 	--: is(listeners, List(Listener))
 	--: is(troubles, List(String))
-	for _, place in ipairs(what.places or { "localhost" }) do
+	for _, place in ipairs(what.listen_addresses or { "localhost" }) do
 		local listener, why = o.listen(port, function(connection) came(connection) end, place)
 		if listener then
 			listeners[#listeners + 1] = listener
@@ -876,7 +876,7 @@ function Server:hand_out(what)
 	for i, text in ipairs(what.origins(port)) do
 		addresses[i] = address_in(text) or error("not an address: " .. text, 0)
 	end
-	local devices = devices_of.new({ random = o.random, now_ms = o.now_ms, unix_time = o.unix_time, saved = what.devices, keep = what.keep })
+	local devices = devices_of.new({ random = o.random, now_ms = o.now_ms, unix_time = o.unix_time, saved = what.devices, keep = what.save_devices })
 	local packed = {}
 	--: is(packed, Map(String, String))
 	local calls = {}
@@ -885,7 +885,7 @@ function Server:hand_out(what)
 		--: is(text, String)
 		--: returns(String)
 		local bytes, sum = o.memory.Bytes(max(1, #text)), digests(o.memory)
-		bytes:put(0, text)
+		bytes:write_string(0, text)
 		sum.add(bytes, #text)
 		return sum.finish()
 	end
@@ -893,12 +893,12 @@ function Server:hand_out(what)
 	--: is(run, Function({}, {}))
 	--: is(soon, Function({}, {}))
 	local function on_time() run() end
-	local line = lines.new({ things = what.things, stamp = what.stamp, now_ms = o.now_ms, log = o.log, soon = function() soon() end, records = what.records, is_going = what.is_going })
+	local line = lines.new({ things = what.get_shared_objects, stamp = what.stamp, now_ms = o.now_ms, log = o.log, soon = function() soon() end, records = what.records, is_going = what.is_going })
 	local find_calls = function() return nil end
 	--: is(find_calls, Function({ String }, { Optional(calls_module.Calls) }))
 	local tells = telling.new({ calls = function(device) return find_calls(device) end, now_ms = o.now_ms, log = o.log, soon = function() soon() end })
-	local one = setmetatable({ telling = tells, listeners = listeners, troubles = troubles, addresses = addresses, is_open = is_open, visitors = visitors, devices = devices, line = line, content = what.content, gzip = deflate(o.memory).gzip, digest = digest, beginnings = what.reached, only_reads = what.only_reads, calls = calls, random = o.random, began_ms = o.now_ms(), packed = packed,
-		cookie = "key-" .. what.name, port = port, is_over = false, is_soon = false, turn = on_time, wake = o.wake, memory = o.memory, now_ms = o.now_ms,
+	local one = setmetatable({ telling = tells, listeners = listeners, troubles = troubles, addresses = addresses, is_open = is_open, visitors = visitors, devices = devices, line = line, content = what.content, gzip = deflate(o.memory).gzip, digest = digest, beginnings = what.get_root_writers, only_reads = what.only_reads, calls = calls, random = o.random, began_ms = o.now_ms(), packed = packed,
+		cookie = "key-" .. what.name, port = port, is_over = false, is_soon = false, turn = on_time, wake = o.schedule, memory = o.memory, now_ms = o.now_ms,
 		log = o.log }, Handing)
 	run, soon = function() turn(one) end, function() one:soon() end
 	find_calls = function(device) return calls_of(one, device) end

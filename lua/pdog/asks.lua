@@ -20,7 +20,7 @@ local thing_windows = require("pdog.thing_window")
 
 local M = {}
 
---: local Own = thing_windows.Own
+--: local Own = thing_windows.ResourceWindow
 --: Who = { name = String, directory = Optional(String) }
 --: Asker = {
 --:   input = Function({}, { Optional(String) }),
@@ -173,10 +173,10 @@ function M.new(o)
 			--: is(own, Own)
 			if by_path[ask.path] ~= ask or ask.is_gone or ask.is_settling then return end
 			settle(ask, own, function(why)
-				if why then return own.say("Not accepted: " .. why .. ".") end
+				if why then return own.show_message("Not accepted: " .. why .. ".") end
 				if by_path[ask.path] ~= ask then return end
 				local trouble = finish(ask, starts.EXIT.accepted)
-				if trouble then return own.say("Not accepted: " .. trouble .. ".") end
+				if trouble then return own.show_message("Not accepted: " .. trouble .. ".") end
 				own.close()
 			end)
 		end, give_up = function(own)
@@ -189,7 +189,7 @@ function M.new(o)
 		return row
 	end, closed = function(own, go_on)
 		--: is(own, Own); is(go_on, Function({}, {}))
-		local path = o.path_of(own.thing.at)
+		local path = o.path_of(own.resource.address)
 		local ask = path and by_path[path]
 		if not ask then return go_on() end
 		local closing = ask.how.closing

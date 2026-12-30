@@ -57,7 +57,7 @@ function M.plain(text)
 	return (text:gsub("[\2\r]", ""):gsub("\239\191\190%s*", ""):gsub("\194\160", " "):gsub("%s+", " "))
 end
 
-function M.written(text)
+function M.clipboard_text_from_page_text(text)
 	--: is(text, String)
 	--: returns(String)
 	return (text:gsub("\r\n", "\n"):gsub("\r", "\n"):gsub("\2\n?", ""):gsub("\239\191\190%s*", ""))
@@ -78,7 +78,7 @@ function M.searchable(own)
 	return table.concat(out), of
 end
 
-function M.at(own, x, y, wide)
+function M.caret_index_at_position(own, x, y, wide)
 	--: is(own, Letters); is(x, Number); is(y, Number); is(wide, Number)
 	--: returns(Number, Boolean)
 	local best, nearest, boxes = 0, huge, own.boxes
@@ -125,7 +125,7 @@ function M.line(own, at)
 	return around(own, at, function(i) return own.codes[i] ~= 10 and own.codes[i] ~= 13 end)
 end
 
-function M.rects(own, from, to)
+function M.list_covered_rectangles(own, from, to)
 	--: is(own, Letters); is(from, Number); is(to, Number)
 	--: returns(List(Rect))
 	local out, last, boxes = {}, nil, own.boxes --: is(out, List(Rect)); is(last, Optional(Rect))

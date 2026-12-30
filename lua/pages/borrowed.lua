@@ -53,20 +53,20 @@ local function searched(self)
 			--: is(none, engines.Found)
 			now = none
 			if result.is == "done" then now = result.value else end
-			self.changes:wrote("found")
+			self.changes:record_change("found")
 		end)
 	end
-	return { find = function(text)
+	return { set_search_text = function(text)
 		wanted, next_by, now = text, 0, nil
 		ask()
-	end, go = function(by)
+	end, move_by_matches = function(by)
 		next_by = (next_by or 0) + by
 		ask()
 	end, state = function()
 		self.changes:read("found")
 		local found = now
-		if not found then return { count = 0, at = nil, is_done = false, said = "" } end
-		return { count = found.count, at = found.at > 0 and found.at or nil, is_done = true, said = found.said }
+		if not found then return { count = 0, current_match_index = nil, is_complete = false, current_match_text = "" } end
+		return { count = found.count, current_match_index = found.at > 0 and found.at or nil, is_complete = true, current_match_text = found.said }
 	end }
 end
 
@@ -76,7 +76,7 @@ function M.new(viewing, options)
 	local spoken = {}
 	--: is(spoken, List(engines.Spoken))
 	local self = setmetatable({ viewing = viewing, options = options, changes = changes.new(), bar = bars.new(), view = nil, image = nil, running = nil, shown = nil, trouble = nil, copied = "", spoken = spoken, list = nil, arranged = nil, fill = nil, stamp = 0, w = 0, h = 0, density = 1, dark = false, searched = nil }, Borrowed)
-	--: is(self.arranged, Optional(elements.Arrange)); is(self.fill, Optional(elements.Fill)); is(self.list, Optional(elements.Draw)); is(self.view, Optional(engines.View)); is(self.image, Optional(raster.Image)); is(self.running, Optional(results.Running)); is(self.shown, Optional(viewings.Source)); is(self.trouble, Optional(String)); is(self.searched, Optional(searching.Searched))
+	--: is(self.arranged, Optional(elements.LayoutManager)); is(self.fill, Optional(elements.ScrollingLayout)); is(self.list, Optional(elements.Draw)); is(self.view, Optional(engines.View)); is(self.image, Optional(raster.Image)); is(self.running, Optional(results.Operation)); is(self.shown, Optional(viewings.Source)); is(self.trouble, Optional(String)); is(self.searched, Optional(searching.Searched))
 	self.searched = searched(self)
 	return self
 end
@@ -84,7 +84,7 @@ end
 function Borrowed:close()
 	local view, running = self.view, self.running
 	self.view, self.running, self.image, self.shown, self.copied, self.spoken = nil, nil, nil, nil, "", {}
-	if running then running.stop() end
+	if running then running.cancel() end
 	if view then view.close() end
 end
 
@@ -117,7 +117,7 @@ local function read(self, view)
 			end
 			add(result.value)
 			self.spoken = found
-			self.changes:wrote("")
+			self.changes:record_change("")
 		else end
 	end)
 end
@@ -130,7 +130,7 @@ local function start(self, source)
 	local options = self.options
 	local text = nil
 	--: is(text, Optional(String))
-	if source.is == "page" then text = source.html else text = "<!DOCTYPE html>" .. html.written(self.viewing:html().root) end
+	if source.is == "page" then text = source.html else text = "<!DOCTYPE html>" .. html.serialize(self.viewing:html().root) end
 	local view = nil
 	--: is(view, Optional(engines.View))
 	local function is_over() return self.shown ~= source end
@@ -141,7 +141,7 @@ local function start(self, source)
 			self.image, self.stamp = image, self.stamp + 1
 			local own = self.view
 			if own then self.bar:set("", own.place() * (1 - THUMB), own.place() * (1 - THUMB) + THUMB) end
-			self.changes:wrote("")
+			self.changes:record_change("")
 		end,
 		asked_for = function(wish)
 			--: is(wish, engines.Wish)
@@ -156,7 +156,7 @@ local function start(self, source)
 			if is_over() then return end
 			-- Our own way is there instead, and the engine isn't started again for the same page.
 			self.view, self.image, self.trouble = nil, nil, why
-			self.changes:wrote("")
+			self.changes:record_change("")
 		end,
 	}
 	--: is(hearing, engines.Hearing)
@@ -172,9 +172,9 @@ local function start(self, source)
 			read(self, result.value)
 		else
 			if is_over() then return end
-			self.trouble = results.why(result)
+			self.trouble = results.error_message_from_result(result)
 		end
-		self.changes:wrote("")
+		self.changes:record_change("")
 	end)
 end
 
@@ -200,14 +200,14 @@ function Borrowed:fit(w, h, density)
 end
 
 local function point(self, does, x, y, count, how)
-	--: is(self, Borrowed); is(does, OneOf("down", "up", "move")); is(x, Number); is(y, Number); is(count, Number); is(how, Optional(controls.Press))
+	--: is(self, Borrowed); is(does, OneOf("down", "up", "move")); is(x, Number); is(y, Number); is(count, Number); is(how, Optional(controls.PressEvent))
 	--: returns()
 	local view = self.view
 	if view then view.point({ does = does, x = x, y = y, button = "left", count = count, by_x = 0, by_y = 0, shift = how ~= nil and how.shift, ctrl = how ~= nil and how.ctrl, alt = false }) end
 end
 
 local function press(self, x, y, p)
-	--: is(self, Borrowed); is(x, Number); is(y, Number); is(p, controls.Press)
+	--: is(self, Borrowed); is(x, Number); is(y, Number); is(p, controls.PressEvent)
 	--: returns()
 	point(self, "move", x, y, 0, p)
 	-- A second press counts on from the first, which was told already.
@@ -218,13 +218,13 @@ end
 local function drag(self, x, y, d)
 	--: is(self, Borrowed); is(x, Number); is(y, Number); is(d, controls.Drag)
 	--: returns()
-	point(self, d.start and "down" or d.ends and "up" or "move", x, y, 1, nil)
+	point(self, d.start and "down" or d.is_end and "up" or "move", x, y, 1, nil)
 end
 
 local function nothing() end
 --: is(nothing, elements.Draw)
 
-local BEHIND = arrange.behind(0, 0)
+local BEHIND = arrange.padded_with_background(0, 0)
 local function nobody()
 	--: returns(elements.Element)
 	return { kind = "drawing", w = 0, h = 0, draw = nothing, args = {} }
@@ -245,9 +245,9 @@ function Borrowed:element()
 	if self.shown ~= source and self.w > 0 and self.h > 0 then start(self, source) end
 	local view, image = self.view, self.image
 	if not view or not image then return nil end
-	local from = self.bar.wanted
+	local from = self.bar.requested_scroll_position
 	if from then
-		self.bar.wanted = nil
+		self.bar.requested_scroll_position = nil
 		view.go(math.min(1, from / (1 - THUMB)))
 	end
 	local children = {}
@@ -267,7 +267,7 @@ function Borrowed:element()
 	for i, one in ipairs(spoken) do
 		local box = one.box
 		children[i + 1] = { kind = "drawing", w = 0, h = 0, draw = nothing, args = {}, is = { role = one.role, name = one.name, press = function(p)
-			--: is(p, controls.Press)
+			--: is(p, controls.PressEvent)
 			if p.device == "reader" then return view.press(one) end
 			if box then press(self, box.x + p.x, box.y + p.y, p) end
 		end, drag = function(d)
@@ -278,35 +278,35 @@ function Borrowed:element()
 	local arranged, fill = self.arranged, self.fill
 	if not arranged or not fill then
 		-- One over the other, each where it is in the picture.
-		arranged = { widths = function() return 0, 0 end, place = function(items, room)
-			--: is(items, elements.Items); is(room, elements.Room)
+		arranged = { measure_intrinsic_widths = function() return 0, 0 end, place_children = function(items, room)
+			--: is(items, elements.Items); is(room, elements.AvailableSpace)
 			for k = 1, items.count do
-				local child, one = items.at(k), self.spoken[k - 1]
+				local child, one = items.get_child(k), self.spoken[k - 1]
 				local box = one and one.box
 				child:measure(box and box.w or room.w, box and box.h or room.h)
-				child:put(box and box.x or 0, box and box.y or 0)
+				child:set_position(box and box.x or 0, box and box.y or 0)
 			end
 			return room.w, room.h or 0
 		end }
-		--: is(arranged, elements.Arrange)
+		--: is(arranged, elements.LayoutManager)
 		-- A view that never goes anywhere: how far somebody wants it to is told to the engine, which scrolls what is in the middle.
 		fill = { fill = function(items, room, _, offset)
-			--: is(items, elements.Items); is(room, elements.Room); is(offset, Number)
-			local child, x, h, now = items.at(1), room.x or 0, room.h or 0, self.view
+			--: is(items, elements.Items); is(room, elements.AvailableSpace); is(offset, Number)
+			local child, x, h, now = items.get_child(1), room.x or 0, room.h or 0, self.view
 			child:measure(room.w, h)
-			child:put(0, 0)
+			child:set_position(0, 0)
 			room.x = 0
 			if now and (offset ~= 0 or x ~= 0) and math.abs(offset) < math.huge then
 				now.point({ does = "wheel", x = room.w / 2, y = h / 2, button = "none", count = 0, by_x = -x, by_y = -offset, shift = false, ctrl = false, alt = false })
 			end
 			return 1, 0
-		end, by = function() return nil end }
-		--: is(fill, elements.Fill)
+		end, find_item_delta_for_key = function() return nil end }
+		--: is(fill, elements.ScrollingLayout)
 		self.arranged, self.fill = arranged, fill
 	end
 	local inside = { kind = "group", children = children, arrange = arranged }
 	--: is(inside, elements.Group)
-	local surface = { kind = "view", key = "engine", only = inside, source = ONE, item = nobody, fill = fill }
+	local surface = { kind = "view", key = "engine", single_element = inside, source = ONE, item = nobody, fill = fill }
 	--: is(surface, elements.View)
 	return { kind = "group", children = { surface }, arrange = BEHIND, is = {role = "document", name = self.options.name(), focusable = true,
 		press = function(p) press(self, p.x, p.y, p) end, drag = function(d) drag(self, d.x, d.y, d) end,

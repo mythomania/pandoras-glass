@@ -19,8 +19,8 @@ local M = {}
 local MOST = 50
 
 --: local Json = json.Json
---: Entry = { at = String, name = String, view = Optional(Json), kept = Optional(Json), steps = Optional(Json), w = Optional(Json), h = Optional(Json), place = Optional(Json) }
---: Visits = { left = Function({ Entry }, {}), next = Function({ Boolean }, { Optional(Entry) }), went = Function({ Boolean, Entry }, {}), drop = Function({ Boolean }, {}), moved = Function({ Function({ String }, { Optional(String), Optional(String) }) }, {}), out = Function({}, { Optional(Json) }) }
+--: Entry = { address = String, name = String, view = Optional(Json), kept = Optional(Json), steps = Optional(Json), w = Optional(Json), h = Optional(Json), place = Optional(Json) }
+--: Visits = { left = Function({ Entry }, {}), next = Function({ Boolean }, { Optional(Entry) }), went = Function({ Boolean, Entry }, {}), drop = Function({ Boolean }, {}), update_moved_addresses = Function({ Function({ String }, { Optional(String), Optional(String) }) }, {}), out = Function({}, { Optional(Json) }) }
 
 local function read(saved)
 	--: is(saved, Json)
@@ -28,7 +28,7 @@ local function read(saved)
 	local out = {} --: is(out, List(Entry))
 	for _, one in ipairs(values.items(saved)) do
 		local fields = values.fields(one)
-		out[#out + 1] = { at = values.text(fields.at), name = values.text(fields.name), view = fields.view, kept = fields.kept, steps = fields.steps, w = fields.w, h = fields.h, place = fields.place }
+		out[#out + 1] = { address = values.text(fields.at), name = values.text(fields.name), view = fields.view, kept = fields.kept, steps = fields.steps, w = fields.w, h = fields.h, place = fields.place }
 	end
 	return out
 end
@@ -38,7 +38,7 @@ local function written(list)
 	--: returns(Json)
 	local items = {} --: is(items, List(Json))
 	for i, one in ipairs(list) do
-		local fields = { at = one.at, name = one.name } --: is(fields, Map(String, Json))
+		local fields = { at = one.address, name = one.name } --: is(fields, Map(String, Json))
 		if one.view ~= nil then fields.view = one.view end
 		if one.kept ~= nil then fields.kept = one.kept end
 		if one.steps ~= nil then fields.steps = one.steps end
@@ -78,11 +78,11 @@ function M.new(saved)
 	end, went = function(is_forth, entry)
 		table.remove(is_forth and forth or back)
 		add(is_forth and back or forth, entry)
-	end, drop = function(is_forth) table.remove(is_forth and forth or back) end, moved = function(after)
+	end, drop = function(is_forth) table.remove(is_forth and forth or back) end, update_moved_addresses = function(after)
 		for _, list in ipairs({ back, forth }) do
 			for _, one in ipairs(list) do
-				local now, name = after(one.at)
-				if now then one.at, one.name = now, name or one.name end
+				local now, name = after(one.address)
+				if now then one.address, one.name = now, name or one.name end
 			end
 		end
 	end, out = function()

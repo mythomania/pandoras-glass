@@ -18,7 +18,7 @@ local workshops = require("media.workshop")
 
 local floor = math.floor
 
---: Options = { tools = results.Tools, memory = memories.Memory, program = commands.Program, place = places.Place, environment = List(String) }
+--: Options = { tools = results.EventLoop, memory = memories.Memory, program = commands.Program, place = places.Place, environment = List(String) }
 --: Arguments = List(ffmpeg.OfFfmpeg)
 --: Input = { arguments = Arguments, gives = OneOf("pictures", "sound", "both") }
 --: LivePictures = { width_px = Number, height_px = Number, pictures_per_second = Number }
@@ -73,7 +73,7 @@ return function(options, inputs, wanted)
 	local tools, shown, sounding = options.tools, wanted.pictures, wanted.sound
 	return { pictures = shown, sound = sounding, follow = function(on, told)
 		--: is(on, live.On)
-		--: is(told, results.Told(results.Nothing))
+		--: is(told, results.ResultCallback(results.NoValue))
 		local list = { command.hide_banner(), command.loglevel("error"), command.raw("-nostdin") } --: is(list, Arguments)
 		local function add(...)
 			--: is(..., String)
@@ -109,7 +109,7 @@ return function(options, inputs, wanted)
 				if #content == 0 or not hear then return end
 				local image = images.new(options.memory, { left_px = 0, top_px = 0, width_px = shown.width_px, height_px = shown.height_px })
 				local bytes = options.memory.Bytes(#content)
-				bytes:put(0, content)
+				bytes:write_string(0, content)
 				-- From blue to red.
 				for i = 0, shown.width_px * shown.height_px * 4 - 4, 4 do
 					image.values:set(i, bytes:get(i + 2) * 257)
@@ -124,18 +124,18 @@ return function(options, inputs, wanted)
 				local hear = on.sound
 				if count == 0 or not hear then return end
 				local samples = mixing.new(options.memory, sounding.samples_per_second, channels, count)
-				samples.values:bytes():put(0, content:sub(1, count * channels * 4))
+				samples.values:bytes():write_string(0, content:sub(1, count * channels * 4))
 				hear({ samples = mixing.with_channels(options.memory, samples, sounding.channels), at_seconds = at })
 			end
 		end)
 		local run, why, refusal = options.program:run(command.call(list), { directory = options.place, environment = options.environment, input = nil, network = true, notes_files = nil, limits = { memory_bytes = workshops.MOST_MEMORY_BYTES, seconds = nil } }, {
-			output = take, said = function(bytes) if #said < 100 then said[#said + 1] = bytes end end, ended = function(ending)
+			output = take, on_stderr = function(bytes) if #said < 100 then said[#said + 1] = bytes end end, on_exit = function(ending)
 				if is_over then return end
 				is_over = true
 				local words = table.concat(said):gsub("%s+$", "")
-				if is_stopped then told({ is = "stopped" }) elseif ending.code == 0 then told(results.nothing) else told(results.failed(words ~= "" and words or "FFmpeg ended")) end
+				if is_stopped then told({ is = "stopped" }) elseif ending.code == 0 then told(results.success_without_value) else told(results.failed(words ~= "" and words or "FFmpeg ended")) end
 			end })
-		if not run then return results.later(tools, told, refusal == "not_now" and { is = "not now", why = why or "", again_in_ms = nil } or results.failed(why or "it can't be started")) end
+		if not run then return results.deliver_later(tools, told, refusal == "not_now" and { is = "not now", error_message = why or "", again_in_ms = nil } or results.failed(why or "it can't be started")) end
 		local own = run
 		return { stop = function()
 			if is_stopped or is_over then return end

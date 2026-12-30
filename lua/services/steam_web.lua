@@ -147,7 +147,7 @@ end
 function M.getOwnedGames(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, GetOwnedGames_takes)
-	--: is(done, Function({ Optional(GetOwnedGames_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(GetOwnedGames_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
@@ -158,7 +158,7 @@ function M.getOwnedGames(connection, arguments, done, hearing)
 	if v3 ~= nil then own.include_appinfo = M.write_boolean(v3) end
 	local v4 = arguments.include_played_free_games
 	if v4 ~= nil then own.include_played_free_games = M.write_boolean(v4) end
-	return connection.call("getOwnedGames", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("getOwnedGames", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_GetOwnedGames_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end

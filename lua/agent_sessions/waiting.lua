@@ -12,7 +12,7 @@ local sessions = require("agent_sessions.session")
 
 local M = {}
 
---: Options = { tools = results.Tools, session = sessions.Session, notifier = notifiers.Notifier, permissions = Optional(sessions.Permissions), also_when_done = Boolean, hear_trouble = Function({ String }, {}) }
+--: Options = { tools = results.EventLoop, session = sessions.Session, notifier = notifiers.Notifier, permissions = Optional(sessions.Permissions), also_when_done = Boolean, hear_trouble = Function({ String }, {}) }
 --: Shown = { take_away = Function({}, {}) }
 
 -- What a phone shows of a notification without opening it, about.
@@ -29,18 +29,18 @@ end
 
 function M.notify(options)
 	--: is(options, Options)
-	--: returns(results.Running)
+	--: returns(results.Operation)
 	local tools, notifier, session = options.tools, options.notifier, options.session
 	local is_over, running, shown = false, {}, {}
-	--: is(running, List(results.Running)); is(shown, Map(String, Shown))
+	--: is(running, List(results.Operation)); is(shown, Map(String, Shown))
 	local name = session.about.title or session.about.program_name
 
 	local function hear_answer(result)
-		--: is(result, results.Result(results.Nothing))
+		--: is(result, results.Result(results.NoValue))
 		if result.is == "done" then return end
-		options.hear_trouble("the answer didn't arrive: " .. results.why(result))
+		options.hear_trouble("the answer didn't arrive: " .. results.error_message_from_result(result))
 	end
-	--: is(hear_answer, results.Told(results.Nothing))
+	--: is(hear_answer, results.ResultCallback(results.NoValue))
 
 	-- choose(i): the person chose this answer.
 	local function show(title, text, answers, choose)
@@ -49,27 +49,27 @@ function M.notify(options)
 		--: is(answers, List(String))
 		--: is(choose, Function({ Number }, {}))
 		--: returns(Shown)
-		local is_gone, steps, take_back = false, results.steps(), nil
-		--: is(take_back, Optional(Function({ results.Told(results.Nothing) }, { results.Running })))
-		steps.now(notifier.find_abilities(function(found)
+		local is_gone, steps, take_back = false, results.create_operation_sequence(), nil
+		--: is(take_back, Optional(Function({ results.ResultCallback(results.NoValue) }, { results.Operation })))
+		steps.set_current_operation(notifier.find_abilities(function(found)
 			if is_gone then return end
 			local can_answer = found.is == "done" and found.value.has_answers
 			local none = {} --: is(none, List(String))
 			local notification = { title = title, text = text, urgency = "normal", answers = can_answer and answers or none } --: is(notification, notifiers.Notification)
-			steps.now(notifier.show(notification, function(result)
+			steps.set_current_operation(notifier.show_notification(notification, function(result)
 				if result.is == "stopped" then return end
-				if result.is ~= "done" then return options.hear_trouble("nobody was told: " .. results.why(result)) end
+				if result.is ~= "done" then return options.hear_trouble("nobody was told: " .. results.error_message_from_result(result)) end
 				local reaction = result.value
 				local handed_on, chosen = reaction.is == "handed on" and reaction, reaction.is == "chosen" and reaction
-				if handed_on and is_gone then handed_on.take_back(function() end) end
-				if handed_on then take_back = handed_on.take_back end
-				if chosen and not is_gone then choose(chosen.answer) end
+				if handed_on and is_gone then handed_on.withdraw_notification(function() end) end
+				if handed_on then take_back = handed_on.withdraw_notification end
+				if chosen and not is_gone then choose(chosen.answer_index) end
 			end))
 		end))
 		return { take_away = function()
 			if is_gone then return end
 			is_gone = true
-			steps.running.stop()
+			steps.operation.cancel()
 			local back = take_back
 			if back then back(function() end) end
 		end }
@@ -97,7 +97,7 @@ function M.notify(options)
 
 	local permissions, follow = options.permissions, session.follow
 	if permissions then
-		running[#running + 1] = permissions.follow_requests({ started = function() end, interrupted = options.hear_trouble, heard = function(happening)
+		running[#running + 1] = permissions.follow_requests({ started = function() end, interrupted = options.hear_trouble, on_event = function(happening)
 			--: is(happening, sessions.Asking)
 			if is_over then return end
 			if happening.is == "asked" then
@@ -163,16 +163,16 @@ function M.notify(options)
 		for _, one in pairs(before) do one.take_away() end
 	end
 	if follow then
-		running[#running + 1] = follow({ started = function() end, interrupted = options.hear_trouble, heard = function(happening)
+		running[#running + 1] = follow({ started = function() end, interrupted = options.hear_trouble, on_event = function(happening)
 			--: is(happening, sessions.Happening)
 			local change = happening.is == "state" and happening
 			if change and not is_over then hear_state(change.state) end
 		end })
 	end
-	return { stop = function()
+	return { cancel = function()
 		if is_over then return end
 		is_over = true
-		for _, one in ipairs(running) do one.stop() end
+		for _, one in ipairs(running) do one.cancel() end
 		for _, one in ipairs(asked) do one.shown.take_away() end
 		for _, one in pairs(shown) do one.take_away() end
 	end }

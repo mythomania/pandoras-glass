@@ -108,7 +108,7 @@ function M.fits(patterns, path)
 	return is_it
 end
 
-function M.listed(list, path)
+function M.find_listed_schema_urls(list, path)
 	--: is(list, String); is(path, String)
 	--: returns(List(String))
 	local out, name = {}, path:match("[^/]*$") or path --: is(out, List(String))

@@ -8,7 +8,7 @@ local max, sqrt = math.max, math.sqrt
 -- The dark disk, as a part of E. Inside it the content isn't visible.
 local DARK = 0.45
 
-local kind = { id = "gravity", label = "Black hole", words = "gravitational lens gravity distort einstein ring space", clicks = "through", amount = { first = 0.45, least = 0.15, most = 0.8 }, at = function(x, y, r, amount)
+local kind = { id = "gravity", label = "Black hole", keywords = "gravitational lens gravity distort einstein ring space", clicks = "through", amount_range = { default_amount = 0.45, min_amount = 0.15, max_amount = 0.8 }, map_to_content = function(x, y, r, amount)
 	local far = sqrt(x * x + y * y)
 	if far >= r or far == 0 then return x, y end
 	local ring, from = amount * r, max(far, amount * r * DARK * 0.9)
@@ -16,11 +16,11 @@ local kind = { id = "gravity", label = "Black hole", words = "gravitational lens
 	return x * by, y * by
 end, draw = function(on, x, y, r, amount)
 	local dark = amount * r * DARK
-	on:shape({ x = x - dark, y = y - dark, w = 2 * dark, h = 2 * dark, round = dark }, 0xff000000)
+	on:shape({ x = x - dark, y = y - dark, w = 2 * dark, h = 2 * dark, corner_radius = dark }, 0xff000000)
 end }
---: is(kind, lenses.Kind)
+--: is(kind, lenses.LensType)
 
 local M = {}
-M.kind = kind
+M.lens_type = kind
 
 return M

@@ -333,14 +333,14 @@ function T.words_of_a_text_are_marked_and_found_again()
 		local note, entry, mark = store.new(), store.new(), store.new()
 		local text = "The girl saw the sword. Über the 時間 she thought: the sword is old, the sword is mine."
 		local from, to = text:find("the sword is mine", 1, true)
-		local where, quote = places.words("text", text, from, to)
+		local where, quote = places.create_text_selector("text", text, from, to)
 		store.change({ "x" }, function()
 			note.set("kind", "note") note.set("text", text) entry.set("title", "Sword")
 			mark.set_link("of", note) mark.set("where", where) mark.set("quote", quote) mark.add("shows", entry, "a")
 		end)
 		local function marked()
 			local now = note.text("text")
-			local first, last, is_changed = places.find(now, mark.text("where"), mark.text("quote"))
+			local first, last, is_changed = places.find_text_range(now, mark.text("where"), mark.text("quote"))
 			return first and now:sub(first, last), is_changed
 		end
 		eq(marked(), "the sword is mine")
@@ -360,7 +360,7 @@ function T.places_are_written_as_the_standards_say()
 	eq(places.read("film#t=10,20.5").span.to, 20.5)
 	local later = places.read("image#polygon=1,2,3")
 	eq(later.field, "image") eq(later.area, nil) eq(later.words, nil)
-	local where, quote = places.words("text", "über 時間&#", 7, 12)
+	local where, quote = places.create_text_selector("text", "über 時間&#", 7, 12)
 	eq(where, "text#char=5,7&before=%C3%BCber%20&after=%26%23") eq(quote, "時間")
 	eq(places.read(where).words.after, "&#")
 	eq(places.overlap({ x = 0, y = 0, width = 10, height = 10 }, { x = 5, y = 0, width = 10, height = 10 }), 1 / 3)
@@ -370,10 +370,10 @@ end
 
 function T.of_the_same_words_those_with_the_same_surroundings_are_found()
 	local text = "one: yes. two: yes. three: yes. four: yes."
-	local where, quote = places.words("text", text, 28, 30)
+	local where, quote = places.create_text_selector("text", text, 28, 30)
 	eq(quote, "yes")
 	local function find(now)
-		local from, _, is_changed = places.find(now, where, quote)
+		local from, _, is_changed = places.find_text_range(now, where, quote)
 		return from, is_changed
 	end
 	eq((find(text)), 28) eq((find("zero: yes. " .. text)), 39) eq((find("three: yes. four: yes.")), 8)

@@ -1,5 +1,5 @@
 -- The checker as a language server for this repository (docs/types.md, "In an editor"), as serving_editor.lua starts it.
--- outside, besides what starting.lua hands out: stream: to the editor. tools: { now_ms, wake }
+-- outside, besides what starting.lua hands out: stream: to the editor. tools: { now_ms, schedule }
 --   ended(is_good, why): the editor is done with it
 local outside = ...
 local new_helper = require("annotated_lua.helper")
@@ -24,10 +24,10 @@ end })
 local link
 local hear = language_server.serve(outside.tools, helper, outside.root, { files_changed = texts.was_changed, read_unopened = function(name, told)
 	local text = texts.read(name)
-	return results.later(outside.tools, told, text and results.done(text) or results.failed("cannot read " .. name))
+	return results.deliver_later(outside.tools, told, text and results.success(text) or results.failed("cannot read " .. name))
 end, send_bytes = function(bytes) link:send(bytes) end, editor_left = function(is_good, why)
 	-- The answer to the last question may still be on its way.
-	outside.tools.wake(function() outside.ended(is_good, why) end, outside.tools.now_ms())
+	outside.tools.schedule(function() outside.ended(is_good, why) end, outside.tools.now_ms())
 end })
-link = streams.link(outside.stream, { got = hear, ended = function(why) outside.ended(why == "closed", why) end })
+link = streams.link(outside.stream, { on_data = hear, on_ended = function(why) outside.ended(why == "closed", why) end })
 return true

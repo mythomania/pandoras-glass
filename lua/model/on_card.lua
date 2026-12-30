@@ -75,7 +75,7 @@ local function each_shown(scene, f)
 end
 M.each_shown = each_shown
 
-function M.lay(scene)
+function M.calculate_layout(scene)
 	--: is(scene, scenes.Scene)
 	--: returns(Optional(Layout), Optional(String))
 	local places, at = {}, 0

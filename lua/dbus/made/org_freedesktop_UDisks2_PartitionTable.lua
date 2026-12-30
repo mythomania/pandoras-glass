@@ -24,7 +24,7 @@ local writing = {}
 function reading.ao(from)
 	--: is(from, wire.Reader)
 	--: returns(List(String))
-	local list = wire.items(from, 4, calls.reading.o)
+	local list = wire.items(from, 4, calls.readers.o)
 	--: is(list, List(String))
 	return list
 end
@@ -37,16 +37,16 @@ function writing.aDsvE(to, value)
 end
 
 function call.CreatePartition(object, offset, size, type_, name, options_, options, done)
-	--: is(object, services.Object)
-	--: is(offset, wire.Whole)
-	--: is(size, wire.Whole)
+	--: is(object, services.ObjectProxy)
+	--: is(offset, wire.Integer64)
+	--: is(size, wire.Integer64)
 	--: is(type_, String)
 	--: is(name, String)
 	--: is(options_, Map(String, values.Variant))
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(CreatePartitionAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "CreatePartition", signature = "ttssa{sv}", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "CreatePartition", signature = "ttssa{sv}", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:t(offset)
@@ -63,18 +63,18 @@ function call.CreatePartition(object, offset, size, type_, name, options_, optio
 end
 
 function call.CreatePartitionAndFormat(object, offset, size, type_, name, options_, format_type, format_options, options, done)
-	--: is(object, services.Object)
-	--: is(offset, wire.Whole)
-	--: is(size, wire.Whole)
+	--: is(object, services.ObjectProxy)
+	--: is(offset, wire.Integer64)
+	--: is(size, wire.Integer64)
 	--: is(type_, String)
 	--: is(name, String)
 	--: is(options_, Map(String, values.Variant))
 	--: is(format_type, String)
 	--: is(format_options, Map(String, values.Variant))
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(CreatePartitionAndFormatAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "CreatePartitionAndFormat", signature = "ttssa{sv}sa{sv}", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "CreatePartitionAndFormat", signature = "ttssa{sv}sa{sv}", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:t(offset)
@@ -93,19 +93,19 @@ function call.CreatePartitionAndFormat(object, offset, size, type_, name, option
 end
 
 function read.Partitions(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(String)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Partitions", "ao", reading.ao, options, done)
 end
 
 function read.Type(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Type", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "Type", "s", calls.readers.s, options, done)
 end
 
 local ROWS = {
@@ -142,13 +142,13 @@ end
 
 -- All of its properties, now and whenever some change (dbus.live).
 local function follow(object, options, tell)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
-	--: returns(live.Live)
+	--: returns(live.MirrorSubscription)
 	local none = {}
 	--: is(none, Properties)
-	return live.kept(object, NAME, options, none, read_onto, tell)
+	return live.mirror_typed_properties(object, NAME, options, none, read_onto, tell)
 end
 
 return { call = call, read = read, NAME = NAME, follow = follow }

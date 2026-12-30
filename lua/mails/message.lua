@@ -62,7 +62,7 @@ local function from_equals(text)
 	end))
 end
 
-function M.words(text)
+function M.decode_header_value(text)
 	--: is(text, String)
 	--: returns(String)
 	-- raw: of the words before, as one character can be in two of them.
@@ -137,7 +137,7 @@ local function parameters(value)
 			if number == "" or is_escaped == "*" then text = "%" .. (text or "") end
 			list[(tonumber(number) or 0) + 1] = text or ""
 			pieces[base] = list
-		elseif text then found[name] = M.words(text) end
+		elseif text then found[name] = M.decode_header_value(text) end
 	end
 	for name, list in pairs(pieces) do
 		local set, all = "", ""
@@ -220,13 +220,13 @@ function M.take_apart(bytes)
 end
 
 function M.read(tools, bytes)
-	--: is(tools, results.Tools)
+	--: is(tools, results.EventLoop)
 	--: is(bytes, String)
 	--: returns(mails.MailContent)
 	local apart, attachments = M.take_apart(bytes), {}
 	--: is(attachments, List(mails.Attachment))
 	for i, one in ipairs(apart.attachments) do
-		attachments[i] = { key = ("%d"):format(i), name = one.name, content_type = one.content_type, size_bytes = #one.content, read = function(told) return results.later(tools, told, results.done(one.content)) end }
+		attachments[i] = { key = ("%d"):format(i), name = one.name, content_type = one.content_type, size_bytes = #one.content, read = function(told) return results.deliver_later(tools, told, results.success(one.content)) end }
 	end
 	return { text = apart.text, html = apart.html, attachments = attachments }
 end
@@ -243,16 +243,16 @@ end
 function M.draft(bytes, mail)
 	--: is(bytes, String)
 	--: is(mail, mails.Mail)
-	--: returns(mails.NewMail, List(results.Loss))
+	--: returns(mails.NewMail, List(results.DataLoss))
 	local headers, content, losses = split(bytes), M.take_apart(bytes), {}
-	--: is(losses, List(results.Loss))
+	--: is(losses, List(results.DataLoss))
 	local function lose(what)
 		--: is(what, String)
 		--: returns()
-		losses[#losses + 1] = { what = what, why = "new mails don't support that here" }
+		losses[#losses + 1] = { lost_item_description = what, reason = "new mails don't support that here" }
 	end
 	if content.html and content.html:lower():find("[\"'(]%s*cid:") then lose("the position of pictures in the text") end
-	if headers["reply-to"] then lose("that replies go to " .. M.words(headers["reply-to"])) end
+	if headers["reply-to"] then lose("that replies go to " .. M.decode_header_value(headers["reply-to"])) end
 	local answered, earlier = ids(headers["in-reply-to"] or ""), {}
 	--: is(earlier, List(String))
 	local last = answered[#answered]

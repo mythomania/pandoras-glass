@@ -17,10 +17,10 @@ function M.newest_first(folder, pattern, deepest, told)
 	--: is(folder, folders.Folder)
 	--: is(pattern, String)
 	--: is(deepest, Number)
-	--: is(told, results.Told(results.WithLosses(List(Found))))
-	--: returns(results.Running)
-	local steps, all, left, losses = results.steps(), {}, { { folder = folder, depth = 0, name = "" } }, {}
-	--: is(all, List(Found)); is(left, List({ folder = folders.Folder, depth = Number, name = String })); is(losses, List(results.Loss))
+	--: is(told, results.ResultCallback(results.WithDataLosses(List(Found))))
+	--: returns(results.Operation)
+	local steps, all, left, losses = results.create_operation_sequence(), {}, { { folder = folder, depth = 0, name = "" } }, {}
+	--: is(all, List(Found)); is(left, List({ folder = folders.Folder, depth = Number, name = String })); is(losses, List(results.DataLoss))
 	local next_one
 	function next_one()
 		--: returns()
@@ -34,11 +34,11 @@ function M.newest_first(folder, pattern, deepest, told)
 			end)
 			return told(results.with_losses(all, losses))
 		end
-		steps.now(results.list_all_with_losses(at.folder.list, function(result)
-			--: is(result, results.Result(results.WithLosses(List(folders.Entry))))
+		steps.set_current_operation(results.list_all_with_losses(at.folder.list, function(result)
+			--: is(result, results.Result(results.WithDataLosses(List(folders.Entry))))
 			if result.is == "stopped" or result.is ~= "done" and at.depth == 0 then return told(result) end
 			if result.is ~= "done" then
-				losses[#losses + 1] = { what = at.name, why = results.why(result) }
+				losses[#losses + 1] = { lost_item_description = at.name, reason = results.error_message_from_result(result) }
 				return next_one()
 			end
 			for _, loss in ipairs(result.value.losses) do losses[#losses + 1] = loss end
@@ -51,30 +51,30 @@ function M.newest_first(folder, pattern, deepest, told)
 		end))
 	end
 	next_one()
-	return steps.running
+	return steps.operation
 end
 
 function M.find_one(folder, name, deepest, told)
 	--: is(folder, folders.Folder)
 	--: is(name, String)
 	--: is(deepest, Number)
-	--: is(told, results.Told(Optional(Found)))
-	--: returns(results.Running)
-	local steps, left = results.steps(), { { folder = folder, depth = 0 } }
+	--: is(told, results.ResultCallback(Optional(Found)))
+	--: returns(results.Operation)
+	local steps, left = results.create_operation_sequence(), { { folder = folder, depth = 0 } }
 	--: is(left, List({ folder = folders.Folder, depth = Number }))
 	local function next_one()
 		--: returns()
 		local at = table.remove(left)
-		if not at then return told(results.done(nil)) end
-		steps.now(at.folder.find_one(name, function(found)
+		if not at then return told(results.success(nil)) end
+		steps.set_current_operation(at.folder.find_one(name, function(found)
 			if found.is ~= "done" then return told(found) end
 			local one = found.value
 			if one and one.is == "file" then
 				local own = { source = { folder = at.folder, name = name }, changed_at_unix_seconds = one.file.changed_at_unix_seconds or 0 } --: is(own, Found)
-				return told(results.done(own))
+				return told(results.success(own))
 			end
 			if at.depth == deepest then return next_one() end
-			steps.now(results.list_all(at.folder.list, function(listed)
+			steps.set_current_operation(results.list_all(at.folder.list, function(listed)
 				--: is(listed, results.Result(List(folders.Entry)))
 				if listed.is ~= "done" then return told(listed) end
 				for _, inner in ipairs(listed.value) do if inner.is == "folder" then left[#left + 1] = { folder = inner, depth = at.depth + 1 } else continue end end
@@ -83,44 +83,44 @@ function M.find_one(folder, name, deepest, told)
 		end))
 	end
 	next_one()
-	return steps.running
+	return steps.operation
 end
 
-function M.parts(all, count, lost, make, told)
+function M.load_pages(all, count, lost, make, told)
 	--: is(all, List(Found))
-	--: is(lost, List(results.Loss))
+	--: is(lost, List(results.DataLoss))
 	--: is(count, Number)
-	--: is(make, Function({ Found, results.Told(Made(N)) }, { results.Running }))
-	--: is(told, results.Told(results.Part(N)))
-	--: returns(results.Running)
+	--: is(make, Function({ Found, results.ResultCallback(Made(N)) }, { results.Operation }))
+	--: is(told, results.ResultCallback(results.ListPage(N)))
+	--: returns(results.Operation)
 	local function from(first, tell)
 		--: is(first, Number)
-		--: is(tell, results.Told(results.Part(N)))
-		--: returns(results.Running)
-		local steps, made, losses = results.steps(), {}, {}
-		--: is(made, List(N)); is(losses, List(results.Loss))
+		--: is(tell, results.ResultCallback(results.ListPage(N)))
+		--: returns(results.Operation)
+		local steps, made, losses = results.create_operation_sequence(), {}, {}
+		--: is(made, List(N)); is(losses, List(results.DataLoss))
 		if first == 1 then for _, loss in ipairs(lost) do losses[#losses + 1] = loss end end
 		local function go(i)
 			--: is(i, Number)
 			--: returns()
 			local one = all[i]
 			if one == nil or i >= first + count then
-				local more = nil --: is(more, Optional(Function({ results.Told(results.Part(N)) }, { results.Running })))
+				local more = nil --: is(more, Optional(Function({ results.ResultCallback(results.ListPage(N)) }, { results.Operation })))
 				if one ~= nil then more = function(hear) return from(i, hear) end end
-				return tell(results.part(made, more, losses))
+				return tell(results.list_page_result(made, more, losses))
 			end
-			steps.now(make(one, function(result)
+			steps.set_current_operation(make(one, function(result)
 				if result.is == "done" then
 					made[#made + 1] = result.value.item
 					go(i + 1)
 				elseif result.is == "failed" then
-					losses[#losses + 1] = { what = one.source.name, why = result.why }
+					losses[#losses + 1] = { lost_item_description = one.source.name, reason = result.error_message }
 					go(i + 1)
 				else tell(result) end
 			end))
 		end
 		go(first)
-		return steps.running
+		return steps.operation
 	end
 	return from(1, told)
 end

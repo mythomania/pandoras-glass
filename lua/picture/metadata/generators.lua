@@ -60,7 +60,7 @@ local function settings_of(line)
 			stop = line:find(",", after, true) or #line + 1
 			value = line:sub(after, stop - 1):gsub("%s+$", "")
 		end
-		entries.add(out, name, value)
+		entries.add_text(out, name, value)
 		at = (line:match("^%s*,()", stop) or line:match("^%s*()$", stop) or #line + 1)
 	end
 	return #out > 0 and out or nil
@@ -85,10 +85,10 @@ local function read_webui(fields, taken)
 	local whole = "\n" .. before
 	local at, after = whole:find("\nNegative prompt:%s*")
 	local out = {} --: is(out, List(Entry))
-	entries.add(out, "Prompt", (whole:sub(2, (at or #whole + 1) - 1):gsub("%s+$", "")))
-	if after then entries.add(out, "Negative prompt", (whole:sub(after + 1):gsub("%s+$", ""))) end
+	entries.add_text(out, "Prompt", (whole:sub(2, (at or #whole + 1) - 1):gsub("%s+$", "")))
+	if after then entries.add_text(out, "Negative prompt", (whole:sub(after + 1):gsub("%s+$", ""))) end
 	if settings then out[#out + 1] = entries.group("Settings", settings) end
-	entries.add(out, "Original text", all)
+	entries.add_text(out, "Original text", all)
 	return out
 end
 
@@ -114,24 +114,24 @@ local function read_novelai(fields, taken)
 	local positive, characters = captions("v4_prompt")
 	local negative, others = captions("v4_negative_prompt")
 	local out, settings = {}, {} --: is(out, List(Entry)); is(settings, List(Entry))
-	entries.add(out, "Prompt", positive or string_of(p.prompt) or fields.Description)
-	entries.add(out, "Negative prompt", negative or string_of(p.uc))
+	entries.add_text(out, "Prompt", positive or string_of(p.prompt) or fields.Description)
+	entries.add_text(out, "Negative prompt", negative or string_of(p.uc))
 	-- The two lists belong together by their order.
 	for i, one in ipairs(characters) do
 		local character, about = {}, record(one) --: is(character, List(Entry))
 		local other = record(others[i])
-		entries.add(character, "Prompt", about and string_of(about.char_caption))
-		entries.add(character, "Negative prompt", other and string_of(other.char_caption))
+		entries.add_text(character, "Prompt", about and string_of(about.char_caption))
+		entries.add_text(character, "Negative prompt", other and string_of(other.char_caption))
 		local center = record(items(about and about.centers)[1])
 		local x, y = text(center and center.x), text(center and center.y)
-		if x and y then entries.add(character, "Position", x .. ", " .. y) end
+		if x and y then entries.add_text(character, "Position", x .. ", " .. y) end
 		out[#out + 1] = entries.group("Character " .. i, character)
 	end
-	entries.add(settings, "Model", fields.Source)
-	for _, one in ipairs(NOVELAI) do entries.add(settings, one[2] or "", text(p[one[1] or ""])) end
+	entries.add_text(settings, "Model", fields.Source)
+	for _, one in ipairs(NOVELAI) do entries.add_text(settings, one[2] or "", text(p[one[1] or ""])) end
 	local w, h = text(p.width), text(p.height)
-	if w and h then entries.add(settings, "Size", w .. " × " .. h) end
-	entries.add(settings, "Generation time", fields["Generation time"])
+	if w and h then entries.add_text(settings, "Size", w .. " × " .. h) end
+	entries.add_text(settings, "Generation time", fields["Generation time"])
 	out[#out + 1] = entries.group("Settings", settings)
 	out[#out + 1] = entries.source("All settings", comment)
 	for _, name in ipairs({ "Software", "Comment", "Description", "Source", "Generation time" }) do taken[name] = true end
@@ -229,7 +229,7 @@ local function read_comfyui(fields, taken)
 			local name = node and string_of(node.inputs[pair[1] or ""])
 			if name then names[#names + 1] = name end
 		end
-		entries.add(settings, pair[2] or "", table.concat(names, ", "))
+		entries.add_text(settings, pair[2] or "", table.concat(names, ", "))
 	end
 	local is_sampled = false
 	for _, id in ipairs(ids) do
@@ -243,14 +243,14 @@ local function read_comfyui(fields, taken)
 		local node = nodes and node_of(nodes, id)
 		if not node or is_sampled or node.inputs.steps == nil then continue end
 		is_sampled = true
-		for _, pair in ipairs(SAMPLING) do entries.add(settings, pair[2] or "", text(node.inputs[pair[1] or ""])) end
+		for _, pair in ipairs(SAMPLING) do entries.add_text(settings, pair[2] or "", text(node.inputs[pair[1] or ""])) end
 	end
 	if drawn then
 		positive = positive or prompt_in_graph(drawn, "positive")
 		negative = negative or prompt_in_graph(drawn, "negative")
 	end
-	entries.add(out, "Prompt", positive)
-	entries.add(out, "Negative prompt", negative)
+	entries.add_text(out, "Prompt", positive)
+	entries.add_text(out, "Negative prompt", negative)
 	if #settings > 0 then out[#out + 1] = entries.group("Settings", settings) end
 	if run then out[#out + 1], taken.prompt = entries.source("Nodes that were run", run), true end
 	if graph then out[#out + 1], taken.workflow = entries.source("Workflow", graph), true end
@@ -302,7 +302,7 @@ function M.card(content)
 	local all = record(source and (json.read(source)))
 	if not all then error("the character card isn't valid JSON", 0) end
 	local data, out, known = record(all.data) or all, {}, { spec = true, spec_version = true, data = true } --: is(out, List(Entry)); is(known, Set(String))
-	entries.add(out, "Format", (string_of(all.spec) or "Version 1"):gsub("^chara_card_v(%d)$", "Version %1") .. "")
+	entries.add_text(out, "Format", (string_of(all.spec) or "Version 1"):gsub("^chara_card_v(%d)$", "Version %1") .. "")
 	local function add(name, label)
 		--: is(name, String); is(label, String)
 		--: returns()

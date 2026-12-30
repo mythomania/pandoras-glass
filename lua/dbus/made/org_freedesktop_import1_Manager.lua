@@ -27,7 +27,7 @@ local NAME = "org.freedesktop.import1.Manager"
 --: ListTransfersAnswer = { transfers = List(Struct_usssdo) }
 --: Struct_ussssdo = { item1 = Number, item2 = String, item3 = String, item4 = String, item5 = String, item6 = Number, item7 = String }
 --: ListTransfersExAnswer = { transfers = List(Struct_ussssdo) }
---: Struct_ssssbtttttt = { item1 = String, item2 = String, item3 = String, item4 = String, item5 = Boolean, item6 = wire.Whole, item7 = wire.Whole, item8 = wire.Whole, item9 = wire.Whole, item10 = wire.Whole, item11 = wire.Whole }
+--: Struct_ssssbtttttt = { item1 = String, item2 = String, item3 = String, item4 = String, item5 = Boolean, item6 = wire.Integer64, item7 = wire.Integer64, item8 = wire.Integer64, item9 = wire.Integer64, item10 = wire.Integer64, item11 = wire.Integer64 }
 --: ListImagesAnswer = { images = List(Struct_ssssbtttttt) }
 --: TransferNewSignal = { transfer_id = Number, transfer_path = String }
 --: TransferRemovedSignal = { transfer_id = Number, transfer_path = String, result = String }
@@ -88,15 +88,15 @@ function reading.aSssssbttttttE(from)
 end
 
 function call.ImportTar(object, fd, local_name, force, read_only, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(fd, libc.Descriptor)
 	--: is(local_name, String)
 	--: is(force, Boolean)
 	--: is(read_only, Boolean)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(ImportTarAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "ImportTar", signature = "hsbb", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "ImportTar", signature = "hsbb", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:h(fd)
@@ -112,15 +112,15 @@ function call.ImportTar(object, fd, local_name, force, read_only, options, done)
 end
 
 function call.ImportTarEx(object, fd, local_name, class, flags, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(fd, libc.Descriptor)
 	--: is(local_name, String)
 	--: is(class, String)
-	--: is(flags, wire.Whole)
-	--: is(options, services.Options)
+	--: is(flags, wire.Integer64)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(ImportTarExAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "ImportTarEx", signature = "hsst", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "ImportTarEx", signature = "hsst", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:h(fd)
@@ -136,15 +136,15 @@ function call.ImportTarEx(object, fd, local_name, class, flags, options, done)
 end
 
 function call.ImportRaw(object, fd, local_name, force, read_only, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(fd, libc.Descriptor)
 	--: is(local_name, String)
 	--: is(force, Boolean)
 	--: is(read_only, Boolean)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(ImportRawAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "ImportRaw", signature = "hsbb", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "ImportRaw", signature = "hsbb", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:h(fd)
@@ -160,15 +160,15 @@ function call.ImportRaw(object, fd, local_name, force, read_only, options, done)
 end
 
 function call.ImportRawEx(object, fd, local_name, class, flags, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(fd, libc.Descriptor)
 	--: is(local_name, String)
 	--: is(class, String)
-	--: is(flags, wire.Whole)
-	--: is(options, services.Options)
+	--: is(flags, wire.Integer64)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(ImportRawExAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "ImportRawEx", signature = "hsst", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "ImportRawEx", signature = "hsst", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:h(fd)
@@ -184,15 +184,15 @@ function call.ImportRawEx(object, fd, local_name, class, flags, options, done)
 end
 
 function call.ImportFileSystem(object, fd, local_name, force, read_only, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(fd, libc.Descriptor)
 	--: is(local_name, String)
 	--: is(force, Boolean)
 	--: is(read_only, Boolean)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(ImportFileSystemAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "ImportFileSystem", signature = "hsbb", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "ImportFileSystem", signature = "hsbb", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:h(fd)
@@ -208,15 +208,15 @@ function call.ImportFileSystem(object, fd, local_name, force, read_only, options
 end
 
 function call.ImportFileSystemEx(object, fd, local_name, class, flags, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(fd, libc.Descriptor)
 	--: is(local_name, String)
 	--: is(class, String)
-	--: is(flags, wire.Whole)
-	--: is(options, services.Options)
+	--: is(flags, wire.Integer64)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(ImportFileSystemExAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "ImportFileSystemEx", signature = "hsst", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "ImportFileSystemEx", signature = "hsst", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:h(fd)
@@ -232,14 +232,14 @@ function call.ImportFileSystemEx(object, fd, local_name, class, flags, options, 
 end
 
 function call.ExportTar(object, local_name, fd, format, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(local_name, String)
 	--: is(fd, libc.Descriptor)
 	--: is(format, String)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(ExportTarAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "ExportTar", signature = "shs", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "ExportTar", signature = "shs", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(local_name)
@@ -254,16 +254,16 @@ function call.ExportTar(object, local_name, fd, format, options, done)
 end
 
 function call.ExportTarEx(object, local_name, class, fd, format, flags, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(local_name, String)
 	--: is(class, String)
 	--: is(fd, libc.Descriptor)
 	--: is(format, String)
-	--: is(flags, wire.Whole)
-	--: is(options, services.Options)
+	--: is(flags, wire.Integer64)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(ExportTarExAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "ExportTarEx", signature = "sshst", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "ExportTarEx", signature = "sshst", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(local_name)
@@ -280,14 +280,14 @@ function call.ExportTarEx(object, local_name, class, fd, format, flags, options,
 end
 
 function call.ExportRaw(object, local_name, fd, format, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(local_name, String)
 	--: is(fd, libc.Descriptor)
 	--: is(format, String)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(ExportRawAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "ExportRaw", signature = "shs", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "ExportRaw", signature = "shs", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(local_name)
@@ -302,16 +302,16 @@ function call.ExportRaw(object, local_name, fd, format, options, done)
 end
 
 function call.ExportRawEx(object, local_name, class, fd, format, flags, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(local_name, String)
 	--: is(class, String)
 	--: is(fd, libc.Descriptor)
 	--: is(format, String)
-	--: is(flags, wire.Whole)
-	--: is(options, services.Options)
+	--: is(flags, wire.Integer64)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(ExportRawExAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "ExportRawEx", signature = "sshst", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "ExportRawEx", signature = "sshst", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(local_name)
@@ -328,15 +328,15 @@ function call.ExportRawEx(object, local_name, class, fd, format, flags, options,
 end
 
 function call.PullTar(object, url, local_name, verify_mode, force, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(url, String)
 	--: is(local_name, String)
 	--: is(verify_mode, String)
 	--: is(force, Boolean)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(PullTarAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "PullTar", signature = "sssb", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "PullTar", signature = "sssb", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(url)
@@ -352,16 +352,16 @@ function call.PullTar(object, url, local_name, verify_mode, force, options, done
 end
 
 function call.PullTarEx(object, url, local_name, class, verify_mode, flags, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(url, String)
 	--: is(local_name, String)
 	--: is(class, String)
 	--: is(verify_mode, String)
-	--: is(flags, wire.Whole)
-	--: is(options, services.Options)
+	--: is(flags, wire.Integer64)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(PullTarExAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "PullTarEx", signature = "sssst", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "PullTarEx", signature = "sssst", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(url)
@@ -378,15 +378,15 @@ function call.PullTarEx(object, url, local_name, class, verify_mode, flags, opti
 end
 
 function call.PullRaw(object, url, local_name, verify_mode, force, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(url, String)
 	--: is(local_name, String)
 	--: is(verify_mode, String)
 	--: is(force, Boolean)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(PullRawAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "PullRaw", signature = "sssb", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "PullRaw", signature = "sssb", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(url)
@@ -402,16 +402,16 @@ function call.PullRaw(object, url, local_name, verify_mode, force, options, done
 end
 
 function call.PullRawEx(object, url, local_name, class, verify_mode, flags, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(url, String)
 	--: is(local_name, String)
 	--: is(class, String)
 	--: is(verify_mode, String)
-	--: is(flags, wire.Whole)
-	--: is(options, services.Options)
+	--: is(flags, wire.Integer64)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(PullRawExAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "PullRawEx", signature = "sssst", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "PullRawEx", signature = "sssst", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(url)
@@ -428,15 +428,15 @@ function call.PullRawEx(object, url, local_name, class, verify_mode, flags, opti
 end
 
 function call.PullOci(object, ref, local_name, class, flags, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(ref, String)
 	--: is(local_name, String)
 	--: is(class, String)
-	--: is(flags, wire.Whole)
-	--: is(options, services.Options)
+	--: is(flags, wire.Integer64)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(PullOciAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "PullOci", signature = "ssst", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "PullOci", signature = "ssst", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(ref)
@@ -452,11 +452,11 @@ function call.PullOci(object, ref, local_name, class, flags, options, done)
 end
 
 function call.ListTransfers(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(ListTransfersAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "ListTransfers", signature = "", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "ListTransfers", signature = "", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "a(usssdo)", function(from)
 		--: is(from, wire.Reader)
 		local all = { transfers = reading.aSusssdoE(from) }
@@ -466,13 +466,13 @@ function call.ListTransfers(object, options, done)
 end
 
 function call.ListTransfersEx(object, class, flags, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(class, String)
-	--: is(flags, wire.Whole)
-	--: is(options, services.Options)
+	--: is(flags, wire.Integer64)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(ListTransfersExAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "ListTransfersEx", signature = "st", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "ListTransfersEx", signature = "st", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(class)
@@ -486,26 +486,26 @@ function call.ListTransfersEx(object, class, flags, options, done)
 end
 
 function call.CancelTransfer(object, transfer_id, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(transfer_id, Number)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "CancelTransfer", signature = "u", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "CancelTransfer", signature = "u", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:u(transfer_id)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.ListImages(object, class, flags, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(class, String)
-	--: is(flags, wire.Whole)
-	--: is(options, services.Options)
+	--: is(flags, wire.Integer64)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(ListImagesAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "ListImages", signature = "st", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "ListImages", signature = "st", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(class)
@@ -519,10 +519,10 @@ function call.ListImages(object, class, flags, options, done)
 end
 
 function hear.TransferNew(object, heard)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(heard, Function({ Optional(TransferNewSignal), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.hear(object, NAME, "TransferNew", "uo", function(from)
+	return calls.subscribe_to_signal(object, NAME, "TransferNew", "uo", function(from)
 		--: is(from, wire.Reader)
 		local all = { transfer_id = from:u(), transfer_path = from:o() }
 		--: is(all, TransferNewSignal)
@@ -531,10 +531,10 @@ function hear.TransferNew(object, heard)
 end
 
 function hear.TransferRemoved(object, heard)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(heard, Function({ Optional(TransferRemovedSignal), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.hear(object, NAME, "TransferRemoved", "uos", function(from)
+	return calls.subscribe_to_signal(object, NAME, "TransferRemoved", "uos", function(from)
 		--: is(from, wire.Reader)
 		local all = { transfer_id = from:u(), transfer_path = from:o(), result = from:s() }
 		--: is(all, TransferRemovedSignal)

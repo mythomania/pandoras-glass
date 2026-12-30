@@ -11,18 +11,18 @@ local function asking(service, members)
 	--: is(service, services.Service); is(members, Set(String))
 	--: returns(services.Service)
 	local function wrap(object)
-		--: is(object, services.Object)
-		--: returns(services.Object)
+		--: is(object, services.ObjectProxy)
+		--: returns(services.ObjectProxy)
 		local own = { service = object.service, path = object.path, call = function(ask, done)
 			if not members[ask.member] then return object.call(ask, done) end
-			return object.call({ interface = ask.interface, member = ask.member, signature = ask.signature, write = ask.write, within = math.max(ask.within or 0, WITHIN_MS), no_start = ask.no_start, may_ask = true,
+			return object.call({ interface = ask.interface, member = ask.member, signature = ask.signature, write = ask.write, timeout_ms = math.max(ask.timeout_ms or 0, WITHIN_MS), no_start = ask.no_start, may_ask = true,
 				silent = ask.silent }, done)
-		end, read = object.read, read_all = object.read_all, write = object.write, hear = object.hear, hear_changes = object.hear_changes, hear_below = object.hear_below, there = object.there,
-			describe = object.describe, at = function(path) return wrap(object.at(path)) end }
-		--: is(own, services.Object)
+		end, read = object.read, read_all = object.read_all, write = object.write, hear = object.hear, subscribe_to_property_changes = object.subscribe_to_property_changes, subscribe_to_subtree_signals = object.subscribe_to_subtree_signals, subscribe_to_availability = object.subscribe_to_availability,
+			describe = object.describe, get_object = function(path) return wrap(object.get_object(path)) end }
+		--: is(own, services.ObjectProxy)
 		return own
 	end
-	local own = { name = service.name, object = function(path) return wrap(service.object(path)) end, there = service.there, only = function(rules) return asking(service.only(rules), members) end }
+	local own = { name = service.name, object = function(path) return wrap(service.object(path)) end, subscribe_to_availability = service.subscribe_to_availability, only = function(rules) return asking(service.only(rules), members) end }
 	--: is(own, services.Service)
 	return own
 end

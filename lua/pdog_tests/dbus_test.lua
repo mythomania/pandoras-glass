@@ -19,8 +19,8 @@ local function some_value(one, dice)
 	if code == "q" then return values.number(pick({ 0, 65535 })) end
 	if code == "i" then return values.number(pick({ -2147483648, 2147483647, 0 })) end
 	if code == "u" then return values.number(pick({ 0, 4294967295 })) end
-	if code == "x" then return values.whole(pick({ 0, -1, 2 ^ 53 - 1, -(2 ^ 53 - 1), "9223372036854775807", "-9223372036854775808", "-9007199254740993" })) end
-	if code == "t" then return values.whole(pick({ 0, 1, 2 ^ 32, "18446744073709551615", "9007199254740993" })) end
+	if code == "x" then return values.integer64(pick({ 0, -1, 2 ^ 53 - 1, -(2 ^ 53 - 1), "9223372036854775807", "-9223372036854775808", "-9007199254740993" })) end
+	if code == "t" then return values.integer64(pick({ 0, 1, 2 ^ 32, "18446744073709551615", "9007199254740993" })) end
 	if code == "d" then return values.number(pick({ 0.5, -1e300, 0, math.huge })) end
 	if code == "b" then return values.flag(dice(2) == 1) end
 	if code == "s" then return values.text(pick({ "", "a", "größer \240\159\142\181" })) end
@@ -28,7 +28,7 @@ local function some_value(one, dice)
 	if code == "g" then return values.text(pick({ "", "a{sv}", "(ii)" })) end
 	if code == "v" then
 		local inside = pick({ "s", "ai", "(yd)", "v", "a{ys}" })
-		return values.variant(inside, some_value(types.one(inside), dice))
+		return values.variant(inside, some_value(types.parse_single_type(inside), dice))
 	end
 	if one.text == "ay" then return values.bytes(pick({ "", "\0\255", "abc" })) end
 	local list = {}
@@ -128,7 +128,7 @@ end
 function M.broken_messages_are_refused()
 	local message = messages(memory)
 	local body = wire.writer(memory)
-	local one = types.one("(sa{sv}ad(yv))")
+	local one = types.parse_single_type("(sa{sv}ad(yv))")
 	local dice = dice_from(99)
 	values.write(body, one, some_value(one, dice))
 	local whole = message.write({ kind = 4, flags = 1, path = "/a", interface = "a.b", member = "C", signature = one.text }, body, 7)

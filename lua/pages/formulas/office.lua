@@ -19,14 +19,14 @@ local function around(name, attributes, nodes)
 	--: is(name, String); is(attributes, Map(String, String)); is(nodes, List(Element))
 	--: returns(Element)
 	local element = trees.element(name, attributes, -1, "math")
-	for _, one in ipairs(nodes) do trees.add(element, one) end
+	for _, one in ipairs(nodes) do trees.append_child(element, one) end
 	return element
 end
 local function token(name, text, attributes)
 	--: is(name, String); is(text, String); is(attributes, Map(String, String))
 	--: returns(Element)
 	local element = trees.element(name, attributes, -1, "math")
-	trees.add(element, trees.text(text))
+	trees.append_child(element, trees.text(text))
 	return element
 end
 
@@ -83,7 +83,7 @@ local function run(reader, tag, out)
 	for _, cp in ipairs(utf8.decode(text)) do
 		local one = utf8.char(cp)
 		if one == "-" then one = "−" end
-		local is_operator = operators.known(one, "infix") or operators.known(one, "prefix") or operators.known(one, "postfix")
+		local is_operator = operators.find_properties(one, "infix") or operators.find_properties(one, "prefix") or operators.find_properties(one, "postfix")
 		if one:find("^[%d.]$") and (one ~= "." or name == "mn" and #word > 0) then
 			if name ~= "mn" then finish() end
 			word[#word + 1], name = utf8.char(letters.styled(cp, variant or "")), "mn"
@@ -93,7 +93,7 @@ local function run(reader, tag, out)
 			-- An operator with one side, though it isn't the first.
 			local last, attributes = out[#out], {}
 			--: is(attributes, Map(String, String))
-			if operators.known(one, "prefix") and operators.known(one, "infix") and last and last.name == "mo" and not operators.known(trees.words(last), "postfix") then attributes.form = "prefix" end
+			if operators.find_properties(one, "prefix") and operators.find_properties(one, "infix") and last and last.name == "mo" and not operators.find_properties(trees.get_text_content(last), "postfix") then attributes.form = "prefix" end
 			out[#out + 1] = token("mo", one, attributes)
 		else
 			-- Upright letters beside each other are a word, such as "sin".

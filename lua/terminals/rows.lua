@@ -68,7 +68,7 @@ local function is_simple(text)
 end
 
 -- Before cells from..to are written: what is cut in half at their edges is no character any more.
-function M.part(row, from, to)
+function M.clear_split_characters(row, from, to)
 	--: is(row, Row)
 	--: is(from, Number)
 	--: is(to, Number)
@@ -87,7 +87,7 @@ function M.erase(row, from, to, style)
 	--: is(style, Style)
 	--: returns()
 	if from > to then return end
-	M.part(row, from, to)
+	M.clear_split_characters(row, from, to)
 	local text, styles = row.text, row.styles
 	for column = from, to do
 		text[column] = " "
@@ -177,7 +177,7 @@ function M.reuse(row, style)
 	if #row.pictures > 0 then row.pictures = {} end
 end
 
-function M.stretches(row)
+function M.get_text_runs(row)
 	--: is(row, Row)
 	--: returns(List(Stretch))
 	local seen = row.seen
@@ -404,10 +404,10 @@ end
 function M.text(line)
 	--: is(line, Line)
 	--: returns(String)
-	return M.text_of(line.stretches)
+	return M.text_from_runs(line.stretches)
 end
 
-function M.text_of(stretches)
+function M.text_from_runs(stretches)
 	--: is(stretches, List(Stretch))
 	--: returns(String)
 	local parts, at = {}, 1

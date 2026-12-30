@@ -34,7 +34,7 @@ end
 --: Section = { address = Number, from_byte = Number, count_bytes = Number }
 
 return function(tools)
-	--: is(tools, results.Tools)
+	--: is(tools, results.EventLoop)
 	local HEAD = 65536
 	-- The PE header and what follows it, or "".
 	local function pe_of(text)
@@ -48,14 +48,14 @@ return function(tools)
 
 	-- The resources: a tree of types, names and languages. next_(problem)
 	local function find_resources(steps, file, table_at, table_bytes, sections, take, next_)
-		--: is(steps, results.Steps)
+		--: is(steps, results.OperationSequence)
 		--: is(file, files.File)
 		--: is(table_at, Number); is(table_bytes, Number)
 		--: is(sections, List(Section))
 		--: is(take, Function({ Number, Number, List(property.Property) }, {}))
-		--: is(next_, Function({ Optional(results.Trouble), Optional(String) }, {}))
+		--: is(next_, Function({ Optional(results.ErrorResult), Optional(String) }, {}))
 		--: returns()
-		steps.now(file.read_part({ from_byte = table_at, count_bytes = table_bytes }, function(got)
+		steps.set_current_operation(file.read_part({ from_byte = table_at, count_bytes = table_bytes }, function(got)
 			if got.is ~= "done" then return next_(got, nil) end
 			local text, count, problem = got.value, 0, nil
 			--: is(problem, Optional(String))
@@ -115,9 +115,9 @@ return function(tools)
 	end
 
 	return parts({ tools = tools, name = "Windows program", recognize = function(file, told)
-		return file.read_part({ from_byte = 0, count_bytes = HEAD }, function(got) if got.is == "done" then told(results.done(pe_of(got.value) ~= "")) else told(got) end end)
+		return file.read_part({ from_byte = 0, count_bytes = HEAD }, function(got) if got.is == "done" then told(results.success(pe_of(got.value) ~= "")) else told(got) end end)
 	end, list = function(steps, file, size, fail, next_)
-		steps.now(file.read_part({ from_byte = 0, count_bytes = HEAD }, function(got)
+		steps.set_current_operation(file.read_part({ from_byte = 0, count_bytes = HEAD }, function(got)
 			if got.is ~= "done" then return fail(got) end
 			local head = pe_of(got.value)
 			if head == "" then return fail(results.failed("it isn't a Windows program")) end
@@ -148,7 +148,7 @@ return function(tools)
 			local signed_at, signed_bytes = tables_count > 4 and number(head, tables + 32, 4) or 0, tables_count > 4 and number(head, tables + 36, 4) or 0
 			if signed_at > 0 and signed_bytes > 0 then
 				take(signed_at, signed_bytes, { text_property("kind", "signature") })
-				listing.loses_if_changed[1] = { what = "its signature", why = "it only applies to the current content" }
+				listing.loses_if_changed[1] = { lost_item_description = "its signature", reason = "it only applies to the current content" }
 			end
 			local appended_to = signed_bytes > 0 and signed_at >= ends_at and signed_at or size
 			if appended_to > ends_at then take(ends_at, appended_to - ends_at, { text_property("kind", "appended") }) end

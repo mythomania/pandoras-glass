@@ -1901,7 +1901,7 @@ end
 function M.propfind(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Propfind_takes)
-	--: is(done, Function({ Optional(DAV_multistatus), services.Outcome }, {}))
+	--: is(done, Function({ Optional(DAV_multistatus), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
@@ -1910,7 +1910,7 @@ function M.propfind(connection, arguments, done, hearing)
 	local v2 = arguments.depth
 	if v2 ~= nil then own.depth = M.write_text(v2) end
 	own.propfind = M.write_Propfind_propfind(arguments.propfind)
-	return connection.call("propfind", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("propfind", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_DAV_multistatus(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -1919,7 +1919,7 @@ end
 function M.get(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Get_takes)
-	--: is(done, Function({ Optional(Get_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(Get_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
@@ -1929,7 +1929,7 @@ function M.get(connection, arguments, done, hearing)
 	if v2 ~= nil then own.range = M.write_text(v2) end
 	local v3 = arguments["if-none-match"]
 	if v3 ~= nil then own["if-none-match"] = M.write_text(v3) end
-	return connection.call("get", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("get", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_Get_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -1938,7 +1938,7 @@ end
 function M.put(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Put_takes)
-	--: is(done, Function({ Optional(Put_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(Put_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
@@ -1953,7 +1953,7 @@ function M.put(connection, arguments, done, hearing)
 	local v5 = arguments["if"]
 	if v5 ~= nil then own["if"] = M.write_text(v5) end
 	own.content = M.write_text(arguments.content)
-	return connection.call("put", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("put", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_Put_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -1962,7 +1962,7 @@ end
 function M.mkcol(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Mkcol_takes)
-	--: is(done, Function({ Optional(Mkcol_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(Mkcol_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
@@ -1972,7 +1972,7 @@ function M.mkcol(connection, arguments, done, hearing)
 	if v2 ~= nil then own["if"] = M.write_text(v2) end
 	local v3 = arguments.mkcol
 	if v3 ~= nil then own.mkcol = M.write_DAV_mkcol(v3) end
-	return connection.call("mkcol", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("mkcol", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_Mkcol_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -1981,7 +1981,7 @@ end
 function M.delete(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Delete_takes)
-	--: is(done, Function({ Optional(Json), services.Outcome }, {}))
+	--: is(done, Function({ Optional(Json), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
@@ -1991,7 +1991,7 @@ function M.delete(connection, arguments, done, hearing)
 	if v2 ~= nil then own["if-match"] = M.write_text(v2) end
 	local v3 = arguments["if"]
 	if v3 ~= nil then own["if"] = M.write_text(v3) end
-	return connection.call("delete", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("delete", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_any(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -1999,7 +1999,7 @@ end
 function M.move(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Move_takes)
-	--: is(done, Function({ Optional(Json), services.Outcome }, {}))
+	--: is(done, Function({ Optional(Json), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
@@ -2012,7 +2012,7 @@ function M.move(connection, arguments, done, hearing)
 	if v4 ~= nil then own["if-match"] = M.write_text(v4) end
 	local v5 = arguments["if"]
 	if v5 ~= nil then own["if"] = M.write_text(v5) end
-	return connection.call("move", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("move", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_any(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -2021,14 +2021,14 @@ end
 function M.sync_collection(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Sync_collection_takes)
-	--: is(done, Function({ Optional(DAV_multistatus), services.Outcome }, {}))
+	--: is(done, Function({ Optional(DAV_multistatus), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.href = M.write_text(arguments.href)
 	own["sync-collection"] = M.write_Sync_collection_sync_collection(arguments["sync-collection"])
-	return connection.call("sync-collection", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("sync-collection", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_DAV_multistatus(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -2037,14 +2037,14 @@ end
 function M.mkcalendar(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Mkcalendar_takes)
-	--: is(done, Function({ Optional(Mkcalendar_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(Mkcalendar_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.href = M.write_text(arguments.href)
 	own.mkcalendar = M.write_Urn_ietf_params_xml_ns_caldav_mkcalendar(arguments.mkcalendar)
-	return connection.call("mkcalendar", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("mkcalendar", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_Mkcalendar_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -2053,7 +2053,7 @@ end
 function M.calendar_query(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Calendar_query_takes)
-	--: is(done, Function({ Optional(DAV_multistatus), services.Outcome }, {}))
+	--: is(done, Function({ Optional(DAV_multistatus), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
@@ -2062,7 +2062,7 @@ function M.calendar_query(connection, arguments, done, hearing)
 	local v2 = arguments.depth
 	if v2 ~= nil then own.depth = M.write_text(v2) end
 	own["calendar-query"] = M.write_Calendar_query_calendar_query(arguments["calendar-query"])
-	return connection.call("calendar-query", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("calendar-query", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_DAV_multistatus(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -2071,14 +2071,14 @@ end
 function M.calendar_multiget(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Calendar_multiget_takes)
-	--: is(done, Function({ Optional(DAV_multistatus), services.Outcome }, {}))
+	--: is(done, Function({ Optional(DAV_multistatus), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.href = M.write_text(arguments.href)
 	own["calendar-multiget"] = M.write_Calendar_multiget_calendar_multiget(arguments["calendar-multiget"])
-	return connection.call("calendar-multiget", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("calendar-multiget", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_DAV_multistatus(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -2087,7 +2087,7 @@ end
 function M.addressbook_query(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Addressbook_query_takes)
-	--: is(done, Function({ Optional(DAV_multistatus), services.Outcome }, {}))
+	--: is(done, Function({ Optional(DAV_multistatus), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
@@ -2096,7 +2096,7 @@ function M.addressbook_query(connection, arguments, done, hearing)
 	local v2 = arguments.depth
 	if v2 ~= nil then own.depth = M.write_text(v2) end
 	own["addressbook-query"] = M.write_Addressbook_query_addressbook_query(arguments["addressbook-query"])
-	return connection.call("addressbook-query", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("addressbook-query", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_DAV_multistatus(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -2105,14 +2105,14 @@ end
 function M.addressbook_multiget(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Addressbook_multiget_takes)
-	--: is(done, Function({ Optional(DAV_multistatus), services.Outcome }, {}))
+	--: is(done, Function({ Optional(DAV_multistatus), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.href = M.write_text(arguments.href)
 	own["addressbook-multiget"] = M.write_Addressbook_multiget_addressbook_multiget(arguments["addressbook-multiget"])
-	return connection.call("addressbook-multiget", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("addressbook-multiget", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_DAV_multistatus(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end

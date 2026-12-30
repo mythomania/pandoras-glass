@@ -4,15 +4,15 @@ local results = require("results")
 local watching = require("watching")
 
 --: AtStart_find_whether = { does = "service.AtStart.find_whether", on = service.AtStart, result = Optional(results.Result(Boolean)) }
---: AtStart_change = { does = "service.AtStart.change", on = service.AtStart, given = Boolean, result = Optional(results.Result(results.Nothing)) }
+--: AtStart_change = { does = "service.AtStart.change", on = service.AtStart, given = Boolean, result = Optional(results.Result(results.NoValue)) }
 --: Service_find_state = { does = "service.Service.find_state", on = service.Service, result = Optional(results.Result(service.ServiceState)) }
---: Service_start = { does = "service.Service.start", on = service.Service, result = Optional(results.Result(results.Nothing)) }
---: Service_stop = { does = "service.Service.stop", on = service.Service, result = Optional(results.Result(results.Nothing)) }
---: Service_restart = { does = "service.Service.restart", on = service.Service, result = Optional(results.Result(results.Nothing)) }
---: Service_follow = { does = "service.Service.follow", on = service.Service, heard = Optional(watching.Heard(service.ServiceState)) }
+--: Service_start = { does = "service.Service.start", on = service.Service, result = Optional(results.Result(results.NoValue)) }
+--: Service_stop = { does = "service.Service.stop", on = service.Service, result = Optional(results.Result(results.NoValue)) }
+--: Service_restart = { does = "service.Service.restart", on = service.Service, result = Optional(results.Result(results.NoValue)) }
+--: Service_follow = { does = "service.Service.follow", on = service.Service, heard = Optional(watching.SubscriptionEvent(service.ServiceState)) }
 --: Services_list = { does = "service.Services.list", on = service.Services, result = Optional(results.Result(List(service.Service))) }
 --: Call = OneOf(AtStart_find_whether, AtStart_change, Service_find_state, Service_start, Service_stop, Service_restart, Service_follow, Services_list)
---: Watcher = { began = watching.Began(Call) }
+--: Watcher = { began = watching.CallStartedCallback(Call) }
 --: Visitor = { AtStart = Optional(Function({ service.AtStart }, {})), Service = Optional(Function({ service.Service }, {})), Services = Optional(Function({ service.Services }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
@@ -23,8 +23,8 @@ local Services_originals = weak_map() --: is(Services_originals, Map(service.Ser
 
 function kinds.Phase(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(service.Phase, service.Phase))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(service.Phase, service.Phase))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Phase(value)
 	--: is(value, service.Phase)
@@ -34,8 +34,8 @@ end
 
 function kinds.Counted(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(service.Counted, service.Counted))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(service.Counted, service.Counted))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Counted(value)
 	--: is(value, service.Counted)
@@ -45,8 +45,8 @@ end
 
 function kinds.Uncounted(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(service.Uncounted, service.Uncounted))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(service.Uncounted, service.Uncounted))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Uncounted(_)
 	--: is(_, service.Uncounted)
@@ -56,8 +56,8 @@ end
 
 function kinds.Failures(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(service.Failures, service.Failures))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(service.Failures, service.Failures))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Failures(value)
 	--: is(value, service.Failures)
@@ -68,8 +68,8 @@ end
 
 function kinds.ServiceState(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(service.ServiceState, service.ServiceState))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(service.ServiceState, service.ServiceState))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.ServiceState(value)
 	--: is(value, service.ServiceState)
@@ -79,7 +79,7 @@ end
 
 function kinds.AtStart(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(service.AtStart, service.AtStart))
+	--: returns(watching.ValueWrapper(service.AtStart, service.AtStart))
 	local function unwrap(value)
 		--: is(value, service.AtStart)
 		--: returns(service.AtStart)
@@ -93,13 +93,13 @@ function kinds.AtStart(watcher)
 		local kept = {} --: is(kept, List(service.AtStart))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			find_whether = watching.called(own_find_whether, watching.boolean, watcher.began, function(result)
+			find_whether = watching.wrap_async_function(own_find_whether, watching.boolean, watcher.began, function(result)
 				local call = { does = "service.AtStart.find_whether", on = on(), result = result } --: is(call, AtStart_find_whether)
 				return call
 			end),
 			change = function(given, told)
-			local given_noted = watching.boolean.note(given)
-			return watching.called(function(own_told) return own_change(watching.boolean.unwrap(given), own_told) end, watching.nothing, watcher.began, function(result)
+			local given_noted = watching.boolean.create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_change(watching.boolean.unwrap(given), own_told) end, watching.no_value, watcher.began, function(result)
 				local call = { does = "service.AtStart.change", on = on(), given = given_noted, result = result } --: is(call, AtStart_change)
 				return call
 			end)(told)
@@ -109,7 +109,7 @@ function kinds.AtStart(watcher)
 		AtStart_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.AtStart(_)
 	--: is(_, service.AtStart)
@@ -126,7 +126,7 @@ end
 
 function kinds.Service(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(service.Service, service.Service))
+	--: returns(watching.ValueWrapper(service.Service, service.Service))
 	local function unwrap(value)
 		--: is(value, service.Service)
 		--: returns(service.Service)
@@ -145,24 +145,24 @@ function kinds.Service(watcher)
 		local wrapped = {
 			name = value.name,
 			about = value.about,
-			find_state = watching.called(own_find_state, kinds.ServiceState(watcher), watcher.began, function(result)
+			find_state = watching.wrap_async_function(own_find_state, kinds.ServiceState(watcher), watcher.began, function(result)
 				local call = { does = "service.Service.find_state", on = on(), result = result } --: is(call, Service_find_state)
 				return call
 			end),
-			start = watching.called(own_start, watching.nothing, watcher.began, function(result)
+			start = watching.wrap_async_function(own_start, watching.no_value, watcher.began, function(result)
 				local call = { does = "service.Service.start", on = on(), result = result } --: is(call, Service_start)
 				return call
 			end),
-			stop = watching.called(own_stop, watching.nothing, watcher.began, function(result)
+			stop = watching.wrap_async_function(own_stop, watching.no_value, watcher.began, function(result)
 				local call = { does = "service.Service.stop", on = on(), result = result } --: is(call, Service_stop)
 				return call
 			end),
-			restart = watching.called(own_restart, watching.nothing, watcher.began, function(result)
+			restart = watching.wrap_async_function(own_restart, watching.no_value, watcher.began, function(result)
 				local call = { does = "service.Service.restart", on = on(), result = result } --: is(call, Service_restart)
 				return call
 			end),
 			at_start = watching.optional(kinds.AtStart(watcher)).wrap(value.at_start),
-			follow = own_follow and watching.followed(own_follow, kinds.ServiceState(watcher), watcher.began, function(heard)
+			follow = own_follow and watching.observe_subscription(own_follow, kinds.ServiceState(watcher), watcher.began, function(heard)
 				local call = { does = "service.Service.follow", on = on(), heard = heard } --: is(call, Service_follow)
 				return call
 			end) or nil,
@@ -171,7 +171,7 @@ function kinds.Service(watcher)
 		Service_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Service(value)
 	--: is(value, service.Service)
@@ -189,7 +189,7 @@ end
 
 function kinds.Services(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(service.Services, service.Services))
+	--: returns(watching.ValueWrapper(service.Services, service.Services))
 	local function unwrap(value)
 		--: is(value, service.Services)
 		--: returns(service.Services)
@@ -202,7 +202,7 @@ function kinds.Services(watcher)
 		local kept = {} --: is(kept, List(service.Services))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			list = watching.called(own_list, watching.list(kinds.Service(watcher)), watcher.began, function(result)
+			list = watching.wrap_async_function(own_list, watching.list(kinds.Service(watcher)), watcher.began, function(result)
 				local call = { does = "service.Services.list", on = on(), result = result } --: is(call, Services_list)
 				return call
 			end),
@@ -211,7 +211,7 @@ function kinds.Services(watcher)
 		Services_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Services(_)
 	--: is(_, service.Services)

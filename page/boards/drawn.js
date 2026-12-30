@@ -5,11 +5,11 @@ import { family } from "../drawings/drawn.js";
 /** @import { Over } from "../drawings/over.js" */
 
 /** @typedef {painting.Box} Box */
-/** @typedef {painting.Moved} Moved */
-/** @typedef {{ color: number, wide: number }} Halo wide: as a part of the size of the letters */
-/** @typedef {{ back: number | undefined, colors: painting.Colors, halo: Halo | undefined, sources: painting.Sources }} Look */
+/** @typedef {painting.ItemTranslation} ItemTranslation */
+/** @typedef {{ color: number, width_em: number }} Halo width_em: as a part of the size of the letters */
+/** @typedef {{ background_color: number | undefined, colors: painting.Colors, text_halo: Halo | undefined, sources: painting.Sources }} BoardRenderOptions */
 /** item: what it was made of. */
-/** @typedef {{ item: Item, node: SVGGElement, is_far: boolean, colors: painting.Colors, halo: Halo | undefined, there: painting.There | undefined, image: unknown, why: string }} Kept */
+/** @typedef {{ item: Item, node: SVGGElement, is_far: boolean, colors: painting.Colors, halo: Halo | undefined, there: painting.FilePreview | undefined, image: unknown, why: string }} Kept */
 /** @typedef {{ lines: string[], width: number, height: number, ascent: number, high: number }} Laid */
 
 const SVG = "http://www.w3.org/2000/svg";
@@ -96,7 +96,7 @@ function pen_on(into, halo) {
 			const x = align === "center" ? box.x + box.w / 2 : align === "right" ? box.x + box.w : box.x, y = words.is_middle ? box.y + (box.h - height) / 2 : box.y;
 			const is_cut = words.is_cut && (height > box.h || width > box.w), top = is_cut ? Math.max(y, box.y) : y;
 			const node = element("text", { fill: paint(color), "font-size": at(size), "font-family": family(), "text-anchor": align === "center" ? "middle" : align === "right" ? "end" : "start",
-				...words.is_bare && halo && halo.wide > 0 ? { stroke: paint(halo.color), "stroke-width": at(2 * halo.wide * size), "stroke-linejoin": "round", "paint-order": "stroke" } : {} });
+				...words.is_bare && halo && halo.width_em > 0 ? { stroke: paint(halo.color), "stroke-width": at(2 * halo.width_em * size), "stroke-linejoin": "round", "paint-order": "stroke" } : {} });
 			lines.forEach((line, i) => {
 				const part = element("tspan", { x: at(x), y: at(top + ascent + i * high) });
 				part.textContent = line;
@@ -130,27 +130,27 @@ function create(_, now_ms) {
 	const back = document.createElementNS(SVG, "rect");
 	/** What was left out. @type {(() => void)[]} */
 	let left = [];
-	/** Its node, and what makes it anew, if it has to be. @param {Item} item @param {Look} look @param {number} scale @returns {[Kept | undefined, (() => Kept) | undefined]} */
-	function made(item, { colors, halo, sources }, scale) {
-		const [there, image, why] = painting.needs(item, sources), is_far = painting.is_far(item, scale);
+	/** Its node, and what makes it anew, if it has to be. @param {Item} item @param {BoardRenderOptions} look @param {number} scale @returns {[Kept | undefined, (() => Kept) | undefined]} */
+	function made(item, { colors, text_halo: halo, sources }, scale) {
+		const [there, image, why] = painting.get_item_resources(item, sources), is_far = painting.is_text_too_small(item, scale);
 		let one = known.get(item);
 		if (!one) {
 			// The same one at another place.
-			const other = by_what.get(item.what), was = other?.item.place;
-			if (other && was && other.item.id === item.id && other.item.look === item.look && Math.abs(was.width - item.place.width) < 0.001 && Math.abs(was.height - item.place.height) < 0.001) known.set(item, one = other);
+			const other = by_what.get(item.content), was = other?.item.rectangle;
+			if (other && was && other.item.id === item.id && other.item.style === item.style && Math.abs(was.width - item.rectangle.width) < 0.001 && Math.abs(was.height - item.rectangle.height) < 0.001) known.set(item, one = other);
 		}
 		if (one && one.is_far === is_far && one.colors === colors && one.halo === halo && one.there === there && one.image === image && one.why === why) return [one, undefined];
 		return [one, () => {
-			const { look: { opacity } } = item, node = document.createElementNS(SVG, "g"), kept = { item, node, is_far, colors, halo, there, image, why };
+			const { style: { opacity } } = item, node = document.createElementNS(SVG, "g"), kept = { item, node, is_far, colors, halo, there, image, why };
 			if (opacity !== undefined) node.setAttribute("opacity", at(opacity));
 			painting.item(pen_on(node, halo), item, colors, sources, is_far);
 			known.set(item, kept);
-			by_what.set(item.what, kept);
+			by_what.set(item.content, kept);
 			return kept;
 		}];
 	}
-	/** moved: as painting.visible has it. @param {Kept} kept @param {Item} item @param {Moved | undefined} moved */
-	function placed({ item: { place: was }, node }, { id, place }, moved) {
+	/** moved: as painting.visible has it. @param {Kept} kept @param {Item} item @param {ItemTranslation | undefined} moved */
+	function placed({ item: { rectangle: was }, node }, { id, rectangle: place }, moved) {
 		const by = moved?.ids.has(id) ? moved : undefined;
 		const turned = place.turned_radians * 180 / Math.PI;
 		/** @type {string[]} */
@@ -167,7 +167,7 @@ function create(_, now_ms) {
 			const { width, height } = lay_out({ text, size, align: "left", is_wrapped: false, is_middle: false, is_cut: false, is_bare: true }, 0);
 			return [width, height];
 		},
-		go_on() {
+		prepare_next_items() {
 			const until = now_ms() + MOST_MS;
 			let done = 0;
 			while (done < left.length && now_ms() < until) left[done++]?.();
@@ -179,8 +179,8 @@ function create(_, now_ms) {
 		 * @param {Board} board
 		 * @param {number} x @param {number} y @param {number} scale
 		 * @param {Box} area
-		 * @param {Look} look
-		 * @param {Moved} [moved]
+		 * @param {BoardRenderOptions} look
+		 * @param {ItemTranslation} [moved]
 		 * @returns {boolean}
 		 */
 		draw(list, board, x, y, scale, area, look, moved) {
@@ -191,7 +191,7 @@ function create(_, now_ms) {
 				if (make && now_ms() > until) left.push(make); else if (make) return [placed(make(), item, moved)];
 				return one ? [placed(one, item, moved)] : [];
 			});
-			const { back: under } = look;
+			const { background_color: under } = look;
 			if (under !== undefined) {
 				for (const [name, value] of Object.entries({ x: at(area.x), y: at(area.y), width: at(area.w), height: at(area.h), fill: paint(under) })) back.setAttribute(name, value);
 				nodes.unshift(/** @type {any} */ (back));

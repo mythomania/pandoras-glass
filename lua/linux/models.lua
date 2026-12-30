@@ -25,8 +25,8 @@ local M = {}
 
 --: extends(card_writers.Writer, cards.Writer)
 --: Options = { card = cards.Options, share = Function({ Number }, { Optional(descriptors.SharedMemory), Optional(String) }), which = String, preferred = Function({}, { Optional(Number), Optional(Number) }),
---:     files = on_disk.Files, reading = readings.Options }
---: Own = { read = Function({ sources.From, readings.Done }, { readings.Request }), drawing = card_drawers.Card, choose = Function({ String }, {}),
+--:     files = on_disk.Files, reading = readings.ModelReaderOptions }
+--: Own = { read = Function({ sources.MediaSource, readings.ModelReadCallback }, { readings.Request }), drawing = card_drawers.Card, choose = Function({ String }, {}),
 --:     limit = Function({ Number, Number }, {}) }
 
 function M.new(o)
@@ -69,15 +69,15 @@ function M.new(o)
 	end
 	local drawing = { writer = function()
 		return started():writer() and writer or nil
-	end, send = function(pixels, done)
+	end, submit_commands = function(pixels, done)
 		local shared = pixels and o.share(4 * pixels)
 		local mapped = shared and shared:map()
 		if pixels and not (shared and mapped) then
 			if shared then shared:free() end
 			-- Sent all the same, so that the writer is empty for the next order.
-			return started():send(nil, function() done(false, nil) end)
+			return started():submit_commands(nil, function() done(false, nil) end)
 		end
-		started():send(shared and shared.fd, function(is_done)
+		started():submit_commands(shared and shared.fd, function(is_done)
 			local px = nil --: is(px, Optional(memories.UInt32s))
 			if is_done and pixels and mapped then
 				px = memory.UInt32s(pixels)
@@ -90,13 +90,13 @@ function M.new(o)
 	--: is(drawing, card_drawers.Card)
 	local reading = readings(o.reading)
 	local function read(from, done)
-		--: is(from, sources.From)
-		--: is(done, readings.Done)
+		--: is(from, sources.MediaSource)
+		--: is(done, readings.ModelReadCallback)
 		--: returns(readings.Request)
 		local opened, why = sources(o.files, from)
 		if opened then return reading.read(opened, done) end
 		local is_cancelled = false
-		o.reading.wake(function()
+		o.reading.schedule(function()
 			if not is_cancelled then done(nil, "Can't read this model: " .. (why or "the file can't be opened") .. ".") end
 		end, 0)
 		local request = { cancel = function() is_cancelled = true end }
@@ -105,7 +105,7 @@ function M.new(o)
 	end
 	return { read = read, drawing = drawing, limit = function(most_memory, most_ms)
 		--: is(most_memory, Number); is(most_ms, Number)
-		o.reading.most_memory, o.reading.most_ms = most_memory, most_ms
+		o.reading.most_memory, o.reading.max_cpu_ms = most_memory, most_ms
 	end, choose = function(new)
 		if new == which then return end
 		which = new

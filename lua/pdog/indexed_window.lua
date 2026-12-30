@@ -14,7 +14,7 @@ local ui_windows = require("ui.window")
 
 local M = {}
 
---: Options = { folders = indexed_folders.IndexedFolders, shown = Function({ String }, { String }), bytes = Function({ Number }, { String }), open_settings = Function({}, {}), seen = Function({}, { seens.Seen }), bindings = bindings.Bound, windows = ui_windows.Windows, person = elements.Person, log = Function({ String }, {}) }
+--: Options = { folders = indexed_folders.IndexedFolders, shown = Function({ String }, { String }), bytes = Function({ Number }, { String }), open_settings = Function({}, {}), seen = Function({}, { seens.Theme }), bindings = bindings.Bound, windows = ui_windows.Windows, person = elements.Person, log = Function({ String }, {}) }
 
 local WIDE, HIGH = 560, 480
 
@@ -22,31 +22,31 @@ function M.open(o, pending)
 	--: is(o, Options); is(pending, Optional(String))
 	--: returns(Optional(String))
 	local folders, kept, trouble, opened, is_over = o.folders, keeping.new(nil), nil, nil, false
-	--: is(trouble, Optional(String)); is(opened, Optional(ui_windows.Opened)); is(is_over, Boolean)
+	--: is(trouble, Optional(String)); is(opened, Optional(ui_windows.WindowContentHandle)); is(is_over, Boolean)
 	local noted = folders.changes
 	local function page()
 		--: returns(things.Page)
 		noted:read("folders")
 		local look = o.seen().sharing
-		local children = { { kind = "heading", key = "title", look = look.heading, text = "Indexed folders" },
-			{ kind = "text", key = "about", look = look.about, text = "An index makes searching a folder's text fast. It's a copy of the text that only you can read." } } --: is(children, List(things.Thing))
+		local children = { { kind = "heading", key = "title", style_rule = look.heading, text = "Indexed folders" },
+			{ kind = "text", key = "about", style_rule = look.about, text = "An index makes searching a folder's text fast. It's a copy of the text that only you can read." } } --: is(children, List(things.PageElement))
 		local function button(key, text, press)
 			--: is(key, String); is(text, String); is(press, Function({}, {}))
-			--: returns(things.Thing)
-			return { kind = "button", key = key, look = look.button, text = text, press = press }
+			--: returns(things.PageElement)
+			return { kind = "button", key = key, style_rule = look.button, text = text, press = press }
 		end
 		local asked = pending
 		local offer = asked and folders.offer(asked)
 		if asked and offer then
-			children[#children + 1] = { kind = "group", key = "pending", look = look.device, children = {
+			children[#children + 1] = { kind = "group", key = "pending", style_rule = look.device, children = {
 				{ kind = "text", key = "name", text = "Index “" .. o.shown(asked) .. "”?" },
-				{ kind = "text", key = "why", look = look.about, text = offer.why or "" },
-				{ kind = "group", key = "actions", look = look.actions, children = { button("add", "Index", function()
+				{ kind = "text", key = "why", style_rule = look.about, text = offer.why or "" },
+				{ kind = "group", key = "actions", style_rule = look.actions, children = { button("add", "Index", function()
 					pending, trouble = nil, folders.add(asked, true)
-					noted:wrote("folders")
+					noted:record_change("folders")
 				end), button("cancel", "Cancel", function()
 					pending = nil
-					noted:wrote("folders")
+					noted:record_change("folders")
 				end) } },
 			} }
 		end
@@ -55,45 +55,45 @@ function M.open(o, pending)
 		local all = folders.list()
 		for _, one in ipairs(all) do
 			local path = one.path
-			local own = { { kind = "text", key = "name", text = o.shown(path) }, { kind = "text", key = "state", look = look.about, text = one.said .. (one.bytes > 0 and " · " .. o.bytes(one.bytes) or ""), live = "status" } } --: is(own, List(things.Thing))
+			local own = { { kind = "text", key = "name", text = o.shown(path) }, { kind = "text", key = "state", style_rule = look.about, text = one.said .. (one.bytes > 0 and " · " .. o.bytes(one.bytes) or ""), live = "status" } } --: is(own, List(things.PageElement))
 			if one.private > 0 then
-				own[#own + 1] = { kind = "text", key = "private", look = look.about, text = one.private == 1 and "1 file that may contain a password or key isn't indexed. It's read on each search." or one.private .. " files that may contain passwords or keys aren't indexed. They're read on each search." }
+				own[#own + 1] = { kind = "text", key = "private", style_rule = look.about, text = one.private == 1 and "1 file that may contain a password or key isn't indexed. It's read on each search." or one.private .. " files that may contain passwords or keys aren't indexed. They're read on each search." }
 			end
 			if #one.replaced > 0 then
 				local names = {} --: is(names, List(String))
 				for i, inner in ipairs(one.replaced) do names[i] = "“" .. inner:sub(path == "/" and 2 or #path + 2) .. "”" end
-				own[#own + 1] = { kind = "text", key = "replaced", look = look.about, text = "Includes " .. table.concat(names, ", ") .. ", which " .. (#names == 1 and "was" or "were") .. " indexed separately before. “Remove” also removes " .. (#names == 1 and "it" or "them") .. " from the index." }
+				own[#own + 1] = { kind = "text", key = "replaced", style_rule = look.about, text = "Includes " .. table.concat(names, ", ") .. ", which " .. (#names == 1 and "was" or "were") .. " indexed separately before. “Remove” also removes " .. (#names == 1 and "it" or "them") .. " from the index." }
 			end
-			local actions = {} --: is(actions, List(things.Thing))
+			local actions = {} --: is(actions, List(things.PageElement))
 			-- With the same key, so that the focus stays on it.
 			if one.is_paused then actions[1] = button("pause", "Resume", function() folders.pause(path, false) end)
 			elseif not one.is_done then actions[1] = button("pause", "Pause", function() folders.pause(path, true) end) end
 			actions[#actions + 1] = button("remove", "Remove", function() folders.remove(path) end)
-			own[#own + 1] = { kind = "group", key = "actions", look = look.actions, children = actions }
-			children[#children + 1] = { kind = "group", key = "folder " .. path, look = look.device, children = own }
+			own[#own + 1] = { kind = "group", key = "actions", style_rule = look.actions, children = actions }
+			children[#children + 1] = { kind = "group", key = "folder " .. path, style_rule = look.device, children = own }
 		end
 		if #all == 0 and not offer then children[#children + 1] = { kind = "text", key = "none", text = "No indexed folders. To add one, open it and choose “Index this folder”." } end
-		children[#children + 1] = { kind = "check", key = "automatic", text = "Index a folder after the first search in its files", checked = folders.is_automatic() and "true" or "false", set = folders.set_automatic }
-		children[#children + 1] = { kind = "group", key = "more", look = look.actions, children = { button("settings", "Settings file", o.open_settings) } }
-		return { title = "Indexed folders", look = look, top = {}, main = { kind = "group", key = "all", look = look.everything, children = children } }
+		children[#children + 1] = { kind = "check", key = "automatic", text = "Index a folder after the first search in its files", checked_state = folders.is_automatic() and "true" or "false", set = folders.set_automatic }
+		children[#children + 1] = { kind = "group", key = "more", style_rule = look.actions, children = { button("settings", "Settings file", o.open_settings) } }
+		return { title = "Indexed folders", style_sheet = look, top = {}, main = { kind = "group", key = "all", style_rule = look.everything, children = children } }
 	end
 	local function finish()
 		--: returns()
 		if opened and not is_over then opened.close() end
 		is_over = true
 	end
-	local window, why = o.windows:open({ title = "Indexed folders", person = o.person, kept = kept, bare = true, floats = true, size = function() return WIDE, HIGH end, min_w = 320, min_h = 240,
-		edge = edged(function()
+	local window, why = o.windows:open({ title = "Indexed folders", person = o.person, ui_state = kept, bare = true, floats = true, size = function() return WIDE, HIGH end, min_w = 320, min_h = 240,
+		wrap_in_border = edged(function()
 			local seen = o.seen()
-			return seen.line, seen.round.window
-		end), frame = function(root) return root end, paused = function() end, log = o.log, root = shown.new({ person = o.person, kept = kept, page = page }),
-		with = function()
+			return seen.line, seen.corner_radii_px.window
+		end), frame = function(root) return root end, paused = function() end, log = o.log, root = shown.new({ person = o.person, ui_state = kept, page = page }),
+		create_extension = function()
 			return { event = function(e)
 				if e.type ~= "key" then return false end
-				local pressed = bindings.of_key({ key = e.key, text = e.text, shift = e.shift, ctrl = e.ctrl, alt = e.alt, super = e.super, again = e["repeat"] or false, time = e.time })
-				return pressed ~= nil and bindings.run(o.bindings, { ["palette close"] = bindings.does(finish) }, "palette", pressed, true, { x = nil, y = nil, is_held = false, on = nil })
-			end, after = function() end, show = function() end, is_drawn = function() return true end, next_ms = function() return nil end, close = function() end, field = function() return nil, 0, 0, nil end }
-		end, closed = function() is_over = true end })
+				local pressed = bindings.of_key({ key = e.key, text = e.text, shift = e.shift, ctrl = e.ctrl, alt = e.alt, super = e.is_super_pressed, is_repeat = e["repeat"] or false, time = e.time })
+				return pressed ~= nil and bindings.run(o.bindings, { ["palette close"] = bindings.command_from_function(finish) }, "palette", pressed, true, { x = nil, y = nil, is_button_pressed = false, control_id = nil })
+			end, on_unhandled_event = function() end, draw_if_changed = function() end, is_drawn = function() return true end, next_ms = function() return nil end, close = function() end, field = function() return nil, 0, 0, nil end }
+		end, on_closed = function() is_over = true end })
 	if not window then return why or "there is no window" end
 	opened = window
 	return nil

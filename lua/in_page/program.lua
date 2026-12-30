@@ -63,8 +63,8 @@ local values = require("web.values")
 local way = require("pdog.way")
 
 --: local Json = json.Json
---: local Own = thing_windows.Own
---: local Thing = thing.Thing
+--: local Own = thing_windows.ResourceWindow
+--: local Thing = thing.Resource
 --: local Above = in_page.Above
 --: local Parts = in_page.Parts
 
@@ -85,7 +85,7 @@ local SHARED, REMOTE_FILES, REMOVED = "shared", "files", "removed"
 --: local How = going.How
 
 -- What things can be. Made here, as the program's function is at LuaJIT's limit of 60 upvalues.
-local TYPES = described.with({}, { folder_types, file_types })
+local TYPES = described.merge({}, { folder_types, file_types })
 
 local function field_of(value, name)
 	--: is(value, Optional(Json))
@@ -138,7 +138,7 @@ end
 -- As words.of in lua/pdog/words.lua, in the browser's language.
 local function writing(browser)
 	--: is(browser, browsers.Window)
-	--: returns(arranging.Written)
+	--: returns(arranging.PropertyFormatter)
 	local bytes, units = {}, { "byte", "kilobyte", "megabyte", "gigabyte", "terabyte" } --: is(bytes, List(browsers.Format))
 	for i, unit in ipairs(units) do
 		bytes[i] = browser.Intl.NumberFormat.new(nil, { style = "unit", unit = unit, unitDisplay = i == 1 and "long" or "short", maximumFractionDigits = i == 1 and 0 or 1 })
@@ -179,7 +179,7 @@ return function(browser, parts)
 
 	local types = TYPES
 	local reach = page_reach.new(side, types)
-	local follow = following.new({ reach = reach, path_of = function() return nil end, now_ms = now_ms, wake = wake })
+	local follow = following.new({ resource_client = reach, path_from_address = function() return nil end, now_ms = now_ms, schedule = wake })
 
 	local blank = parts.picture_of('<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>', 1, 1)
 
@@ -188,10 +188,10 @@ return function(browser, parts)
 		--: is(from, String); is(address, String)
 		--: returns(Optional(String))
 		local names, is_rooted = links.names(address)
-		local at = is_rooted and first.begins or thing.place_of(from) --: is(at, Optional(String))
+		local at = is_rooted and first.begins or thing.split_entry_address(from) --: is(at, Optional(String))
 		for _, one in ipairs(names or {}) do
 			if not at then break end
-			if one == ".." then at = thing.place_of(at) else at = thing.in_folder(reach, at, one) end
+			if one == ".." then at = thing.split_entry_address(at) else at = thing.in_folder(reach, at, one) end
 		end
 		return names and at or nil
 	end
@@ -206,7 +206,7 @@ return function(browser, parts)
 
 	-- On a desktop, whether anything is blurred is also up to the desktop, which a page doesn't know. So it only blurs if the settings say so.
 	local no_effects = {} --: is(no_effects, List(json.Json))
-	local look = looking.new(declared.applied(shipped.look, { { names = { "default", "backdrop_effects", "default" }, value = { is = "list", items = no_effects } } }))
+	local look = looking.new(declared.apply_changes(shipped.default_appearance, { { names = { "default", "backdrop_effects", "default" }, value = { is = "list", items = no_effects } } }))
 	local own_look = first.look
 	local worked, read = pcall(function() return own_look and values.fields(json.read(own_look)) or {} end)
 	if not worked then log("Can't read the settings, so the usual appearance is shown. " .. read) end
@@ -214,7 +214,7 @@ return function(browser, parts)
 	local settings = declared.read(declared_settings.read, { computer }, {}, nil, nil) --: is(settings, declared_settings.Settings)
 	-- All browsers can.
 	look.blurs(true)
-	local seen = look.seen
+	local seen = look.get_theme
 	-- What is behind the windows, and what a page of one is on. A look can be transparent, for the desktop behind a window; here it's this.
 	local function dress()
 		local style = document.documentElement.style
@@ -269,7 +269,7 @@ return function(browser, parts)
 	local function window_at(at, as)
 		--: is(at, String); is(as, Optional(String))
 		--: returns(Optional(Open))
-		for _, one in ipairs(windows) do if one.own.thing.at == at and one.own.as == as then return one end end
+		for _, one in ipairs(windows) do if one.own.resource.address == at and one.own.requested_viewer_id == as then return one end end
 		return nil
 	end
 	local function id_of(own)
@@ -298,7 +298,7 @@ return function(browser, parts)
 	end
 	-- Of each it has only the address: what the window was like is in `kept`.
 	-- is_passing: those that close to save memory, without the person. is_replaced: those whose changes are in the file that is shown instead now (save_as).
-	local closed = { list = recently_closed.new({ saved = field_of(before, "closed"), unix_time = unix_time }), is_passing = {}, last = function() return nil end, is_replaced = {} } --: is(closed, { is_replaced = Set(Own), list = recently_closed.Closed, is_passing = Set(Own), last = Function({}, { Optional(recently_closed.Last) }) })
+	local closed = { list = recently_closed.new({ saved_state = field_of(before, "closed"), unix_time = unix_time }), is_passing = {}, last = function() return nil end, is_replaced = {} } --: is(closed, { is_replaced = Set(Own), list = recently_closed.ClosedWindowHistory, is_passing = Set(Own), last = Function({}, { Optional(recently_closed.ReopenClosedAction) }) })
 	local not_saved = unsaved_texts.new({ storage = browser.localStorage, share = first.name, log = log })
 	-- The fields that somebody has typed in, by their names.
 	local typed_in = {} --: is(typed_in, Map(Own, Map(String, fields.Field)))
@@ -309,8 +309,8 @@ return function(browser, parts)
 		--: is(own, Own)
 		--: returns()
 		-- What is kept belongs to the window of the thing itself.
-		if own.as then return end
-		local at, out, typed, moves = own.thing.at, own.out(), typed_in[own], moves_now
+		if own.requested_viewer_id then return end
+		local at, out, typed, moves = own.resource.address, own.serialize_state(), typed_in[own], moves_now
 		if moves then out = moves.state(own, out) end
 		if kept[at] == nil then order[#order + 1] = at end
 		kept[at] = out
@@ -327,16 +327,16 @@ return function(browser, parts)
 		for name, field in pairs(typed) do now[name] = field:text() end
 		if not_saved.keep(at, out, now) or is_told then return end
 		is_told = true
-		own.say("This browser can't keep unsaved changes. Save them before you close the page.")
+		own.show_message("This browser can't keep unsaved changes. Save them before you close the page.")
 	end
 	local function save()
 		local open_now, all = {}, {} --: is(open_now, List(Json)); is(all, List(Json))
 		for _, one in ipairs(windows) do
 			keep(one.own)
-			if not one.own.as then open_now[#open_now + 1] = one.own.thing.at end
+			if not one.own.requested_viewer_id then open_now[#open_now + 1] = one.own.resource.address end
 		end
 		for _, at in ipairs(order) do all[#all + 1] = at end
-		local value = { is = "object", fields = { open = { is = "list", items = open_now }, order = { is = "list", items = all }, kept = { is = "object", fields = kept }, closed = closed.list.out() } } --: is(value, Json)
+		local value = { is = "object", fields = { open = { is = "list", items = open_now }, order = { is = "list", items = all }, kept = { is = "object", fields = kept }, closed = closed.list.serialize_state() } } --: is(value, Json)
 		storage.setItem(stored, json.write(value))
 	end
 	browser.listen.pagehide(save)
@@ -349,13 +349,13 @@ return function(browser, parts)
 		local moves = moves_now
 		if moves then moves.left(own) end
 		-- Where somebody was before goes on with the window, or is of no use any more: only what the person closes is opened again with it.
-		local left = closed.is_passing[own] and not own.as and field_of(kept[own.thing.at], "visits") ~= nil and kept[own.thing.at]
+		local left = closed.is_passing[own] and not own.requested_viewer_id and field_of(kept[own.resource.address], "visits") ~= nil and kept[own.resource.address]
 		if type(left) == "table" and left.is == "object" then
 			local fields = {} --: is(fields, Map(String, Json))
 			for name, one in pairs(left.fields) do if name ~= "visits" then fields[name] = one end end
-			kept[own.thing.at] = { is = "object", fields = fields }
+			kept[own.resource.address] = { is = "object", fields = fields }
 		else end
-		if not closed.is_passing[own] then closed.list.add({ at = own.thing.at, name = own.thing.name, as = own.as, state = { is = "object", fields = {} } }) end
+		if not closed.is_passing[own] then closed.list.add_closed_window({ address = own.resource.address, name = own.resource.name, requested_viewer_id = own.requested_viewer_id, state = { is = "object", fields = {} } }) end
 		closed.is_passing[own] = nil
 		typed_in[own], had_unsaved[own] = nil, nil
 		for i, one in ipairs(windows) do
@@ -372,8 +372,8 @@ return function(browser, parts)
 		--: is(at, String)
 		--: returns(String)
 		local there = window_at(at, nil)
-		local _, name = thing.place_of(at)
-		return there and there.own.thing.name or name or first.name
+		local _, name = thing.split_entry_address(at)
+		return there and there.own.resource.name or name or first.name
 	end
 	local function is_removed(at)
 		--: is(at, String)
@@ -386,10 +386,10 @@ return function(browser, parts)
 		--: returns(List(Above))
 		local out = {} --: is(out, List(Above))
 		if is_removed(at) then return out end
-		local place = thing.place_of(at)
+		local place = thing.split_entry_address(at)
 		while place do
 			table.insert(out, 1, { name = name_of(place), to = link_to(place) })
-			place = thing.place_of(place)
+			place = thing.split_entry_address(place)
 		end
 		return out
 	end
@@ -429,21 +429,21 @@ return function(browser, parts)
 		for _, one in ipairs(its) do windows[#windows + 1] = one end
 		local own = find_window(id)
 		if not own then return end
-		document.title = own.thing.name
-		if own.thing.at ~= wanted() then history.replaceState(nil, "", link_to(own.thing.at)) end
+		document.title = own.resource.name
+		if own.resource.address ~= wanted() then history.replaceState(nil, "", link_to(own.resource.address)) end
 	end, tabs_above = function() return settings.tabs.strip_position.value == "above_controls" end })
 
-	local ways = {} --: is(ways, List(way.Way))
+	local ways = {} --: is(ways, List(way.Viewer))
 	local usage = usages.new({}, function() end)
-	local smalls = smalls_of({ kept = nil, reach = reach, types = types, ways = ways, side = function() return SMALL end, most_bytes = 0,
+	local smalls = smalls_of({ disk_cache = nil, resource_client = reach, types = types, viewers = ways, get_max_size_px = function() return SMALL end, most_bytes = 0,
 		-- Where a link leads isn't known here, so it has no thumbnail of that.
 		target_of = function(at) return at end,
 		-- The computer draws a model's preview with its own settings; a change there isn't heard of here.
-		looked = function() return "" end, follow_look = function() return function() end end })
+		get_preview_settings_key = function() return "" end, follow_look = function() return function() end end })
 	local function small_of(at)
 		--: is(at, String)
-		--: returns(Optional(palettes.Small))
-		local small = smalls.small_at(at)
+		--: returns(Optional(palettes.ItemThumbnail))
+		local small = smalls.find_thumbnail_by_address(at)
 		return small and { picture = small.picture, text = small.text }
 	end
 
@@ -453,18 +453,18 @@ return function(browser, parts)
 	local function looked(at)
 		--: is(at, String)
 		--: returns()
-		for _, one in ipairs(windows) do if one.own.thing.at == at then one.own.looked() end end
+		for _, one in ipairs(windows) do if one.own.resource.address == at then one.own.check_for_changes() end end
 	end
-	local work = doing.new({ reach = reach, types = types, files = files_there(reach, REMOTE_FILES, REMOVED), is_wanted = function(name)
+	local work = doing.new({ resource_client = reach, types = types, files = files_there(reach, REMOTE_FILES, REMOVED), is_user_facing_function = function(name)
 		local one = people[name]
 		return one ~= nil and one.of_interface == true
-	end, changed = looked, moved = function(from, to, name)
+	end, on_folder_content_changed = looked, on_resource_moved = function(from, to, name)
 		-- The new address of something that was at `at`.
 		local function after(at)
 			--: is(at, String)
 			--: returns(Optional(String))
 			if at == from then return to end
-			local rest = texts.after(at, from .. "/")
+			local rest = texts.strip_prefix(at, from .. "/")
 			return rest and to .. "/" .. rest
 		end
 		local new_order = {} --: is(new_order, List(String))
@@ -478,54 +478,54 @@ return function(browser, parts)
 			end
 		end
 		order = new_order
-		here.changes.moved(after)
-		closed.list.moved(function(at) return after(at), at == from and name or nil end)
-		local from_folder, old = thing.place_of(from)
-		local to_folder = thing.place_of(to)
+		here.changes.update_moved_addresses(after)
+		closed.list.update_moved_addresses(function(at) return after(at), at == from and name or nil end)
+		local from_folder, old = thing.split_entry_address(from)
+		local to_folder = thing.split_entry_address(to)
 		for _, one in ipairs(windows) do
 			local own = one.own
-			local at, own_name = own.thing.at, own.thing.name
+			local at, own_name = own.resource.address, own.resource.name
 			local now = after(at)
-			if now then own.moved(now, at == from and name or own_name) end
+			if now then own.update_address(now, at == from and name or own_name) end
 			local been = own.visits
-			if been then been.moved(function(there) return after(there), there == from and name or nil end) end
+			if been then been.update_moved_addresses(function(there) return after(there), there == from and name or nil end) end
 			if at == from_folder and at == to_folder and old then own.renamed(old, name) end
 		end
 		local own = find_window(shown.active())
-		if own and own.thing.at ~= wanted() then
-			document.title = own.thing.name
-			history.replaceState(nil, "", link_to(own.thing.at))
+		if own and own.resource.address ~= wanted() then
+			document.title = own.resource.name
+			history.replaceState(nil, "", link_to(own.resource.address))
 		end
 		save()
 	end, another = function(at)
 		looked(at)
-		local folder_at = thing.place_of(at)
+		local folder_at = thing.split_entry_address(at)
 		if folder_at then looked(folder_at) end
 	end })
-	local pasted = pasting.new({ reach = reach, types = types, work = work, key = function(at) return at end, cancel_key = function() return bindings.shown(bound, "cancel") end, busy = function() end, log = log, wake = wake, now_ms = now_ms,
+	local pasted = pasting.new({ resource_client = reach, types = types, work = work, key = function(at) return at end, cancel_key = function() return bindings.find_command_key_label(bound, "cancel") end, adjust_active_operation_count = function() end, log = log, schedule = wake, now_ms = now_ms,
 		own_folder = function(told) told(SHARED, "") end, open = function(at, _, told) open(at, told) end })
 	local uploads = uploading.new({ browser = browser, bytes = parts.bytes, reach = reach, doing = work, now_ms = now_ms })
-	local drops = dropping.new({ keys = shipped.drops, can_link = false })
+	local drops = dropping.new({ keys = shipped.drop_action_by_modifiers, can_link = false })
 	local function stamp()
 		--: returns(String)
 		local now = browser.Date.new()
 		return now.getFullYear() .. "-" .. two(now.getMonth() + 1) .. "-" .. two(now.getDate()) .. " " .. two(now.getHours()) .. "." .. two(now.getMinutes()) .. "." .. two(now.getSeconds())
 	end
 	local function take(given, to, from)
-		--: is(given, selections.Given); is(to, Optional(Thing)); is(from, Optional(Own))
+		--: is(given, selections.DataOffer); is(to, Optional(Thing)); is(from, Optional(Own))
 		--: returns()
 		-- Beside a file whose window it is.
-		local folder_at = to and to.seen
+		local folder_at = to and to.versioned_address
 		local does = drops.verb(given, to)
-		local beside = from and thing.place_of(from.thing.at)
+		local beside = from and thing.split_entry_address(from.resource.address)
 		if given.types[handed.OWN] then
-			given.read(handed.OWN, function(own) if own then pasted.put(own, folder_at, from, nil, does) end end)
+			given.read(handed.OWN, function(own) if own then pasted.insert_transferred_items(own, folder_at, from, nil, does) end end)
 		elseif not (from and uploads.add_from(given, folder_at or beside or SHARED, from, "Image " .. stamp())) then
 			selections.read_text(given, function(content)
 				if not content or content == "" then return end
 				local link = link_files.address_of(content)
-				if link then return pasted.add(link_files.name(link, nil), link_files.content(link), folder_at, from) end
-				pasted.add("Text " .. stamp() .. ".txt", content, folder_at, from)
+				if link then return pasted.create_file(link_files.name(link, nil), link_files.content(link), folder_at, from) end
+				pasted.create_file("Text " .. stamp() .. ".txt", content, folder_at, from)
 			end)
 		end
 	end
@@ -544,8 +544,8 @@ return function(browser, parts)
 	local function reopen(entry)
 		--: is(entry, recently_closed.Entry)
 		--: returns()
-		closed.list.take(entry)
-		if open_kept and not entry.as then open_kept(entry.at, function() end) elseif open_at then open_at(entry.at, entry.as, nil, 0, { is_back = true }) end
+		closed.list.remove_entry(entry)
+		if open_kept and not entry.requested_viewer_id then open_kept(entry.address, function() end) elseif open_at then open_at(entry.address, entry.requested_viewer_id, nil, 0, { is_back = true }) end
 	end
 	-- As pdog.program has it.
 	local function save_as(own, name, content, folder_at, taken, finished)
@@ -555,15 +555,15 @@ return function(browser, parts)
 			--: is(why, String)
 			--: returns()
 			taken(false)
-			own.say("Not saved: " .. why)
+			own.show_message("Not saved: " .. why)
 			finished()
 		end
-		work.add(name, content, folder_at, function(change, why, at)
+		work.create_file(name, content, folder_at, function(change, why, at)
 			local go_on = open_at
 			if not change or not go_on then return failed(why) end
-			local from, to = own.thing.at, thing.place(at)
+			local from, to = own.resource.address, thing.strip_version(at)
 			taken(true)
-			kept[to] = own.out()
+			kept[to] = own.serialize_state()
 			order[#order + 1] = to
 			go_on(to, nil, function(new, trouble)
 				if not new then return failed(trouble) end
@@ -573,13 +573,13 @@ return function(browser, parts)
 				not_saved.drop(from)
 				history.replaceState(nil, "", link_to(to))
 				save()
-				new.say("Saved as “" .. new.thing.name .. "”")
+				new.show_message("Saved as “" .. new.resource.name .. "”")
 				finished()
 			end, 0)
 		end)
 	end
 	closed.last = function()
-		local last = closed.list.all()[1]
+		local last = closed.list.list_entries()[1]
 		if not last then return nil end
 		return { name = last.name, run = function() reopen(last) end }
 	end
@@ -591,7 +591,7 @@ return function(browser, parts)
 		local out = {} --: is(out, List(String))
 		for i = #windows, 1, -1 do
 			local one = windows[i]
-			if one and kept[one.own.thing.at] == nil then out[#out + 1] = one.own.thing.at end
+			if one and kept[one.own.resource.address] == nil then out[#out + 1] = one.own.resource.address end
 		end
 		for i = #order, 1, -1 do out[#out + 1] = order[i] end
 		return out
@@ -617,14 +617,14 @@ return function(browser, parts)
 	local function open_inside(one, place, told)
 		--: is(one, Thing); is(place, presentations.Presentation); is(told, Function({ Optional(Own), String }, {}))
 		--: returns()
-		reach.find(one.at, function(found)
+		reach.find_resource(one.address, function(found)
 			local now = for_inside
-			if found.is ~= "done" then return told(nil, results.why(found)) end
-			local new = thing.read(types, found.value.type, only_read(found.value.value))
+			if found.is ~= "done" then return told(nil, results.error_message_from_result(found)) end
+			local new = thing.read(types, found.value.type_name, only_read(found.value.value))
 			if not new or not now then return told(nil, "unsupported type.") end
-			if new.type == thing.LINK then return told(nil, "Open the link to see its target.") end
-			thing_windows.open(now, { at = one.at, seen = found.value.at, type = new.type, name = new.name ~= "" and new.name or one.name, value = new.value, can = new.can }, nil, told, nil, nil,
-				{ is_read_only = true, windows = place, gone = function() return true end, left = function() end, restored = function() end, came_forward = function() end })
+			if new.type_name == thing.LINK then return told(nil, "Open the link to see its target.") end
+			thing_windows.open(now, { address = one.address, versioned_address = found.value.address, type_name = new.type_name, name = new.name ~= "" and new.name or one.name, value = new.value, can = new.can }, nil, told, nil, nil,
+				{ is_read_only = true, windows = place, on_window_closed = function() return true end, on_window_finished_writing = function() end, on_workspace_restored = function() end, on_window_focused = function() end })
 		end)
 	end
 
@@ -632,28 +632,28 @@ return function(browser, parts)
 
 	local groups = {} --: is(groups, List(offered.Group))
 	for _, one in ipairs(shipped.groups) do groups[#groups + 1] = { label = one.label, ids = one.ids } end
-	local program = { trash = nil --[[ a device isn't handed the computer's trash ]], revisit_text = nil --[[ no Helper here tells places ]], travel = nil --[[ set below, once things can be opened ]], steps_in = nil --[[ nothing goes to a thing's neighbors in its window ]], tabs = nil --[[ set below as well ]], is_read_only = nil --[[ only what is shown in another window ]], change_files = nil, go_to_location = nil --[[ what a page shows has no path on a disk here ]], place_actions = nil --[[ a page reaches no other machines ]], measure = nil --[[ a page measures through the folders' lists ]], is_draft = function() return false end, reach = reach, types = types, ways = ways, people = people, bindings = bound, follow = follow,
+	local program = { trash = nil --[[ a device isn't handed the computer's trash ]], revisit_text = nil --[[ no Helper here tells places ]], travel = nil --[[ set below, once things can be opened ]], steps_in = nil --[[ nothing goes to a thing's neighbors in its window ]], tabs = nil --[[ set below as well ]], is_read_only = nil --[[ only what is shown in another window ]], change_files = nil, go_to_location = nil --[[ what a page shows has no path on a disk here ]], place_actions = nil --[[ a page reaches no other machines ]], measure = nil --[[ a page measures through the folders' lists ]], is_draft = function() return false end, resource_client = reach, types = types, viewers = ways, people = people, bindings = bound, follow = follow,
 		-- What windows on the desktop can do besides. Of this computer only, or not possible in a browser: the shelf, another version of the program, being the one that opens files, sharing, what is dragged from other programs (only read when it's dropped).
-		can_cut = nil, is_missing = nil, empty_text_of = nil, restart = nil, reopen_closed = closed.last, save_as = save_as, open_with = nil, switches = {}, share = nil, held = nil, file_with = nil,
+		can_cut = nil, is_broken_link = nil, empty_text_of = nil, restart = nil, reopen_closed = closed.last, save_as = save_as, open_with = nil, switches = {}, share = nil, drop_preview = nil, file_with = nil,
 		-- Other programs ask through the program on the desktop (docs/asking.md).
-		asking = nil, closing = nil,
+		find_external_question = nil, on_window_closing = nil,
 		-- What a page keeps is in the browser's storage, not in the program's folders.
 		loses = nil,
 		-- The things of a folder are all there anyway (pdog.many).
-		many = nil, sample = nil,
+		large_selections = nil, sample = nil,
 		-- Drives are this computer's (docs/lists.md): a page has neither their list nor "Mount" for a disk image.
-		lead = nil, mount_image = nil,
+		open_represented_folder = nil, mount_image = nil,
 		-- A page's fields can't show the text of another one yet.
 		compare = nil,
 		-- A file has one window in a page. A place gets another one.
 		open_again = function(one, by, _, view)
-			local there = window_at(one.at, nil)
-			if there and by and there.own == by and not by.is_place() then return by.say("A file has only one window in a web page.") end
-			if one.at ~= wanted() then history.pushState(nil, "", link_to(one.at)) end
-			if open_at then open_at(one.at, nil, nil, 0, { is_again = true, wanted = view and { view = view } or nil }) end
+			local there = window_at(one.address, nil)
+			if there and by and there.own == by and not by.is_navigation_container() then return by.show_message("A file has only one window in a web page.") end
+			if one.address ~= wanted() then history.pushState(nil, "", link_to(one.address)) end
+			if open_at then open_at(one.address, nil, nil, 0, { is_again = true, wanted = view and { view = view } or nil }) end
 		end,
 		views_of = nil,
-		view_setting = nil,
+		find_default_view_setting = nil,
 		open_inside = open_inside,
 		-- What is shared can only be moved to the trash from another device.
 		delete = nil,
@@ -666,9 +666,9 @@ return function(browser, parts)
 		-- Copying out of an archive is only built for the computer that has the files (docs/archives.md).
 		unpack = nil, pack = nil, pack_formats = nil,
 		-- A place for something new is asked in folder windows of the desktop (actions.places).
-		places = nil,
+		save_location_prompt = nil,
 		palette = shipped.palette, color_dialog = shown.colors.dialog, pick_color = shown.colors.pick_color,
-		look = { seen = seen, is_dark = look.is_dark, changes = here.changes },
+		appearance = { get_theme = seen, is_dark = look.is_dark, changes = here.changes },
 		follow_link = function(from, address, say)
 			if links.is_web(address) then
 				browser.open(address, "_blank", "noopener,noreferrer")
@@ -677,48 +677,48 @@ return function(browser, parts)
 			local at = linked(from, address)
 			if at then go(at) else say("Can't open the link: " .. address) end
 		end,
-		link_to = function(one) return link_to(one.at) end, applied = function() return nil end, path_of = function() return nil end, says_of = function(at) return is_removed(at) and "In the trash" or nil end, files_at = function() return nil end, indexing_of = function() return nil end,
+		link_to = function(one) return link_to(one.address) end, find_live_config_file = function() return nil end, display_path_from_address = function() return nil end, says_of = function(at) return is_removed(at) and "In the trash" or nil end, files_at = function() return nil end, indexing_of = function() return nil end,
 		confirm = function(asked)
-			local about = asked.about
+			local about = asked.description
 			local more = type(about) == "string" and about or type(about) == "function" and about() or ""
 			if browser.confirm(asked.question .. "\n\n" .. (more ~= "" and more .. "\n\n" or "") .. "“OK” means “" .. asked.yes .. "”.") then asked.run() end
 		end, clock = function()
 			-- In seconds since 1970, with the midnight of this device.
 			local now = browser.Date.new()
-			return { now = now.getTime() / 1000, midnight = browser.Date.new(now.getFullYear(), now.getMonth(), now.getDate()).getTime() / 1000 }
-		end, written = writing(browser), cut = pasted.cut, move = pasted.move, stop_copying = function(own) return uploads.stop(own) or pasted.stop_copying(own) end,
-		add = function(name, content, folder_at, own, said) pasted.add(name, content, folder_at, own, nil, said) end, kept_at_once = keep, edited = function(own, name, _, _, field)
+			return { now_unix_seconds = now.getTime() / 1000, midnight = browser.Date.new(now.getFullYear(), now.getMonth(), now.getDate()).getTime() / 1000 }
+		end, format_property = writing(browser), cut_state = pasted.cut_state, move = pasted.move, stop_copying = function(own) return uploads.stop(own) or pasted.stop_copying(own) end,
+		create_file = function(name, content, folder_at, own, said) pasted.create_file(name, content, folder_at, own, nil, said) end, save_state_immediately = keep, edited = function(own, name, _, _, field)
 			local typed = typed_in[own] or {} --: is(typed, Map(String, fields.Field))
 			typed[name] = field
 			typed_in[own] = typed
 			wake(save, now_ms() + KEEP_MS)
 		end, texts = function(at)
-			local one, out = not_saved.find(at), {} --: is(out, Map(String, fields.Saved))
-			for name, content in pairs(one and one.texts or {}) do out[name] = { content = fields.version(content), anchor = 0, caret = 0, affinity = "down", done = {}, undone = {} } end
+			local one, out = not_saved.find(at), {} --: is(out, Map(String, fields.SavedFieldState))
+			for name, content in pairs(one and one.texts or {}) do out[name] = { content = fields.version(content), anchor = 0, caret = 0, affinity = "down", undo_stack = {}, redo_stack = {} } end
 			return out
-		end, adopt = function() end, open_look = function() end, open_licenses = nil, history = nil --[[ a page's windows are not in the record of steps ]], open_history = nil, open_as = function(one, as) if open_at then open_at(one.at, as, nil, 0) end end, buttons = { most = shipped.most_buttons, changes = shipped.changes, offers = shipped.offers, groups = groups, keeps_more = true }, first_slots = shipped.slots, layout = arounds.nothing,
-		doing = work, small = smalls.small, small_again = smalls.again, usage = usage, slots = slots.new({ is_apart = function(id)
+		end, adopt = function() end, open_look = function() end, open_licenses = nil, history = nil --[[ a page's windows are not in the record of steps ]], open_history = nil, open_as = function(one, as) if open_at then open_at(one.address, as, nil, 0) end end, buttons = { max_button_count = shipped.most_buttons, changes = shipped.changes, offers = shipped.offers, groups = groups, keeps_more = true }, first_slots = shipped.slots, layout = arounds.identity_layout,
+		undoable_actions = work, find_thumbnail = smalls.find_thumbnail, refresh_thumbnails = smalls.refresh_thumbnails, usage = usage, slots = slots.new({ is_manual_placement_only = function(id)
 			local one = people[id]
-			return one ~= nil and one.is_apart == true
+			return one ~= nil and one.is_excluded_from_quick_access == true
 		end, group = function(id)
 			local one = people[id]
 			return one and one.slot_group
-		end, count = 8, usage = usage, state = {}, changed = function() end }), windows = shown.own,
-		person_of = parts.person_of, now_ms = now_ms, log = log, save = save, open = function(one) go(one.at) end, find = function(from) find(from, nil, nil, nil) end, go_to_symbol = function(from)
+		end, count = 8, usage = usage, state = {}, on_slots_changed = function() end }), windows = shown.own,
+		person_of = parts.person_of, now_ms = now_ms, log = log, save = save, open = function(one) go(one.address) end, open_command_palette = function(from) find(from, nil, nil, nil) end, go_to_symbol = function(from)
 			local field = from.text()
-			local list = field and symbols.listed(field, function(place) field:show_place(place) end)
+			local list = field and symbols.create_symbol_list(field, function(place) field:show_place(place) end)
 			return list and function() find(from, nil, list, nil) end
 		end, pick_folder = function(from, got) find(from, got, nil, nil) end, choose = function(from, list) find(from, nil, list, nil) end, folders = function()
 			local many = 0
 			for _, one in ipairs(windows) do if one.own.folder() then many = many + 1 end end
 			return many
-		end, asked = nil, download = function(things) contents.download(browser, types, things) end, take = take, drops = drops, offer = function(things, verb)
-			if verb == "carry" then drops.carry(things, "move", true) end
+		end, pending_folder_pick = nil, download = function(things) contents.download(browser, types, things) end, handle_drop_or_paste = take, drop_actions = drops, offer = function(things, verb)
+			if verb == "carry" then drops.set_dragged_items(things, "move", true) end
 			return offering.offer(things, verb, contents.dragged(browser, types, things))
-		end, takes = function(given)
+		end, find_accepted_media_type = function(given)
 			if not first.can_arrange then return nil end
 			return given.types[handed.OWN] and handed.OWN or given.types[transfer.FILES] and transfer.FILES or selections.text_type(given.types)
-		end, gone = ended, quit = function() end, left = function() end, restored = function() end, came_forward = function() end } --: is_whole(program, thing_windows.Program)
+		end, on_window_closed = ended, quit = function() end, on_window_finished_writing = function() end, on_workspace_restored = function() end, on_window_focused = function() end } --: is_whole(program, thing_windows.Program)
 	for_inside = program
 
 	-- Opening ------------------------------------------------------------------------------------------------------------
@@ -729,22 +729,22 @@ return function(browser, parts)
 	local function target_of(at, leads_to)
 		--: is(at, String); is(leads_to, String)
 		--: returns(Optional(String))
-		local to = thing.place_of(at)
+		local to = thing.split_entry_address(at)
 		if leads_to == "" then return nil end
 		for part in leads_to:gmatch("[^/]+") do
 			if not to then return nil end
-			if part == ".." then to = thing.place_of(to) elseif part ~= "." then to = thing.in_folder(reach, to, part) end
+			if part == ".." then to = thing.split_entry_address(to) elseif part ~= "." then to = thing.in_folder(reach, to, part) end
 		end
 		return to
 	end
 	open_at = function(at, as, told, links, how)
 		local into, from, wanted_as = how and how.into, how and how.from, how and how.wanted
-		local apart = wanted_as and wanted_as.apart
+		local apart = wanted_as and wanted_as.fallback_target
 		local there, key = window_at(at, as), as and at .. "?" .. as or at
 		-- What goes on in a window is shown there whatever else shows it, and a place can have several windows. A file has one.
-		local is_another = there ~= nil and there.own.is_place() and (into ~= nil or how ~= nil and how.is_again == true)
+		local is_another = there ~= nil and there.own.is_navigation_container() and (into ~= nil or how ~= nil and how.is_again == true)
 		if there and not is_another then
-			there.own.come_forward()
+			there.own.bring_to_front()
 			if told then told(there.own, "") end
 			return
 		end
@@ -769,11 +769,11 @@ return function(browser, parts)
 			end
 			if told then told(nil, why) end
 		end
-		reach.find(at, function(found)
-			if found.is ~= "done" then return fail(results.why(found)) end
-			local one = thing.read(types, found.value.type, found.value.value)
+		reach.find_resource(at, function(found)
+			if found.is ~= "done" then return fail(results.error_message_from_result(found)) end
+			local one = thing.read(types, found.value.type_name, found.value.value)
 			if not one then return fail("unsupported type.") end
-			if one.type == thing.LINK then
+			if one.type_name == thing.LINK then
 				local leads_to = one.value.leads_to
 				local to = type(leads_to) == "string" and target_of(at, leads_to) or nil
 				if not to then return fail("the link's target isn't shared with this device.") end
@@ -785,7 +785,7 @@ return function(browser, parts)
 			count = count + 1
 			local own_name, new_id = one.name ~= "" and one.name or name, tostring(count)
 			-- Its id becomes that of another window on the desk, if it goes on there or is a tab of it.
-			local named = { docked = nil, id = new_id, above = function() return above(at) end, takes_files = first.can_arrange and thing.part(types, one, "folders.folder.Folder") ~= nil } --: is(named, in_page.Named)
+			local named = { docked = nil, id = new_id, above = function() return above(at) end, takes_files = first.can_arrange and thing.find_part_of_type(types, one, "folders.folder.Folder") ~= nil } --: is(named, in_page.Named)
 			shown.name(named)
 			-- own_state: what the page kept of the thing itself.
 			local out, own_state = how and how.state, nil --: is(out, Optional(Json)); is(own_state, Optional(Json))
@@ -795,18 +795,18 @@ return function(browser, parts)
 				if own_state == nil and unsaved then own_state = unsaved.out end
 			end
 			if out == nil then out = own_state end
-			local asked = wanted_as --: is(asked, Optional(thing_windows.Wanted))
-			if wanted_as and apart then asked = { view = wanted_as.view, views = wanted_as.views, apart = { saved = own_state, into = apart.into, opened = nil } } end
-			thing_windows.open(program, { at = at, seen = found.value.at, type = one.type, name = own_name, value = one.value, can = one.can }, out, function(own, why)
+			local asked = wanted_as --: is(asked, Optional(thing_windows.ViewRequest))
+			if wanted_as and apart then asked = { view = wanted_as.view, views = wanted_as.views, fallback_target = { saved_state = own_state, target_presentation = apart.target_presentation, opened = nil } } end
+			thing_windows.open(program, { address = at, versioned_address = found.value.address, type_name = one.type_name, name = own_name, value = one.value, can = one.can }, out, function(own, why)
 				if not own then return fail(why) end
 				if not from then opening[key] = nil end
 				local id, moves = named.id, moves_now
 				-- What is moved has another address by then.
-				named.above = function() return above(own.thing.at) end
+				named.above = function() return above(own.resource.address) end
 				windows[#windows + 1] = { id = id, own = own }
 				if how and how.is_back and moves then moves.restore(own, out) end
 				local opened = apart and apart.opened
-				if opened and not own.is_place() then opened(own) end
+				if opened and not own.is_navigation_container() then opened(own) end
 				-- Where only one is seen, the others are there so that going back takes no time.
 				local oldest = windows[1]
 				if id == new_id and shown.is_single() and #windows > MOST_HIDDEN and oldest then
@@ -829,7 +829,7 @@ return function(browser, parts)
 			return nil
 		end, count = function() return #windows end, find = function(own, got) find(own, nil, nil, got) end, opens_in = function(one, as_place)
 			local now = settings.tabs
-			return (as_place or thing.part(types, one, "folders.folder.Folder")) and now.open_folder_in.value or now.open_file_in.value
+			return (as_place or thing.find_part_of_type(types, one, "folders.folder.Folder")) and now.open_folder_in.value or now.open_file_in.value
 		end, changed = save })
 	moves_now, program.travel, program.tabs = moves, moves.travel, moves.tabs
 	go_from = function(at, from) if not moves.from(at, from) then go(at) end end
@@ -847,11 +847,11 @@ return function(browser, parts)
 
 	-- What the computer does for the views -------------------------------------------------------------------------------
 
-	carried.ask(side, "search", "", "reads", nil, search_carried.Search(side), function(found) if found.is == "done" then searching.set_there(found.value) else log(results.why(found)) end end)
+	carried.ask(side, "search", "", "reads", nil, search_carried.Search(side), function(found) if found.is == "done" then searching.set_there(found.value) else log(results.error_message_from_result(found)) end end)
 	views.new({ browser = browser, parts = parts, side = side, buffers = asker.buffers, reach = reach, file_of = file_of, seen = seen, blank = blank, can_change = first.can_change, has_models = first.has_models, linked = linked, sound = { first_volume = function() return settings.sound.default_volume_percent.value / 100 end, after = function() return settings.sound.after_playing.value end,
 		master = function() return settings.sound.master_volume_percent.value / 100 end, display = function()
 			local now = settings.sound
-			return { kind = now.visualization.value, shape = now.spectrum_shape.value, bars = now.spectrum_bars.value, scale = now.spectrum_scale.value, fall_ms = now.spectrum_fall_ms.value, hold_ms = now.spectrum_hold_ms.value }
+			return { visualization_type = now.visualization.value, shape = now.spectrum_shape.value, bars = now.spectrum_bars.value, scale = now.spectrum_scale.value, fall_ms = now.spectrum_fall_ms.value, hold_ms = now.spectrum_hold_ms.value }
 		end }, view_of = function(format)
 		local one = settings.default_view[format]
 		return one and one.value or nil

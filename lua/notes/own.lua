@@ -24,10 +24,10 @@ local stores = require("things.store")
 
 local M = {}
 
---: local Running = results.Running
+--: local Running = results.Operation
 --: local Write = keepings.Write
---: Options = { tools = results.Tools, clock = day_names.Clock, name = String, store = stores.Store }
---: Texts = { parts = markdown.Parts, own = markdown.Own, take_tag = boxes.Take }
+--: Options = { tools = results.EventLoop, clock = day_names.Clock, name = String, store = stores.Store }
+--: Texts = { parts = markdown.Parts, own = markdown.MarkdownSerializerExtension, take_tag = boxes.Take }
 
 -- How long until it's asked again whether a list is done, as docs/store.md says; and whether anybody has changed something.
 local AGAIN_MS, LOOK_MS = 20, 500
@@ -37,7 +37,7 @@ local PIECE = 65536
 local CHANGED, GONE = "it has changed since it was loaded", "it no longer exists"
 local TAG = property.names.tag
 
-M.TEXTS = { parts = noted.parts({ noted.comment_block }, { noted.block_name, noted.highlight("=="), noted.comment, noted.tag(obsidian.take_tag) }, obsidian.OWN, true), own = obsidian.OWN, take_tag = obsidian.take_tag } --: is(M.TEXTS, Texts)
+M.TEXTS = { parts = noted.create_syntax_rules({ noted.comment_block }, { noted.block_name, noted.highlight("=="), noted.comment, noted.tag(obsidian.take_tag) }, obsidian.OWN, true), own = obsidian.OWN, take_tag = obsidian.take_tag } --: is(M.TEXTS, Texts)
 
 local function key_of(address)
 	--: is(address, String)
@@ -52,43 +52,43 @@ function M.open(options)
 
 	local function there(id)
 		--: is(id, String)
-		--: returns(Optional(stores.Thing))
-		local thing = store.thing(id)
-		if not thing or thing.is_gone() then return nil end
+		--: returns(Optional(stores.StoredObject))
+		local thing = store.find_object(id)
+		if not thing or thing.is_deleted() then return nil end
 		return thing
 	end
 	local function said_by(part)
-		--: is(part, stores.Thing)
+		--: is(part, stores.StoredObject)
 		--: returns(Optional(property.Property))
 		local name, text, number, time, flag = part.text("name"), part.text("text"), part.number("number"), part.number("time"), part.flag("flag")
 		if part.text("kind") ~= "property" or not name then return nil
 		elseif text then return { is = "text", name = name, text = text }
 		elseif number then return { is = "number", name = name, number = number }
 		elseif time then return { is = "time", name = name, unix_seconds = time }
-		elseif flag ~= nil then return { is = "yes or no", name = name, is_so = flag }
+		elseif flag ~= nil then return { is = "yes or no", name = name, is_true = flag }
 		else return nil end
 	end
 	-- All that is said about a note, as one text.
 	local function content_of(thing)
-		--: is(thing, stores.Thing)
+		--: is(thing, stores.StoredObject)
 		--: returns(String)
 		local all, day = { property.title(thing.text("title") or "") }, thing.text("day")
 		--: is(all, List(property.Property))
 		if day then all[2] = { is = "text", name = by_id.names.day, text = day } end
 		for _, tag in ipairs(thing.links("tagged")) do
 			local title = tag.text("title")
-			if title and not tag.is_gone() then all[#all + 1] = property.tag(title) end
+			if title and not tag.is_deleted() then all[#all + 1] = property.tag(title) end
 		end
-		for _, part in ipairs(thing.parts()) do
+		for _, part in ipairs(thing.list_child_objects()) do
 			local one = said_by(part)
 			if one then all[#all + 1] = one end
 		end
-		return header.written(all, thing.text("text") or "")
+		return header.serialize_note(all, thing.text("text") or "")
 	end
 
 	-- Within a change.
 	local function put(thing, content)
-		--: is(thing, stores.Thing); is(content, String)
+		--: is(thing, stores.StoredObject); is(content, String)
 		--: returns()
 		local said, body_from = header.read(content)
 		local function set(field, value)
@@ -102,14 +102,14 @@ function M.open(options)
 		local wanted = {}
 		--: is(wanted, Map(String, property.Property))
 		-- Two devices that say the same say it once.
-		for _, one in ipairs(said) do if one.name ~= header.name then wanted[header.written({ one }, "")] = one end end
+		for _, one in ipairs(said) do if one.name ~= header.name then wanted[header.serialize_note({ one }, "")] = one end end
 		for _, tag in ipairs(thing.links("tagged")) do
-			local own = header.written({ property.tag(tag.text("title") or "") }, "")
-			if wanted[own] and not tag.is_gone() then wanted[own] = nil else thing.take("tagged", tag) end
+			local own = header.serialize_note({ property.tag(tag.text("title") or "") }, "")
+			if wanted[own] and not tag.is_deleted() then wanted[own] = nil else thing.remove_link("tagged", tag) end
 		end
-		for _, part in ipairs(thing.parts()) do
+		for _, part in ipairs(thing.list_child_objects()) do
 			local one = said_by(part)
-			local own = one and header.written({ one }, "")
+			local own = one and header.serialize_note({ one }, "")
 			if own and wanted[own] then wanted[own] = nil elseif own then part.delete() end
 		end
 		local day = nil
@@ -118,19 +118,19 @@ function M.open(options)
 			if one.name == by_id.names.day and one.is == "text" then day = one.text
 			elseif one.name == TAG and one.is == "text" then
 				local tag = store.named("tag " .. one.text)
-				if tag.is_gone() then tag.restore() end
+				if tag.is_deleted() then tag.restore() end
 				if tag.text("title") ~= one.text then
 					tag.set("kind", "tag")
 					tag.set("title", one.text)
 				end
-				thing.add("tagged", tag, "")
+				thing.add_object_link("tagged", tag, "")
 			else
 				local part = store.named("property of " .. thing.id .. " " .. own)
-				if part.is_gone() then part.restore() end
+				if part.is_deleted() then part.restore() end
 				part.set_link("of", thing)
 				part.set("kind", "property")
 				part.set("name", one.name)
-				if one.is == "text" then part.set("text", one.text) elseif one.is == "number" then part.set("number", one.number) elseif one.is == "time" then part.set("time", one.unix_seconds) else part.set("flag", one.is_so) end
+				if one.is == "text" then part.set("text", one.text) elseif one.is == "number" then part.set("number", one.number) elseif one.is == "time" then part.set("time", one.unix_seconds) else part.set("flag", one.is_true) end
 			end
 		end
 		set("day", day)
@@ -138,7 +138,7 @@ function M.open(options)
 
 	-- do_it: writes, or says why it can't, and then it has written nothing. It runs when nobody else writes, perhaps again from its beginning.
 	local function change(words, do_it, told, next_)
-		--: is(words, String); is(do_it, Function({}, { Optional(String) })); is(told, Function({ results.Trouble }, {})); is(next_, Function({}, {}))
+		--: is(words, String); is(do_it, Function({}, { Optional(String) })); is(told, Function({ results.ErrorResult }, {})); is(next_, Function({}, {}))
 		--: returns(Running)
 		local problem, is_over = nil, false
 		--: is(problem, Optional(String))
@@ -146,18 +146,18 @@ function M.open(options)
 			--: is(why, Optional(String))
 			if is_over then return end
 			is_over = true
-			tools.wake(function()
+			tools.schedule(function()
 				local trouble = problem or why
 				if trouble then told(results.failed(trouble)) else next_() end
 			end, tools.now_ms())
 		end
-		--: is(ended, stores.Ended)
+		--: is(ended, stores.CompletionCallback)
 		if store.change({ words }, function() problem = do_it() end, ended) then ended(nil) end
-		return { stop = function() end }
+		return { cancel = function() end }
 	end
 
 	local function write_all(changes, told)
-		--: is(changes, List(Write)); is(told, results.Told(List(keepings.Wrote)))
+		--: is(changes, List(Write)); is(told, results.ResultCallback(List(keepings.Wrote)))
 		--: returns(Running)
 		local keys, words = {}, "changed notes"
 		--: is(keys, List(keepings.Wrote))
@@ -169,45 +169,45 @@ function M.open(options)
 		return change(words, function()
 			keys = {}
 			local things = {}
-			--: is(things, List(stores.Thing))
+			--: is(things, List(stores.StoredObject))
 			for i, one in ipairs(changes) do
 				local key, day = one.key, nil
 				--: is(day, Optional(String))
 				if key then day = key:match("^day (.*)$") end
 				-- That of a day is the same thing everywhere.
-				local thing = day and store.named("note of the day " .. day) or key and store.thing(key) or nil
-				local is_there = thing ~= nil and not thing.is_gone() and thing.text("kind") == "note"
+				local thing = day and store.named("note of the day " .. day) or key and store.find_object(key) or nil
+				local is_there = thing ~= nil and not thing.is_deleted() and thing.text("kind") == "note"
 				if one.before then
 					if not thing or not is_there then return GONE end
 					if content_of(thing) ~= one.before then return CHANGED end
 				elseif is_there then return "it already exists"
 				elseif not thing then
 					if key then return "there never was such a note" end
-					thing = store.new()
+					thing = store.create_object()
 				end
 				if thing then things[i] = thing end
 			end
 			for i, one in ipairs(changes) do
 				local thing, after = things[i], one.after
 				if thing and after then
-					if thing.is_gone() then thing.restore() end
+					if thing.is_deleted() then thing.restore() end
 					put(thing, after)
-					keys[i] = keepings.wrote(thing.id)
+					keys[i] = keepings.create_write_result(thing.id)
 				elseif thing then
 					thing.delete()
-					keys[i] = keepings.wrote("")
+					keys[i] = keepings.create_write_result("")
 				end
 			end
 			return nil
-		end, told, function() told(results.done(keys)) end)
+		end, told, function() told(results.success(keys)) end)
 	end
 
 	local function read_file(id)
 		--: is(id, String)
-		--: returns(Function({ results.Told(String) }, { Running }))
+		--: returns(Function({ results.ResultCallback(String) }, { Running }))
 		return function(told)
-			--: is(told, results.Told(String))
-			local steps, pieces, count = results.steps(), {}, 0
+			--: is(told, results.ResultCallback(String))
+			local steps, pieces, count = results.create_operation_sequence(), {}, 0
 			--: is(pieces, List(String))
 			local function go_on()
 				--: returns()
@@ -219,11 +219,11 @@ function M.open(options)
 				if not piece then return told(results.failed(why or "it can't be read")) end
 				pieces[#pieces + 1] = piece
 				count = count + #piece
-				if #piece < PIECE then return told(results.done(table.concat(pieces))) end
-				tools.wake(go_on, tools.now_ms())
+				if #piece < PIECE then return told(results.success(table.concat(pieces))) end
+				tools.schedule(go_on, tools.now_ms())
 			end
-			tools.wake(go_on, tools.now_ms())
-			return steps.running
+			tools.schedule(go_on, tools.now_ms())
+			return steps.operation
 		end
 	end
 
@@ -234,25 +234,25 @@ function M.open(options)
 		local kind = thing and thing.text("kind")
 		if thing and kind == "note" then
 			local content = content_of(thing)
-			return { key = id, is_note = true, version = content, read = function(heard) return results.later(tools, heard, results.done(content)) end }
+			return { key = id, is_note = true, version = content, read = function(heard) return results.deliver_later(tools, heard, results.success(content)) end }
 		elseif thing and kind == "file" and thing.content("content") then return { key = id, is_note = false, version = "", name = thing.text("title"), read = read_file(id) } end
 		return nil
 	end
 	local function list(told)
-		--: is(told, results.Told(List(keepings.Listed)))
+		--: is(told, results.ResultCallback(List(keepings.Listed)))
 		--: returns(Running)
-		local steps, notes, others = results.steps(), store.find({ kind = "note" }), store.find({ kind = "file" })
+		local steps, notes, others = results.create_operation_sequence(), store.find_objects({ object_type = "note" }), store.find_objects({ object_type = "file" })
 		local function look()
 			--: returns()
 			if steps.is_stopped() then return told({ is = "stopped" }) end
-			if not notes.is_done() or not others.is_done() then return tools.wake(look, tools.now_ms() + AGAIN_MS) end
+			if not notes.is_complete() or not others.is_complete() then return tools.schedule(look, tools.now_ms() + AGAIN_MS) end
 			local all = {}
 			--: is(all, List(keepings.Listed))
 			for _, ids in ipairs({ notes.ids(), others.ids() }) do for _, id in ipairs(ids) do all[#all + 1] = listed_as(id) end end
-			told(results.done(all))
+			told(results.success(all))
 		end
-		tools.wake(look, tools.now_ms())
-		return steps.running
+		tools.schedule(look, tools.now_ms())
+		return steps.operation
 	end
 
 	-- The notes and files that these changes were about, or nil if it can be any, as a tag that is called differently is so on each note that has it.
@@ -264,8 +264,8 @@ function M.open(options)
 		if newest - change > MOST_CHANGES then return nil end
 		for _, entry in ipairs(store.log(nil, MOST_CHANGES)) do
 			if entry.change <= change then break end
-			for _, id in ipairs(entry.things()) do
-				local thing = store.thing(id)
+			for _, id in ipairs(entry.list_changed_object_ids()) do
+				local thing = store.find_object(id)
 				local kind = thing and thing.text("kind")
 				if not thing or not kind or kind == "tag" then return nil end
 				if kind == "property" then
@@ -278,30 +278,30 @@ function M.open(options)
 		return keys
 	end
 
-	local keeping = { find_one = function(id, told) return results.later(tools, told, results.done(listed_as(id))) end, list = list, write = function(one, told)
-		return write_all({ one }, function(done) if done.is == "done" then told(results.done(done.value[1] or keepings.wrote(""))) else told(done) end end)
+	local keeping = { find_one = function(id, told) return results.deliver_later(tools, told, results.success(listed_as(id))) end, list = list, write = function(one, told)
+		return write_all({ one }, function(done) if done.is == "done" then told(results.success(done.value[1] or keepings.create_write_result(""))) else told(done) end end)
 	end, write_all = write_all, add_file = function(file, told)
-		--: is(file, notebooks.NewFile); is(told, results.Told(String))
+		--: is(file, notebooks.NewFile); is(told, results.ResultCallback(String))
 		local coming, why = store.receive()
-		if not coming then return results.later(tools, told, results.failed(why or "it can't be saved in the store")) end
+		if not coming then return results.deliver_later(tools, told, results.failed(why or "it can't be saved in the store")) end
 		local ok, trouble = coming.write(file.content)
 		if not ok then
-			coming.drop()
-			return results.later(tools, told, results.failed(trouble or "it can't be saved in the store"))
+			coming.cancel()
+			return results.deliver_later(tools, told, results.failed(trouble or "it can't be saved in the store"))
 		end
 		coming.finish(function(content, no)
 			if not content then return told(results.failed(no or "it can't be saved in the store")) end
 			local id = ""
 			change("added " .. file.name, function()
-				local thing = store.new()
+				local thing = store.create_object()
 				thing.set("kind", "file")
 				thing.set("title", file.name)
 				thing.set_content("content", content)
 				id = thing.id
 				return nil
-			end, told, function() told(results.done(id)) end)
+			end, told, function() told(results.success(id)) end)
 		end)
-		return { stop = function() end }
+		return { cancel = function() end }
 	end, follow = function(tell)
 		--: is(tell, Function({ Optional(String) }, {}))
 		local is_over, last = false, store.log(nil, 1)[1]
@@ -314,10 +314,10 @@ function M.open(options)
 				last = now
 				if keys then for _, key in ipairs(keys) do tell(key) end else tell(nil) end
 			end
-			tools.wake(look, tools.now_ms() + LOOK_MS)
+			tools.schedule(look, tools.now_ms() + LOOK_MS)
 		end
-		tools.wake(look, tools.now_ms() + LOOK_MS)
-		return { stop = function() is_over = true end }
+		tools.schedule(look, tools.now_ms() + LOOK_MS)
+		return { cancel = function() is_over = true end }
 	end } --: is(keeping, keepings.Keeping)
 
 	local scheme = { written = function(key, is_file) return (is_file and "file:" or "note:") .. key end, read = key_of, nothing = function(title) return "title:" .. noted.encoded(title):gsub("#", "%%23") end, title_in = function(address)

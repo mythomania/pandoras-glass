@@ -18,7 +18,7 @@ local M = {}
 --: local Json = json.Json
 --: local JsonPlace = json_places.Place
 --: local Item = boards.Item
---: local Place = boards.Place
+--: local Place = boards.RotatedRectangle
 --: local Point = boards.Point
 --: local Fields = schema.Fields
 -- What is kept of an element of the file besides its item, as all of it would be too much for a large one. text: the one with the text in it.
@@ -102,7 +102,7 @@ end
 
 local function look_of(fields)
 	--: is(fields, Fields)
-	--: returns(boards.Look)
+	--: returns(boards.ItemStyle)
 	local fill = text_in(fields, "backgroundColor")
 	return { color = text_in(fields, "strokeColor"), fill = fill ~= "transparent" and fill or nil, line_width = schema.number(fields.strokeWidth), opacity = fields.opacity ~= nil and number_in(fields, "opacity") / 100 or nil,
 		text_size = schema.number(fields.fontSize), dash = DASHES[text_in(fields, "strokeStyle") or ""], align = ALIGNS[text_in(fields, "textAlign") or ""], is_rounded = schema.fields(fields.roundness) ~= nil }
@@ -111,7 +111,7 @@ end
 -- thing: also if there's no such element, which is only known at the end.
 local function end_of(fields, binding, arrow)
 	--: is(fields, Fields); is(binding, String); is(arrow, String)
-	--: returns(boards.End)
+	--: returns(boards.LineEnd)
 	local own, is_aimed = schema.fields(fields[binding]), false
 	if own then
 		local fixed = schema.items(own.fixedPoint)
@@ -120,7 +120,7 @@ local function end_of(fields, binding, arrow)
 		if x and y then is_aimed = text_in(own, "mode") ~= "inside" and math.abs(x - 0.5) < 0.01 and math.abs(y - 0.5) < 0.01
 		else is_aimed = own.focus ~= nil and number_in(own, "focus") == 0 end
 	end
-	return { thing = own and text_in(own, "elementId"), has_arrow = text_in(fields, arrow) ~= nil, is_aimed = is_aimed }
+	return { connected_item_id = own and text_in(own, "elementId"), has_arrow = text_in(fields, arrow) ~= nil, is_aimed = is_aimed }
 end
 
 local function sign_in(fields, number)
@@ -134,7 +134,7 @@ end
 local function item_of(id, kind, fields)
 	--: is(id, String); is(kind, String); is(fields, Fields)
 	--: returns(Optional(Item))
-	local at, shape, what = place_of(fields), SHAPES[kind], nil --: is(what, Optional(boards.What))
+	local at, shape, what = place_of(fields), SHAPES[kind], nil --: is(what, Optional(boards.ItemContent))
 	if shape then what = { is = "shape", shape = shape, text = nil }
 	elseif kind == "text" then what = { is = "text", text = text_in(fields, "originalText") or text_in(fields, "text") or "", is_markdown = false, is_wrapped = fields.autoResize ~= nil and fields.autoResize ~= true }
 	elseif kind == "frame" or kind == "magicframe" then what = { is = "group", text = text_in(fields, "name") or "" }
@@ -142,11 +142,11 @@ local function item_of(id, kind, fields)
 		local around, points = changing.boxed(turned(points_of(fields), at.turned_radians))
 		if #points == 0 then return nil end
 		at = around
-		what = { is = "line", points = points, from = end_of(fields, "startBinding", "startArrowhead"), to = end_of(fields, "endBinding", "endArrowhead"), text = nil, is_square = fields.elbowed == true }
+		what = { is = "line", relative_points = points, source_end = end_of(fields, "startBinding", "startArrowhead"), target_end = end_of(fields, "endBinding", "endArrowhead"), text = nil, is_square = fields.elbowed == true }
 	elseif kind == "line" or kind == "freedraw" then
 		local radians, around, points = at.turned_radians, changing.boxed(points_of(fields))
 		around.turned_radians, at = radians, around
-		what = { is = "stroke", points = points, is_free = kind == "freedraw" }
+		what = { is = "stroke", relative_points = points, is_free = kind == "freedraw" }
 	elseif kind == "image" then
 		local crop = schema.fields(fields.crop)
 		local cut = crop and { x = number_in(crop, "x"), y = number_in(crop, "y"), width = number_in(crop, "width"), height = number_in(crop, "height"), of_width = number_in(crop, "naturalWidth"), of_height = number_in(crop, "naturalHeight") } or nil --: is(cut, Optional(boards.Crop))
@@ -156,7 +156,7 @@ local function item_of(id, kind, fields)
 	if not what then return nil end
 	local groups = {} --: is(groups, List(String))
 	for _, one in ipairs(schema.items(fields.groupIds) or {}) do groups[#groups + 1] = schema.text(one) end
-	return { id = id, place = at, look = look_of(fields), what = what, belongs = { groups = groups, frame = text_in(fields, "frameId"), link = what.is ~= "address" and text_in(fields, "link") or nil, is_locked = fields.locked == true } }
+	return { id = id, rectangle = at, style = look_of(fields), content = what, metadata = { groups = groups, frame = text_in(fields, "frameId"), link = what.is ~= "address" and text_in(fields, "link") or nil, is_locked = fields.locked == true } }
 end
 
 local function read_all(content, pause)
@@ -187,10 +187,10 @@ local function read_all(content, pause)
 		if pause then pause() end
 		local item = own.item
 		if not item then continue end
-		local what, belongs, look, text = item.what, item.belongs, item.look, own.text
+		local what, belongs, look, text = item.content, item.metadata, item.style, own.text
 		if belongs.frame and not there[belongs.frame] then belongs.frame = nil end
 		if what.is == "line" then
-			for _, one in ipairs({ what.from, what.to }) do if not one.thing or not there[one.thing] then one.thing, one.is_aimed = nil, false end end
+			for _, one in ipairs({ what.source_end, what.target_end }) do if not one.connected_item_id or not there[one.connected_item_id] then one.connected_item_id, one.is_aimed = nil, false end end
 			what.text = text and text.text
 		elseif what.is == "shape" then what.text = text and text.text
 		elseif what.is == "picture" then
@@ -202,7 +202,7 @@ local function read_all(content, pause)
 	end
 	local state = root.fields.appState
 	local shown = state and schema.fields(state.value)
-	local board = { items = items, holds = HOLDS, background = shown and text_in(shown, "viewBackgroundColor") } --: is(board, boards.Board)
+	local board = { items = items, supported_features = HOLDS, background = shown and text_in(shown, "viewBackgroundColor") } --: is(board, boards.Board)
 	return { root = root, file = { format = M.FORMAT, content = content, board = board }, elements = there }, nil
 end
 
@@ -228,7 +228,7 @@ end
 local function fields_of(item)
 	--: is(item, Item)
 	--: returns(Fields)
-	local place, look, belongs, what, groups = item.place, item.look, item.belongs, item.what, {} --: is(groups, List(Json))
+	local place, look, belongs, what, groups = item.rectangle, item.style, item.metadata, item.content, {} --: is(groups, List(Json))
 	for i, one in ipairs(belongs.groups) do groups[i] = one end
 	local fields = { x = place.x, y = place.y, width = place.width, height = place.height, angle = place.turned_radians, backgroundColor = look.fill or "transparent", strokeStyle = look.dash or "solid", groupIds = list(groups), frameId = belongs.frame or NOTHING,
 		link = belongs.link or NOTHING, locked = belongs.is_locked, roundness = look.is_rounded and object({ type = what.is == "shape" and what.shape == "rectangle" and 3 or 2 }) or NOTHING } --: is(fields, Fields)
@@ -239,18 +239,18 @@ local function fields_of(item)
 		fields.text, fields.originalText, fields.autoResize, fields.fontSize, fields.textAlign = what.text, what.text, not what.is_wrapped, look.text_size or FONT_PIXELS, look.align or "left"
 	elseif what.is == "group" then fields.name = what.text ~= "" and what.text or NOTHING
 	elseif what.is == "address" then fields.link = what.address
-	elseif what.is == "stroke" then put_points(fields, changing.points(item))
+	elseif what.is == "stroke" then put_points(fields, changing.get_absolute_points(item))
 	elseif what.is == "line" then
-		put_points(fields, changing.points(item))
+		put_points(fields, changing.get_absolute_points(item))
 		local function put_end(own, binding, arrow)
-			--: is(own, boards.End); is(binding, String); is(arrow, String)
+			--: is(own, boards.LineEnd); is(binding, String); is(arrow, String)
 			--: returns()
 			-- The way that Excalidraw converts when it reads it, as it knows the font and so how large everything is.
-			fields[binding] = own.thing and object({ elementId = own.thing, focus = 0, gap = 1 }) or NOTHING
+			fields[binding] = own.connected_item_id and object({ elementId = own.connected_item_id, focus = 0, gap = 1 }) or NOTHING
 			fields[arrow] = own.has_arrow and "arrow" or NOTHING
 		end
-		put_end(what.from, "startBinding", "startArrowhead")
-		put_end(what.to, "endBinding", "endArrowhead")
+		put_end(what.source_end, "startBinding", "startArrowhead")
+		put_end(what.target_end, "endBinding", "endArrowhead")
 	elseif what.is == "picture" then
 		local crop = what.crop
 		fields.scale = list({ what.is_mirrored_across and -1 or 1, what.is_mirrored_down and -1 or 1 })
@@ -262,21 +262,21 @@ end
 local function words_of(item)
 	--: is(item, Item)
 	--: returns(Optional(String))
-	local what = item.what
+	local what = item.content
 	if what.is == "shape" or what.is == "line" then return what.text ~= "" and what.text or nil else return nil end
 end
 
 local function type_of(item)
 	--: is(item, Item)
 	--: returns(Optional(String))
-	local what = item.what
+	local what = item.content
 	if what.is == "text" then return not what.is_markdown and "text" or nil elseif what.is == "shape" then return what.shape elseif what.is == "address" then return "embeddable" elseif what.is == "group" then return "frame"
 	elseif what.is == "picture" then return "image" elseif what.is == "stroke" then return what.is_free and "freedraw" or "line" elseif what.is == "line" then return "arrow" else return nil end
 end
 
 function M.reader(tools)
-	--: is(tools, readers.Tools)
-	--: returns(readers.Reader)
+	--: is(tools, readers.BoardReaderDependencies)
+	--: returns(readers.BoardCodec)
 	local function random_number()
 		--: returns(Number)
 		local a, b, c, d = tools.random(4):byte(1, 4)
@@ -330,10 +330,10 @@ function M.reader(tools)
 			if not item or now[id] then continue end
 			dropped[#dropped + 1] = own.number
 			if own.text then dropped[#dropped + 1] = own.text.number end
-			local line = item.what.is == "line" and item.what or nil
+			local line = item.content.is == "line" and item.content or nil
 			if line then
-				refer(line.from.thing, id, "")
-				refer(line.to.thing, id, "")
+				refer(line.source_end.connected_item_id, id, "")
+				refer(line.target_end.connected_item_id, id, "")
 			end
 		end
 		local function changed(fields)
@@ -346,21 +346,21 @@ function M.reader(tools)
 		for _, one in pairs(there) do versions[one.number] = one.version end
 		for _, item in ipairs(board.items) do
 			if pause then pause() end
-			local id, what, look = item.id, item.what, item.look
+			local id, what, look = item.id, item.content, item.style
 			local own, words = there[id], words_of(item)
 			local before = own and own.item
 			local fields = fields_of(item)
 			local one = { number = own and own.number, set = fields, gone = {} } --: is(one, json_items.Wanted)
-			local line, line_before = what.is == "line" and what or nil, before and before.what.is == "line" and before.what or nil
+			local line, line_before = what.is == "line" and what or nil, before and before.content.is == "line" and before.content or nil
 			if line_before and line then
-				if line_before.from.thing ~= line.from.thing then refer(line_before.from.thing, id, "") end
-				if line_before.to.thing ~= line.to.thing then refer(line_before.to.thing, id, "") end
+				if line_before.source_end.connected_item_id ~= line.source_end.connected_item_id then refer(line_before.source_end.connected_item_id, id, "") end
+				if line_before.target_end.connected_item_id ~= line.target_end.connected_item_id then refer(line_before.target_end.connected_item_id, id, "") end
 			end
 			if line then
-				if line_before == nil or line_before.from.thing ~= line.from.thing then refer(line.from.thing, id, "arrow") end
-				if line_before == nil or line_before.to.thing ~= line.to.thing then refer(line.to.thing, id, "arrow") end
+				if line_before == nil or line_before.source_end.connected_item_id ~= line.source_end.connected_item_id then refer(line.source_end.connected_item_id, id, "arrow") end
+				if line_before == nil or line_before.target_end.connected_item_id ~= line.target_end.connected_item_id then refer(line.target_end.connected_item_id, id, "arrow") end
 			end
-			local picture, picture_before = what.is == "picture" and what or nil, before and before.what.is == "picture" and before.what or nil
+			local picture, picture_before = what.is == "picture" and what or nil, before and before.content.is == "picture" and before.content or nil
 			local address = picture and picture.address
 			if address and (not picture_before or picture_before.address ~= address) then
 				local file = hash.hex(hash.sha256(address)):sub(1, 40)
@@ -370,11 +370,11 @@ function M.reader(tools)
 			if before and own then
 				one.set, one.gone = json_items.different(fields_of(before), fields)
 				if line and (one.set.points or one.set.x or one.set.y) and number_in(fields_in(own.number), "angle") ~= 0 then one.set.angle = 0 end
-				if one.set.height and own.kind == "stickynote" then one.set.baseHeight = item.place.height end
+				if one.set.height and own.kind == "stickynote" then one.set.baseHeight = item.rectangle.height end
 			else
 				local kind = type_of(item)
 				if not kind then return nil, what.is == "text" and "Excalidraw has no Markdown text" or ("Excalidraw has no %s"):format(what.is) end
-				if #changing.points(item) == 1 then return nil, "a line needs two points" end
+				if #changing.get_absolute_points(item) == 1 then return nil, "a line needs two points" end
 				one.set = element(id, kind, fields)
 			end
 			wanted[#wanted + 1], by_id[id] = one, one
@@ -388,12 +388,12 @@ function M.reader(tools)
 				local size, x, y = look.text_size or FONT_PIXELS, changing.middle(item)
 				local set, width, height = {}, measured(words, size) --: is(set, Fields)
 				if text and before and text_before then
-					local has_grown = words ~= text_before or size ~= (before.look.text_size or FONT_PIXELS)
+					local has_grown = words ~= text_before or size ~= (before.style.text_size or FONT_PIXELS)
 					if words ~= text_before then set.text, set.originalText = words, words end
-					if size ~= (before.look.text_size or FONT_PIXELS) then set.fontSize = size end
-					if look.align and look.align ~= before.look.align then set.textAlign = look.align end
-					if before.place.turned_radians ~= item.place.turned_radians then set.angle = item.place.turned_radians end
-					if look.color and look.color ~= before.look.color then set.strokeColor = look.color end
+					if size ~= (before.style.text_size or FONT_PIXELS) then set.fontSize = size end
+					if look.align and look.align ~= before.style.align then set.textAlign = look.align end
+					if before.rectangle.turned_radians ~= item.rectangle.turned_radians then set.angle = item.rectangle.turned_radians end
+					if look.color and look.color ~= before.style.color then set.strokeColor = look.color end
 					local at, was_x, was_y = text.place, changing.middle(before)
 					local text_x, text_y = at.x + x - was_x, at.y + y - was_y
 					if has_grown then
@@ -406,7 +406,7 @@ function M.reader(tools)
 					wanted[#wanted + 1] = { number = text.number, set = set, gone = {} }
 				else
 					local text_id = hash.hex(tools.random(10))
-					set = { x = x - width / 2, y = y - height / 2, width = width, height = height, text = words, originalText = words, fontSize = size, textAlign = look.align or "center", verticalAlign = "middle", containerId = id, angle = item.place.turned_radians,
+					set = { x = x - width / 2, y = y - height / 2, width = width, height = height, text = words, originalText = words, fontSize = size, textAlign = look.align or "center", verticalAlign = "middle", containerId = id, angle = item.rectangle.turned_radians,
 						frameId = fields.frameId, groupIds = fields.groupIds }
 					if look.color then set.strokeColor = look.color end
 					wanted[#wanted + 1] = { number = nil, set = element(text_id, "text", set), gone = {} }

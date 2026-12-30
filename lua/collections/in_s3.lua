@@ -15,9 +15,9 @@ local services = require("net.service")
 local times = require("services.times")
 local files = require("files.file")
 
---: Options = { tools = results.Tools, connection = services.Connection, bucket = String, key_property = String }
---: local Running = results.Running
---: local Found = s3_objects.Found
+--: Options = { tools = results.EventLoop, connection = services.Connection, bucket = String, key_property = String }
+--: local Running = results.Operation
+--: local Found = s3_objects.S3ObjectSummary
 
 -- The name that a condition is about, or nil if it's made of others.
 local function name_of(condition)
@@ -31,29 +31,29 @@ end
 return function(options)
 	--: is(options, Options)
 	local tools, connection, bucket, key_property = options.tools, options.connection, options.bucket, options.key_property
-	local objects = s3_objects.new({ tools = tools, connection = connection, bucket = bucket, key_property = key_property })
+	local objects = s3_objects.new({ event_loop = tools, connection = connection, bucket = bucket, key_property = key_property })
 
 	-- fits(key): whether to tell this one
 	local function list(fits, token, told)
 		--: is(fits, Function({ String }, { Boolean }))
 		--: is(token, Optional(String))
-		--: is(told, results.Told(results.Part(files.File)))
+		--: is(told, results.ResultCallback(results.ListPage(files.File)))
 		--: returns(Running)
 		return s3.ListObjectsV2(connection, { Bucket = bucket, ContinuationToken = token }, outcomes.expect(false, told, function(answer)
 			--: is(answer, s3.ListObjectsV2_gives)
 			local items = {} --: is(items, List(files.File))
 			for _, one in ipairs(answer.Contents or {}) do
 				local key = one.Key or ""
-				if fits(key) then items[#items + 1] = objects.file(key, { name = key, size = one.Size or 0, changed_at = times.seconds(one.LastModified or ""), tag = one.ETag or "" }, nil) end
+				if fits(key) then items[#items + 1] = objects.file(key, { name = key, size = one.Size or 0, changed_at_unix_seconds = times.seconds(one.LastModified or ""), tag = one.ETag or "" }, nil) end
 			end
 			local next_token = answer.NextContinuationToken
-			told(results.part(items, next_token and function(more) return list(fits, next_token, more) end))
+			told(results.list_page_result(items, next_token and function(more) return list(fits, next_token, more) end))
 		end))
 	end
 
 	local function placed(properties)
 		--: is(properties, List(property.Property))
-		--: returns(Optional({ key = String, about = s3_objects.About }), Optional(String))
+		--: returns(Optional({ key = String, about = s3_objects.S3ObjectProperties }), Optional(String))
 		local wanted, why = objects.about_of(properties)
 		if not wanted then return nil, why end
 		local key = wanted.key
@@ -66,7 +66,7 @@ return function(options)
 		return function(found) return objects.file(key, found, nil) end
 	end
 
-	local own = { find = function(conditions, told)
+	local own = { find_items = function(conditions, told)
 		local of_key = {} --: is(of_key, List(property.Condition))
 		for _, one in ipairs(conditions) do if name_of(one) == key_property then of_key[#of_key + 1] = one end end
 		return collections.filter(function(listed)
@@ -74,13 +74,13 @@ return function(options)
 		end, conditions, told)
 	end, add_file = function(file, told)
 		local wanted, why = placed(file.properties)
-		if not wanted then return results.later(tools, told, results.failed(why or "")) end
-		local steps, key = results.steps(), wanted.key
+		if not wanted then return results.deliver_later(tools, told, results.failed(why or "")) end
+		local steps, key = results.create_operation_sequence(), wanted.key
 		objects.write(steps, key, key, file.content, nil, wanted.about, making(key), told)
-		return steps.running
+		return steps.operation
 	end, add_file_in_pieces = function(properties, told)
 		local wanted, why = placed(properties)
-		if not wanted then return results.later(tools, told, results.failed(why or "")) end
+		if not wanted then return results.deliver_later(tools, told, results.failed(why or "")) end
 		return objects.beginning(wanted.key, wanted.key, nil, wanted.about, making(wanted.key))(told)
 	end, list_property_names = function(told) return collections.list_names(function(listed) return list(function() return true end, nil, listed) end, told) end } --: is(own, collections.Collection)
 	return own

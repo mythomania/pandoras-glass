@@ -39,14 +39,14 @@ local way = require("pdog.way")
 return function(o, of)
 	--: is(o, list_view.Options); is(of, Of)
 	local function open(around, told)
-		--: is(around, way.Around)
+		--: is(around, way.ViewerContext)
 		--: is(told, Function({ Optional(way.View) }, {}))
 		--: returns()
-		local reach, types, at = around.reach, around.types, around.part.at
+		local reach, types, at = around.resource_client, around.types, around.viewed_part.address
 		local keys, places, kept = {}, {}, {} --: is(keys, List(String)); is(places, Map(String, Number)); is(kept, Map(String, Kept))
 		local token, is_told, is_listed = 0, false, false --: is(token, Number)
 		local hearers = {} --: is(hearers, List(Function({ Optional(String) }, {})))
-		local list_at = reach.way_of(at, "list", nil) .. "/"
+		local list_at = reach.create_call_address(at, "list", nil) .. "/"
 
 		-- The key, if it's a row; and whether it's another one than before.
 		local function take(row)
@@ -67,7 +67,7 @@ return function(o, of)
 				if own.is == "text" and type(text) == "string" then all[#all + 1], named[called] = { is = "text", name = called, text = text }, text
 				elseif own.is == "number" and type(number) == "number" then all[#all + 1], named[called] = { is = "number", name = called, number = number }, number
 				elseif own.is == "time" and type(time) == "number" then all[#all + 1], named[called] = { is = "time", name = called, unix_seconds = time }, time
-				elseif own.is == "yes or no" and type(is_so) == "boolean" then all[#all + 1], named[called] = { is = "yes or no", name = called, is_so = is_so }, is_so and "Yes" or "No" end
+				elseif own.is == "yes or no" and type(is_so) == "boolean" then all[#all + 1], named[called] = { is = "yes or no", name = called, is_true = is_so }, is_so and "Yes" or "No" end
 			end
 			kept[key] = { row = row, mark = seen, name = type(name) == "string" and name or key, properties = all, named = named }
 			if not before then
@@ -109,12 +109,12 @@ return function(o, of)
 		local has = { supply = supply, thing = function(key)
 			local own = kept[key]
 			local one = own and thing.read(types, of.row, own.row)
-			if one then one.at, one.seen = list_at .. key, list_at .. key end
+			if one then one.address, one.versioned_address = list_at .. key, list_at .. key end
 			return one
 		end } --: is(has, list_view.Has)
 
 		local read_all = function() end
-		local shown = list_view.new(o, around, { kind = of.kind, at_of = function(key) return list_at .. key end, key_of = function(one) return one.at:sub(#list_at + 1) end, sample = nil, reload = function(done)
+		local shown = list_view.new(o, around, { kind = of.kind, at_of = function(key) return list_at .. key end, key_of = function(one) return one.address:sub(#list_at + 1) end, sample = nil, reload = function(done)
 			hearers[#hearers + 1] = done
 			read_all()
 		end, ask = function() end, stays_at_beginning = true })
@@ -122,7 +122,7 @@ return function(o, of)
 		local own_things = shown.view.things
 		if own_things then own_things.steps = function()
 			return list_steps.new({ order = shown.order, at_of = function(key) return list_at .. key end, key_of = function(one_at)
-				local place = thing.place(one_at)
+				local place = thing.strip_version(one_at)
 				return place:sub(1, #list_at) == list_at and place:sub(#list_at + 1) or nil
 			end, name_of = supply.name, is_closed = shown.is_closed })
 		end end
@@ -149,7 +149,7 @@ return function(o, of)
 					if shown.is_closed() or mine ~= token then return end
 					if listed.is ~= "done" then
 						for _, key in ipairs({ unpack(keys) }) do drop(key) end
-						return came(results.why(listed))
+						return came(results.error_message_from_result(listed))
 					end
 					local fields = values.fields(listed.value.value)
 					for _, one in ipairs(values.items(fields.items)) do
@@ -168,7 +168,7 @@ return function(o, of)
 		local following = reach.follow(at, "follow_changes", function(event)
 			if shown.is_closed() then return end
 			if event.is == "started" then
-				if event.can_have_missed_some then read_all() end
+				if event.can_have_missed_events then read_all() end
 				return
 			end
 			if event.is ~= "heard" then return end
@@ -189,11 +189,11 @@ return function(o, of)
 		view.label = function(id) return of.labels[id] end
 		if of.is_place then view.is_place = true end
 		view.close = function(done)
-			following.stop()
+			following.cancel()
 			if close then close(done) elseif done then done() end
 		end
 		read_all()
 	end
-	local own = { id = of.id, shows = of.shows, open = open } --: is(own, way.Way)
+	local own = { id = of.id, supported_type_name = of.shows, open = open } --: is(own, way.Viewer)
 	return own
 end

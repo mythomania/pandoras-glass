@@ -15,9 +15,9 @@ local stores = require("things.store")
 local things_found = require("things.found")
 
 --: Kind = OneOf("text", "number", "yes or no", "time")
---: Options = { tools = results.Tools, store = stores.Store, kind = String, content_field = String, tag_field = String, tag_kind = String, fields = Map(String, Kind) }
---: local Running = results.Running
---: local Nothing = results.Nothing
+--: Options = { tools = results.EventLoop, store = stores.Store, kind = String, content_field = String, tag_field = String, tag_kind = String, fields = Map(String, Kind) }
+--: local Running = results.Operation
+--: local Nothing = results.NoValue
 
 -- How long until it's asked again whether a list is done, as docs/store.md says; how many files are told at once.
 local AGAIN_MS, MOST = 20, 500
@@ -36,7 +36,7 @@ return function(options)
 	table.sort(names)
 
 	local function value_of(thing, name)
-		--: is(thing, stores.Thing)
+		--: is(thing, stores.StoredObject)
 		--: is(name, String)
 		--: returns(Optional(property.Property))
 		local kind = fields[name]
@@ -46,7 +46,7 @@ return function(options)
 		elseif kind == "yes or no" then
 			local flag = thing.flag(name)
 			if flag == nil then return nil end
-			return { is = "yes or no", name = name, is_so = flag }
+			return { is = "yes or no", name = name, is_true = flag }
 		elseif not kind then return nil end
 		local number = thing.number(name)
 		if not number then return nil end
@@ -54,12 +54,12 @@ return function(options)
 		return { is = "number", name = name, number = number }
 	end
 	local function properties_of(thing)
-		--: is(thing, stores.Thing)
+		--: is(thing, stores.StoredObject)
 		--: returns(List(property.Property))
 		local properties = {} --: is(properties, List(property.Property))
 		for _, tag in ipairs(thing.links(tag_field)) do
 			local title = tag.text("title")
-			if title and not tag.is_gone() then properties[#properties + 1] = property.tag(title) end
+			if title and not tag.is_deleted() then properties[#properties + 1] = property.tag(title) end
 		end
 		for _, name in ipairs(names) do
 			local one = value_of(thing, name)
@@ -77,7 +77,7 @@ return function(options)
 		if this_property.is == "text" then return this_property.text
 		elseif this_property.is == "number" then return this_property.number
 		elseif this_property.is == "time" then return this_property.unix_seconds
-		else return this_property.is_so end
+		else return this_property.is_true end
 	end
 	-- Why files can't have it, or nil.
 	local function problem_of(this_property)
@@ -92,32 +92,32 @@ return function(options)
 	end
 	-- Within a change.
 	local function put(thing, this_property)
-		--: is(thing, stores.Thing)
+		--: is(thing, stores.StoredObject)
 		--: is(this_property, property.Property)
 		--: returns()
 		if this_property.name == TAG then
 			if this_property.is ~= "text" then return end
 			local tag = store.named(options.tag_kind .. " " .. this_property.text)
-			if tag.is_gone() then tag.restore() end
+			if tag.is_deleted() then tag.restore() end
 			if tag.text("title") ~= this_property.text then
 				tag.set("kind", options.tag_kind)
 				tag.set("title", this_property.text)
 			end
-			thing.add(tag_field, tag, "")
+			thing.add_object_link(tag_field, tag, "")
 		else thing.set(this_property.name, (plain_of(this_property))) end
 	end
 	local function take_tags(thing, does_go)
-		--: is(thing, stores.Thing)
+		--: is(thing, stores.StoredObject)
 		--: is(does_go, Function({ Optional(String) }, { Boolean }))
 		--: returns()
-		for _, tag in ipairs(thing.links(tag_field)) do if does_go(tag.text("title")) then thing.take(tag_field, tag) end end
+		for _, tag in ipairs(thing.links(tag_field)) do if does_go(tag.text("title")) then thing.remove_link(tag_field, tag) end end
 	end
 
 	-- write: writes, or says why it can't. It runs when nobody else writes, perhaps again from its beginning. next_(): once it's stored
 	local function change(words, write, fail, next_)
 		--: is(words, String)
 		--: is(write, Function({}, { Optional(String) }))
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({}, {}))
 		--: returns()
 		local problem, is_over = nil, false
@@ -126,35 +126,35 @@ return function(options)
 			--: is(why, Optional(String))
 			if is_over then return end
 			is_over = true
-			tools.wake(function()
+			tools.schedule(function()
 				local trouble = problem or why
 				if trouble then fail(results.failed(trouble)) else next_() end
 			end, tools.now_ms())
 		end
-		--: is(ended, stores.Ended)
+		--: is(ended, stores.CompletionCallback)
 		if store.change({ words }, function() problem = write() end, ended) then ended(nil) end
 	end
 
 	-- make(content): what is done with it once it's all there
 	local function receiving(make)
-		--: is(make, Function({ stores.Content, results.Told(files.File) }, {}))
-		--: returns(Function({ results.Told(files.Writing) }, { Running }))
+		--: is(make, Function({ stores.Content, results.ResultCallback(files.File) }, {}))
+		--: returns(Function({ results.ResultCallback(files.Writing) }, { Running }))
 		return function(told)
 			local coming, why = store.receive()
-			if not coming then return results.later(tools, told, results.failed(why or "it can't be saved in the store")) end
+			if not coming then return results.deliver_later(tools, told, results.failed(why or "it can't be saved in the store")) end
 			local writing = { write = function(piece, wrote)
 				local ok, trouble = coming.write(piece)
-				return results.later(tools, wrote, ok and results.nothing or results.failed(trouble or "it can't be saved in the store"))
+				return results.deliver_later(tools, wrote, ok and results.success_without_value or results.failed(trouble or "it can't be saved in the store"))
 			end, finish = function(finished)
 				coming.finish(function(content, trouble)
 					if content then make(content, finished) else finished(results.failed(trouble or "it can't be saved in the store")) end
 				end)
-				return { stop = function() end }
-			end, give_up = function(gone)
-				coming.drop()
-				return results.later(tools, gone, results.nothing)
+				return { cancel = function() end }
+			end, cancel = function(gone)
+				coming.cancel()
+				return results.deliver_later(tools, gone, results.success_without_value)
 			end } --: is(writing, files.Writing)
-			return results.later(tools, told, results.done(writing))
+			return results.deliver_later(tools, told, results.success(writing))
 		end
 	end
 
@@ -164,30 +164,30 @@ return function(options)
 		--: returns(files.File)
 		local GONE, CHANGED = "it no longer exists", "it has changed since it was loaded"
 		local function there()
-			--: returns(Optional(stores.Thing))
-			local thing = store.thing(id)
-			if not thing or thing.is_gone() then return nil end
+			--: returns(Optional(stores.StoredObject))
+			local thing = store.find_object(id)
+			if not thing or thing.is_deleted() then return nil end
 			return thing
 		end
 		local function changing(words, write, told)
 			--: is(words, String)
-			--: is(write, Function({ stores.Thing }, { Optional(String) }))
-			--: is(told, results.Told(Nothing))
+			--: is(write, Function({ stores.StoredObject }, { Optional(String) }))
+			--: is(told, results.ResultCallback(Nothing))
 			--: returns(Running)
 			change(words, function()
 				local thing = there()
 				if not thing then return GONE end
 				return write(thing)
-			end, told, function() told(results.nothing) end)
-			return { stop = function() end }
+			end, told, function() told(results.success_without_value) end)
+			return { cancel = function() end }
 		end
 		local function add(this_property, is_only, told)
 			--: is(this_property, property.Property)
 			--: is(is_only, Boolean)
-			--: is(told, results.Told(Nothing))
+			--: is(told, results.ResultCallback(Nothing))
 			--: returns(Running)
 			local why = problem_of(this_property)
-			if why then return results.later(tools, told, results.failed(why)) end
+			if why then return results.deliver_later(tools, told, results.failed(why)) end
 			return changing("set " .. this_property.name, function(thing)
 				local now = value_of(thing, this_property.name)
 				if now and not is_only and not named_texts.is_same(now, this_property) then return "files there can only have one property called " .. this_property.name end
@@ -205,20 +205,20 @@ return function(options)
 				if not before or before.hash ~= content.hash then return CHANGED end
 				thing.set_content(content_field, now)
 				return nil
-			end, told, function() told(results.done(M.file(id, now))) end)
+			end, told, function() told(results.success(M.file(id, now))) end)
 		end)
-		local own = { is_same_as = function(other) return known[other] == id end, size_bytes = content.size, loses_if_changed = {},
+		local own = { is_same_as = function(other) return known[other] == id end, size_bytes = content.size, data_losses_on_change = {},
 			read_part = function(range, told)
 				local thing = there()
 				local now = thing and thing.content(content_field)
-				if not now then return results.later(tools, told, results.failed(GONE)) end
-				if now.hash ~= content.hash then return results.later(tools, told, results.failed(CHANGED)) end
+				if not now then return results.deliver_later(tools, told, results.failed(GONE)) end
+				if now.hash ~= content.hash then return results.deliver_later(tools, told, results.failed(CHANGED)) end
 				local bytes, why = content.read(range.from_byte, range.count_bytes)
-				return results.later(tools, told, bytes and results.done(bytes) or results.failed(why or "it can't be read"))
+				return results.deliver_later(tools, told, bytes and results.success(bytes) or results.failed(why or "it can't be read"))
 			end, read = function(told)
 				local thing = there()
 				local now = thing and thing.content(content_field)
-				if not now then return results.later(tools, told, results.failed(GONE)) end
+				if not now then return results.deliver_later(tools, told, results.failed(GONE)) end
 				return files.read_whole(M.file(id, now), told)
 			end, replace = function(bytes, told) return files.write_whole(begin, bytes, files.PIECE, told) end, replace_in_pieces = function(_, told) return begin(told) end,
 			delete_everywhere = function(told)
@@ -228,7 +228,7 @@ return function(options)
 				end, told)
 			end, list_properties = function(told)
 				local thing = there()
-				return results.later(tools, told, thing and results.done(properties_of(thing)) or results.failed(GONE))
+				return results.deliver_later(tools, told, thing and results.success(properties_of(thing)) or results.failed(GONE))
 			end, set_property = function(this_property, told) return add(this_property, true, told) end, add_another_property = function(this_property, told) return add(this_property, false, told) end,
 			remove_property = function(this_property, told)
 				return changing("removed " .. this_property.name, function(thing)
@@ -250,24 +250,24 @@ return function(options)
 		--: is(ids, List(String))
 		--: is(i, Number)
 		--: is(conditions, List(property.Condition))
-		--: is(told, results.Told(results.Part(files.File)))
+		--: is(told, results.ResultCallback(results.ListPage(files.File)))
 		--: returns(Running)
 		local found, last = {}, math.min(i + MOST - 1, #ids)
 		--: is(found, List(files.File))
 		for at = i, last do
 			local id = ids[at]
-			local thing = id and store.thing(id)
-			if id and thing and not thing.is_gone() then
+			local thing = id and store.find_object(id)
+			if id and thing and not thing.is_deleted() then
 				local content = thing.content(content_field)
 				if content and property.fits(properties_of(thing), conditions) then found[#found + 1] = M.file(id, content) end
 			end
 		end
-		return results.later(tools, told, results.part(found, last < #ids and function(more) return tell(ids, last + 1, conditions, more) end or nil))
+		return results.deliver_later(tools, told, results.list_page_result(found, last < #ids and function(more) return tell(ids, last + 1, conditions, more) end or nil))
 	end
 
 	local function adding(properties)
 		--: is(properties, List(property.Property))
-		--: returns(Optional(Function({ results.Told(files.Writing) }, { Running })), Optional(String))
+		--: returns(Optional(Function({ results.ResultCallback(files.Writing) }, { Running })), Optional(String))
 		local seen = {} --: is(seen, Set(String))
 		for _, one in ipairs(properties) do
 			local why = problem_of(one)
@@ -278,27 +278,27 @@ return function(options)
 		return receiving(function(content, told)
 			local id = ""
 			change("added a file", function()
-				local thing = store.new()
+				local thing = store.create_object()
 				thing.set("kind", options.kind)
 				thing.set_content(content_field, content)
 				for _, one in ipairs(properties) do put(thing, one) end
 				id = thing.id
 				return nil
-			end, told, function() told(results.done(M.file(id, content))) end)
+			end, told, function() told(results.success(M.file(id, content))) end)
 		end)
 	end
 
 	-- The ids that several queries find, each once.
 	local function ids_of(steps, queries, stopped, next_)
-		--: is(steps, results.Steps); is(queries, List(stores.Query)); is(stopped, Function({ results.Trouble }, {})); is(next_, Function({ List(String) }, {}))
+		--: is(steps, results.OperationSequence); is(queries, List(stores.Query)); is(stopped, Function({ results.ErrorResult }, {})); is(next_, Function({ List(String) }, {}))
 		--: returns()
 		local lists = {}
 		--: is(lists, List(things_found.Result))
-		for i, query in ipairs(queries) do lists[i] = store.find(query) end
+		for i, query in ipairs(queries) do lists[i] = store.find_objects(query) end
 		local function look()
 			--: returns()
 			if steps.is_stopped() then return stopped({ is = "stopped" }) end
-			for _, list in ipairs(lists) do if not list.is_done() then return tools.wake(look, tools.now_ms() + AGAIN_MS) end end
+			for _, list in ipairs(lists) do if not list.is_complete() then return tools.schedule(look, tools.now_ms() + AGAIN_MS) end end
 			local all, seen, first = {}, {}, lists[1]
 			--: is(all, List(String)); is(seen, Set(String))
 			if first and #lists == 1 then return next_(first.ids()) end
@@ -307,14 +307,14 @@ return function(options)
 			end
 			next_(all)
 		end
-		tools.wake(look, tools.now_ms())
+		tools.schedule(look, tools.now_ms())
 	end
 
 	local function find(conditions, told)
-		--: is(conditions, List(property.Condition)); is(told, results.Told(results.Part(files.File)))
+		--: is(conditions, List(property.Condition)); is(told, results.ResultCallback(results.ListPage(files.File)))
 		--: returns(Running)
-		local steps, asked, of_tag = results.steps(), {}, nil
-		--: is(asked, List(property.Condition)); is(of_tag, Optional(OneOf(property.TextHas, property.TextIs)))
+		local steps, asked, of_tag = results.create_operation_sequence(), {}, nil
+		--: is(asked, List(property.Condition)); is(of_tag, Optional(OneOf(property.TextContains, property.TextEquals)))
 		-- The store is asked for no fewer than fit, and what it tells is looked at. It has the tags as things of their own, and takes a number for a time as well, so "not" would leave some out.
 		for _, one in ipairs(conditions) do
 			if one.is == "not" or one.is == "any of" then continue
@@ -330,22 +330,22 @@ return function(options)
 			for i, one in ipairs(asked) do all[i] = one end
 			all[#all + 1] = more
 			if tag then links[tag_field] = tag end
-			return { kind = options.kind, conditions = all, links = links }
+			return { object_type = options.kind, conditions = all, links = links }
 		end
 		local function go_on(queries)
 			--: is(queries, List(stores.Query))
 			--: returns()
-			ids_of(steps, queries, told, function(ids) steps.now(tell(ids, 1, conditions, told)) end)
+			ids_of(steps, queries, told, function(ids) steps.set_current_operation(tell(ids, 1, conditions, told)) end)
 		end
 		local wanted = of_tag
 		if not wanted then
 			go_on({ query_with(nil, nil) })
-			return steps.running
+			return steps.operation
 		end
 		local title = property.names.title
 		local called = { is = "text has", name = title, text = wanted.text } --: is(called, property.Condition)
 		if wanted.is == "text is" then called = { is = "text is", name = title, text = wanted.text } else end
-		ids_of(steps, { { kind = options.tag_kind, conditions = { called } } }, told, function(tags)
+		ids_of(steps, { { object_type = options.tag_kind, conditions = { called } } }, told, function(tags)
 			if #tags > MOST_TAGS then return go_on({ query_with(nil, nil) }) end
 			local queries = {}
 			--: is(queries, List(stores.Query))
@@ -353,15 +353,15 @@ return function(options)
 			for _, tag in ipairs(tags) do queries[#queries + 1] = query_with(nil, tag) end
 			go_on(queries)
 		end)
-		return steps.running
+		return steps.operation
 	end
-	local own = { find = find, add_file = function(file, told)
+	local own = { find_items = find, add_file = function(file, told)
 		local begin, why = adding(file.properties)
-		if not begin then return results.later(tools, told, results.failed(why or "")) end
+		if not begin then return results.deliver_later(tools, told, results.failed(why or "")) end
 		return files.write_whole(begin, file.content, files.PIECE, told)
 	end, add_file_in_pieces = function(properties, told)
 		local begin, why = adding(properties)
-		if not begin then return results.later(tools, told, results.failed(why or "")) end
+		if not begin then return results.deliver_later(tools, told, results.failed(why or "")) end
 		return begin(told)
 	end, list_property_names = function(told) return collections.list_names(function(listed) return find({}, listed) end, told) end } --: is(own, collections.Collection)
 	return own

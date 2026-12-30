@@ -48,10 +48,10 @@ local function served_object(interfaces)
 	end
 	local function serve(call)
 		local interface, member = call.message.interface, call.message.member or ""
-		if interface == DBUS .. "Peer" and member == "Ping" then return call.answer("", function() end) end
+		if interface == DBUS .. "Peer" and member == "Ping" then return call.reply("", function() end) end
 		if member == "Introspect" and (interface == nil or interface == DBUS .. "Introspectable") then
 			local text = described()
-			return call.answer("s", function(to) to:s(text) end)
+			return call.reply("s", function(to) to:s(text) end)
 		end
 		if interface == DBUS .. "Properties" then
 			if member == "Set" then return call.refuse(ERROR .. "PropertyReadOnly", "it can't be set") end
@@ -59,10 +59,10 @@ local function served_object(interfaces)
 			local one = named(call.body:s())
 			if not one then return call.refuse(ERROR .. "UnknownInterface", "no such interface") end
 			local all = one.served_properties()
-			if member == "GetAll" then return call.answer("a{sv}", function(to) write_properties(to, all) end) end
+			if member == "GetAll" then return call.reply("a{sv}", function(to) write_properties(to, all) end) end
 			local wanted = call.body:s()
 			for _, property in ipairs(all) do
-				if property.served_name == wanted then return call.answer("v", function(to) values.write_variant(to, property.served_value) end) end
+				if property.served_name == wanted then return call.reply("v", function(to) values.write_variant(to, property.served_value) end) end
 			end
 			return call.refuse(ERROR .. "UnknownProperty", "no such property")
 		end

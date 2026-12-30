@@ -47,13 +47,13 @@ function M.new(output, pack, decoded_pack, random_integer)
 		local decoded_sound = segment and decoded_pack.find_sound(audio_path, segment)
 		if not decoded_sound then return false end
 		local still_playing = {} --: is(still_playing, List(sound_outputs.Playing))
-		for _, playing_sound in ipairs(playing_sounds) do if not playing_sound.is_over then still_playing[#still_playing + 1] = playing_sound end end
+		for _, playing_sound in ipairs(playing_sounds) do if not playing_sound.has_playback_ended then still_playing[#still_playing + 1] = playing_sound end end
 		if #still_playing >= M.MAX_SIMULTANEOUS_SOUNDS then
 			local oldest_sound = table.remove(still_playing, 1)
 			if oldest_sound then oldest_sound:stop() end
 		end
 		local samples, channel_count = decoded_sound.interleaved_samples, decoded_sound.channel_count
-		still_playing[#still_playing + 1] = output:play({ rate = decoded_sound.sample_rate, channels = channel_count, count = decoded_sound.sample_count, read = function(start_frame, frame_count) return samples:part(start_frame * channel_count, frame_count * channel_count) end }, { volume = volume, from = 0 })
+		still_playing[#still_playing + 1] = output:play({ rate = decoded_sound.sample_rate, channels = channel_count, count = decoded_sound.sample_count, read = function(start_frame, frame_count) return samples:subarray(start_frame * channel_count, frame_count * channel_count) end }, { volume = volume, start_sample = 0 })
 		playing_sounds = still_playing
 		return true
 	end

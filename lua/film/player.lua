@@ -27,7 +27,7 @@
 --     resize(size): { width, height } of the pictures from now on, or nil for their own
 --     see(is_seen): while nobody sees its pictures, such as on another workspace, none are decoded, but the sound goes on
 --     close(): ends it. The film stays open, but is closed only after this
---     is_playing: whether it was told to and hasn't come to its end; is_over: whether it has
+--     is_playing: whether it was told to and hasn't come to its end; has_playback_ended: whether it has
 --     problem: why pictures, sound or subtitles are missing though the film has them, or nil
 --     changed: a function that is called when there may be something else to see, for programs that don't draw all the time. It can be set
 --
@@ -67,8 +67,8 @@ local SAME = 1e-6
 -- The most samples a second that sound.output takes.
 local MOST_RATE = 384000
 
---: Options = { memory = memories.Memory, sound = sound_outputs.SoundOutput, wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }) }
---: Wanted = { takes_planes = Optional(Function({}, { Boolean })), sound = Optional(Number), text = Optional(Number), volume = Optional(Number), speed = Optional(Number), size = Optional(films.Size), at = Optional(Number) }
+--: Options = { memory = memories.Memory, sound = sound_outputs.SoundOutput, schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }) }
+--: PlayerOptions = { can_accept_planes = Optional(Function({}, { Boolean })), sound = Optional(Number), text = Optional(Number), volume = Optional(Number), speed = Optional(Number), size = Optional(films.Size), start_seconds = Optional(Number) }
 --: Chunk = { from = Number, count = Number, samples = Optional(memories.Floats) }
 
 local Player = {}
@@ -82,7 +82,7 @@ local function position(self)
 	--: returns(Number)
 	local at, stream, since = self.at, self.stream, self.since
 	if stream then
-		at = at + stream:heard() / self.stream_rate * self.speed
+		at = at + stream:get_position_samples() / self.stream_rate * self.speed
 	elseif since then
 		at = at + (self.opts.now_ms() - since) / 1000 * self.speed
 	end
@@ -113,7 +113,7 @@ local function run_in(self, ms)
 	local due = self.due_at
 	if due and due <= time then return end
 	self.due_at = time
-	self.opts.wake(self.turn, time)
+	self.opts.schedule(self.turn, time)
 end
 
 -- Counts a failure. Returns how long to wait (ms), or nil if there have been enough.
@@ -425,8 +425,8 @@ local function lines_change_at(self, at)
 	local next_at = math.huge
 	if not self.text or not knows_lines(self, at) then return next_at end
 	for _, line in ipairs(self.known_lines) do
-		local ends_at = line.length and line.at + line.length or math.huge
-		if line.at > at + SAME then next_at = min(next_at, line.at) elseif ends_at > at + SAME then next_at = min(next_at, ends_at) end
+		local ends_at = line.length and line.start_seconds + line.length or math.huge
+		if line.start_seconds > at + SAME then next_at = min(next_at, line.start_seconds) elseif ends_at > at + SAME then next_at = min(next_at, ends_at) end
 	end
 	return next_at
 end
@@ -487,8 +487,8 @@ function start(self)
 		--: is(read, stretch.Take)
 		local heard = { rate = sound.rate, channels = sound.channels, count = nil, read = speed == 1 and read or stretch(opts.memory, sound.rate, sound.channels, speed, read) }
 		--: is(heard, sound_outputs.Sound)
-		local how = { volume = self.volume, from = nil }
-		--: is(how, sound_outputs.Wanted)
+		local how = { volume = self.volume, start_sample = nil }
+		--: is(how, sound_outputs.PlaybackOptions)
 		self.stream, self.stream_rate = opts.sound:play(heard, how), sound.rate
 	end
 	run_in(self, 0)
@@ -526,8 +526,8 @@ local function sleep(self)
 	forget_pictures(self)
 	forget_sound(self)
 	self.last = shown
-	self.film:rest()
-	if self.text_film ~= self.film then self.text_film:rest() end
+	self.film:stop_idle_processes()
+	if self.text_film ~= self.film then self.text_film:stop_idle_processes() end
 end
 -- Whatever is done with it calls this first. After that, it's awake for SLEEP longer.
 local function awake(self)
@@ -563,7 +563,7 @@ local function turn(self)
 		advance(self, at)
 		if over_at and at >= over_at then
 			stand(self)
-			self.at, self.is_playing, self.is_over = over_at, false, true
+			self.at, self.is_playing, self.has_playback_ended = over_at, false, true
 			awake(self)
 			return
 		end
@@ -587,7 +587,7 @@ end
 
 -- For the program -----------------------------------------------------------
 
-function Player:now(ahead_ms)
+function Player:get_current_frame(ahead_ms)
 	--: is(ahead_ms, Optional(Number))
 	--: returns(Optional(films.Picture), Number)
 	local at = position(self)
@@ -600,7 +600,7 @@ function Player:now(ahead_ms)
 	return self.shown, at
 end
 
-function Player:coming()
+function Player:find_likely_next_frame()
 	--: returns(Optional(films.Picture))
 	local shown = self.shown
 	local number = shown and self.numbers[shown]
@@ -625,11 +625,11 @@ function Player:lines(ahead_ms)
 	--: is(seen, List(films.Line))
 	if self.text and knows_lines(self, at) then
 		for _, line in ipairs(self.known_lines) do
-			if line.at <= at + SAME and (not line.length or line.at + line.length > at + SAME) then
+			if line.start_seconds <= at + SAME and (not line.length or line.start_seconds + line.length > at + SAME) then
 				seen[#seen + 1] = line
 				local old = before[#seen]
 				-- Read again, it's another table.
-				is_same = is_same and old ~= nil and old.at == line.at and old.event == line.event
+				is_same = is_same and old ~= nil and old.start_seconds == line.start_seconds and old.event == line.event
 			end
 		end
 	end
@@ -639,7 +639,7 @@ end
 
 function Player:play()
 	awake(self)
-	if self.is_over then self:go(0) end
+	if self.has_playback_ended then self:seek(0) end
 	self.is_playing = true
 	start(self)
 end
@@ -658,7 +658,7 @@ function Player:pause()
 	want_pictures(self)
 end
 
-function Player:go(at, is_dragged)
+function Player:seek(at, is_dragged)
 	--: is(at, Number)
 	--: is(is_dragged, Optional(Boolean))
 	--: returns()
@@ -666,7 +666,7 @@ function Player:go(at, is_dragged)
 	if at ~= at then error("a film has no time that isn't a number") end
 	awake(self)
 	stand(self)
-	self.at, self.is_over, self.steps, self.later = max(0, min(at, self.film.length or at)), false, 0, {}
+	self.at, self.has_playback_ended, self.steps, self.later = max(0, min(at, self.film.length or at)), false, 0, {}
 	if is_dragged then
 		if not self.is_dragged then
 			forget_pictures(self)
@@ -686,14 +686,14 @@ function Player:go(at, is_dragged)
 	want_lines(self)
 end
 
-function Player:step(n)
+function Player:step_frames(n)
 	--: is(n, Number)
 	--: returns()
 	if not self.film.pictures then error("this film has no pictures") end
 	if n % 1 ~= 0 then error("there are no " .. n .. " pictures") end
 	awake(self)
 	if runs(self) then self:pause() end
-	self.is_playing, self.is_over = false, false
+	self.is_playing, self.has_playback_ended = false, false
 	local steps, later = self.steps, self.later
 	if steps == 0 then
 		self.steps = n
@@ -736,7 +736,7 @@ function Player:set_volume(volume)
 	if self.stream then self.stream:set_volume(volume) end
 end
 
-function Player:recent(count, out)
+function Player:read_recent_samples(count, out)
 	--: is(count, Number); is(out, List(Number))
 	--: returns(Optional(List(Number)), Number)
 	local sound = self.film.sounds[self.track or 0]
@@ -816,16 +816,16 @@ function Player:close()
 	forget_sound(self)
 	forget_lines(self)
 	self.is_closed, self.is_playing = true, false
-	self.opts.wake(self.turn, nil)
+	self.opts.schedule(self.turn, nil)
 end
 
 return function(opts)
 	--: is(opts, Options)
 	return function(film, options)
 		--: is(film, films.Film)
-		--: is(options, Optional(Wanted))
-		local self = setmetatable({ film = film, opts = opts, size = options and options.size, takes_planes = options and options.takes_planes or function() return false end, volume = 1, speed = 1,
-			is_playing = false, is_over = false, is_closed = false, problem = nil, changed = function() end,
+		--: is(options, Optional(PlayerOptions))
+		local self = setmetatable({ film = film, opts = opts, size = options and options.size, takes_planes = options and options.can_accept_planes or function() return false end, volume = 1, speed = 1,
+			is_playing = false, has_playback_ended = false, is_closed = false, problem = nil, on_display_changed = function() end,
 			-- is_unseen: as see() said. is_asleep: only what is seen is kept. sleeps_at: when it is to be so, unless it plays (ms).
 			is_unseen = false, is_asleep = false, sleeps_at = opts.now_ms() + SLEEP,
 			-- The clock: the film was at `at` when `stream` began to be heard, or at `since` (ms) without a sound; without both it stands there.
@@ -850,7 +850,7 @@ return function(opts)
 		--: is(self.chunks, List(Chunk)); is(self.asking_sound, Optional(films.Request)); is(self.due_at, Optional(Number))
 		function self.turn()
 			turn(self)
-			self.changed()
+			self.on_display_changed()
 		end
 		if options then
 			if options.volume then self:set_volume(options.volume) end
@@ -860,7 +860,7 @@ return function(opts)
 		if not n and film.sounds[1] then n = 1 end
 		self:listen(n)
 		if options and options.text then self:read(options.text) end
-		self:go(options and options.at or 0)
+		self:seek(options and options.start_seconds or 0)
 		return self
 	end
 end

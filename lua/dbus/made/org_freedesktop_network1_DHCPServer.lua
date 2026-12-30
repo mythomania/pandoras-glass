@@ -8,7 +8,7 @@ local wire = require("dbus.wire")
 
 local NAME = "org.freedesktop.network1.DHCPServer"
 
---: Struct_uayayayayt = { item1 = Number, item2 = String, item3 = String, item4 = String, item5 = String, item6 = wire.Whole }
+--: Struct_uayayayayt = { item1 = Number, item2 = String, item3 = String, item4 = String, item5 = String, item6 = wire.Integer64 }
 -- Each may be missing: many programs leave out what they don't have, and what isn't of the type that was described is left out here.
 --: Properties = { Leases = Optional(List(Struct_uayayayayt)),
 --:     PoolSize = Optional(Number),
@@ -36,27 +36,27 @@ function reading.aSuayayayaytE(from)
 end
 
 function read.Leases(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(Struct_uayayayayt)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Leases", "a(uayayayayt)", reading.aSuayayayaytE, options, done)
 end
 
 function read.PoolSize(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "PoolSize", "u", calls.reading.u, options, done)
+	return calls.read(object, NAME, "PoolSize", "u", calls.readers.u, options, done)
 end
 
 function read.PoolOffset(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "PoolOffset", "u", calls.reading.u, options, done)
+	return calls.read(object, NAME, "PoolOffset", "u", calls.readers.u, options, done)
 end
 
 local ROWS = {
@@ -99,13 +99,13 @@ end
 
 -- All of its properties, now and whenever some change (dbus.live).
 local function follow(object, options, tell)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
-	--: returns(live.Live)
+	--: returns(live.MirrorSubscription)
 	local none = {}
 	--: is(none, Properties)
-	return live.kept(object, NAME, options, none, read_onto, tell)
+	return live.mirror_typed_properties(object, NAME, options, none, read_onto, tell)
 end
 
 return { read = read, NAME = NAME, follow = follow }

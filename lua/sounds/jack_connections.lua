@@ -10,25 +10,25 @@ local patchbay = require("dbus.made.org_jackaudio_JackPatchbay")
 local results = require("results")
 local services = require("dbus.service")
 
-local OPTIONS = { within = bus_outcomes.WITHIN_MS, no_start = true }
---: is(OPTIONS, services.Options)
+local OPTIONS = { timeout_ms = bus_outcomes.WITHIN_MS, no_start = true }
+--: is(OPTIONS, services.CallOptions)
 -- jack/types.h: JackPortIsInput; the number of the sort is jackdbus' (patchbay.c)
 local TAKES, MIDI = 1, 1
 local TOGETHER_MS = 30
 
 return function(tools, bus)
-	--: is(tools, results.Tools)
+	--: is(tools, results.EventLoop)
 	--: is(bus, services.Bus)
 	local service = bus.service("org.jackaudio.service")
 	local object = service.object("/org/jackaudio/Controller")
 
 	local function look(steps, fail, next_)
-		--: is(steps, results.Steps)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(steps, results.OperationSequence)
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ connecting.Graph }, {}))
 		--: returns()
 		bus_outcomes.ask(steps, false, function(done) return control.call.IsStarted(object, OPTIONS, done) end, fail, function(answer)
-			if not answer.started then return fail({ is = "not now", why = "JACK isn't running", again_in_ms = nil }) end
+			if not answer.started then return fail({ is = "not now", error_message = "JACK isn't running", again_in_ms = nil }) end
 			bus_outcomes.ask(steps, false, function(done) return patchbay.call.GetGraph(object, 0, OPTIONS, done) end, fail, function(found)
 				local graph = { ports = {}, links = {} } --: is(graph, connecting.Graph)
 				for _, client in ipairs(found.clients_and_ports) do
@@ -44,11 +44,11 @@ return function(tools, bus)
 	end
 
 	local function change(steps, from, to, is_wanted, fail, next_)
-		--: is(steps, results.Steps)
+		--: is(steps, results.OperationSequence)
 		--: is(from, connecting.End)
 		--: is(to, connecting.End)
 		--: is(is_wanted, Boolean)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({}, {}))
 		--: returns()
 		local act = is_wanted and patchbay.call.ConnectPortsByID or patchbay.call.DisconnectPortsByID
@@ -57,23 +57,23 @@ return function(tools, bus)
 
 	local function follow(follower)
 		--: is(follower, results.Follower(connections.SomethingChanged))
-		--: returns(results.Running)
+		--: returns(results.Operation)
 		local steady, has_been, is_running, is_stopped = results.steady(follower), false, false, false
-		local function tell() if is_running then steady.heard({}) end end
+		local function tell() if is_running then steady.on_event({}) end end
 		local function runs(now)
 			--: is(now, Boolean)
 			--: returns()
 			if is_stopped or now == is_running then return end
 			is_running = now
 			if not now then return steady.interrupted("JACK isn't running") end
-			steady.started({ can_have_missed_some = has_been })
+			steady.started({ can_have_missed_events = has_been })
 			has_been = true
 		end
 		local stops = {
-			patchbay.hear.GraphChanged(object, function(signal) if signal then tools.wake(tell, tools.now_ms() + TOGETHER_MS) end end),
+			patchbay.hear.GraphChanged(object, function(signal) if signal then tools.schedule(tell, tools.now_ms() + TOGETHER_MS) end end),
 			control.hear.ServerStarted(object, function(signal) if signal then runs(true) end end),
 			control.hear.ServerStopped(object, function(signal) if signal then runs(false) end end),
-			service.there(function(is_there_now)
+			service.subscribe_to_availability(function(is_there_now)
 				if not is_there_now then
 					if not has_been and not is_running and not is_stopped then steady.interrupted("JACK isn't running") end
 					return runs(false)
@@ -82,9 +82,9 @@ return function(tools, bus)
 					if answer and answer.started then runs(true) elseif not is_running and not is_stopped then steady.interrupted("JACK isn't running") end
 				end)
 			end) }
-		return { stop = function()
+		return { cancel = function()
 			is_stopped, is_running = true, false
-			tools.wake(tell, nil)
+			tools.schedule(tell, nil)
 			for _, stop in ipairs(stops) do stop() end
 		end }
 	end

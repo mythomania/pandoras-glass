@@ -34,7 +34,7 @@ local byte = string.byte
 -- version: 0 or 1. thumbnail: where the image file lies in the file, if it names one that is there.
 --: Range = { at = Number, size = Number }
 --: Facts = { version = Number, name = Optional(String), authors = List(String), model_version = Optional(String), thumbnail = Optional(Range) }
---: local Shown = entries.Shown
+--: local Shown = entries.JsonDocumentView
 --: Read = { facts = Facts, entries = List(Entry), open = List(String) }
 
 -- Has to change when `find_by` returns something else for the same file.
@@ -260,24 +260,24 @@ local function read_json(text, bin, is_brief)
 	if is_brief then return { facts = facts, entries = out, open = {} } end
 
 	local spec = text_of((value_at(text, find(text, own, "specVersion"))))
-	entries.add(out, "Format", version == 1 and "VRM " .. (spec or "1.0") or "VRM 0.x")
-	entries.add(out, "Name", facts.name)
-	entries.add(out, "Version", facts.model_version)
-	entries.add(out, #facts.authors == 1 and "Author" or "Authors", table.concat(facts.authors, ", "))
-	entries.add(out, "Copyright", text_of(f.copyrightInformation))
-	entries.add(out, "Contact", text_of(f.contactInformation))
+	entries.add_text(out, "Format", version == 1 and "VRM " .. (spec or "1.0") or "VRM 0.x")
+	entries.add_text(out, "Name", facts.name)
+	entries.add_text(out, "Version", facts.model_version)
+	entries.add_text(out, #facts.authors == 1 and "Author" or "Authors", table.concat(facts.authors, ", "))
+	entries.add_text(out, "Copyright", text_of(f.copyrightInformation))
+	entries.add_text(out, "Contact", text_of(f.contactInformation))
 	local references = {} --: is(references, List(String))
 	for _, raw in ipairs(items_of(f.references) or { f.reference }) do references[#references + 1] = text_of(raw) end
-	entries.add(out, #references == 1 and "Reference" or "References", table.concat(references, ", "))
+	entries.add_text(out, #references == 1 and "Reference" or "References", table.concat(references, ", "))
 	if version == 1 then
-		entries.add(out, "License", text_of(f.licenseUrl))
-		entries.add(out, "Other license", text_of(f.otherLicenseUrl))
-		entries.add(out, "Third-party licenses", text_of(f.thirdPartyLicenses))
+		entries.add_text(out, "License", text_of(f.licenseUrl))
+		entries.add_text(out, "Other license", text_of(f.otherLicenseUrl))
+		entries.add_text(out, "Third-party licenses", text_of(f.thirdPartyLicenses))
 	else
 		local license = text_of(f.licenseName)
-		entries.add(out, "License", license and (LICENSES[license] or license))
-		entries.add(out, "Other license", text_of(f.otherLicenseUrl))
-		entries.add(out, "Other permissions", text_of(f.otherPermissionUrl))
+		entries.add_text(out, "License", license and (LICENSES[license] or license))
+		entries.add_text(out, "Other license", text_of(f.otherLicenseUrl))
+		entries.add_text(out, "Other permissions", text_of(f.otherPermissionUrl))
 	end
 
 	-- What may be done with the avatar. Version 1 has a default for each, which holds where the file is silent; version 0 has none.
@@ -291,27 +291,27 @@ local function read_json(text, bin, is_brief)
 		return nil
 	end
 	if version == 1 then
-		entries.add(permissions, "Avatar use", USERS[(text_of(f.avatarPermission) or "onlyAuthor"):lower()])
-		entries.add(permissions, "Violent usage", allowed(f.allowExcessivelyViolentUsage, false))
-		entries.add(permissions, "Sexual usage", allowed(f.allowExcessivelySexualUsage, false))
-		entries.add(permissions, "Commercial usage", COMMERCIAL[text_of(f.commercialUsage) or "personalNonProfit"])
-		entries.add(permissions, "Political or religious usage", allowed(f.allowPoliticalOrReligiousUsage, false))
-		entries.add(permissions, "Antisocial or hate usage", allowed(f.allowAntisocialOrHateUsage, false))
-		entries.add(permissions, "Credit", (text_of(f.creditNotation) or "required") == "unnecessary" and "Not required" or "Required")
-		entries.add(permissions, "Redistribution", allowed(f.allowRedistribution, false))
-		entries.add(permissions, "Modification", MODIFICATION[text_of(f.modification) or "prohibited"])
+		entries.add_text(permissions, "Avatar use", USERS[(text_of(f.avatarPermission) or "onlyAuthor"):lower()])
+		entries.add_text(permissions, "Violent usage", allowed(f.allowExcessivelyViolentUsage, false))
+		entries.add_text(permissions, "Sexual usage", allowed(f.allowExcessivelySexualUsage, false))
+		entries.add_text(permissions, "Commercial usage", COMMERCIAL[text_of(f.commercialUsage) or "personalNonProfit"])
+		entries.add_text(permissions, "Political or religious usage", allowed(f.allowPoliticalOrReligiousUsage, false))
+		entries.add_text(permissions, "Antisocial or hate usage", allowed(f.allowAntisocialOrHateUsage, false))
+		entries.add_text(permissions, "Credit", (text_of(f.creditNotation) or "required") == "unnecessary" and "Not required" or "Required")
+		entries.add_text(permissions, "Redistribution", allowed(f.allowRedistribution, false))
+		entries.add_text(permissions, "Modification", MODIFICATION[text_of(f.modification) or "prohibited"])
 	else
-		entries.add(permissions, "Avatar use", USERS[(text_of(f.allowedUserName) or ""):lower()])
-		entries.add(permissions, "Violent usage", allowed(f.violentUssageName, nil))
-		entries.add(permissions, "Sexual usage", allowed(f.sexualUssageName, nil))
-		entries.add(permissions, "Commercial usage", allowed(f.commercialUssageName, nil))
+		entries.add_text(permissions, "Avatar use", USERS[(text_of(f.allowedUserName) or ""):lower()])
+		entries.add_text(permissions, "Violent usage", allowed(f.violentUssageName, nil))
+		entries.add_text(permissions, "Sexual usage", allowed(f.sexualUssageName, nil))
+		entries.add_text(permissions, "Commercial usage", allowed(f.commercialUssageName, nil))
 	end
 	if #permissions > 0 then out[#out + 1] = entries.group("Permissions", permissions) end
 
 	-- What an avatar has beyond a model. None of it moves here.
 	local avatar, names = {}, {} --: is(avatar, List(Entry)); is(names, List(String))
 	local humanoid = find(text, own, "humanoid")
-	entries.add(avatar, "Humanoid bones", tostring(count(text, find(text, humanoid, "humanBones"))))
+	entries.add_text(avatar, "Humanoid bones", tostring(count(text, find(text, humanoid, "humanBones"))))
 	-- expressions: all of them; `names` has the first 1000.
 	local springs, colliders, expressions, look_at = 0, 0, 0, nil --: is(look_at, Optional(String))
 	if version == 1 then
@@ -341,12 +341,12 @@ local function read_json(text, bin, is_brief)
 		end)
 		look_at = text_of((value_at(text, find(text, find(text, own, "firstPerson"), "lookAtTypeName"))))
 	end
-	if expressions > 0 then entries.add(avatar, "Expressions", expressions .. ", not animated") end
-	if springs > 0 then entries.add(avatar, "Spring bones", plural(springs, "chain", "chains") .. ", not animated" .. (colliders > 0 and ", " .. plural(colliders, "collider", "colliders") or "")) end
-	if look_at then entries.add(avatar, "Look-at", look_at .. ", not animated") end
+	if expressions > 0 then entries.add_text(avatar, "Expressions", expressions .. ", not animated") end
+	if springs > 0 then entries.add_text(avatar, "Spring bones", plural(springs, "chain", "chains") .. ", not animated" .. (colliders > 0 and ", " .. plural(colliders, "collider", "colliders") or "")) end
+	if look_at then entries.add_text(avatar, "Look-at", look_at .. ", not animated") end
 	local generator = text_of((value_at(text, find(text, find(text, top, "asset"), "generator"))))
 	local exporter = text_of((value_at(text, find(text, own, "exporterVersion"))))
-	entries.add(avatar, "Exporter", exporter or generator)
+	entries.add_text(avatar, "Exporter", exporter or generator)
 
 	-- The thumbnail: version 1 names an image, version 0 a texture, which names one. Only one that lies in the binary part is taken.
 	local image = place_of(f.thumbnailImage)
@@ -362,7 +362,7 @@ local function read_json(text, bin, is_brief)
 		if at and size and size >= 1 and size <= MOST_ICON and at + size <= bin.size then
 			facts.thumbnail = { at = bin.at + at, size = size }
 			local kind = (text_of(picture and picture.mimeType) or ""):match("^image/(%w+)$")
-			entries.add(avatar, "Thumbnail", (kind and kind:upper() .. ", " or "") .. (size < 1000 and size .. " B" or size < 1e6 and ("%.1f kB"):format(size / 1000) or ("%.1f MB"):format(size / 1e6)))
+			entries.add_text(avatar, "Thumbnail", (kind and kind:upper() .. ", " or "") .. (size < 1000 and size .. " B" or size < 1e6 and ("%.1f kB"):format(size / 1000) or ("%.1f MB"):format(size / 1e6)))
 		end
 	end
 	for _, entry in ipairs(avatar) do out[#out + 1] = entry end
@@ -396,22 +396,22 @@ function M.is_avatar(begins)
 end
 
 local function read(file, told, is_brief)
-	--: is(file, files.File); is(told, results.Told(Optional(Read))); is(is_brief, Boolean)
-	--: returns(results.Running)
-	local steps, size = results.steps(), file.size_bytes
+	--: is(file, files.File); is(told, results.ResultCallback(Optional(Read))); is(is_brief, Boolean)
+	--: returns(results.Operation)
+	local steps, size = results.create_operation_sequence(), file.size_bytes
 	if not size or size < 20 then
-		told(results.done(nil))
-		return steps.running
+		told(results.success(nil))
+		return steps.operation
 	end
-	steps.now(file.read_part({ from_byte = 0, count_bytes = 20 }, function(head)
+	steps.set_current_operation(file.read_part({ from_byte = 0, count_bytes = 20 }, function(head)
 		if head.is ~= "done" then return told(head) end
 		local begins = head.value
-		if #begins ~= 20 or begins:sub(1, 4) ~= "glTF" or begins:sub(17, 20) ~= "JSON" then return told(results.done(nil)) end
+		if #begins ~= 20 or begins:sub(1, 4) ~= "glTF" or begins:sub(17, 20) ~= "JSON" then return told(results.success(nil)) end
 		local length = little(begins, 13)
-		if little(begins, 5) ~= 2 then return told(results.done(nil)) end
+		if little(begins, 5) ~= 2 then return told(results.success(nil)) end
 		if length > size - 20 then return told(results.failed("the file is truncated")) end
 		if length > MOST_JSON then return told(results.failed(("its description has %d MiB, more than %d MiB"):format(math.ceil(length / 2 ^ 20), MOST_JSON / 2 ^ 20))) end
-		steps.now(file.read_part({ from_byte = 20, count_bytes = length }, function(got)
+		steps.set_current_operation(file.read_part({ from_byte = 20, count_bytes = length }, function(got)
 			if got.is ~= "done" then return told(got) end
 			local text = got.value
 			if #text ~= length then return told(results.failed("the file is truncated")) end
@@ -423,68 +423,68 @@ local function read(file, told, is_brief)
 				local worked, found_or_why = pcall(function() return read_json(text, bin, is_brief) or false end)
 				if not worked then return told(results.failed(found_or_why)) end
 				local found = found_or_why
-				told(results.done(found or nil))
+				told(results.success(found or nil))
 			end
 			local after = 20 + length
 			if is_brief or after + 8 > size then return finish(nil) end
-			steps.now(file.read_part({ from_byte = after, count_bytes = 8 }, function(chunk)
+			steps.set_current_operation(file.read_part({ from_byte = after, count_bytes = 8 }, function(chunk)
 				local begun = chunk.is == "done" and chunk.value or ""
 				if #begun ~= 8 or begun:sub(5, 8) ~= "BIN\0" then return finish(nil) end
 				finish({ at = after + 8, size = math.min(little(begun, 1), size - after - 8) })
 			end))
 		end))
 	end))
-	return steps.running
+	return steps.operation
 end
 
 function M.read(file, _, told)
-	--: is(file, files.File); is(told, results.Told(Optional(Read)))
+	--: is(file, files.File); is(told, results.ResultCallback(Optional(Read)))
 	--: is(_, Optional(String))
-	--: returns(results.Running)
+	--: returns(results.Operation)
 	return read(file, told, false)
 end
 
-function M.show(file, _, told)
-	--: is(file, files.File); is(told, results.Told(Optional(Shown)))
+function M.read_metadata_json(file, _, told)
+	--: is(file, files.File); is(told, results.ResultCallback(Optional(Shown)))
 	--: is(_, Optional(String))
-	--: returns(results.Running)
+	--: returns(results.Operation)
 	return read(file, function(found)
 		if found.is ~= "done" then return told(found) end
 		local own = found.value
 		local shown = nil --: is(shown, Optional(Shown))
 		if own then shown = { json = entries.write(own.entries), open = own.open } end
-		told(results.done(shown))
+		told(results.success(shown))
 	end, false)
 end
 
 function M.icon(file, told)
-	--: is(file, files.File); is(told, results.Told(Optional(String)))
-	--: returns(results.Running)
-	local steps = results.steps()
-	steps.now(read(file, function(found)
+	--: is(file, files.File); is(told, results.ResultCallback(Optional(String)))
+	--: returns(results.Operation)
+	local steps = results.create_operation_sequence()
+	steps.set_current_operation(read(file, function(found)
 		local own = found.is == "done" and found.value or nil
 		local range = own and own.facts.thumbnail
-		if not range then return told(results.done(nil)) end
-		steps.now(file.read_part({ from_byte = range.at, count_bytes = range.size }, function(got)
-			if got.is ~= "done" or #got.value ~= range.size then return told(results.done(nil)) end
-			told(results.done(got.value))
+		if not range then return told(results.success(nil)) end
+		steps.set_current_operation(file.read_part({ from_byte = range.at, count_bytes = range.size }, function(got)
+			if got.is ~= "done" or #got.value ~= range.size then return told(results.success(nil)) end
+			told(results.success(got.value))
 		end))
 	end, false))
-	return steps.running
+	return steps.operation
 end
 
 function M.find_by(others)
 	--: is(others, file_finding.ReadProperties)
 	--: returns(file_finding.ReadProperties)
 	local function read_properties(file, name, told)
-		--: is(file, files.File); is(name, Optional(String)); is(told, results.Told(Optional(List(property.Property))))
+		--: is(file, files.File); is(name, Optional(String)); is(told, results.ResultCallback(Optional(List(property.Property))))
 		if not name or not M.is_named(name) then return others.read(file, name, told) end
 		return read(file, function(found)
 			-- Without them, the file can still be found by its name.
-			if found.is == "failed" then return told(results.done(nil)) end
+			if found.is == "failed" then return told(results.success(nil)) end
 			if found.is ~= "done" then return told(found) end
 			local own = found.value
-			if not own then return told(results.done(nil)) end
+			if not own then return told(results.success(nil)) end
 			local out = { { is = "text", name = "format", text = "VRM" } } --: is(out, List(property.Property))
 			local function add(key, text)
 				--: is(key, String); is(text, Optional(String))
@@ -496,7 +496,7 @@ function M.find_by(others)
 			add(property.names.title, own.facts.name)
 			for _, author in ipairs(own.facts.authors) do add("author", author) end
 			add("version", own.facts.model_version)
-			told(results.done(out))
+			told(results.success(out))
 		end, true)
 	end
 	--: is(read_properties, file_finding.ReadPropertiesOf)

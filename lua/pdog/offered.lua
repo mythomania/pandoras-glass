@@ -11,7 +11,7 @@ local M = {}
 -- The horizontal and vertical slots are the easiest to reach, so they have what is used most.
 local ORDER = { 5, 3, 7, 1, 4, 6, 8, 2 } --: is(ORDER, List(Number))
 
-function M.first(slots, is_left_out, most)
+function M.list_most_used_actions(slots, is_left_out, most)
 	--: is(slots, Map(Number, String)); is(is_left_out, Function({ String }, { Boolean })); is(most, Number)
 	--: returns(List(String))
 	local out = {} --: is(out, List(String))

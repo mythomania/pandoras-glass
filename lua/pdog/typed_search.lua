@@ -53,13 +53,13 @@ local function taken(value)
 	--: is(value, String)
 	--: returns(Optional(List(property.Condition)))
 	local name, bounds = NAMES.taken, property_kind.compared(value, property_kind.span)
-	return name and bounds and property_kind.times(name, bounds) or nil
+	return name and bounds and property_kind.time_conditions_from_bounds(name, bounds) or nil
 end
 
 return function(text, kind_of)
-	--: is(text, String); is(kind_of, Optional(Function({ String }, { Optional(property_kind.Kind) })))
+	--: is(text, String); is(kind_of, Optional(Function({ String }, { Optional(property_kind.PropertyType) })))
 	local out, said = {}, {} --: is(out, List(property.Condition)); is(said, List(String))
-	for _, piece in ipairs(typed_names.pieces(text)) do
+	for _, piece in ipairs(typed_names.tokenize(text)) do
 		local typed = piece.typed
 		local key = typed and typed:find("^%a+$") and typed:lower() or ""
 		local name = NAMES[key] or NUMBERS[key] and NUMBERS[key].name or key == "codec" and "video_codec" or typed

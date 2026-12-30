@@ -7,7 +7,7 @@ local results = require("results")
 local unpacked = require("files.unpacked")
 
 return function(tools, open)
-	--: is(tools, results.Tools)
+	--: is(tools, results.EventLoop)
 	--: is(open, Function({}, { libarchives.Archive }))
 	-- at: the index of the current entry. given: how many bytes of its content were read
 	local archive, at, given = nil, 0, 0
@@ -23,7 +23,7 @@ return function(tools, open)
 		local first = table.remove(queue, 1)
 		if first then
 			is_busy = true
-			tools.wake(first, tools.now_ms())
+			tools.schedule(first, tools.now_ms())
 		end
 	end
 	return function(index)
@@ -31,13 +31,13 @@ return function(tools, open)
 		-- How many bytes this stream has returned.
 		local own_given, is_over = 0, false
 		local stream = { close = function() is_over = true end, read = function(told)
-			local steps = results.steps()
+			local steps = results.create_operation_sequence()
 			local function finish(result)
 				--: is(result, results.Result(String))
 				next_one()
 				told(result)
 			end
-			--: is(finish, results.Told(String))
+			--: is(finish, results.ResultCallback(String))
 			local function go_on()
 				--: returns()
 				if steps.is_stopped() or is_over then return finish({ is = "stopped" }) end
@@ -45,7 +45,7 @@ return function(tools, open)
 				local own = archive or open()
 				archive = own
 				if at < index then
-					return steps.now(own.next_entry(function(result)
+					return steps.set_current_operation(own.next_entry(function(result)
 						if result.is == "done" and result.value.entry then
 							at, given = at + 1, 0
 							return go_on()
@@ -54,7 +54,7 @@ return function(tools, open)
 						if result.is == "done" then finish(results.failed("it's no longer in the archive")) else finish(result) end
 					end))
 				end
-				steps.now(own.read(function(result)
+				steps.set_current_operation(own.read(function(result)
 					if result.is ~= "done" then
 						begin()
 						return finish(result)
@@ -64,15 +64,15 @@ return function(tools, open)
 					if result.value ~= "" and given <= own_given then return go_on() end
 					local new = result.value:sub(math.max(0, own_given - before) + 1)
 					own_given = math.max(own_given, given)
-					finish(results.done(new))
+					finish(results.success(new))
 				end))
 			end
 			if is_busy then queue[#queue + 1] = go_on
 			else
 				is_busy = true
-				tools.wake(go_on, tools.now_ms())
+				tools.schedule(go_on, tools.now_ms())
 			end
-			return steps.running
+			return steps.operation
 		end } --: is(stream, unpacked.Stream)
 		return stream
 	end

@@ -12,10 +12,10 @@ local function single(folder, name)
 			if result.is ~= "done" then return told(result) end
 			local all = {} --: is(all, List(folders.Entry))
 			all[1] = result.value
-			told(results.part(all))
+			told(results.list_page_result(all))
 		end)
 	end, find_one = function(asked, told)
-		if asked ~= name then return folder.find_one(name, function(result) told(result.is == "done" and results.done(nil) or result) end) end
+		if asked ~= name then return folder.find_one(name, function(result) told(result.is == "done" and results.success(nil) or result) end) end
 		return folder.find_one(name, told)
 	end, follow_changes = folder.follow_changes }
 end

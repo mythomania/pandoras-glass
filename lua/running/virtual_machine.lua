@@ -16,14 +16,14 @@ local ENDED = { shutdown = true, ["guest-panicked"] = true, postmigrate = true }
 --: is(ENDED, Set(String))
 
 return function(tools, conversation, own_process)
-	--: is(tools, results.Tools)
+	--: is(tools, results.EventLoop)
 	--: is(conversation, qmp.Conversation)
 	--: is(own_process, Optional(running.RunningProgram))
 	local knowns = weak_map() --: is(knowns, Map(running.RunningProgram, Number))
 
 	local function look(steps, fail, next_)
-		--: is(steps, results.Steps)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(steps, results.OperationSequence)
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ running.State }, {}))
 		--: returns()
 		conversation.ask(steps, "query-status", {}, false, fail, function(answer)
@@ -39,13 +39,13 @@ return function(tools, conversation, own_process)
 		--: returns(running.RunningProgram)
 		-- Only while it's surely the same one. An unreachable one has ended.
 		local function same(steps, fail, next_)
-			--: is(steps, results.Steps)
-			--: is(fail, Function({ results.Trouble }, {}))
+			--: is(steps, results.OperationSequence)
+			--: is(fail, Function({ results.ErrorResult }, {}))
 			--: is(next_, Function({ running.State }, {}))
 			--: returns()
 			look(steps, function(trouble)
-				--: is(trouble, results.Trouble)
-				if trouble.is == "not now" and trouble.why ~= "it doesn't answer" then return next_("ended") end
+				--: is(trouble, results.ErrorResult)
+				if trouble.is == "not now" and trouble.error_message ~= "it doesn't answer" then return next_("ended") end
 				fail(trouble)
 			end, function(state)
 				if conversation.number() ~= number then return fail(results.failed("the connection was lost, and this could be another machine by now")) end
@@ -54,57 +54,57 @@ return function(tools, conversation, own_process)
 		end
 		local function doing(command)
 			--: is(command, String)
-			--: returns(Function({ results.Told(results.Nothing) }, { results.Running }))
+			--: returns(Function({ results.ResultCallback(results.NoValue) }, { results.Operation }))
 			return function(told)
-				--: is(told, results.Told(results.Nothing))
-				local steps = results.steps()
+				--: is(told, results.ResultCallback(results.NoValue))
+				local steps = results.create_operation_sequence()
 				same(steps, told, function(state)
 					if state == "ended" then return told(results.failed("it has ended")) end
-					conversation.ask(steps, command, {}, true, told, function() told(results.nothing) end)
+					conversation.ask(steps, command, {}, true, told, function() told(results.success_without_value) end)
 				end)
-				return steps.running
+				return steps.operation
 			end
 		end
 		local function ending(command, told)
 			--: is(command, String)
-			--: is(told, results.Told(results.Nothing))
-			--: returns(results.Running)
-			local steps, is_over, was_asked = results.steps(), false, false
+			--: is(told, results.ResultCallback(results.NoValue))
+			--: returns(results.Operation)
+			local steps, is_over, was_asked = results.create_operation_sequence(), false, false
 			local stop_following = function() end
 			local function tell(result)
-				--: is(result, results.Result(results.Nothing))
+				--: is(result, results.Result(results.NoValue))
 				--: returns()
 				if is_over then return end
 				is_over = true
 				stop_following()
 				told(result)
 			end
-			stop_following = conversation.follow(function(event) if event == "SHUTDOWN" and was_asked then tell(results.nothing) end end, function()
+			stop_following = conversation.follow(function(event) if event == "SHUTDOWN" and was_asked then tell(results.success_without_value) end end, function()
 				-- When it ends, so does the conversation.
-				if was_asked then tell(results.nothing) end
+				if was_asked then tell(results.success_without_value) end
 			end)
 			same(steps, tell, function(state)
-				if state == "ended" then return tell(results.nothing) end
+				if state == "ended" then return tell(results.success_without_value) end
 				local function ask()
 					was_asked = true
 					conversation.ask(steps, command, {}, true, tell, function() end)
 				end
 				if state == "paused" and command ~= "quit" then conversation.ask(steps, "cont", {}, true, tell, ask) else ask() end
 			end)
-			return { stop = function()
+			return { cancel = function()
 				if is_over then return end
-				steps.running.stop()
-				tell(was_asked and { is = "unclear", why = "it was asked to end, and may still do so" } or { is = "stopped" })
+				steps.operation.cancel()
+				tell(was_asked and { is = "unclear", error_message = "it was asked to end, and may still do so" } or { is = "stopped" })
 			end }
 		end
 
 		local program = { name = name, command = own_process and own_process.command, started_at_unix_seconds = own_process and own_process.started_at_unix_seconds, find_state = function(told)
-			local steps = results.steps()
-			same(steps, told, function(state) told(results.done(state)) end)
-			return steps.running
+			local steps = results.create_operation_sequence()
+			same(steps, told, function(state) told(results.success(state)) end)
+			return steps.operation
 		end, measure = function(told)
 			if own_process then return own_process.measure(told) end
-			local steps = results.steps()
+			local steps = results.create_operation_sequence()
 			same(steps, told, function(state)
 				if state == "ended" then return told(results.failed("it has ended")) end
 				conversation.ask(steps, "query-memory-size-summary", {}, false, told, function(memory)
@@ -118,11 +118,11 @@ return function(tools, conversation, own_process)
 						-- What it was given: how much of that it has touched, only its process knows.
 						local bytes = (schema.number(sizes and sizes["base-memory"]) or 0) + (schema.number(sizes and sizes["plugged-memory"]) or 0)
 						local use = { processor_seconds = nil, memory_bytes = bytes, read_bytes = read, written_bytes = written } --: is(use, running.Use)
-						told(results.done(use))
+						told(results.success(use))
 					end)
 				end)
 			end)
-			return steps.running
+			return steps.operation
 		end, pausing = { pause = doing("stop"), go_on = doing("cont") }, ask_to_end = function(told) return ending("system_powerdown", told) end,
 			end_now = function(told) return ending("quit", told) end, is_same_as = function(other) return knowns[other] == number end }
 		--: is(program, running.RunningProgram)
@@ -131,19 +131,19 @@ return function(tools, conversation, own_process)
 	end
 
 	return { list = function(told)
-		--: is(told, results.Told(List(running.RunningProgram)))
-		local steps = results.steps()
+		--: is(told, results.ResultCallback(List(running.RunningProgram)))
+		local steps = results.create_operation_sequence()
 		look(steps, function(trouble)
 			-- Nobody listens there: it has ended, or was never begun.
-			if trouble.is == "not now" and trouble.why ~= "it doesn't answer" then return told(results.done({})) end
+			if trouble.is == "not now" and trouble.error_message ~= "it doesn't answer" then return told(results.success({})) end
 			told(trouble)
 		end, function(state)
-			if state == "ended" then return told(results.done({})) end
+			if state == "ended" then return told(results.success({})) end
 			conversation.ask(steps, "query-name", {}, false, told, function(answer)
 				local fields = schema.fields(answer)
-				told(results.done({ machine(schema.text(fields and fields.name) or "virtual machine", conversation.number()) }))
+				told(results.success({ machine(schema.text(fields and fields.name) or "virtual machine", conversation.number()) }))
 			end)
 		end)
-		return steps.running
+		return steps.operation
 	end }
 end

@@ -114,7 +114,7 @@ function M.server_of(address)
 	return server(address, address.user)
 end
 
-function M.shown(address)
+function M.display_text_from_address(address)
 	--: is(address, Address)
 	--: returns(String)
 	local path = address.path
@@ -122,7 +122,7 @@ function M.shown(address)
 	return "sftp://" .. (address.user and address.user .. "@" or "") .. host .. (address.port and ":" .. address.port or "") .. (path:sub(1, 1) == "/" and path or path == "" and "" or "/~/" .. path)
 end
 
-function M.below(address, names)
+function M.append_names(address, names)
 	--: is(address, Address); is(names, List(String))
 	--: returns(Address)
 	local path = address.path
@@ -131,7 +131,7 @@ function M.below(address, names)
 	return own
 end
 
-function M.above(address)
+function M.find_parent_address(address)
 	--: is(address, Address)
 	--: returns(Optional(Address))
 	local path = address.path
@@ -143,7 +143,7 @@ function M.above(address)
 end
 
 -- What a folder at this address is called in a window: its own name, or the machine for the folder that the login leads to.
-function M.name_of(address)
+function M.folder_name_from_address(address)
 	--: is(address, Address)
 	--: returns(String)
 	return address.path:match("([^/]+)$") or address.host

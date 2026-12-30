@@ -8,14 +8,14 @@ local property_kind = require("finding.property_kind")
 local results = require("results")
 local settable = require("finding.settable")
 
---: local Running = results.Running
---: local Nothing = results.Nothing
+--: local Running = results.Operation
+--: local Nothing = results.NoValue
 --: local Property = property.Property
 
 local TAG = property.names.tag
 
 return function(own, kind_of)
-	--: is(own, settable.Settable); is(kind_of, Function({ String }, { Optional(property_kind.Kind) }))
+	--: is(own, settable.EditableProperties); is(kind_of, Function({ String }, { Optional(property_kind.PropertyType) }))
 	local function read(one)
 		--: is(one, Property)
 		--: returns(List(Property))
@@ -33,7 +33,7 @@ return function(own, kind_of)
 		--: is(how, String)
 		--: returns(settable.Change)
 		local function change(this_property, told)
-			--: is(this_property, Property); is(told, results.Told(Nothing))
+			--: is(this_property, Property); is(told, results.ResultCallback(Nothing))
 			local name = this_property.name
 			local kind = name ~= TAG and kind_of(name) or nil
 			local is_list = kind ~= nil and kind.is_list
@@ -42,7 +42,7 @@ return function(own, kind_of)
 			end
 			local text = property_kind.to_text(this_property)
 			if how == "set" then return own.set({ is = "text", name = name, text = text }, told) end
-			local running = { stop = function() end } --: is(running, Running)
+			local running = { cancel = function() end } --: is(running, Running)
 			running = own.list(function(listed)
 				if listed.is ~= "done" then return told(listed) end
 				-- The one text that the name has there.
@@ -50,17 +50,17 @@ return function(own, kind_of)
 				for _, one in ipairs(listed.value) do if one.is == "text" then if one.name == name and one.text ~= "" then there = one end else continue end end
 				local now = there and read(there) or {}
 				if how == "add another" then
-					if has(now, this_property) then return told(results.nothing) end
+					if has(now, this_property) then return told(results.success_without_value) end
 					local before = there and is_list and there.text .. ", " or ""
 					running = (before ~= "" and own.set or own.add_another)({ is = "text", name = name, text = before .. text }, told)
 					return
 				end
-				if not there or not has(now, this_property) then return told(results.nothing) end
+				if not there or not has(now, this_property) then return told(results.success_without_value) end
 				local left = {} --: is(left, List(String))
 				for _, one in ipairs(now) do if not settable.is_same(one, this_property) then left[#left + 1] = property_kind.to_text(one) end end
 				if #left == 0 then running = own.remove(there, told) else running = own.set({ is = "text", name = name, text = table.concat(left, ", ") }, told) end
 			end)
-			return { stop = function() running.stop() end }
+			return { cancel = function() running.cancel() end }
 		end
 		--: is(change, settable.Change)
 		return change
@@ -70,8 +70,8 @@ return function(own, kind_of)
 			if listed.is ~= "done" then return told(listed) end
 			local out = {} --: is(out, List(Property))
 			for _, one in ipairs(listed.value) do for _, each in ipairs(read(one)) do out[#out + 1] = each end end
-			told(results.done(out))
+			told(results.success(out))
 		end)
-	end, set = changing("set"), add_another = changing("add another"), remove = changing("remove") } --: is(as_text, settable.Settable)
+	end, set = changing("set"), add_another = changing("add another"), remove = changing("remove") } --: is(as_text, settable.EditableProperties)
 	return as_text
 end

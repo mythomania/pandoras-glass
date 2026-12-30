@@ -51,7 +51,7 @@ local SPECIFICITY = 1e6
 local function has_var(words)
 	--: is(words, List(Word))
 	--: returns(Boolean)
-	for _, word in ipairs(words) do if word.kind == "function" and word.text == "var" then return true end end
+	for _, word in ipairs(words) do if word.token_type == "function" and word.text == "var" then return true end end
 	return false
 end
 
@@ -138,8 +138,8 @@ function M.open(page, options)
 						local first = words[1]
 						local address, i = nil, 2
 						--: is(address, Optional(String))
-						if first and (first.kind == "string" or first.kind == "url") then address = first.text
-						elseif first and first.kind == "function" and first.text == "url" then
+						if first and (first.token_type == "string" or first.token_type == "url") then address = first.text
+						elseif first and first.token_type == "function" and first.text == "url" then
 							local inside, after = css.group(words, 1)
 							local only = css.trimmed(inside)[1]
 							address, i = only and only.text or nil, after
@@ -152,14 +152,14 @@ function M.open(page, options)
 								local word = words[k]
 								if word then
 									rest[#rest + 1] = word
-									if word.kind == "function" or word.kind == "ident" and word.text:lower() == "layer" then is_plain = false end
+									if word.token_type == "function" or word.token_type == "ident" and word.text:lower() == "layer" then is_plain = false end
 								end
 							end
 							local more = {}
 							--: is(more, List(Condition))
 							for k, one in ipairs(deeper) do more[k] = one end
 							rest = css.trimmed(rest)
-							if not is_plain then more[#more + 1] = { is = "unknown", text = "@import " .. css.written(rest) } elseif #rest > 0 then more[#more + 1] = { is = "media", words = rest } end
+							if not is_plain then more[#more + 1] = { is = "unknown", text = "@import " .. css.serialize_tokens(rest) } elseif #rest > 0 then more[#more + 1] = { is = "media", words = rest } end
 							M.ask(sheets, wanted, name, options, seen, function(found) read(found, wanted, tier, more) end)
 						end
 					end
@@ -172,7 +172,7 @@ function M.open(page, options)
 				elseif rule.name == "layer" or rule.name == "container" or rule.name == "scope" then
 					if rule.has_block then
 						is_first = false
-						with({ is = "unknown", text = "@" .. rule.name .. " " .. css.written(css.trimmed(rule.prelude)) }, rule.rules, rule.declarations, around, deeper)
+						with({ is = "unknown", text = "@" .. rule.name .. " " .. css.serialize_tokens(css.trimmed(rule.prelude)) }, rule.rules, rule.declarations, around, deeper)
 					end
 				elseif rule.name == "font-face" then
 					is_first = false
@@ -180,13 +180,13 @@ function M.open(page, options)
 					--: is(addresses, List(String))
 					for _, one in ipairs(rule.declarations) do
 						if one.name == "font-family" then
-							local first = css.trimmed(one.words)[1]
-							if first and first.kind == "string" then family = first.text else family = css.written(css.trimmed(one.words)) end
+							local first = css.trimmed(one.value_tokens)[1]
+							if first and first.token_type == "string" then family = first.text else family = css.serialize_tokens(css.trimmed(one.value_tokens)) end
 						elseif one.name == "src" then
-							for k, word in ipairs(one.words) do
-								if word.kind == "url" then addresses[#addresses + 1] = word.text
-								elseif word.kind == "function" and word.text == "url" then
-									local inside = css.group(one.words, k)
+							for k, word in ipairs(one.value_tokens) do
+								if word.token_type == "url" then addresses[#addresses + 1] = word.text
+								elseif word.token_type == "function" and word.text == "url" then
+									local inside = css.group(one.value_tokens, k)
 									local only = css.trimmed(inside)[1]
 									if only then addresses[#addresses + 1] = only.text end
 								end
@@ -208,16 +208,16 @@ function M.open(page, options)
 	if sheets.is_old then read(defaults.QUIRKS, "HTML", 0, {}) end
 	for i, text in ipairs(options.sheets or {}) do read(text, "sheet " .. i, 2, {}) end
 	local styles = 0
-	for _, element in ipairs(tree.all(page.root)) do
+	for _, element in ipairs(tree.list_elements_by_name(page.root)) do
 		local own = element.attributes
-		local asks = own.media and css.trimmed(css.words(own.media, 0)) or {}
+		local asks = own.media and css.trimmed(css.tokenize(own.media, 0)) or {}
 		local conditions = {}
 		--: is(conditions, List(Condition))
 		if #asks > 0 then conditions[1] = { is = "media", words = asks } end
 		if element.name == "style" and element.kind ~= "math" then
 			local kind = (own.type or ""):lower()
 			styles = styles + 1
-			if kind == "" or kind == "text/css" then read(tree.words(element), "<style> " .. styles, 2, conditions) end
+			if kind == "" or kind == "text/css" then read(tree.get_text_content(element), "<style> " .. styles, 2, conditions) end
 		elseif element.name == "link" and element.kind == "html" and own.href and own.href ~= "" and not own.disabled then
 			local rel, is_sheet, is_other = (own.rel or ""):lower(), false, false
 			for one in rel:gmatch("%S+") do
@@ -248,11 +248,11 @@ end
 function M.prepared(one, id, place, is_old)
 	--: is(one, css.Declaration); is(id, Number); is(place, Place); is(is_old, Boolean)
 	--: returns(Prepared)
-	local out = { id = id, said = {}, pending = nil, variable = nil, is_important = one.is_important, place = place, text = one.name .. ": " .. css.written(one.words) }
+	local out = { id = id, said = {}, pending = nil, variable = nil, is_important = one.is_important, place = place, text = one.name .. ": " .. css.serialize_tokens(one.value_tokens) }
 	--: is(out, Prepared)
-	if one.name:sub(1, 2) == "--" then out.variable = { name = one.name, words = one.words }
-	elseif has_var(one.words) then out.pending = { name = one.name, words = one.words }
-	else out.said = properties.read(one.name, one.words, is_old) end
+	if one.name:sub(1, 2) == "--" then out.variable = { name = one.name, words = one.value_tokens }
+	elseif has_var(one.value_tokens) then out.pending = { name = one.name, words = one.value_tokens }
+	else out.said = properties.read(one.name, one.value_tokens, is_old) end
 	return out
 end
 
@@ -265,7 +265,7 @@ function M.nested(prelude, around)
 	local function put(kind, text)
 		--: is(kind, String); is(text, String)
 		--: returns()
-		out[#out + 1] = { kind = kind, text = text, number = 0, unit = "", from = 0, to = 0, is_whole = false }
+		out[#out + 1] = { token_type = kind, text = text, number = 0, unit = "", from = 0, to = 0, is_whole = false }
 	end
 	local function put_around()
 		put(":", ":")
@@ -277,13 +277,13 @@ function M.nested(prelude, around)
 		if i > 1 then put(",", ",") end
 		one = css.trimmed(one)
 		local has_it = false
-		for _, word in ipairs(one) do has_it = has_it or word.kind == "&" end
+		for _, word in ipairs(one) do has_it = has_it or word.token_type == "&" end
 		local first = one[1]
-		if not has_it or first and (first.kind == ">" or first.kind == "+" or first.kind == "~") then
+		if not has_it or first and (first.token_type == ">" or first.token_type == "+" or first.token_type == "~") then
 			put_around()
 			put("space", " ")
 		end
-		for _, word in ipairs(one) do if word.kind == "&" then put_around() else out[#out + 1] = word end end
+		for _, word in ipairs(one) do if word.token_type == "&" then put_around() else out[#out + 1] = word end end
 	end
 	return out
 end
@@ -299,25 +299,25 @@ local function supports(words)
 	while i <= #words do
 		local word = words[i]
 		if not word then break end
-		local name = word.kind == "ident" and word.text:lower() or ""
-		if word.kind == "space" then i = i + 1
+		local name = word.token_type == "ident" and word.text:lower() or ""
+		if word.token_type == "space" then i = i + 1
 		elseif name == "not" then is_not, i = true, i + 1
 		elseif name == "and" or name == "or" then op, i = name, i + 1
-		elseif word.kind == "(" or word.kind == "function" then
+		elseif word.token_type == "(" or word.token_type == "function" then
 			local inside, after = css.group(words, i)
 			local own = "maybe"
 			--: is(own, media.Answer)
 			inside = css.trimmed(inside)
 			local first, second = inside[1], inside[2]
-			if word.kind == "(" and first then
-				if second and second.kind == "space" then second = inside[3] end
-				if first.kind == "ident" and second and second.kind == ":" then
+			if word.token_type == "(" and first then
+				if second and second.token_type == "space" then second = inside[3] end
+				if first.token_type == "ident" and second and second.token_type == ":" then
 					local value, is_after = {}, false
 					--: is(value, List(Word))
 					for _, one in ipairs(inside) do
-						if is_after then value[#value + 1] = one elseif one.kind == ":" then is_after = true end
+						if is_after then value[#value + 1] = one elseif one.token_type == ":" then is_after = true end
 					end
-					own = properties.takes(first.text:lower(), css.trimmed(value))
+					own = properties.check_browser_support(first.text:lower(), css.trimmed(value))
 				else own = supports(inside) end
 			end
 			if is_not then
@@ -341,8 +341,8 @@ local function holds(conditions, setting)
 	for _, one in ipairs(conditions) do
 		local answer, text = "maybe", ""
 		--: is(answer, media.Answer)
-		if one.is == "media" then answer, text = media.matches(one.words, setting), "@media " .. css.written(css.trimmed(one.words))
-		elseif one.is == "supports" then answer, text = supports(one.words), "@supports " .. css.written(css.trimmed(one.words))
+		if one.is == "media" then answer, text = media.matches(one.words, setting), "@media " .. css.serialize_tokens(css.trimmed(one.words))
+		elseif one.is == "supports" then answer, text = supports(one.words), "@supports " .. css.serialize_tokens(css.trimmed(one.words))
 		else text = one.text end
 		if answer == "no" then return "no", "" end
 		if answer == "maybe" and why == "" then why = text end
@@ -350,7 +350,7 @@ local function holds(conditions, setting)
 	return why == "" and "yes" or "maybe", why
 end
 
-function M.widths(sheets, setting)
+function M.list_width_breakpoints(sheets, setting)
 	--: is(sheets, Sheets); is(setting, media.Setting)
 	--: returns(List(Number))
 	local all, seen, out = {}, {}, {}
@@ -360,7 +360,7 @@ function M.widths(sheets, setting)
 	for _, rule in ipairs(sheets.rules) do
 		if not done[rule.conditions] then
 			done[rule.conditions] = true
-			for _, one in ipairs(rule.conditions) do if one.is == "media" then media.widths(one.words, setting, all) else end end
+			for _, one in ipairs(rule.conditions) do if one.is == "media" then media.collect_width_breakpoints(one.words, setting, all) else end end
 		end
 	end
 	for _, one in ipairs(all) do
@@ -389,7 +389,7 @@ end
 local SHOWN = { ["first-letter"] = true, ["first-line"] = true, marker = true }
 --: is(SHOWN, Set(String))
 
-function M.at(sheets, setting)
+function M.create_styling(sheets, setting)
 	--: is(sheets, Sheets); is(setting, media.Setting)
 	--: returns(Styling)
 	local by_id, by_class, by_name, by_any = {}, {}, {}, {}
@@ -468,7 +468,7 @@ function M.at(sheets, setting)
 		while i <= #words do
 			local word = words[i]
 			if not word then break end
-			if word.kind == "function" and word.text == "var" then
+			if word.token_type == "function" and word.text == "var" then
 				local inside, after = css.group(words, i)
 				local parts = css.split(inside, ",")
 				local name = css.trimmed(parts[1] or {})[1]
@@ -478,7 +478,7 @@ function M.at(sheets, setting)
 					local rest, is_after = {}, false
 					--: is(rest, List(Word))
 					for _, one in ipairs(inside) do
-						if is_after then rest[#rest + 1] = one elseif one.kind == "," then is_after = true end
+						if is_after then rest[#rest + 1] = one elseif one.token_type == "," then is_after = true end
 					end
 					found = resolved(css.trimmed(rest), variables, depth + 1)
 				end
@@ -544,7 +544,7 @@ function M.at(sheets, setting)
 			for name, words in pairs(parent.variables) do all[name] = words end
 			for name, words in pairs(own_ones) do
 				local first = words[1]
-				local word = first and #words == 1 and first.kind == "ident" and first.text:lower() or ""
+				local word = first and #words == 1 and first.token_type == "ident" and first.text:lower() or ""
 				if word == "initial" then all[name] = nil elseif word ~= "inherit" and word ~= "unset" then all[name] = words end
 			end
 			-- What they say of each other is settled where they stand, not where they're used.
@@ -564,7 +564,7 @@ function M.at(sheets, setting)
 				local words = resolved(pending.words, variables, 0)
 				said = words and properties.read(pending.name, css.trimmed(words), false) or {}
 				-- Nobody can take it: then it's as if it said "unset", and what counted less stays out all the same.
-				if #said == 0 then said = properties.read(pending.name, css.words("unset", 0), false) end
+				if #said == 0 then said = properties.read(pending.name, css.tokenize("unset", 0), false) end
 			end
 			all_said[i] = said
 		end

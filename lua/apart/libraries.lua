@@ -40,13 +40,13 @@ local values = require("apart.values")
 --: May = { read = List(String), write = List(String), sockets = List(String), network = Boolean, events = Boolean, semaphores = Boolean, environment = Map(String, String), may_be_open = Boolean }
 -- how: "gir" with a typelib, "headers" with C's headers, "archives" for libarchive (lua/apart/archives.lua), or "alsa" (sounds.alsa_library). name, version: as in "Vips", "8.0". path: of the typelib, or for "headers" of the library. directories: where typelibs
 --   are, or headers. library: a file by which the right C library is found, or "" for the usual. more: what only one of them needs
---: What = { how = String, name = String, version = String, path = String, directories = List(String), library = String, may = May, more = Map(String, List(String)) }
---: Trouble = { kind = String, text = String, domain = String, code = Number }
+--: LibraryDescription = { adapter_name = String, name = String, version = String, path = String, directories = List(String), library = String, permissions = May, adapter_options = Map(String, List(String)) }
+--: Trouble = { discriminator = String, text = String, domain = String, code = Number }
 --: Done = Function({ Optional(List(Value)), Optional(Trouble) }, {})
 --: Heard = Function({ List(Value) }, { Optional(Value) })
 --: HeardLater = Function({ List(Value), Function({ Value }, {}) }, {})
 --: Changed = Function({ String, Optional(String) }, {})
---: Options = { c = libc.Library, memory = memories.Memory, architecture = String, root = String, socket = sockets.M, now_ms = Function({}, { Number }), log = Function({ String }, {}) }
+--: LibraryStarterOptions = { c = libc.Library, memory = memories.Memory, architecture = String, root = String, socket = sockets.M, now_ms = Function({}, { Number }), log = Function({ String }, {}) }
 
 local M = {}
 
@@ -60,7 +60,7 @@ local LEAVE_MS = 500
 -- What nothing here has any more is looked for after so many messages.
 local SWEEP = 256
 
-function M.nothing()
+function M.no_permissions()
 	local may = { read = {}, write = {}, sockets = {}, network = false, events = false, semaphores = false, environment = {}, may_be_open = false }
 	--: is(may, May)
 	return may
@@ -72,7 +72,7 @@ Library.__index = Library
 local function trouble(kind, text)
 	--: is(kind, String); is(text, String)
 	--: returns(Trouble)
-	local one = { kind = kind, text = text, domain = "", code = 0 }
+	local one = { discriminator = kind, text = text, domain = "", code = 0 }
 	--: is(one, Trouble)
 	return one
 end
@@ -233,7 +233,7 @@ local function hear(self, message)
 			tell(self, function() done(message.values, nil) end)
 		else
 			local text, domain, code = message.values[1], message.values[2], message.values[3]
-			local one = { kind = message.name, text = type(text) == "string" and text or "", domain = type(domain) == "string" and domain or "", code = type(code) == "number" and code or 0 }
+			local one = { discriminator = message.name, text = type(text) == "string" and text or "", domain = type(domain) == "string" and domain or "", code = type(code) == "number" and code or 0 }
 			--: is(one, Trouble)
 			tell(self, function() done(nil, one) end)
 		end
@@ -310,11 +310,11 @@ local function start(self)
 	self.on_ready = function() receive(self) end
 	local environment, more = {}, {}
 	--: is(environment, Map(String, Value)); is(more, Map(String, Value))
-	for name, value in pairs(what.may.environment) do environment[name] = value end
-	for name, list in pairs(what.more) do more[name] = texts(list) end
+	for name, value in pairs(what.permissions.environment) do environment[name] = value end
+	for name, list in pairs(what.adapter_options) do more[name] = texts(list) end
 	change(self, "starting", nil)
-	say(self, "start", 0, "", { fields({ how = what.how, name = what.name, version = what.version, path = what.path, directories = texts(what.directories), environment = fields(environment),
-		more = fields(more), architecture = self.opts.architecture, limits = limits(c, self.opts.architecture, self.opts.root, what.may, what.library) }) })
+	say(self, "start", 0, "", { fields({ how = what.adapter_name, name = what.name, version = what.version, path = what.path, directories = texts(what.directories), environment = fields(environment),
+		more = fields(more), architecture = self.opts.architecture, limits = limits(c, self.opts.architecture, self.opts.root, what.permissions, what.library) }) })
 	return nil
 end
 
@@ -349,7 +349,7 @@ local function ask(self, word, name, list, done)
 		if not bad and not is_known(self, value) then bad = trouble("gone", "what is given was made by a process that is gone, or by another library") end
 	end
 	if bad then
-		self.opts.socket.wake(function() done(nil, bad) end, self.opts.now_ms())
+		self.opts.socket.schedule(function() done(nil, bad) end, self.opts.now_ms())
 		return id
 	end
 	self.calls[id] = done
@@ -369,9 +369,9 @@ function Library:describe(name, done)
 	return ask(self, "describe", name, {}, done)
 end
 
-function Library:hearer(f)
+function Library:create_callback_reference(f)
 	--: is(f, Heard)
-	--: returns(values.Hearer)
+	--: returns(values.CallbackReference)
 	self.last_hearer = self.last_hearer + 1
 	self.hearers[self.last_hearer] = f
 	return { kind = "hearer", id = self.last_hearer }
@@ -379,20 +379,20 @@ end
 
 function Library:later_hearer(f)
 	--: is(f, HeardLater)
-	--: returns(values.Hearer)
+	--: returns(values.CallbackReference)
 	self.last_hearer = self.last_hearer + 1
 	self.later_hearers[self.last_hearer] = f
 	return { kind = "hearer", id = self.last_hearer }
 end
 
 function Library:forget(hearer)
-	--: is(hearer, values.Hearer)
+	--: is(hearer, values.CallbackReference)
 	--: returns()
 	self.later_hearers[hearer.id] = nil
 	self.hearers[hearer.id] = nil
 end
 
-function Library:stop(number)
+function Library:cancel_call(number)
 	--: is(number, Number)
 	--: returns()
 	if self.calls[number] then say(self, "stop", number, "", {}) end
@@ -421,13 +421,13 @@ function Library:close()
 end
 
 function M.libraries(opts)
-	--: is(opts, Options)
-	--: returns(Function({ What }, { Optional(Library), Optional(String) }))
+	--: is(opts, LibraryStarterOptions)
+	--: returns(Function({ LibraryDescription }, { Optional(Library), Optional(String) }))
 	local files = linux_files(opts.c, opts.memory)
 	local find = loaders(files, opts.architecture)
 	local program = programs({ c = opts.c, memory = opts.memory, architecture = opts.architecture, root = opts.root, socket = opts.socket, now_ms = opts.now_ms })
 	return function(what)
-		--: is(what, What)
+		--: is(what, LibraryDescription)
 		local loader, why = find(what.library)
 		if not loader then return nil, why end
 		-- out: messages that wait for room, and how much of the first is sent. counts: how often each thing came

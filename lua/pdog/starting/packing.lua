@@ -6,5 +6,5 @@ local packings = require("files.packing")
 
 return function(sys)
 	--: is(sys, abilities.Computer)
-	return packings({ tools = { now_ms = sys.now_ms, wake = sys.wake, unix_time = sys.unix_time, memory = sys.memory }, libarchive = sys.libarchive })
+	return packings({ dependencies = { now_ms = sys.now_ms, schedule = sys.schedule, unix_time = sys.unix_time, memory = sys.memory }, libarchive = sys.libarchive })
 end

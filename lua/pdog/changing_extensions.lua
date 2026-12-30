@@ -57,7 +57,7 @@ local M = {}
 --:   extensible_programs = List(Extensible),
 --:   packages_folder = String,
 --:   package_files = on_disk.Files,
---:   copy_package = Function({ files.File, String, results.Told(results.Nothing) }, { results.Running }),
+--:   copy_package = Function({ files.File, String, results.ResultCallback(results.NoValue) }, { results.Operation }),
 --: }
 
 local KIND = "extensions"
@@ -77,15 +77,15 @@ function M.ask_to_uninstall(program, all, run)
 	local first, meant, along = all[1], {}, {} --: is(meant, Set(String)); is(along, List(String))
 	for _, one in ipairs(all) do meant[one.extension_id] = true end
 	for _, one in ipairs(all) do
-		for _, id in ipairs(one.takes_along) do
+		for _, id in ipairs(one.also_removed_extension_ids) do
 			if not meant[id] then along[#along + 1], meant[id] = id, true end
 		end
 	end
 	local about = {} --: is(about, List(String))
 	if #along > 0 then about[1] = "These are uninstalled with it, as they belong to its extension pack: " .. table.concat(along, ", ") .. "." end
 	about[#about + 1] = "Undo installs it again."
-	about[#about + 1] = program.afterwards
-	local asked = { question = "Uninstall " .. (first and #all == 1 and "“" .. first.extension_name .. "”" or #all .. " extensions") .. " from " .. program.app_name .. "?", about = table.concat(about, " "), yes = "Uninstall", is_destructive = true, run = run } --: is(asked, confirms.Asked)
+	about[#about + 1] = program.activation_notice
+	local asked = { question = "Uninstall " .. (first and #all == 1 and "“" .. first.extension_name .. "”" or #all .. " extensions") .. " from " .. program.app_name .. "?", description = table.concat(about, " "), yes = "Uninstall", is_destructive = true, run = run } --: is(asked, confirms.Asked)
 	return asked
 end
 
@@ -114,7 +114,7 @@ function M.new(o)
 	local function drop(path)
 		--: is(path, String)
 		--: returns()
-		if texts.starts(path, folder .. "/") and disk.kind(path) == "file" then disk.remove(path) end
+		if texts.starts(path, folder .. "/") and disk.find_file_type(path) == "file" then disk.remove(path) end
 	end
 	local function make_room(needed)
 		--: is(needed, Set(String))
@@ -137,7 +137,7 @@ function M.new(o)
 	local function new_path(id, version, ending)
 		--: is(id, String); is(version, String); is(ending, String)
 		--: returns(Optional(String), Optional(String))
-		if disk.kind(folder) ~= "dir" then
+		if disk.find_file_type(folder) ~= "dir" then
 			local ok, why = disk.make_private(folder)
 			if not ok then return nil, why or "the app's own folder can't be created" end
 		end
@@ -155,7 +155,7 @@ function M.new(o)
 		--: is(program, Extensible); is(told, Function({ Optional(There), String }, {}))
 		--: returns()
 		o.listed_extensions.look_at(program, function(found)
-			if found.is ~= "done" then return told(nil, results.why(found)) end
+			if found.is ~= "done" then return told(nil, results.error_message_from_result(found)) end
 			told(found.value.value, "")
 		end)
 	end
@@ -167,7 +167,7 @@ function M.new(o)
 		local program, does, id = program_of(change.changed_program), change.change_does, change.changed_id
 		if not program then return told("the app wasn't found", false) end
 		local package = change.from_package
-		if does == "install" and (not package or disk.kind(package) ~= "file") then return told(NOT_KEPT, false) end
+		if does == "install" and (not package or disk.find_file_type(package) ~= "file") then return told(NOT_KEPT, false) end
 		look(program, function(before, why)
 			if not before then return told(why, false) end
 			if before.program_fixed then return told(before.program_fixed, false) end
@@ -175,7 +175,7 @@ function M.new(o)
 			if does ~= "install" and not meant then return told("it isn't installed there", false) end
 			-- Those that go with it first, so that they're also first when all are installed again.
 			if meant and does == "uninstall" then
-				for _, other in ipairs(meant.takes_along) do
+				for _, other in ipairs(meant.also_removed_extension_ids) do
 					local one = find(before, other)
 					if one then targets[#targets + 1] = one end
 				end
@@ -191,12 +191,12 @@ function M.new(o)
 			end
 
 			local function compare(result)
-				--: is(result, results.Result(results.Nothing))
+				--: is(result, results.Result(results.NoValue))
 				look(program, function(after, why_not)
 					local old = change.replaced_extensions
 					if not after then
 						change.replaced_extensions = saved
-						return told((result.is == "done" and "" or results.why(result) .. ". ") .. "What is installed now isn't known: " .. why_not, true)
+						return told((result.is == "done" and "" or results.error_message_from_result(result) .. ". ") .. "What is installed now isn't known: " .. why_not, true)
 					end
 					local replaced, came = {}, {} --: is(replaced, List(ReplacedExtension)); is(came, List(String))
 					for _, one in ipairs(saved) do
@@ -211,14 +211,14 @@ function M.new(o)
 						change.replaced_extensions, change.came_ids, change.version_after = replaced, came, now and now.extension_version
 						for _, one in ipairs(old) do drop(one.replaced_package) end
 					end
-					if result.is ~= "done" then return told(results.why(result), is_different) end
+					if result.is ~= "done" then return told(results.error_message_from_result(result), is_different) end
 					local wanted = change.package_version
 					local is_right = does == "uninstall" and not now or does == "update" and is_different or does == "install" and now ~= nil and (wanted == nil or now.extension_version == wanted)
 					if is_right then return told(nil, true) end
 					told(does == "update" and "there is no newer version" or program.app_name .. " reported success, but " .. (does == "uninstall" and "it's still there" or "it isn't there"), is_different)
 				end)
 			end
-			--: is(compare, results.Told(results.Nothing))
+			--: is(compare, results.ResultCallback(results.NoValue))
 			local function act()
 				--: returns()
 				local install, remove, update = program.install_file, program.remove_extension, program.update_extension
@@ -239,7 +239,7 @@ function M.new(o)
 				pack(one, path, function(packed)
 					if packed.is ~= "done" then
 						drop(path)
-						return fail("the installed version can't be kept for undo: " .. results.why(packed))
+						return fail("the installed version can't be kept for undo: " .. results.error_message_from_result(packed))
 					end
 					saved[#saved + 1] = { replaced_id = one.extension_id, replaced_version = version, replaced_package = path }
 					save(i + 1)
@@ -263,7 +263,7 @@ function M.new(o)
 			if meant and meant.extension_fixed then return told(meant.extension_fixed) end
 			for _, one in ipairs(change.replaced_extensions) do
 				if one.replaced_id == id then before = one.replaced_version end
-				if disk.kind(one.replaced_package) ~= "file" then return told(NOT_KEPT) end
+				if disk.find_file_type(one.replaced_package) ~= "file" then return told(NOT_KEPT) end
 			end
 			-- `before` is there where undoing it went wrong halfway.
 			local version = meant and (meant.extension_version or "") or nil
@@ -295,7 +295,7 @@ function M.new(o)
 						return take_away(failed)
 					end
 					remove(one, function(result)
-						if result.is ~= "done" then failed[#failed + 1], reason = one, results.why(result) else end
+						if result.is ~= "done" then failed[#failed + 1], reason = one, results.error_message_from_result(result) else end
 						next_one(i + 1)
 					end)
 				end
@@ -313,7 +313,7 @@ function M.new(o)
 				-- What somebody has installed again by now stays.
 				if one.replaced_id ~= id and find(there, one.replaced_id) then return put_back(i + 1) end
 				install(one.replaced_package, function(result)
-					if result.is ~= "done" then return finish(results.why(result)) end
+					if result.is ~= "done" then return finish(results.error_message_from_result(result)) end
 					put_back(i + 1)
 				end)
 			end
@@ -376,7 +376,7 @@ function M.new(o)
 		o.copy_package(file, path, function(copied)
 			if copied.is ~= "done" then
 				drop(path)
-				return refuse("the file can't be copied: " .. results.why(copied))
+				return refuse("the file can't be copied: " .. results.error_message_from_result(copied))
 			end
 			local own = { change_words = "install “" .. called .. "” " .. manifest.claimed_version .. " in " .. program.app_name, change_does = "install", changed_program = program.program_id, changed_id = manifest.claimed_id,
 				from_package = path, package_version = manifest.claimed_version, replaced_extensions = {}, came_ids = {}, version_after = nil } --: is(own, ExtensionChange)

@@ -19,7 +19,7 @@ local function columns_of(grid, text, chosen)
 	--: returns(List(Number), Number)
 	local out, count = {}, 0 --: is(out, List(Number))
 	for i, one in ipairs(grid.table.columns) do
-		if i == chosen or grids.name_of(one):lower():find(text:lower(), 1, true) then
+		if i == chosen or grids.get_column_label(one):lower():find(text:lower(), 1, true) then
 			count = count + 1
 			if i == chosen or #out < COLUMNS then out[#out + 1] = i end
 		end
@@ -34,7 +34,7 @@ local function choices_of(grid, text, chosen, others)
 	local out = {} --: is(out, List(choosers.Choice))
 	for i, index in ipairs(shown) do
 		local column = grid.table.columns[index]
-		if column then out[i] = { id = "column " .. index, label = grids.name_of(column), is_on = index == chosen } end
+		if column then out[i] = { id = "column " .. index, label = grids.get_column_label(column), is_checked = index == chosen } end
 	end
 	return { label = more > 0 and "Column (" .. more .. " more: " .. others .. ")" or "Column", is = "one", choices = out }
 end
@@ -49,11 +49,11 @@ local function is_value(one, id)
 	--: is(one, property.Condition); is(id, String)
 	--: returns(Boolean)
 	if one.is == "text is" or one.is == "is so" or one.is == "time from before" then return one.name == id end
-	return one.is == "number from to" and one.name == id and one.from == one.to
+	return one.is == "number from to" and one.name == id and one.min_number == one.max_number
 end
 
 function M.new(grid, around)
-	--: is(grid, grids.Grid); is(around, way.Around)
+	--: is(grid, grids.Grid); is(around, way.ViewerContext)
 	--: returns(Function({}, { List(choosers.Chooser) }))
 	local typed_here = keeping.new(nil)
 	local function index_of(id)
@@ -63,7 +63,7 @@ function M.new(grid, around)
 		return nil
 	end
 
-	local wanted = typed_here:field("columns", { now_ms = around.now_ms, changed = function() grid.changes:wrote("") end })
+	local wanted = typed_here:field("columns", { now_ms = around.now_ms, on_text_changed = function() grid.changes:record_change("") end })
 	local function sorted_by()
 		--: returns(Optional(Number), Boolean)
 		local first = grid.order[1]
@@ -95,9 +95,9 @@ function M.new(grid, around)
 			elseif new then out[#out + 1], is_in = new, true end
 		end
 		if new and not is_in then out[#out + 1] = new end
-		grid:only(out)
+		grid:set_filter_conditions(out)
 	end
-	local contains = typed_here:field("contains", { now_ms = around.now_ms, changed = function(text)
+	local contains = typed_here:field("contains", { now_ms = around.now_ms, on_text_changed = function(text)
 		local now = text()
 		local index = filtered()
 		local one = grid.table.columns[index]
@@ -112,7 +112,7 @@ function M.new(grid, around)
 	local function starts_over()
 		typed = nil
 		if contains:text() == "" then return end
-		contains.on:start_over("")
+		contains.edited_text:start_over("")
 		contains:touched()
 	end
 	-- The condition that the values ticked in a column are in: one value, or any of several.
@@ -141,23 +141,23 @@ function M.new(grid, around)
 		local out, own = {}, grid.table.columns[index] --: is(out, List(choosers.Choice))
 		offered = {}
 		if not own then return out end
-		local name = grids.name_of(own)
+		local name = grids.get_column_label(own)
 		local function add(condition, is_on)
 			--: is(condition, property.Condition); is(is_on, Boolean)
 			--: returns()
-			local says = grid:say(condition)
+			local says = grid:describe_condition(condition)
 			if offered[says] then return end
 			offered[says] = condition
-			local short = condition.is == "not" and "(empty)" or condition.is == "text is" and condition.text or condition.is == "is so" and tostring(condition.is_so) or without(says, name .. " is ")
-			out[#out + 1] = { id = "value " .. says, label = short, is_on = is_on }
+			local short = condition.is == "not" and "(empty)" or condition.is == "text is" and condition.text or condition.is == "is so" and tostring(condition.is_true) or without(says, name .. " is ")
+			out[#out + 1] = { id = "value " .. says, label = short, is_checked = is_on }
 		end
 		local _, all = ticked(own.id)
 		if #all == 0 or frequent_of ~= index then frequent, frequent_of = grid:common(index, VALUES), index end
 		local is_on, is_frequent = {}, {} --: is(is_on, Map(String, Boolean)); is(is_frequent, Map(String, Boolean))
-		for _, one in ipairs(all) do is_on[grid:say(one)] = true end
-		for _, one in ipairs(frequent) do is_frequent[grid:say(one)] = true end
-		for _, one in ipairs(all) do if not is_frequent[grid:say(one)] then add(one, true) end end
-		for _, one in ipairs(frequent) do add(one, is_on[grid:say(one)] == true) end
+		for _, one in ipairs(all) do is_on[grid:describe_condition(one)] = true end
+		for _, one in ipairs(frequent) do is_frequent[grid:describe_condition(one)] = true end
+		for _, one in ipairs(all) do if not is_frequent[grid:describe_condition(one)] then add(one, true) end end
+		for _, one in ipairs(frequent) do add(one, is_on[grid:describe_condition(one)] == true) end
 		return out
 	end
 
@@ -166,12 +166,12 @@ function M.new(grid, around)
 		grid.changes:read("")
 		grid.changes:read("about")
 		local by, is_down = sorted_by()
-		local sorting = { id = "sort", label = around.label("sort"), field = #grid.table.columns > COLUMNS and wanted or nil, says = function()
+		local sorting = { id = "sort", label = around.label("sort"), field = #grid.table.columns > COLUMNS and wanted or nil, get_value_text = function()
 			local one = by and grid.table.columns[by]
-			return one and grids.name_of(one) .. (is_down and " ↓" or " ↑") or nil
+			return one and grids.get_column_label(one) .. (is_down and " ↓" or " ↑") or nil
 		end, is_kept = function() return false end, clear = by and unsorted or nil, groups = function()
 			grid.changes:read("")
-			return { choices_of(grid, wanted:text(), by, "type a name"), { label = "", is = "one", choices = { { id = "up", label = label_up, is_on = by ~= nil and not is_down }, { id = "down", label = label_down, is_on = by ~= nil and is_down } } } }
+			return { choices_of(grid, wanted:text(), by, "type a name"), { label = "", is = "one", choices = { { id = "up", label = label_up, is_checked = by ~= nil and not is_down }, { id = "down", label = label_down, is_checked = by ~= nil and is_down } } } }
 		end, pick = function(id)
 			local index = tonumber((id:match("^column (%d+)$")))
 			if index then return grid:sort(index, is_down and "down" or "up") end
@@ -179,14 +179,14 @@ function M.new(grid, around)
 			if id == "up" then grid:sort(own, "up") else grid:sort(own, "down") end
 		end } --: is(sorting, choosers.Chooser)
 		local conditions = grid.conditions
-		local filtering = { id = "filter_rows", label = around.label("filter_rows"), field = contains, says = function()
+		local filtering = { id = "filter_rows", label = around.label("filter_rows"), field = contains, get_value_text = function()
 			if #conditions == 0 then return nil end
 			local all, count, total = {}, grid.count, grid.total --: is(all, List(String))
-			for i, one in ipairs(conditions) do all[i] = grid:say(one) end
+			for i, one in ipairs(conditions) do all[i] = grid:describe_condition(one) end
 			return (count and (total and count .. " of " .. total or count .. " rows") .. " · " or "") .. table.concat(all, ", ")
 		end, is_kept = function() return #conditions > 0 end, clear = #conditions > 0 and function()
 			starts_over()
-			grid:only({})
+			grid:set_filter_conditions({})
 		end or nil, groups = function()
 			grid.changes:read("")
 			local index = filtered()
@@ -194,7 +194,7 @@ function M.new(grid, around)
 			-- What was set in another way, or in another column, can be removed on its own.
 			if #conditions > 1 then
 				local set = {} --: is(set, List(choosers.Choice))
-				for i, one in ipairs(conditions) do set[i] = { id = "set " .. i, label = grid:say(one), is_on = true } end
+				for i, one in ipairs(conditions) do set[i] = { id = "set " .. i, label = grid:describe_condition(one), is_checked = true } end
 				out[#out + 1] = { label = "", is = "any", choices = set }
 			end
 			return out
@@ -204,7 +204,7 @@ function M.new(grid, around)
 				-- What was typed stays a condition of the column before.
 				starts_over()
 				column = index
-				grid.changes:wrote("")
+				grid.changes:record_change("")
 				return
 			end
 			if set then
@@ -220,7 +220,7 @@ function M.new(grid, around)
 					column = filtered()
 					local before, all = ticked(own.id)
 					local new, was_on = {}, false --: is(new, List(property.Condition))
-					for _, one in ipairs(all) do if grid:say(one) == says then was_on = true else new[#new + 1] = one end end
+					for _, one in ipairs(all) do if grid:describe_condition(one) == says then was_on = true else new[#new + 1] = one end end
 					if not was_on then new[#new + 1] = condition end
 					local several = { is = "any of", conditions = new } --: is(several, property.Condition)
 					instead(before, #new > 1 and several or new[1])

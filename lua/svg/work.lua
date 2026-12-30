@@ -15,7 +15,7 @@ local prepared = require("svg.prepared")
 local scenes = require("svg.scene")
 local texts = require("svg.texts")
 
---: System = { film = Optional(child.Film), readable = List(child.Readable), place = child.Place, memory = memories.Memory, now_ms = Function({}, { Number }) }
+--: System = { film = Optional(child.Film), readable = List(child.Readable), place = child.SharedMemoryWriter, memory = memories.Memory, now_ms = Function({}, { Number }) }
 
 local floor, max, min = math.floor, math.max, math.min
 
@@ -64,7 +64,7 @@ return function(sys)
 					local one = pictures[i]
 					if one then
 						local px = memory.Bytes(4 * one.across * one.down)
-						px:put(0, one.px)
+						px:write_string(0, one.px)
 						sizes[address], pixels[address] = { w = one.w, h = one.h }, { w = one.across, h = one.down, px = px }
 					end
 				end
@@ -85,9 +85,9 @@ return function(sys)
 				local lacks = #now.lacks > 0 and table.concat(now.lacks, ", "):gsub(", ([^,]*)$", " and %1") .. " aren't shown" or nil
 				local problem = is_incomplete and (lacks and lacks .. ", and " or "") .. "the file is incomplete" or lacks or ""
 				local said = table.concat({ ("%d"):format(now.width), ("%d"):format(now.height), "1", "1", "0", "svg", problem, "", "8", "0", "" }, "\0") .. "\0"
-				local wants = prepared.want(now) or ""
+				local wants = prepared.encode_required_resources(now) or ""
 				local room = memory.Bytes(#said + #wants)
-				room:put(0, said .. wants)
+				room:write_string(0, said .. wants)
 				if not place.write(0, room) then error("there isn't enough room", 0) end
 				return { #said, 0, 0, #wants, FINEST }, ""
 			elseif question == "enlarge" then
@@ -113,7 +113,7 @@ return function(sys)
 			while done < count do
 				local rows = min(band, count - done)
 				now:draw(x, y + (from + done) * h / to_h, to_w / w, to_h / h, to_w, rows, room)
-				local part = room:part(0, 4 * to_w * rows)
+				local part = room:subarray(0, 4 * to_w * rows)
 				if is_deep then
 					-- 16 bits per color, red first and the low byte first: 257 times as much is the same color.
 					local wide = memory.UInt16s(4 * to_w * rows)

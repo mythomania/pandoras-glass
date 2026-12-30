@@ -14,10 +14,10 @@ local M = {}
 M.DOWNLOAD = "DownloadURL"
 
 function M.offer(all, verb, download)
-	--: is(all, List(thing.Thing)); is(verb, String); is(download, Optional(String))
-	--: returns(selections.Offered)
+	--: is(all, List(thing.Resource)); is(verb, String); is(download, Optional(String))
+	--: returns(selections.DataSource)
 	local names, at, types = {}, {}, { handed.OWN } --: is(names, List(String)); is(at, List(Json)); is(types, List(String))
-	for _, one in ipairs(all) do names[#names + 1], at[#at + 1] = one.name, one.seen end
+	for _, one in ipairs(all) do names[#names + 1], at[#at + 1] = one.name, one.versioned_address end
 	local text, own = selections.text(table.concat(names, "\n")), json.write_any({ is = "object", fields = { verb = verb, at = { is = "list", items = at } } })
 	if download then types[#types + 1] = M.DOWNLOAD end
 	for _, mime in ipairs(text.types) do types[#types + 1] = mime end

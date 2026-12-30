@@ -45,10 +45,10 @@ local function task_with(world, runs, since, due)
 	local history = { runs = {}, known_since_unix_seconds = since }
 	for i, one in ipairs(runs) do history.runs[i] = { began_at_unix_seconds = one[1], became = one[2] } end
 	local results = require("results")
-	return { list_runs = function(told) return results.later(world.tools, told, results.done(history)) end, list_due = function(span, told)
+	return { list_runs = function(told) return results.deliver_later(world.tools, told, results.success(history)) end, list_due = function(span, told)
 		local all = {}
 		for _, at in ipairs(due or {}) do if at >= span.from_unix_seconds and at <= span.to_unix_seconds and #all < tasks.MOST_DUE then all[#all + 1] = at end end
-		return results.later(world.tools, told, results.done(all))
+		return results.deliver_later(world.tools, told, results.success(all))
 	end }
 end
 

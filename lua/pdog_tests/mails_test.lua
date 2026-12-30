@@ -7,9 +7,9 @@ local tests = {}
 function tests.reading_what_others_write()
 	local eq, world = support.eq, neighbors.new(support)
 	local tools = world.tools
-	eq(message.words("=?ISO-8859-1?Q?Gr=F6=DFe?= is =?utf-8?B?w6TDtg==?=\t =?UTF-8?q?_x?= end"), "Größe is äö x end")
-	eq(message.words("=?utf-8?B?w6TD?= =?utf-8?B?tg==?="), "äö")
-	eq(message.words("no = ? words =?x?= \255"), "no = ? words =?x?= ÿ")
+	eq(message.decode_header_value("=?ISO-8859-1?Q?Gr=F6=DFe?= is =?utf-8?B?w6TDtg==?=\t =?UTF-8?q?_x?= end"), "Größe is äö x end")
+	eq(message.decode_header_value("=?utf-8?B?w6TD?= =?utf-8?B?tg==?="), "äö")
+	eq(message.decode_header_value("no = ? words =?x?= \255"), "no = ? words =?x?= ÿ")
 	local read = message.read(tools, table.concat({ "Content-Type: multipart/mixed;", "\tboundary=\"a=b\"", "", "before", "--a=b", 'Content-Type: multipart/alternative; boundary=in', "",
 		"--in", "Content-Type: text/plain; charset=windows-1252", "Content-Transfer-Encoding: quoted-printable", "", "5 =80 and a line that goes=", " on", "--in",
 		"Content-Type: text/html; charset=utf-8", "", "<p>5 €</p>", "--in--", "--a=b", "Content-Type: application/pdf; name*0*=utf-8''%C3%A4%20; name*1=b.pdf", "Content-Disposition: attachment",

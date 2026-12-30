@@ -18,15 +18,15 @@ local results = require("results")
 
 local M = {}
 
---: local Running = results.Running
---: local Nothing = results.Nothing
+--: local Running = results.Operation
+--: local Nothing = results.NoValue
 --: LoadedFile = { path = String, size_bytes = Number, done_bytes = Number }
 --: Stage = OneOf("waiting", "loading", "paused", "complete", "failed")
 --: State = { is = Stage, why = String, name = String, done_bytes = Number, total_bytes = Optional(Number), is_shared = Boolean, files = List(LoadedFile) }
---: Download = { read_state = results.ReadOnly(Function({ results.Told(State) }, { Running })), follow = results.ReadOnly(Function({ results.Follower(State) }, { Running })), pause = results.Idempotent(Function({ results.Told(Nothing) }, { Running })), go_on = results.Idempotent(Function({ results.Told(Nothing) }, { Running })),
---:   remove = results.Idempotent(results.Destructive(Function({ results.Told(Nothing) }, { Running }))) }
---: Downloads = { start = Function({ String, results.Told(Download) }, { Running }), start_torrent = Optional(Function({ results.Content(String), results.Told(Download) }, { Running })), list = results.ReadOnly(Function({ results.Told(List(Download)) }, { Running })),
---:   limit_speed = Optional(results.Idempotent(Function({ Optional(Number), results.Told(Nothing) }, { Running }))) }
+--: Download = { read_state = results.ReadOnly(Function({ results.ResultCallback(State) }, { Running })), follow = results.ReadOnly(Function({ results.Follower(State) }, { Running })), pause = results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running })), go_on = results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running })),
+--:   remove = results.Idempotent(results.Destructive(Function({ results.ResultCallback(Nothing) }, { Running }))) }
+--: Downloads = { start = Function({ String, results.ResultCallback(Download) }, { Running }), start_torrent = Optional(Function({ results.Content(String), results.ResultCallback(Download) }, { Running })), list = results.ReadOnly(Function({ results.ResultCallback(List(Download)) }, { Running })),
+--:   limit_speed = Optional(results.Idempotent(Function({ Optional(Number), results.ResultCallback(Nothing) }, { Running }))) }
 
 function M.is_same(a, b)
 	--: is(a, State)
@@ -42,61 +42,61 @@ end
 
 -- For impls whose other side can only be asked: follows by asking every poll_ms.
 function M.following(tools, read_state, poll_ms, follower)
-	--: is(tools, results.Tools)
-	--: is(read_state, Function({ results.Told(State) }, { Running }))
+	--: is(tools, results.EventLoop)
+	--: is(read_state, Function({ results.ResultCallback(State) }, { Running }))
 	--: is(poll_ms, Number)
 	--: is(follower, results.Follower(State))
 	--: returns(Running)
-	local steps, own, last, is_first = results.steps(), results.steady(follower), nil, true
+	local steps, own, last, is_first = results.create_operation_sequence(), results.steady(follower), nil, true
 	--: is(last, Optional(State))
 	local function look()
 		--: returns()
 		if steps.is_stopped() then return end
-		steps.now(read_state(function(result)
+		steps.set_current_operation(read_state(function(result)
 			if steps.is_stopped() then return end
 			if result.is == "done" then
-				own.started({ can_have_missed_some = not is_first })
+				own.started({ can_have_missed_events = not is_first })
 				is_first = false
 				local before = last
-				if not before or not M.is_same(before, result.value) then own.heard(result.value) end
+				if not before or not M.is_same(before, result.value) then own.on_event(result.value) end
 				last = result.value
-			else own.interrupted(results.why(result)) end
-			tools.wake(look, tools.now_ms() + poll_ms)
+			else own.interrupted(results.error_message_from_result(result)) end
+			tools.schedule(look, tools.now_ms() + poll_ms)
 		end))
 	end
-	tools.wake(look, tools.now_ms())
-	return steps.running
+	tools.schedule(look, tools.now_ms())
+	return steps.operation
 end
 
 -- For impls: removes "a/b/c" from a folder, and what was around it if nothing else is in there. It's fine if there is none.
 function M.remove_file(folder, path, told)
 	--: is(folder, folders.Folder)
 	--: is(path, String)
-	--: is(told, results.Told(Nothing))
+	--: is(told, results.ResultCallback(Nothing))
 	--: returns(Running)
-	local steps = results.steps()
+	local steps = results.create_operation_sequence()
 	local above, below = path:match("^([^/]+)/(.*)$")
-	steps.now(results.list_all(folder.list, function(listed)
+	steps.set_current_operation(results.list_all(folder.list, function(listed)
 		--: is(listed, results.Result(List(folders.Entry)))
 		if listed.is ~= "done" then return told(listed) end
 		for _, one in ipairs(listed.value) do
 			if one.name ~= (above or path) then continue end
 			if one.is == "folder" and below then
-				return steps.now(M.remove_file(one, below, function(result)
+				return steps.set_current_operation(M.remove_file(one, below, function(result)
 					if result.is ~= "done" then return told(result) end
 					local remove_if_empty = one.remove_if_empty
-					if remove_if_empty then steps.now(remove_if_empty(function() told(results.nothing) end)) else told(results.nothing) end
+					if remove_if_empty then steps.set_current_operation(remove_if_empty(function() told(results.success_without_value) end)) else told(results.success_without_value) end
 				end))
 			end
 			if one.is == "file" and not below then
 				local remove = one.remove
-				if remove then return steps.now(remove(told)) end
+				if remove then return steps.set_current_operation(remove(told)) end
 				return told(results.failed("nothing can be removed there"))
 			end
 		end
-		told(results.nothing)
+		told(results.success_without_value)
 	end))
-	return steps.running
+	return steps.operation
 end
 
 return M

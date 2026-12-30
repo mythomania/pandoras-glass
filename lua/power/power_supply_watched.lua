@@ -4,9 +4,9 @@ local results = require("results")
 local watching = require("watching")
 
 --: PowerSupply_find_state = { does = "power_supply.PowerSupply.find_state", on = power_supply.PowerSupply, result = Optional(results.Result(power_supply.PowerState)) }
---: PowerSupply_follow = { does = "power_supply.PowerSupply.follow", on = power_supply.PowerSupply, heard = Optional(watching.Heard(power_supply.PowerState)) }
+--: PowerSupply_follow = { does = "power_supply.PowerSupply.follow", on = power_supply.PowerSupply, heard = Optional(watching.SubscriptionEvent(power_supply.PowerState)) }
 --: Call = OneOf(PowerSupply_find_state, PowerSupply_follow)
---: Watcher = { began = watching.Began(Call) }
+--: Watcher = { began = watching.CallStartedCallback(Call) }
 --: Visitor = { PowerSupply = Optional(Function({ power_supply.PowerSupply }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
@@ -15,8 +15,8 @@ local PowerSupply_originals = weak_map() --: is(PowerSupply_originals, Map(power
 
 function kinds.Charging(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(power_supply.Charging, power_supply.Charging))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(power_supply.Charging, power_supply.Charging))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Charging(value)
 	--: is(value, power_supply.Charging)
@@ -26,19 +26,19 @@ end
 
 function kinds.Battery(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(power_supply.Battery, power_supply.Battery))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(power_supply.Battery, power_supply.Battery))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Battery(value)
 	--: is(value, power_supply.Battery)
 	--: returns(String)
-	return watching.fields("Battery", watching.field("name", watching.quoted(value.name)) .. watching.field("charge", watching.number_text(value.charge)) .. watching.field("now", texts.Charging(value.now)) .. watching.field("health", watching.optional_text(watching.number_text)(value.health)) .. watching.field("seconds_left", watching.optional_text(watching.number_text)(value.seconds_left)))
+	return watching.fields("Battery", watching.field("name", watching.quoted(value.name)) .. watching.field("charge", watching.number_text(value.charge)) .. watching.field("now", texts.Charging(value.charging_state)) .. watching.field("health", watching.optional_text(watching.number_text)(value.health)) .. watching.field("seconds_left", watching.optional_text(watching.number_text)(value.seconds_left)))
 end
 
 function kinds.PowerState(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(power_supply.PowerState, power_supply.PowerState))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(power_supply.PowerState, power_supply.PowerState))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.PowerState(value)
 	--: is(value, power_supply.PowerState)
@@ -48,7 +48,7 @@ end
 
 function kinds.PowerSupply(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(power_supply.PowerSupply, power_supply.PowerSupply))
+	--: returns(watching.ValueWrapper(power_supply.PowerSupply, power_supply.PowerSupply))
 	local function unwrap(value)
 		--: is(value, power_supply.PowerSupply)
 		--: returns(power_supply.PowerSupply)
@@ -62,11 +62,11 @@ function kinds.PowerSupply(watcher)
 		local kept = {} --: is(kept, List(power_supply.PowerSupply))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			find_state = watching.called(own_find_state, kinds.PowerState(watcher), watcher.began, function(result)
+			find_state = watching.wrap_async_function(own_find_state, kinds.PowerState(watcher), watcher.began, function(result)
 				local call = { does = "power_supply.PowerSupply.find_state", on = on(), result = result } --: is(call, PowerSupply_find_state)
 				return call
 			end),
-			follow = own_follow and watching.followed(own_follow, kinds.PowerState(watcher), watcher.began, function(heard)
+			follow = own_follow and watching.observe_subscription(own_follow, kinds.PowerState(watcher), watcher.began, function(heard)
 				local call = { does = "power_supply.PowerSupply.follow", on = on(), heard = heard } --: is(call, PowerSupply_follow)
 				return call
 			end) or nil,
@@ -75,7 +75,7 @@ function kinds.PowerSupply(watcher)
 		PowerSupply_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.PowerSupply(_)
 	--: is(_, power_supply.PowerSupply)

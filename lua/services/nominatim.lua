@@ -159,7 +159,7 @@ end
 function M.reverse(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Reverse_takes)
-	--: is(done, Function({ Optional(Reverse_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(Reverse_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
@@ -169,7 +169,7 @@ function M.reverse(connection, arguments, done, hearing)
 	own.format = M.write_text(arguments.format)
 	local v4 = arguments["accept-language"]
 	if v4 ~= nil then own["accept-language"] = M.write_text(v4) end
-	return connection.call("reverse", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("reverse", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_Reverse_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -177,7 +177,7 @@ end
 function M.search(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Search_takes)
-	--: is(done, Function({ Optional(List(Search_gives_item)), services.Outcome }, {}))
+	--: is(done, Function({ Optional(List(Search_gives_item)), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
@@ -190,7 +190,7 @@ function M.search(connection, arguments, done, hearing)
 	if v4 ~= nil then own.viewbox = M.write_text(v4) end
 	local v5 = arguments["accept-language"]
 	if v5 ~= nil then own["accept-language"] = M.write_text(v5) end
-	return connection.call("search", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("search", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_List_of_Search_gives_item(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end

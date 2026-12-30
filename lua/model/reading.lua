@@ -41,17 +41,17 @@ local PIECE, AHEAD = 2 ^ 22, 2 ^ 16
 
 local TOO_LARGE = "Can't read this model: its JSON is too large."
 
---: Options = { start = Function({ processes.Work }, { Optional(processes.Process), Optional(String) }), memory = memories.Memory, root = String,
---:     wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), most_made = Optional(Number),
---:     most_described = Optional(Number), most_memory = Optional(Number), most_ms = Optional(Number) }
+--: ModelReaderOptions = { start = Function({ processes.SandboxedProcessOptions }, { Optional(processes.Process), Optional(String) }), memory = memories.Memory, root = String,
+--:     schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), most_made = Optional(Number),
+--:     most_described = Optional(Number), most_memory = Optional(Number), max_cpu_ms = Optional(Number) }
 --: Model = { scene = scenes.Scene, read = Function({ Number, memories.Bytes }, { Boolean }), close = Function({}, {}) }
---: Done = Function({ Optional(Model), Optional(String) }, {})
+--: ModelReadCallback = Function({ Optional(Model), Optional(String) }, {})
 --: Request = { cancel = Function({}, {}) }
---: Reading = { read = Function({ files.File, Done }, { Request }) }
+--: Reading = { read = Function({ files.File, ModelReadCallback }, { Request }) }
 
 return function(opts)
-	--: is(opts, Options)
-	local memory, wake, now_ms = opts.memory, opts.wake, opts.now_ms
+	--: is(opts, ModelReaderOptions)
+	local memory, wake, now_ms = opts.memory, opts.schedule, opts.now_ms
 	local most_made, most_described = opts.most_made or MOST_MADE, opts.most_described or MOST_DESCRIBED
 
 	local function new_model(file, scene)
@@ -86,7 +86,7 @@ return function(opts)
 			--: is(into, memories.Bytes)
 			--: returns()
 			for done = 0, into:size() - 1, PIECE do
-				if not process:read(at + done, into:part(done, math.min(PIECE, into:size() - done))) then error("it's gone, or wrote less than it said", 0) end
+				if not process:read(at + done, into:subarray(done, math.min(PIECE, into:size() - done))) then error("it's gone, or wrote less than it said", 0) end
 				rest()
 			end
 		end
@@ -109,7 +109,7 @@ return function(opts)
 			end
 			if at < ahead_at or at + wanted > ahead_at + ahead_size then
 				ahead_at, ahead_size = at, math.min(AHEAD, text_end - at)
-				fetch(at, ahead:part(0, ahead_size))
+				fetch(at, ahead:subarray(0, ahead_size))
 			end
 			return ahead:text(at - ahead_at, wanted)
 		end
@@ -117,7 +117,7 @@ return function(opts)
 			if next_number >= count then error("fewer numbers than a Scene has", 0) end
 			if next_number >= numbers_at + AHEAD / 8 then
 				numbers_at = next_number
-				fetch(next_number * 8, numbers:part(0, math.min(AHEAD / 8, count - next_number)):bytes())
+				fetch(next_number * 8, numbers:subarray(0, math.min(AHEAD / 8, count - next_number)):bytes())
 			end
 			local value = numbers:get(next_number - numbers_at)
 			next_number = next_number + 1
@@ -136,7 +136,7 @@ return function(opts)
 
 	local function read(file, done)
 		--: is(file, files.File)
-		--: is(done, Done)
+		--: is(done, ModelReadCallback)
 		--: returns(Request)
 		local process = nil --: is(process, Optional(processes.Process))
 		local is_over = false
@@ -225,7 +225,7 @@ return function(opts)
 			end
 			take(it, count, size)
 		end
-		--: is(answered, processes.Done)
+		--: is(answered, processes.AnswerCallback)
 
 		local size, why = file:size()
 		if not size then
@@ -234,14 +234,14 @@ return function(opts)
 		end
 		local work = { directory = opts.root .. "/lua/", module = "model/work", libraries = {}, film = file, readable = {},
 			limits = { memory = opts.most_memory or MOST_MEMORY, file = most_described + most_made }, start_ms = START_MS }
-		--: is(work, processes.Work)
+		--: is(work, processes.SandboxedProcessOptions)
 		local started, trouble = opts.start(work)
 		process = started
 		if not started then
 			later(function() fail("Can't read this model: " .. (trouble or "the reader process can't be started") .. ".") end)
 			return request
 		end
-		started:ask({ size, most_made, most_described }, "read", opts.most_ms or MOST_MS, answered)
+		started:ask({ size, most_made, most_described }, "read", opts.max_cpu_ms or MOST_MS, answered)
 		return request
 	end
 

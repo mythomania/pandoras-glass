@@ -21,10 +21,10 @@ local pictures_watched = require("media.pictures_watched")
 --: MixedStep = { is = "mixed", frame = images.Frame, from = images_watched.Image, to = images_watched.Image, share = Number, mask = Optional(images_watched.Image), mixing = pictures.Mixing }
 --: LaidStep = { is = "laid", frame = images.Frame, below = images_watched.Image, above = images_watched.Image, blend = pictures.Blend, mixing = pictures.Mixing }
 --: Step = OneOf(painting.NoiseStep, TextStep, SvgStep, BlurredStep, ResizedStep, MovedStep, CalculatedStep, MixedStep, LaidStep)
---: Painter_why_not = { does = "painting.Painter.why_not", on = painting.Painter, given = Step, answer = Optional(watching.Answer(Optional(String))) }
+--: Painter_why_not = { does = "painting.Painter.why_not", on = painting.Painter, given = Step, answer = Optional(watching.ReturnValue(Optional(String))) }
 --: Painter_paint = { does = "painting.Painter.paint", on = painting.Painter, given = Step, result = Optional(results.Result(images_watched.Image)) }
 --: Call = OneOf(Painter_why_not, Painter_paint, pictures_watched.Call)
---: Watcher = { began = watching.Began(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
+--: Watcher = { began = watching.CallStartedCallback(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
 --: Visitor = { Painter = Optional(Function({ painting.Painter }, {})), PictureSource = Optional(Function({ pictures.PictureSource }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
@@ -52,7 +52,7 @@ local function formulas_watcher(watcher)
 end
 local function kind_formulas_Formula(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(formulas.Formula, formulas.Formula))
+	--: returns(watching.ValueWrapper(formulas.Formula, formulas.Formula))
 	return formulas_watched.kinds.Formula(formulas_watcher(watcher))
 end
 
@@ -63,17 +63,17 @@ local function images_watcher(watcher)
 end
 local function kind_images_Frame(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(images.Frame, images.Frame))
+	--: returns(watching.ValueWrapper(images.Frame, images.Frame))
 	return images_watched.kinds.Frame(images_watcher(watcher))
 end
 local function kind_images_Image(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(images.Image, images_watched.Image))
+	--: returns(watching.ValueWrapper(images.Image, images_watched.Image))
 	return images_watched.kinds.Image(images_watcher(watcher))
 end
 local function kind_images_Color(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(images.Color, images.Color))
+	--: returns(watching.ValueWrapper(images.Color, images.Color))
 	return images_watched.kinds.Color(images_watcher(watcher))
 end
 
@@ -89,24 +89,24 @@ local function pictures_visitor(visitor)
 end
 local function kind_pictures_Mixing(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(pictures.Mixing, pictures.Mixing))
+	--: returns(watching.ValueWrapper(pictures.Mixing, pictures.Mixing))
 	return pictures_watched.kinds.Mixing(pictures_watcher(watcher))
 end
 local function kind_pictures_Blend(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(pictures.Blend, pictures.Blend))
+	--: returns(watching.ValueWrapper(pictures.Blend, pictures.Blend))
 	return pictures_watched.kinds.Blend(pictures_watcher(watcher))
 end
 local function kind_pictures_Font(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(pictures.Font, pictures_watched.Font))
+	--: returns(watching.ValueWrapper(pictures.Font, pictures_watched.Font))
 	return pictures_watched.kinds.Font(pictures_watcher(watcher))
 end
 
 function kinds.NoiseStep(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(painting.NoiseStep, painting.NoiseStep))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(painting.NoiseStep, painting.NoiseStep))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.NoiseStep(value)
 	--: is(value, painting.NoiseStep)
@@ -116,14 +116,14 @@ end
 
 function kinds.TextStep(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(painting.TextStep, TextStep))
+	--: returns(watching.ValueWrapper(painting.TextStep, TextStep))
 	local function note(value)
 		--: is(value, painting.TextStep)
 		--: returns(TextStep)
-		local own = { is = "text", frame = value.frame, text = watching.content(keeps(watcher, "TextStep.text")).note(value.text), font = kind_pictures_Font(watcher).note(value.font), size_px = value.size_px, color = value.color, left_px = value.left_px, baseline_px = value.baseline_px } --: is(own, TextStep)
+		local own = { is = "text", frame = value.frame, text = watching.content(keeps(watcher, "TextStep.text")).create_observed_value(value.text), font = kind_pictures_Font(watcher).create_observed_value(value.font), size_px = value.size_px, color = value.color, left_px = value.left_px, baseline_px = value.baseline_px } --: is(own, TextStep)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.TextStep(value)
 	--: is(value, TextStep)
@@ -133,14 +133,14 @@ end
 
 function kinds.SvgStep(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(painting.SvgStep, SvgStep))
+	--: returns(watching.ValueWrapper(painting.SvgStep, SvgStep))
 	local function note(value)
 		--: is(value, painting.SvgStep)
 		--: returns(SvgStep)
-		local own = { is = "SVG", frame = value.frame, content = watching.content(keeps(watcher, "SvgStep.content")).note(value.content) } --: is(own, SvgStep)
+		local own = { is = "SVG", frame = value.frame, content = watching.content(keeps(watcher, "SvgStep.content")).create_observed_value(value.content) } --: is(own, SvgStep)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.SvgStep(value)
 	--: is(value, SvgStep)
@@ -150,14 +150,14 @@ end
 
 function kinds.BlurredStep(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(painting.BlurredStep, BlurredStep))
+	--: returns(watching.ValueWrapper(painting.BlurredStep, BlurredStep))
 	local function note(value)
 		--: is(value, painting.BlurredStep)
 		--: returns(BlurredStep)
-		local own = { is = "blurred", frame = value.frame, image = kind_images_Image(watcher).note(value.image), standard_deviation_px = value.standard_deviation_px, mixing = value.mixing } --: is(own, BlurredStep)
+		local own = { is = "blurred", frame = value.frame, image = kind_images_Image(watcher).create_observed_value(value.image), standard_deviation_px = value.standard_deviation_px, mixing = value.mixing } --: is(own, BlurredStep)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.BlurredStep(value)
 	--: is(value, BlurredStep)
@@ -167,8 +167,8 @@ end
 
 function kinds.Smooth(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(painting.Smooth, painting.Smooth))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(painting.Smooth, painting.Smooth))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Smooth(value)
 	--: is(value, painting.Smooth)
@@ -178,14 +178,14 @@ end
 
 function kinds.ResizedStep(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(painting.ResizedStep, ResizedStep))
+	--: returns(watching.ValueWrapper(painting.ResizedStep, ResizedStep))
 	local function note(value)
 		--: is(value, painting.ResizedStep)
 		--: returns(ResizedStep)
-		local own = { is = "resized", frame = value.frame, image = kind_images_Image(watcher).note(value.image), kernel = value.kernel, mixing = value.mixing } --: is(own, ResizedStep)
+		local own = { is = "resized", frame = value.frame, image = kind_images_Image(watcher).create_observed_value(value.image), kernel = value.kernel, mixing = value.mixing } --: is(own, ResizedStep)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.ResizedStep(value)
 	--: is(value, ResizedStep)
@@ -195,14 +195,14 @@ end
 
 function kinds.MovedStep(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(painting.MovedStep, MovedStep))
+	--: returns(watching.ValueWrapper(painting.MovedStep, MovedStep))
 	local function note(value)
 		--: is(value, painting.MovedStep)
 		--: returns(MovedStep)
-		local own = { is = "moved", frame = value.frame, image = kind_images_Image(watcher).note(value.image), degrees_clockwise = value.degrees_clockwise, around_x_px = value.around_x_px, around_y_px = value.around_y_px, right_px = value.right_px, down_px = value.down_px, mixing = value.mixing } --: is(own, MovedStep)
+		local own = { is = "moved", frame = value.frame, image = kind_images_Image(watcher).create_observed_value(value.image), degrees_clockwise = value.degrees_clockwise, around_x_px = value.around_x_px, around_y_px = value.around_y_px, right_px = value.right_px, down_px = value.down_px, mixing = value.mixing } --: is(own, MovedStep)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.MovedStep(value)
 	--: is(value, MovedStep)
@@ -212,14 +212,14 @@ end
 
 function kinds.CalculatedStep(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(painting.CalculatedStep, CalculatedStep))
+	--: returns(watching.ValueWrapper(painting.CalculatedStep, CalculatedStep))
 	local function note(value)
 		--: is(value, painting.CalculatedStep)
 		--: returns(CalculatedStep)
-		local own = { is = "calculated", frame = value.frame, images = watching.list(kind_images_Image(watcher)).note(value.images), px_per_unit = value.px_per_unit, red = value.red, green = value.green, blue = value.blue, opacity = value.opacity, mixing = value.mixing } --: is(own, CalculatedStep)
+		local own = { is = "calculated", frame = value.frame, images = watching.list(kind_images_Image(watcher)).create_observed_value(value.images), px_per_unit = value.px_per_unit, red = value.red, green = value.green, blue = value.blue, opacity = value.opacity, mixing = value.mixing } --: is(own, CalculatedStep)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.CalculatedStep(value)
 	--: is(value, CalculatedStep)
@@ -229,14 +229,14 @@ end
 
 function kinds.MixedStep(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(painting.MixedStep, MixedStep))
+	--: returns(watching.ValueWrapper(painting.MixedStep, MixedStep))
 	local function note(value)
 		--: is(value, painting.MixedStep)
 		--: returns(MixedStep)
-		local own = { is = "mixed", frame = value.frame, from = kind_images_Image(watcher).note(value.from), to = kind_images_Image(watcher).note(value.to), share = value.share, mask = watching.optional(kind_images_Image(watcher)).note(value.mask), mixing = value.mixing } --: is(own, MixedStep)
+		local own = { is = "mixed", frame = value.frame, from = kind_images_Image(watcher).create_observed_value(value.from), to = kind_images_Image(watcher).create_observed_value(value.to), share = value.share, mask = watching.optional(kind_images_Image(watcher)).create_observed_value(value.mask), mixing = value.mixing } --: is(own, MixedStep)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.MixedStep(value)
 	--: is(value, MixedStep)
@@ -246,14 +246,14 @@ end
 
 function kinds.LaidStep(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(painting.LaidStep, LaidStep))
+	--: returns(watching.ValueWrapper(painting.LaidStep, LaidStep))
 	local function note(value)
 		--: is(value, painting.LaidStep)
 		--: returns(LaidStep)
-		local own = { is = "laid", frame = value.frame, below = kind_images_Image(watcher).note(value.below), above = kind_images_Image(watcher).note(value.above), blend = value.blend, mixing = value.mixing } --: is(own, LaidStep)
+		local own = { is = "laid", frame = value.frame, below = kind_images_Image(watcher).create_observed_value(value.below), above = kind_images_Image(watcher).create_observed_value(value.above), blend = value.blend, mixing = value.mixing } --: is(own, LaidStep)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.LaidStep(value)
 	--: is(value, LaidStep)
@@ -263,21 +263,21 @@ end
 
 function kinds.Step(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(painting.Step, Step))
+	--: returns(watching.ValueWrapper(painting.Step, Step))
 	local function note(value)
 		--: is(value, painting.Step)
 		--: returns(Step)
-		if value.is == "noise" then return kinds.NoiseStep(watcher).note(value)
-		elseif value.is == "text" then return kinds.TextStep(watcher).note(value)
-		elseif value.is == "SVG" then return kinds.SvgStep(watcher).note(value)
-		elseif value.is == "blurred" then return kinds.BlurredStep(watcher).note(value)
-		elseif value.is == "resized" then return kinds.ResizedStep(watcher).note(value)
-		elseif value.is == "moved" then return kinds.MovedStep(watcher).note(value)
-		elseif value.is == "calculated" then return kinds.CalculatedStep(watcher).note(value)
-		elseif value.is == "mixed" then return kinds.MixedStep(watcher).note(value)
-		else return kinds.LaidStep(watcher).note(value) end
+		if value.is == "noise" then return kinds.NoiseStep(watcher).create_observed_value(value)
+		elseif value.is == "text" then return kinds.TextStep(watcher).create_observed_value(value)
+		elseif value.is == "SVG" then return kinds.SvgStep(watcher).create_observed_value(value)
+		elseif value.is == "blurred" then return kinds.BlurredStep(watcher).create_observed_value(value)
+		elseif value.is == "resized" then return kinds.ResizedStep(watcher).create_observed_value(value)
+		elseif value.is == "moved" then return kinds.MovedStep(watcher).create_observed_value(value)
+		elseif value.is == "calculated" then return kinds.CalculatedStep(watcher).create_observed_value(value)
+		elseif value.is == "mixed" then return kinds.MixedStep(watcher).create_observed_value(value)
+		else return kinds.LaidStep(watcher).create_observed_value(value) end
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.Step(value)
 	--: is(value, Step)
@@ -295,7 +295,7 @@ end
 
 function kinds.Painter(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(painting.Painter, painting.Painter))
+	--: returns(watching.ValueWrapper(painting.Painter, painting.Painter))
 	local function unwrap(value)
 		--: is(value, painting.Painter)
 		--: returns(painting.Painter)
@@ -312,15 +312,15 @@ function kinds.Painter(watcher)
 			name = value.name,
 			most_off = value.most_off,
 			why_not = function(given)
-			local given_noted = kinds.Step(watcher).note(given)
-			return watching.answered(function() return own_why_not(kinds.Step(watcher).unwrap(given)) end, watching.optional(watching.text), watcher.began, function(answer)
+			local given_noted = kinds.Step(watcher).create_observed_value(given)
+			return watching.wrap_sync_function(function() return own_why_not(kinds.Step(watcher).unwrap(given)) end, watching.optional(watching.text), watcher.began, function(answer)
 				local call = { does = "painting.Painter.why_not", on = on(), given = given_noted, answer = answer } --: is(call, Painter_why_not)
 				return call
 			end)()
 		end,
 			paint = function(given, told)
-			local given_noted = kinds.Step(watcher).note(given)
-			return watching.called(function(own_told) return own_paint(kinds.Step(watcher).unwrap(given), own_told) end, kind_images_Image(watcher), watcher.began, function(result)
+			local given_noted = kinds.Step(watcher).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_paint(kinds.Step(watcher).unwrap(given), own_told) end, kind_images_Image(watcher), watcher.began, function(result)
 				local call = { does = "painting.Painter.paint", on = on(), given = given_noted, result = result } --: is(call, Painter_paint)
 				return call
 			end)(told)
@@ -330,7 +330,7 @@ function kinds.Painter(watcher)
 		Painter_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Painter(value)
 	--: is(value, painting.Painter)

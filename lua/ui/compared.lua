@@ -13,23 +13,23 @@ local M = {}
 local Compared = {}
 Compared.__index = Compared
 
---: Colors = Function({ fields.Field }, { Optional(colorers.Colored) })
+--: Colors = Function({ fields.Field }, { Optional(colorers.HighlightingSession) })
 
 -- Compares self.field with self.base, in their current roles.
 local function begin(self)
 	--: is(self, Compared)
 	--: returns()
 	local field, base = self.field, self.base
-	field:compare(base.on.content, self.how, self.colors(base))
+	field:compare(base.edited_text.content, self.how, self.colors(base))
 	local comparison = field.comparison
 	if not comparison then return end
 	comparison.swap = function() self:swap() end
 	-- The base can change without being visible, for example when its file changes.
-	self.unfollow = base.on:follow(function(from, to, text) comparison:base_replaced(from, to, text) end)
+	self.unfollow = base.edited_text:follow(function(from, to, text) comparison:base_replaced(from, to, text) end)
 end
 
 function M.new(one, other, how, colors, told)
-	--: is(one, fields.Field); is(other, fields.Field); is(how, difference.How); is(colors, Colors); is(told, Function({}, {}))
+	--: is(one, fields.Field); is(other, fields.Field); is(how, difference.DifferenceOptions); is(colors, Colors); is(told, Function({}, {}))
 	--: returns(Compared)
 	local self = setmetatable({ field = one, base = other, how = how, colors = colors, told = told, unfollow = function() end }, Compared)
 	begin(self)
@@ -40,9 +40,9 @@ function Compared:swap()
 	local field, base = self.field, self.base
 	local comparison = field.comparison
 	if comparison then
-		self.how = comparison.how
-		local at = comparison:in_base(field.on.caret)
-		base.on:select(at, at)
+		self.how = comparison.difference_options
+		local at = comparison:in_base(field.edited_text.caret)
+		base.edited_text:select(at, at)
 	end
 	self:close()
 	self.field, self.base = base, field

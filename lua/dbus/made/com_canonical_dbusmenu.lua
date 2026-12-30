@@ -37,7 +37,7 @@ local writing = {}
 function reading.aDsvE(from)
 	--: is(from, wire.Reader)
 	--: returns(Map(String, values.Variant))
-	local map = wire.map(from, calls.reading.s, values.read_variant)
+	local map = wire.map(from, calls.readers.s, values.read_variant)
 	--: is(map, Map(String, values.Variant))
 	return map
 end
@@ -79,7 +79,7 @@ end
 function reading.ai(from)
 	--: is(from, wire.Reader)
 	--: returns(List(Number))
-	local list = wire.items(from, 4, calls.reading.i)
+	local list = wire.items(from, 4, calls.readers.i)
 	--: is(list, List(Number))
 	return list
 end
@@ -87,7 +87,7 @@ end
 function reading.as(from)
 	--: is(from, wire.Reader)
 	--: returns(List(String))
-	local list = wire.items(from, 4, calls.reading.s)
+	local list = wire.items(from, 4, calls.readers.s)
 	--: is(list, List(String))
 	return list
 end
@@ -142,14 +142,14 @@ function writing.aSisvuE(to, value)
 end
 
 function call.GetLayout(object, item1, item2, item3, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(item1, Number)
 	--: is(item2, Number)
 	--: is(item3, List(String))
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(GetLayoutAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "GetLayout", signature = "iias", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "GetLayout", signature = "iias", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:i(item1)
@@ -164,13 +164,13 @@ function call.GetLayout(object, item1, item2, item3, options, done)
 end
 
 function call.GetGroupProperties(object, item1, item2, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(item1, List(Number))
 	--: is(item2, List(String))
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(GetGroupPropertiesAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "GetGroupProperties", signature = "aias", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "GetGroupProperties", signature = "aias", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		writing.ai(to, item1)
@@ -184,13 +184,13 @@ function call.GetGroupProperties(object, item1, item2, options, done)
 end
 
 function call.GetProperty(object, item1, item2, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(item1, Number)
 	--: is(item2, String)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(GetPropertyAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "GetProperty", signature = "is", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "GetProperty", signature = "is", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:i(item1)
@@ -204,31 +204,31 @@ function call.GetProperty(object, item1, item2, options, done)
 end
 
 function call.Event(object, item1, item2, item3, item4, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(item1, Number)
 	--: is(item2, String)
 	--: is(item3, values.Variant)
 	--: is(item4, Number)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "Event", signature = "isvu", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "Event", signature = "isvu", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:i(item1)
 		to:s(item2)
 		values.write_variant(to, item3)
 		to:u(item4)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.EventGroup(object, item1, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(item1, List(Struct_isvu))
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(EventGroupAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "EventGroup", signature = "a(isvu)", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "EventGroup", signature = "a(isvu)", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		writing.aSisvuE(to, item1)
@@ -241,12 +241,12 @@ function call.EventGroup(object, item1, options, done)
 end
 
 function call.AboutToShow(object, item1, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(item1, Number)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(AboutToShowAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "AboutToShow", signature = "i", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "AboutToShow", signature = "i", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:i(item1)
@@ -259,12 +259,12 @@ function call.AboutToShow(object, item1, options, done)
 end
 
 function call.AboutToShowGroup(object, item1, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(item1, List(Number))
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(AboutToShowGroupAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "AboutToShowGroup", signature = "ai", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "AboutToShowGroup", signature = "ai", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		writing.ai(to, item1)
@@ -277,10 +277,10 @@ function call.AboutToShowGroup(object, item1, options, done)
 end
 
 function hear.LayoutUpdated(object, heard)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(heard, Function({ Optional(LayoutUpdatedSignal), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.hear(object, NAME, "LayoutUpdated", "ui", function(from)
+	return calls.subscribe_to_signal(object, NAME, "LayoutUpdated", "ui", function(from)
 		--: is(from, wire.Reader)
 		local all = { item1 = from:u(), item2 = from:i() }
 		--: is(all, LayoutUpdatedSignal)
@@ -289,10 +289,10 @@ function hear.LayoutUpdated(object, heard)
 end
 
 function hear.ItemsPropertiesUpdated(object, heard)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(heard, Function({ Optional(ItemsPropertiesUpdatedSignal), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.hear(object, NAME, "ItemsPropertiesUpdated", "a(ia{sv})a(ias)", function(from)
+	return calls.subscribe_to_signal(object, NAME, "ItemsPropertiesUpdated", "a(ia{sv})a(ias)", function(from)
 		--: is(from, wire.Reader)
 		local all = { item1 = reading.aSiaDsvEE(from), item2 = reading.aSiasE(from) }
 		--: is(all, ItemsPropertiesUpdatedSignal)
@@ -301,32 +301,32 @@ function hear.ItemsPropertiesUpdated(object, heard)
 end
 
 function read.Version(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Version", "u", calls.reading.u, options, done)
+	return calls.read(object, NAME, "Version", "u", calls.readers.u, options, done)
 end
 
 function read.TextDirection(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "TextDirection", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "TextDirection", "s", calls.readers.s, options, done)
 end
 
 function read.Status(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Status", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "Status", "s", calls.readers.s, options, done)
 end
 
 function read.IconThemePath(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(String)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "IconThemePath", "as", reading.as, options, done)
@@ -378,13 +378,13 @@ end
 
 -- All of its properties, now and whenever some change (dbus.live).
 local function follow(object, options, tell)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
-	--: returns(live.Live)
+	--: returns(live.MirrorSubscription)
 	local none = {}
 	--: is(none, Properties)
-	return live.kept(object, NAME, options, none, read_onto, tell)
+	return live.mirror_typed_properties(object, NAME, options, none, read_onto, tell)
 end
 
 return { call = call, read = read, hear = hear, NAME = NAME, follow = follow }

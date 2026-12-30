@@ -28,7 +28,7 @@ return function(c, memory)
 				local path = below == "" and entry.name or below .. "/" .. entry.name
 				local status = files.status(root .. "/" .. path)
 				-- Links in /sys lead around in circles.
-				if status and status.kind == "dir" then gather(path, all) elseif status and status.kind == "file" then all[#all + 1] = path end
+				if status and status.file_type == "dir" then gather(path, all) elseif status and status.file_type == "file" then all[#all + 1] = path end
 			end
 		end
 		return { list = function()

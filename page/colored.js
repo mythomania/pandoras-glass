@@ -1,11 +1,11 @@
 // Syntax highlighting: ranges of a text are colored by the CSS Custom Highlight API, so its element stays as it is. That doesn't reach into fields: a browser shows the text of a field in one color, so the same text lies over it in a `pre` that nothing can press and nobody is told of, which is colored
 // instead. The field's own is transparent, and everything else about it is as always: caret, selection, undo, spelling. Where a browser doesn't have that, the text stays plain.
 import * as code_colors from "./ui/code_colors.js";
-import { guests } from "./in_page/matching.js";
+import { foreign_elements } from "./in_page/matching.js";
 /** @import { Colors } from "./pdog/text_colors.js" */
-/** @import { Result, Running } from "./results.js" */
+/** @import { Operation, Result } from "./results.js" */
 
-/** ask: tells what stands where in that text. @typedef {{ ask: (text: string, told: (result: Result<Colors>) => void) => Running }} Colored */
+/** ask: tells what stands where in that text. @typedef {{ ask: (text: string, told: (result: Result<Colors>) => void) => Operation }} Colored */
 
 /** Longer texts stay plain (UTF-16 units), as each request brings all of it. */
 const LONGEST = 2 ** 18;
@@ -70,7 +70,7 @@ function color_of(colors, name) {
  */
 export function put_behind(node, over) {
 	let one = node.nextElementSibling;
-	while (one && one !== over && guests.get(one)) one = one.nextElementSibling;
+	while (one && one !== over && foreign_elements.get(one)) one = one.nextElementSibling;
 	if (one !== over) node.after(over);
 }
 
@@ -79,7 +79,7 @@ export function put_behind(node, over) {
  * @param {HTMLElement} over
  */
 export function keep_as_guest(over) {
-	guests.set(over, true);
+	foreign_elements.set(over, true);
 }
 
 /**
@@ -119,7 +119,7 @@ class Coloring {
 	#colors;
 	/** @type {{ highlight: Highlight, range: Range }[]} */
 	#ranges = [];
-	/** @type {Running | undefined} */
+	/** @type {Operation | undefined} */
 	#running;
 	/** @type {ReturnType<typeof setTimeout> | undefined} */
 	#timer;
@@ -160,12 +160,12 @@ class Coloring {
 
 	close() {
 		clearTimeout(this.#timer);
-		this.#running?.stop();
+		this.#running?.cancel();
 		this.#clear();
 	}
 
 	#ask() {
-		this.#running?.stop();
+		this.#running?.cancel();
 		const text = this.#text.data;
 		this.#running = this.#colored.ask(text, (result) => {
 			if (result.is !== "done" || text !== this.#text.data) return;
@@ -184,10 +184,10 @@ class Coloring {
 		if (!colors || !this.#ink) return;
 		this.#clear();
 		const [red = 0, green = 0, blue = 0] = (this.#ink.match(/\d+/g) ?? []).map(Number);
-		const by_name = code_colors.on(0xff000000 + red * 65536 + green * 256 + blue), of_names = colors.names.map((name) => color_of(by_name, name));
-		const { places } = colors, place = places_in(this.#text.data);
-		for (let i = 0; i + 2 < places.length; i += 3) {
-			const from = place(places[i] ?? 0), to = place(places[i + 1] ?? 0), color = of_names[(places[i + 2] ?? 0) - 1];
+		const by_name = code_colors.get_syntax_colors(0xff000000 + red * 65536 + green * 256 + blue), of_names = colors.names.map((name) => color_of(by_name, name));
+		const { token_ranges } = colors, place = places_in(this.#text.data);
+		for (let i = 0; i + 2 < token_ranges.length; i += 3) {
+			const from = place(token_ranges[i] ?? 0), to = place(token_ranges[i + 1] ?? 0), color = of_names[(token_ranges[i + 2] ?? 0) - 1];
 			if (color === undefined) continue;
 			const range = document.createRange(), highlight = highlight_of(color);
 			range.setStart(this.#text, from);

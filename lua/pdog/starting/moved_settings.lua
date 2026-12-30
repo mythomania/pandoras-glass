@@ -29,14 +29,14 @@ end
 function M.change(settings, looks, led)
 	--: is(settings, own_settings.Settings); is(looks, looks_of.Looks); is(led, Function({ String }, { String }))
 	--: returns(Optional(String))
-	local value = declared.at(settings.fields(), { SECTION, EARLIER_LUA })
+	local value = declared.find_value(settings.fields(), { SECTION, EARLIER_LUA })
 	local trouble = nil --: is(trouble, Optional(String))
 	if value ~= nil then
 		local changes = { { names = { SECTION, EARLIER_LUA }, value = nil } } --: is(changes, List(declared.Change))
-		if declared.at(settings.fields(), { SECTION, LUA }) == nil then changes[2] = { names = { SECTION, LUA }, value = value } end
+		if declared.find_value(settings.fields(), { SECTION, LUA }) == nil then changes[2] = { names = { SECTION, LUA }, value = value } end
 		trouble = settings.change(changes)
 	end
-	return looks.changes.moved(function(path)
+	return looks.changes.update_moved_addresses(function(path)
 		local now = led(path)
 		return now ~= path and now or nil
 	end) or trouble

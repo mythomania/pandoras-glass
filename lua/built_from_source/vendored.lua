@@ -119,7 +119,7 @@ end
 -- The record's lines, each a list of its fields; no comments
 local function record()
 	local lines = {}
-	for line in (files.kind(RECORD) and programs.read(RECORD) or ""):gmatch("[^\n]+") do
+	for line in (files.find_file_type(RECORD) and programs.read(RECORD) or ""):gmatch("[^\n]+") do
 		local fields = {}
 		add(fields, line)
 		if line:sub(1, 1) ~= "#" then lines[#lines + 1] = fields end
@@ -189,7 +189,7 @@ function commands.matrix()
 	print("[" .. table.concat(all, ",") .. "]")
 end
 function commands.verify()
-	if not files.kind(RECORD) then
+	if not files.find_file_type(RECORD) then
 		print("nothing is recorded: there is no data/built_from_source/vendored.txt")
 		return 0
 	end
@@ -198,7 +198,7 @@ function commands.verify()
 		if line[1] == "file" then
 			local path, about = line[5], line[5] .. " (" .. line[3] .. " for " .. line[2] .. ")"
 			count = count + 1
-			if files.kind(root .. "/" .. path) ~= "file" then
+			if files.find_file_type(root .. "/" .. path) ~= "file" then
 				io.stderr:write("FAIL ", about, " is recorded but isn't there\n")
 				result = 1
 			elseif programs.sha256(root .. "/" .. path) ~= line[4] then
@@ -222,7 +222,7 @@ function commands.build(target, name, out)
 		must({ "docker", "run", "--rm", "-v", root .. ":/pdog:ro", "-v", out .. ":/out", "-e", "JOBS", image, "/pdog/bin/luajit", "/pdog/lua/built_from_source/vendored.lua", "inside", target, name })
 	end)
 	for _, output in ipairs(unit.outputs) do
-		if not files.kind(out .. "/" .. output) then fail("the build of " .. name .. " for " .. target .. " made no " .. output) end
+		if not files.find_file_type(out .. "/" .. output) then fail("the build of " .. name .. " for " .. target .. " made no " .. output) end
 	end
 end
 -- What build runs in the Alpine Linux: /pdog is the repository, /out is for what is made.
@@ -237,7 +237,7 @@ function commands.inside(target, name)
 	else must(programs.luajit({ root .. "/lua/built_from_source/native.lua", "/out/native/" .. target, target, name })) end
 	-- For whoever takes it from here, who isn't root: like chmod a+rX.
 	local function open(path)
-		local rights, is_folder = assert(files.status(path)).rights % 4096, files.kind(path) == "dir"
+		local rights, is_folder = assert(files.status(path)).rights % 4096, files.find_file_type(path) == "dir"
 		-- 0444, and 0111 if it's a folder or somebody can run it
 		local wanted = bit.bor(rights, 292, (is_folder or bit.band(rights, 73) ~= 0) and 73 or 0)
 		if wanted ~= rights then assert(files.set_rights(path, wanted)) end
@@ -246,16 +246,16 @@ function commands.inside(target, name)
 	open("/out")
 end
 function commands.place(from, by)
-	if files.kind(from) ~= "dir" and files.kind(assert(files.written(from))) ~= "dir" then fail("there is no " .. from) end
-	from = assert(files.realpath(files.written(from)))
+	if files.find_file_type(from) ~= "dir" and files.find_file_type(assert(files.path_from_native_path(from))) ~= "dir" then fail("there is no " .. from) end
+	from = assert(files.realpath(files.path_from_native_path(from)))
 	for _, folder in ipairs(programs.names(from)) do
-		if files.kind(from .. "/" .. folder) == "dir" then
+		if files.find_file_type(from .. "/" .. folder) == "dir" then
 			local name, target = folder:match("^([^-]*)%-(.*)$")
 			local unit = describe(target, name)
 			local function put(below)
 				for _, entry in ipairs(programs.names(from .. "/" .. folder .. below)) do
 					local path = below .. "/" .. entry
-					if files.kind(from .. "/" .. folder .. path) == "dir" then put(path)
+					if files.find_file_type(from .. "/" .. folder .. path) == "dir" then put(path)
 					else
 						-- What carries a file between jobs drops whether it can be run: as git has it, and if git doesn't have it yet, like the others.
 						local mode = must({ "git", "ls-files", "-s", "--", path:sub(2) }, { at = root, output = "text" }):match("^%d%d%d(%d%d%d)")

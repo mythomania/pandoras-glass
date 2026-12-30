@@ -161,7 +161,7 @@ export default function font_specimen(options) {
 			body.style.setProperty("--features", settings(features));
 			for (const [tag, put] of sliders) put(axes.get(tag));
 		},
-		trouble: () => trouble,
+		get_error_message: () => trouble,
 		close() {
 			near?.disconnect();
 			document.fonts.delete(font);

@@ -33,12 +33,12 @@ local M = { NAME = "hyprland", HIDING = "special:pdog" }
 
 local abs, floor, max = math.abs, math.floor, math.max
 
---: local Place = placed.Place
+--: local Place = placed.WindowPlacement
 --: local Screen = placed.Screen
 
 --: local Json = json.Json
---: Ask = Function({ String, Function({ Optional(String) }, {}) }, {})
---: Options = { ask = Ask, pid = Number, log = Function({ String }, {}), changed = Optional(Function({ Function({}, {}) }, {})) }
+--: HyprlandRequestFunction = Function({ String, Function({ Optional(String) }, {}) }, {})
+--: Options = { ask = HyprlandRequestFunction, pid = Number, log = Function({ String }, {}), subscribe_to_window_changes = Optional(Function({ Function({}, {}) }, {})) }
 --: Away = { address = String, workspace = String, screen = Optional(String), is_seen = Boolean, recency = Number }
 --: Found = { address = String, x = Number, y = Number, w = Number, h = Number, floats = Boolean }
 --: extends(Found, placed.Box)
@@ -46,11 +46,11 @@ local abs, floor, max = math.abs, math.floor, math.max
 --: Shape = { shape = Number, least_w = Number, least_h = Number }
 -- Cursor position, and the window's position once its animation has ended.
 --: Glance = { x = Number, y = Number, left = Number, top = Number, workspace = String, floats = Boolean }
---: Own = { find_pointer = Function({ Function({ Optional(Number), Number }, {}) }, {}), carry = Function({}, { Carry }), let_through = Function({ Number, Number, Function({ Number, Number }, { Boolean }), Function({}, {}) }, { Carry }), pull = Function({ String, Shape, Function({}, {}) }, { Carry }), keep_shape = Function({ Boolean }, {}), bare = Function({ Boolean }, {}), place = Function({ Function({ Optional(Place) }, {}) }, {}), prepare = Function({ Place }, {}), put = Function({ Function({}, {}), Function({ Optional(String) }, {}) }, {}), reshape = Function({ windows.Within, Function({}, {}) }, {}), rest = Function({}, {}), go_to = Function({}, {}), around = Function({ Function({ Optional(placed.Box) }, {}) }, {}) }
+--: Own = { find_pointer = Function({ Function({ Optional(Number), Number }, {}) }, {}), carry = Function({}, { Carry }), let_through = Function({ Number, Number, Function({ Number, Number }, { Boolean }), Function({}, {}) }, { Carry }), pull = Function({ String, Shape, Function({}, {}) }, { Carry }), keep_shape = Function({ Boolean }, {}), bare = Function({ Boolean }, {}), place = Function({ Function({ Optional(Place) }, {}) }, {}), prepare = Function({ Place }, {}), put = Function({ Function({}, {}), Function({ Optional(String) }, {}) }, {}), reshape = Function({ windows.WindowRectCallback, Function({}, {}) }, {}), rest = Function({}, {}), go_to = Function({}, {}), around = Function({ Function({ Optional(placed.Box) }, {}) }, {}) }
 -- on: the names of the workspaces, as used in commands, with the name of the monitor that each is on.
 -- seen: those that are visible on a monitor.
 --: Layout = { screens = List(Screen), by_id = Map(Number, Screen), on = Map(String, String), seen = Set(String) }
---: Hyprland = { stands = stands.Stands, window = Function({ String }, { Own }) }
+--: Hyprland = { desktop_window_service = stands.DesktopWindowService, window = Function({ String }, { Own }) }
 
 -- AGAIN: polls between two checks of whether the window's workspace is visible. RESTING: polls without movement until polling slows down.
 local AGAIN, RESTING = 30, 60
@@ -458,7 +458,7 @@ function M.new(o)
 		if turned then wide, high = high, wide end
 		local x, y, w, h = values.number(f.x), values.number(f.y), rounded(wide), rounded(high)
 		local left, top, right, bottom = values.number(reserved[1]), values.number(reserved[2]), values.number(reserved[3]), values.number(reserved[4])
-		local new = { name = values.text(f.name), about = values.text(f.description), x = x, y = y, w = w, h = h, work = { x = x + left, y = y + top, w = w - left - right, h = h - top - bottom }, is_active = values.boolean(f.focused) }
+		local new = { name = values.text(f.name), monitor_description = values.text(f.description), x = x, y = y, w = w, h = h, work = { x = x + left, y = y + top, w = w - left - right, h = h - top - bottom }, is_active = values.boolean(f.focused) }
 		--: is(new, Screen)
 		return new, values.number(f.id)
 	end
@@ -506,7 +506,7 @@ function M.new(o)
 			if not found or not on or f.fullscreen ~= 0 and f.fullscreen ~= false then return nil end
 			-- Put away by set_hidden: where it is now isn't its place.
 			if values.text(values.fields(f.workspace).name) == M.HIDING then return nil end
-			return placed.of(found, now.screens, on, { desktop = M.NAME, workspace = named(values.fields(f.workspace)), floats = found.floats, is_sticky = values.boolean(f.pinned) })
+			return placed.placement_from_box(found, now.screens, on, { desktop = M.NAME, workspace = named(values.fields(f.workspace)), floats = found.floats, is_sticky = values.boolean(f.pinned) })
 		end)
 		return worked and found_there or nil
 	end
@@ -586,7 +586,7 @@ function M.new(o)
 	end
 
 	local function reshape(tag, is_still, now, within, cannot)
-		--: is(tag, String); is(is_still, Boolean); is(now, Layout); is(within, windows.Within); is(cannot, Function({}, {}))
+		--: is(tag, String); is(is_still, Boolean); is(now, Layout); is(within, windows.WindowRectCallback); is(cannot, Function({}, {}))
 		--: returns()
 		find(tag, function(found)
 			if not found or not found.floats then return cannot() end
@@ -636,8 +636,8 @@ function M.new(o)
 	end
 	local function standing_in(clients, monitors)
 		--: is(clients, Json); is(monitors, Json)
-		--: returns(stands.Standing)
-		local standing, seen, filled = { screens = {}, windows = {} }, {}, {} --: is(standing, stands.Standing); is(seen, Set(String)); is(filled, Set(String))
+		--: returns(stands.DesktopSnapshot)
+		local standing, seen, filled = { screens = {}, windows = {} }, {}, {} --: is(standing, stands.DesktopSnapshot); is(seen, Set(String)); is(filled, Set(String))
 		for _, each in ipairs(values.items(monitors)) do
 			local screen, f = screen_from(each), values.fields(each)
 			standing.screens[#standing.screens + 1] = { name = screen.name, x = screen.x, y = screen.y, w = screen.w, h = screen.h }
@@ -729,7 +729,7 @@ function M.new(o)
 		end)
 	end
 
-	local all_stands = { changed = o.changed, set_hidden = set_hidden, pointer = point, keeps_press = false, popups_above = false, animates_gaps = true, look = function(told)
+	local all_stands = { subscribe_to_window_changes = o.subscribe_to_window_changes, set_hidden = set_hidden, pointer = point, has_press_relative_pointer_positions = false, popups_above = false, animates_gaps = true, read_desktop_snapshot = function(told)
 		-- In one batch, so that both are from the same moment. Strings are escaped, so the answers contain no empty lines.
 		o.ask("[[BATCH]]j/clients;j/monitors", function(answer)
 			--: is(answer, Optional(String))
@@ -747,9 +747,9 @@ function M.new(o)
 				("[[BATCH]]/dispatch focuswindow address:%s;/dispatch movecursor %d %d"):format(found.address, rounded(x), rounded(y)) }, nothing) end
 		end)
 	end }
-	--: is(all_stands, stands.Stands)
+	--: is(all_stands, stands.DesktopWindowService)
 
-	return { stands = all_stands, window = function(tag)
+	return { desktop_window_service = all_stands, window = function(tag)
 		--: is(tag, String)
 		-- What prepare() has read; waiting: put() continues once that has arrived.
 		local wanted, now, is_reading, waiting = nil, nil, false, nil

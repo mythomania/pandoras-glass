@@ -37,10 +37,10 @@ local M = {}
 --: ResampledStep = { is = "resampled", samples = Samples, samples_per_second = Number, count = Number, from = Number, step = Number }
 --: StretchedStep = { is = "stretched", samples = Samples, speed = Number, count = Number }
 --: Step = OneOf(ToneStep, NoiseStep, LouderStep, MixedStep, FilteredStep, RearrangedStep, ResampledStep, StretchedStep)
---: Mixer = { name = String, most_off = Number, why_not = Function({ Step }, { Optional(String) }), mix = results.ReadOnly(Function({ Step, results.Told(Samples) }, { results.Running })) }
+--: Mixer = { name = String, most_off = Number, why_not = Function({ Step }, { Optional(String) }), mix = results.ReadOnly(Function({ Step, results.ResultCallback(Samples) }, { results.Operation })) }
 --: local Wanted = { sound = Sound, samples_per_second = Number, channels = Number, first = Number, count = Number }
---: local Options = { tools = results.Tools, memory = memories.Memory, mixer = Mixer }
---: local Job = { options = Options, steps = results.Steps, fail = Function({ results.Trouble }, {}) }
+--: local Options = { tools = results.EventLoop, memory = memories.Memory, mixer = Mixer }
+--: local Job = { options = Options, steps = results.OperationSequence, fail = Function({ results.ErrorResult }, {}) }
 
 -- 6 minutes of 48000 Hz with 4 channels.
 local MOST = 2 ^ 26
@@ -64,7 +64,7 @@ function M.new(memory, samples_per_second, channels, count)
 	return { samples_per_second = samples_per_second, channels = channels, count = count, values = memory.Floats(max(1, channels * count)) }
 end
 
-function M.cut(memory, samples, from, count)
+function M.slice_samples(memory, samples, from, count)
 	--: is(memory, memories.Memory)
 	--: is(samples, Samples)
 	--: is(from, Number)
@@ -100,7 +100,7 @@ local function carry_out(job, step, next_)
 	--: returns()
 	local why = job.options.mixer.why_not(step)
 	if why then return job.fail(results.failed(why)) end
-	job.steps.now(job.options.mixer.mix(step, function(result)
+	job.steps.set_current_operation(job.options.mixer.mix(step, function(result)
 		if result.is ~= "done" then return job.fail(result) end
 		next_(result.value)
 	end))
@@ -154,9 +154,9 @@ local function read(job, source, samples_per_second, first, count, next_)
 		-- Sources only know what is after their beginning.
 		local lead = min(many, max(0, -from))
 		if lead == many then return go_on(M.new(memory, own, source.channels, many)) end
-		job.steps.now(source.read({ first = from + lead, count = many - lead }, function(result)
+		job.steps.set_current_operation(source.read({ first = from + lead, count = many - lead }, function(result)
 			if result.is ~= "done" then return job.fail(result) end
-			go_on(lead == 0 and result.value.count == many and result.value or M.cut(memory, result.value, -lead, many))
+			go_on(lead == 0 and result.value.count == many and result.value or M.slice_samples(memory, result.value, -lead, many))
 		end))
 	end
 	local whole = floor(first + 0.5)
@@ -174,7 +174,7 @@ local function read(job, source, samples_per_second, first, count, next_)
 	get(old - around, ceil(all * step) + 2 * around + 1, function(samples)
 		local from = begin * step - old + around
 		carry_out(job, { is = "resampled", samples = samples, samples_per_second = samples_per_second, count = all, from = math.abs(from - floor(from + 0.5)) < NEARLY and floor(from + 0.5) or from, step = step }, function(new)
-			next_(all == count and new or M.cut(memory, new, all - count, count))
+			next_(all == count and new or M.slice_samples(memory, new, all - count, count))
 		end)
 	end)
 end
@@ -282,7 +282,7 @@ function mix(job, sound, samples_per_second, channels, first, count, next_)
 	if first < -NEARLY then
 		local lead = min(count, ceil(-first - NEARLY))
 		if lead == count then return next_(M.new(memory, samples_per_second, channels, count)) end
-		return mix(job, sound, samples_per_second, channels, first + lead, count - lead, function(samples) next_(M.cut(memory, samples, -lead, count)) end)
+		return mix(job, sound, samples_per_second, channels, first + lead, count - lead, function(samples) next_(M.slice_samples(memory, samples, -lead, count)) end)
 	end
 	local function finish(samples)
 		--: is(samples, Samples)
@@ -308,7 +308,7 @@ function mix(job, sound, samples_per_second, channels, first, count, next_)
 		end
 		local before = ceil(RINGING / sound.hz * samples_per_second)
 		return mix(job, sound.sound, samples_per_second, own, first - before, count + before, function(samples)
-			carry_out(job, { is = "filtered", samples = samples, kept = sound.kept, hz = sound.hz }, function(new) finish(M.cut(memory, new, before, count)) end)
+			carry_out(job, { is = "filtered", samples = samples, kept = sound.kept, hz = sound.hz }, function(new) finish(M.slice_samples(memory, new, before, count)) end)
 		end)
 	elseif sound.is == "rearranged" then
 		return mix(job, sound.sound, samples_per_second, sounds.channels_of(sound.sound), first, count, function(samples) carry_out(job, { is = "rearranged", samples = samples, channels = sound.channels }, finish) end)
@@ -333,12 +333,12 @@ end
 function M.mix(options, wanted, told)
 	--: is(options, Options)
 	--: is(wanted, Wanted)
-	--: is(told, results.Told(Samples))
-	--: returns(results.Running)
-	local steps, problem = results.steps(), sounds.problem_of(wanted.sound)
+	--: is(told, results.ResultCallback(Samples))
+	--: returns(results.Operation)
+	local steps, problem = results.create_operation_sequence(), sounds.problem_of(wanted.sound)
 	if not (wanted.samples_per_second > 0 and wanted.channels >= 1 and wanted.channels % 1 == 0 and wanted.count >= 0 and wanted.count % 1 == 0) then problem = "samples need a rate, a channel and a whole number of them" end
 	if wanted.count * wanted.channels > MOST then problem = "this is too long to be mixed at once" end
-	if problem then return results.later(options.tools, told, results.failed(problem)) end
+	if problem then return results.deliver_later(options.tools, told, results.failed(problem)) end
 	local is_over, is_back, early = false, false, nil
 	--: is(early, Optional(results.Result(Samples)))
 	local function tell(result)
@@ -349,11 +349,11 @@ function M.mix(options, wanted, told)
 		-- Silence needs nobody's help.
 		if is_back then told(result) else early = result end
 	end
-	mix({ options = options, steps = steps, fail = tell }, wanted.sound, wanted.samples_per_second, wanted.channels, wanted.first, wanted.count, function(samples) tell(results.done(samples)) end)
+	mix({ options = options, steps = steps, fail = tell }, wanted.sound, wanted.samples_per_second, wanted.channels, wanted.first, wanted.count, function(samples) tell(results.success(samples)) end)
 	is_back = true
 	local result = early
-	if result then return results.later(options.tools, told, result) end
-	return steps.running
+	if result then return results.deliver_later(options.tools, told, result) end
+	return steps.operation
 end
 
 -- Any Sound as something that has samples, for what doesn't want to know how it's made.
@@ -369,7 +369,7 @@ function M.source(options, sound, samples_per_second, channels)
 end
 
 function M.first_of(tools, mixers)
-	--: is(tools, results.Tools)
+	--: is(tools, results.EventLoop)
 	--: is(mixers, List(Mixer))
 	--: returns(Mixer)
 	local names, most_off = {}, 0
@@ -391,7 +391,7 @@ function M.first_of(tools, mixers)
 	end
 	return { name = table.concat(names, " or "), most_off = most_off, why_not = why_not, mix = function(step, told)
 		for _, one in ipairs(mixers) do if not one.why_not(step) then return one.mix(step, told) end end
-		return results.later(tools, told, results.failed(why_not(step) or "nobody can do it"))
+		return results.deliver_later(tools, told, results.failed(why_not(step) or "nobody can do it"))
 	end }
 end
 

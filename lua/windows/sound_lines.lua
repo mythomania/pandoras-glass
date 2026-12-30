@@ -16,12 +16,12 @@ return function(options)
 	--: is(options, Options)
 	local c, memory, turns = options.c, options.memory, options.turns
 	local why_of = texts(c, memory).why
-	local tools = { now_ms = options.now_ms, wake = turns.wake } --: is(tools, results.Tools)
+	local tools = { now_ms = options.now_ms, schedule = turns.wake } --: is(tools, results.EventLoop)
 
 	local function line_of(own, channels, rate)
 		--: is(own, win.win_sound); is(channels, Number); is(rate, Number)
 		--: returns(lines.Line)
-		local about, following = memory.Doubles(c.WIN_SOUND_ABOUT), {} --: is(following, Map(results.Follower(lines.Happening), Boolean))
+		local about, following = memory.Doubles(c.WIN_SOUND_ABOUT), {} --: is(following, Map(results.Follower(lines.SoundLineEvent), Boolean))
 		-- has_told: of the room that there is, until something is written
 		local is_closed, has_told, lost, over = false, false, 0, nil --: is(over, Optional(String))
 		local function look()
@@ -31,9 +31,9 @@ return function(options)
 		end
 		local unwatch = function() end --: is(unwatch, Function({}, {}))
 		local function tell(f)
-			--: is(f, Function({ results.Follower(lines.Happening) }, {}))
+			--: is(f, Function({ results.Follower(lines.SoundLineEvent) }, {}))
 			--: returns()
-			local all = {} --: is(all, List(results.Follower(lines.Happening)))
+			local all = {} --: is(all, List(results.Follower(lines.SoundLineEvent)))
 			for one in pairs(following) do all[#all + 1] = one end
 			for _, one in ipairs(all) do if following[one] and not is_closed then f(one) end end
 		end
@@ -44,25 +44,25 @@ return function(options)
 			has_told = true
 			local room, missed = about:get(1), lost
 			lost = 0
-			if missed > 0 then tell(function(one) one.heard({ is = "missed", lost_samples = missed }) end) end
-			tell(function(one) one.heard({ is = "room", samples = room }) end)
+			if missed > 0 then tell(function(one) one.on_event({ is = "missed", lost_samples = missed }) end) end
+			tell(function(one) one.on_event({ is = "room", samples = room }) end)
 		end)
-		local line = { samples_per_second = rate, channels = channels, is_alone = false, follow = function(follower)
-			--: is(follower, results.Follower(lines.Happening))
+		local line = { samples_per_second = rate, channels = channels, has_exclusive_access = false, follow = function(follower)
+			--: is(follower, results.Follower(lines.SoundLineEvent))
 			local is_stopped = false
 			turns.wake(function()
 				if is_stopped or is_closed then return end
 				if over then return follower.interrupted(over) end
 				following[follower], has_told = true, false
-				follower.started({ can_have_missed_some = false })
+				follower.started({ can_have_missed_events = false })
 			end, options.now_ms())
-			return { stop = function() is_stopped, following[follower] = true, nil end }
+			return { cancel = function() is_stopped, following[follower] = true, nil end }
 		end, write = function(samples, count)
 			--: is(samples, memories.Floats); is(count, Number)
 			if is_closed or over or count <= 0 then return 0 end
 			has_told = false
-			return (c.win_sound_write(own, samples:part(0, count * channels))) or 0
-		end, rest = function() if not is_closed then c.win_sound_rest(own) end end, find_delay_samples = function()
+			return (c.win_sound_write(own, samples:subarray(0, count * channels))) or 0
+		end, mark_samples_complete = function() if not is_closed then c.win_sound_rest(own) end end, find_delay_samples = function()
 			if is_closed or over then return 0 end
 			look()
 			return about:get(2)
@@ -80,10 +80,10 @@ return function(options)
 	end
 
 	local function open(wanted, told)
-		--: is(wanted, lines.Wanted); is(told, results.Told(lines.Line))
-		--: returns(results.Running)
+		--: is(wanted, lines.SoundLineOptions); is(told, results.ResultCallback(lines.Line))
+		--: returns(results.Operation)
 		local own, code = c.win_sound_open(wanted.channels, wanted.delay_ms)
-		if not own then return results.later(tools, told, results.failed("no sound: " .. why_of(code))) end
+		if not own then return results.deliver_later(tools, told, results.failed("no sound: " .. why_of(code))) end
 		local about, unwatch, is_told = memory.Doubles(c.WIN_SOUND_ABOUT), function() end, false --: is(unwatch, Function({}, {}))
 		local function finish(result)
 			--: is(result, results.Result(lines.Line))
@@ -97,11 +97,11 @@ return function(options)
 		end
 		unwatch = turns.watch(function() return c.win_sound_has_room(own) ~= 0 end, function()
 			local ok, reason = c.win_sound_about(own, about)
-			if ok then return finish(results.done(line_of(own, wanted.channels, about:get(0)))) end
+			if ok then return finish(results.success(line_of(own, wanted.channels, about:get(0)))) end
 			-- Somebody can plug one in.
-			if reason ~= c.WIN_NOT_YET then finish({ is = "not now", why = "no speaker can be had: " .. why_of(reason), again_in_ms = nil }) end
+			if reason ~= c.WIN_NOT_YET then finish({ is = "not now", error_message = "no speaker can be had: " .. why_of(reason), again_in_ms = nil }) end
 		end)
-		local running = { stop = function() turns.wake(function() finish({ is = "stopped" }) end, options.now_ms()) end } --: is(running, results.Running)
+		local running = { cancel = function() turns.wake(function() finish({ is = "stopped" }) end, options.now_ms()) end } --: is(running, results.Operation)
 		return running
 	end
 	local own = { name = "Windows", open = open } --: is(own, lines.SoundLines)

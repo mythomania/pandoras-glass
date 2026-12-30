@@ -17,7 +17,7 @@ local M = {}
 local EXT, KDE = "ext_background_effect_manager_v1", "org_kde_kwin_blur_manager"
 
 --: Options = { conn = connection.Connection, compositor = Number, told = Function({ Boolean }, {}) }
---: local Part = popups.Part
+--: local Part = popups.RoundedRect
 
 local Blur = {}
 Blur.__index = Blur
@@ -64,7 +64,7 @@ local function region_of(self, parts, but)
 	for _, one in ipairs(parts) do
 		local x, y = ceil(one.x), ceil(one.y)
 		local w, h = floor(one.x + one.w) - x, floor(one.y + one.h) - y
-		local rows = floor(min(one.round, w / 2, h / 2))
+		local rows = floor(min(one.corner_radius_px, w / 2, h / 2))
 		for i = 0, rows - 1 do
 			local off = rows - i - 0.5
 			local in_by = ceil(rows - sqrt(rows * rows - off * off))
@@ -81,7 +81,7 @@ function Blur:set(surface, parts, but)
 	--: is(surface, Number); is(parts, Optional(List(Part))); is(but, Optional(popups.Rect))
 	--: returns(Boolean)
 	local conn, now = self.conn, ""
-	for _, one in ipairs(parts or {}) do now = now .. ("%g %g %g %g %g "):format(one.x, one.y, one.w, one.h, one.round) end
+	for _, one in ipairs(parts or {}) do now = now .. ("%g %g %g %g %g "):format(one.x, one.y, one.w, one.h, one.corner_radius_px) end
 	if parts and but then now = now .. ("but %g %g %g %g"):format(but.x, but.y, but.w, but.h) end
 	if now == self.last then return false end
 	self.last = now

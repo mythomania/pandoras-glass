@@ -27,7 +27,7 @@ function M.new(o)
 			--: is(is_replaced, Boolean)
 			--: returns()
 			if is_over then return end
-			local all, names = leading.watched(o.files, path), {} --: is(names, List(String))
+			local all, names = leading.list_watch_locations(o.files, path), {} --: is(names, List(String))
 			for i, one in ipairs(all) do names[i] = one.directory .. "\0" .. one.name end
 			local now = table.concat(names, "\0")
 			if now == said and not is_replaced then return end

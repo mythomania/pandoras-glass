@@ -28,10 +28,10 @@ local function open(files, output_error_message)
 			local name = address:match("([^/]*)$")
 			local content = files[name]
 			if not content then callback(results.failed("not found")) return OPERATION end
-			callback(results.done({ type = "files.file.File", value = { is = "object", fields = { at = address, size_bytes = #content } } }))
+			callback(results.success({ type = "files.file.File", value = { is = "object", fields = { at = address, size_bytes = #content } } }))
 			return OPERATION
 		end, call = function(address, _, _, callback)
-			callback(results.done({ value = files[address:match("([^/]*)$")] }))
+			callback(results.success({ value = files[address:match("([^/]*)$")] }))
 			return OPERATION
 		end }
 	local document = { ink = 0xFF000000, pale = 0xFF000000, accent = 0xFF000000, raised = 0xFF000000, line = 0xFF000000, sheet = {} }

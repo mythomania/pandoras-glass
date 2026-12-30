@@ -5,7 +5,7 @@ local watching = require("watching")
 
 --: Place = OneOf("NewPerson.notes", "Person.notes", "PersonChanges.notes", "Picture.content")
 --: Picture = { content_type = String, content = watching.Content }
---: Person = { key = String, name = String, nicknames = List(String), organization = String, position = String, mail_addresses = List(people.MailAddress), phone_numbers = List(people.PhoneNumber), postal_addresses = List(people.PostalAddress), links = List(String), birthday = Optional(people.Birthday), notes = watching.Content, labels = List(String), read_picture = Optional(Function({ results.Told(people.Picture) }, { results.Running })), change = Optional(Function({ people.PersonChanges, results.Told(people.Person) }, { results.Running })), remove = Optional(Function({ results.Told(results.Nothing) }, { results.Running })) }
+--: Person = { key = String, name = String, nicknames = List(String), organization = String, position = String, mail_addresses = List(people.MailAddress), phone_numbers = List(people.PhoneNumber), postal_addresses = List(people.PostalAddress), links = List(String), birthday = Optional(people.Birthday), notes = watching.Content, labels = List(String), read_picture = Optional(Function({ results.ResultCallback(people.Picture) }, { results.Operation })), change = Optional(Function({ people.PersonChanges, results.ResultCallback(people.Person) }, { results.Operation })), remove = Optional(Function({ results.ResultCallback(results.NoValue) }, { results.Operation })) }
 --: PersonChanges = { name = Optional(String), nicknames = Optional(List(String)), organization = Optional(String), position = Optional(String), mail_addresses = Optional(List(people.MailAddress)), phone_numbers = Optional(List(people.PhoneNumber)), postal_addresses = Optional(List(people.PostalAddress)), links = Optional(List(String)), birthday = Optional(people.Birthday), is_without_birthday = Optional(Boolean), notes = Optional(watching.Content), labels = Optional(List(String)), picture = Optional(Picture), is_without_picture = Optional(Boolean) }
 --: NewPerson = { name = String, nicknames = List(String), organization = String, position = String, mail_addresses = List(people.MailAddress), phone_numbers = List(people.PhoneNumber), postal_addresses = List(people.PostalAddress), links = List(String), birthday = Optional(people.Birthday), notes = watching.Content, labels = List(String), picture = Optional(Picture) }
 --: PersonAdded = { is = "added", person = Person }
@@ -14,16 +14,16 @@ local watching = require("watching")
 --: PersonHappening = OneOf(PersonAdded, PersonChanged, PersonRemoved)
 --: Person_read_picture = { does = "people.Person.read_picture", on = Person, result = Optional(results.Result(Picture)) }
 --: Person_change = { does = "people.Person.change", on = Person, given = PersonChanges, result = Optional(results.Result(Person)) }
---: Person_remove = { does = "people.Person.remove", on = Person, result = Optional(results.Result(results.Nothing)) }
---: AddressBook_list_people = { does = "people.AddressBook.list_people", on = people.AddressBook, part = Number, result = Optional(results.Result(watching.SomeOf(Person))) }
+--: Person_remove = { does = "people.Person.remove", on = Person, result = Optional(results.Result(results.NoValue)) }
+--: AddressBook_list_people = { does = "people.AddressBook.list_people", on = people.AddressBook, part = Number, result = Optional(results.Result(watching.ObservedListPage(Person))) }
 --: AddressBook_find_one = { does = "people.AddressBook.find_one", on = people.AddressBook, given = String, result = Optional(results.Result(Optional(Person))) }
 --: AddressBook_add_person = { does = "people.AddressBook.add_person", on = people.AddressBook, given = NewPerson, result = Optional(results.Result(Person)) }
---: AddressBook_follow_changes = { does = "people.AddressBook.follow_changes", on = people.AddressBook, heard = Optional(watching.Heard(PersonHappening)) }
---: AddressBook_remove_with_all_people = { does = "people.AddressBook.remove_with_all_people", on = people.AddressBook, result = Optional(results.Result(results.Nothing)) }
+--: AddressBook_follow_changes = { does = "people.AddressBook.follow_changes", on = people.AddressBook, heard = Optional(watching.SubscriptionEvent(PersonHappening)) }
+--: AddressBook_remove_with_all_people = { does = "people.AddressBook.remove_with_all_people", on = people.AddressBook, result = Optional(results.Result(results.NoValue)) }
 --: AddressBookAccount_list_address_books = { does = "people.AddressBookAccount.list_address_books", on = people.AddressBookAccount, result = Optional(results.Result(List(people.AddressBook))) }
 --: AddressBookAccount_add_address_book = { does = "people.AddressBookAccount.add_address_book", on = people.AddressBookAccount, given = String, result = Optional(results.Result(people.AddressBook)) }
 --: Call = OneOf(Person_read_picture, Person_change, Person_remove, AddressBook_list_people, AddressBook_find_one, AddressBook_add_person, AddressBook_follow_changes, AddressBook_remove_with_all_people, AddressBookAccount_list_address_books, AddressBookAccount_add_address_book)
---: Watcher = { began = watching.Began(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
+--: Watcher = { began = watching.CallStartedCallback(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
 --: Visitor = { Person = Optional(Function({ Person }, {})), AddressBook = Optional(Function({ people.AddressBook }, {})), AddressBookAccount = Optional(Function({ people.AddressBookAccount }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
@@ -43,8 +43,8 @@ end
 
 function kinds.MailAddress(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(people.MailAddress, people.MailAddress))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(people.MailAddress, people.MailAddress))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.MailAddress(value)
 	--: is(value, people.MailAddress)
@@ -54,8 +54,8 @@ end
 
 function kinds.PhoneNumber(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(people.PhoneNumber, people.PhoneNumber))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(people.PhoneNumber, people.PhoneNumber))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.PhoneNumber(value)
 	--: is(value, people.PhoneNumber)
@@ -65,8 +65,8 @@ end
 
 function kinds.PostalAddress(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(people.PostalAddress, people.PostalAddress))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(people.PostalAddress, people.PostalAddress))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.PostalAddress(value)
 	--: is(value, people.PostalAddress)
@@ -76,8 +76,8 @@ end
 
 function kinds.Birthday(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(people.Birthday, people.Birthday))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(people.Birthday, people.Birthday))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Birthday(value)
 	--: is(value, people.Birthday)
@@ -87,14 +87,14 @@ end
 
 function kinds.Picture(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(people.Picture, Picture))
+	--: returns(watching.ValueWrapper(people.Picture, Picture))
 	local function note(value)
 		--: is(value, people.Picture)
 		--: returns(Picture)
-		local own = { content_type = value.content_type, content = watching.content(keeps(watcher, "Picture.content")).note(value.content) } --: is(own, Picture)
+		local own = { content_type = value.content_type, content = watching.content(keeps(watcher, "Picture.content")).create_observed_value(value.content) } --: is(own, Picture)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.Picture(value)
 	--: is(value, Picture)
@@ -104,11 +104,11 @@ end
 
 function kinds.Person(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(people.Person, Person))
+	--: returns(watching.ValueWrapper(people.Person, Person))
 	local function note(value)
 		--: is(value, people.Person)
 		--: returns(Person)
-		local own = { key = value.key, name = value.name, nicknames = value.nicknames, organization = value.organization, position = value.position, mail_addresses = value.mail_addresses, phone_numbers = value.phone_numbers, postal_addresses = value.postal_addresses, links = value.links, birthday = value.birthday, notes = watching.content(keeps(watcher, "Person.notes")).note(value.notes), labels = value.labels, read_picture = value.read_picture, change = value.change, remove = value.remove } --: is(own, Person)
+		local own = { key = value.key, name = value.name, nicknames = value.nicknames, organization = value.organization, position = value.position, mail_addresses = value.mail_addresses, phone_numbers = value.phone_numbers, postal_addresses = value.postal_addresses, links = value.links, birthday = value.birthday, notes = watching.content(keeps(watcher, "Person.notes")).create_observed_value(value.notes), labels = value.labels, read_picture = value.read_picture, change = value.change, remove = value.remove } --: is(own, Person)
 		if keeps(watcher, "Person.notes") then Person_whole[own] = value end
 		return own
 	end
@@ -138,18 +138,18 @@ function kinds.Person(watcher)
 			birthday = value.birthday,
 			notes = value.notes,
 			labels = value.labels,
-			read_picture = own_read_picture and watching.called(own_read_picture, kinds.Picture(watcher), watcher.began, function(result)
+			read_picture = own_read_picture and watching.wrap_async_function(own_read_picture, kinds.Picture(watcher), watcher.began, function(result)
 				local call = { does = "people.Person.read_picture", on = on(), result = result } --: is(call, Person_read_picture)
 				return call
 			end) or nil,
 			change = own_change and function(given, told)
-			local given_noted = kinds.PersonChanges(watcher).note(given)
-			return watching.called(function(own_told) return own_change(kinds.PersonChanges(watcher).unwrap(given), own_told) end, kinds.Person(watcher), watcher.began, function(result)
+			local given_noted = kinds.PersonChanges(watcher).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_change(kinds.PersonChanges(watcher).unwrap(given), own_told) end, kinds.Person(watcher), watcher.began, function(result)
 				local call = { does = "people.Person.change", on = on(), given = given_noted, result = result } --: is(call, Person_change)
 				return call
 			end)(told)
 		end or nil,
-			remove = own_remove and watching.called(own_remove, watching.nothing, watcher.began, function(result)
+			remove = own_remove and watching.wrap_async_function(own_remove, watching.no_value, watcher.began, function(result)
 				local call = { does = "people.Person.remove", on = on(), result = result } --: is(call, Person_remove)
 				return call
 			end) or nil,
@@ -158,7 +158,7 @@ function kinds.Person(watcher)
 		Person_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
 end
 function texts.Person(value)
 	--: is(value, Person)
@@ -175,14 +175,14 @@ end
 
 function kinds.PersonChanges(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(people.PersonChanges, PersonChanges))
+	--: returns(watching.ValueWrapper(people.PersonChanges, PersonChanges))
 	local function note(value)
 		--: is(value, people.PersonChanges)
 		--: returns(PersonChanges)
-		local own = { name = value.name, nicknames = value.nicknames, organization = value.organization, position = value.position, mail_addresses = value.mail_addresses, phone_numbers = value.phone_numbers, postal_addresses = value.postal_addresses, links = value.links, birthday = value.birthday, is_without_birthday = value.is_without_birthday, notes = watching.optional(watching.content(keeps(watcher, "PersonChanges.notes"))).note(value.notes), labels = value.labels, picture = watching.optional(kinds.Picture(watcher)).note(value.picture), is_without_picture = value.is_without_picture } --: is(own, PersonChanges)
+		local own = { name = value.name, nicknames = value.nicknames, organization = value.organization, position = value.position, mail_addresses = value.mail_addresses, phone_numbers = value.phone_numbers, postal_addresses = value.postal_addresses, links = value.links, birthday = value.birthday, is_without_birthday = value.is_without_birthday, notes = watching.optional(watching.content(keeps(watcher, "PersonChanges.notes"))).create_observed_value(value.notes), labels = value.labels, picture = watching.optional(kinds.Picture(watcher)).create_observed_value(value.picture), is_without_picture = value.is_without_picture } --: is(own, PersonChanges)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.PersonChanges(value)
 	--: is(value, PersonChanges)
@@ -192,14 +192,14 @@ end
 
 function kinds.NewPerson(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(people.NewPerson, NewPerson))
+	--: returns(watching.ValueWrapper(people.NewPerson, NewPerson))
 	local function note(value)
 		--: is(value, people.NewPerson)
 		--: returns(NewPerson)
-		local own = { name = value.name, nicknames = value.nicknames, organization = value.organization, position = value.position, mail_addresses = value.mail_addresses, phone_numbers = value.phone_numbers, postal_addresses = value.postal_addresses, links = value.links, birthday = value.birthday, notes = watching.content(keeps(watcher, "NewPerson.notes")).note(value.notes), labels = value.labels, picture = watching.optional(kinds.Picture(watcher)).note(value.picture) } --: is(own, NewPerson)
+		local own = { name = value.name, nicknames = value.nicknames, organization = value.organization, position = value.position, mail_addresses = value.mail_addresses, phone_numbers = value.phone_numbers, postal_addresses = value.postal_addresses, links = value.links, birthday = value.birthday, notes = watching.content(keeps(watcher, "NewPerson.notes")).create_observed_value(value.notes), labels = value.labels, picture = watching.optional(kinds.Picture(watcher)).create_observed_value(value.picture) } --: is(own, NewPerson)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.NewPerson(value)
 	--: is(value, NewPerson)
@@ -209,11 +209,11 @@ end
 
 function kinds.PersonAdded(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(people.PersonAdded, PersonAdded))
+	--: returns(watching.ValueWrapper(people.PersonAdded, PersonAdded))
 	local function note(value)
 		--: is(value, people.PersonAdded)
 		--: returns(PersonAdded)
-		local own = { is = "added", person = kinds.Person(watcher).note(value.person) } --: is(own, PersonAdded)
+		local own = { is = "added", person = kinds.Person(watcher).create_observed_value(value.person) } --: is(own, PersonAdded)
 		return own
 	end
 	local function unwrap(value)
@@ -229,7 +229,7 @@ function kinds.PersonAdded(watcher)
 			person = kinds.Person(watcher).wrap(value.person),
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, note = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
 end
 function texts.PersonAdded(value)
 	--: is(value, PersonAdded)
@@ -245,11 +245,11 @@ end
 
 function kinds.PersonChanged(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(people.PersonChanged, PersonChanged))
+	--: returns(watching.ValueWrapper(people.PersonChanged, PersonChanged))
 	local function note(value)
 		--: is(value, people.PersonChanged)
 		--: returns(PersonChanged)
-		local own = { is = "changed", person = kinds.Person(watcher).note(value.person) } --: is(own, PersonChanged)
+		local own = { is = "changed", person = kinds.Person(watcher).create_observed_value(value.person) } --: is(own, PersonChanged)
 		return own
 	end
 	local function unwrap(value)
@@ -265,7 +265,7 @@ function kinds.PersonChanged(watcher)
 			person = kinds.Person(watcher).wrap(value.person),
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, note = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
 end
 function texts.PersonChanged(value)
 	--: is(value, PersonChanged)
@@ -281,11 +281,11 @@ end
 
 function kinds.PersonRemoved(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(people.PersonRemoved, PersonRemoved))
+	--: returns(watching.ValueWrapper(people.PersonRemoved, PersonRemoved))
 	local function note(value)
 		--: is(value, people.PersonRemoved)
 		--: returns(PersonRemoved)
-		local own = { is = "removed", person = kinds.Person(watcher).note(value.person) } --: is(own, PersonRemoved)
+		local own = { is = "removed", person = kinds.Person(watcher).create_observed_value(value.person) } --: is(own, PersonRemoved)
 		return own
 	end
 	local function unwrap(value)
@@ -301,7 +301,7 @@ function kinds.PersonRemoved(watcher)
 			person = kinds.Person(watcher).wrap(value.person),
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, note = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
 end
 function texts.PersonRemoved(value)
 	--: is(value, PersonRemoved)
@@ -317,13 +317,13 @@ end
 
 function kinds.PersonHappening(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(people.PersonHappening, PersonHappening))
+	--: returns(watching.ValueWrapper(people.PersonHappening, PersonHappening))
 	local function note(value)
 		--: is(value, people.PersonHappening)
 		--: returns(PersonHappening)
-		if value.is == "added" then return kinds.PersonAdded(watcher).note(value)
-		elseif value.is == "changed" then return kinds.PersonChanged(watcher).note(value)
-		else return kinds.PersonRemoved(watcher).note(value) end
+		if value.is == "added" then return kinds.PersonAdded(watcher).create_observed_value(value)
+		elseif value.is == "changed" then return kinds.PersonChanged(watcher).create_observed_value(value)
+		else return kinds.PersonRemoved(watcher).create_observed_value(value) end
 	end
 	local function unwrap(value)
 		--: is(value, people.PersonHappening)
@@ -339,7 +339,7 @@ function kinds.PersonHappening(watcher)
 		elseif value.is == "changed" then return kinds.PersonChanged(watcher).wrap(value)
 		else return kinds.PersonRemoved(watcher).wrap(value) end
 	end
-	return { wrap = wrap, unwrap = unwrap, note = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
 end
 function texts.PersonHappening(value)
 	--: is(value, PersonHappening)
@@ -359,7 +359,7 @@ end
 
 function kinds.AddressBook(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(people.AddressBook, people.AddressBook))
+	--: returns(watching.ValueWrapper(people.AddressBook, people.AddressBook))
 	local function unwrap(value)
 		--: is(value, people.AddressBook)
 		--: returns(people.AddressBook)
@@ -377,29 +377,29 @@ function kinds.AddressBook(watcher)
 		local function on() return kept[1] or value end
 		local wrapped = {
 			name = value.name,
-			list_people = watching.listed(own_list_people, kinds.Person(watcher), watcher.began, function(part, result)
+			list_people = watching.wrap_list_function(own_list_people, kinds.Person(watcher), watcher.began, function(part, result)
 				local call = { does = "people.AddressBook.list_people", on = on(), part = part, result = result } --: is(call, AddressBook_list_people)
 				return call
 			end, 1),
 			find_one = function(given, told)
-			local given_noted = watching.text.note(given)
-			return watching.called(function(own_told) return own_find_one(watching.text.unwrap(given), own_told) end, watching.optional(kinds.Person(watcher)), watcher.began, function(result)
+			local given_noted = watching.text.create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_find_one(watching.text.unwrap(given), own_told) end, watching.optional(kinds.Person(watcher)), watcher.began, function(result)
 				local call = { does = "people.AddressBook.find_one", on = on(), given = given_noted, result = result } --: is(call, AddressBook_find_one)
 				return call
 			end)(told)
 		end,
 			add_person = own_add_person and function(given, told)
-			local given_noted = kinds.NewPerson(watcher).note(given)
-			return watching.called(function(own_told) return own_add_person(kinds.NewPerson(watcher).unwrap(given), own_told) end, kinds.Person(watcher), watcher.began, function(result)
+			local given_noted = kinds.NewPerson(watcher).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_add_person(kinds.NewPerson(watcher).unwrap(given), own_told) end, kinds.Person(watcher), watcher.began, function(result)
 				local call = { does = "people.AddressBook.add_person", on = on(), given = given_noted, result = result } --: is(call, AddressBook_add_person)
 				return call
 			end)(told)
 		end or nil,
-			follow_changes = own_follow_changes and watching.followed(own_follow_changes, kinds.PersonHappening(watcher), watcher.began, function(heard)
+			follow_changes = own_follow_changes and watching.observe_subscription(own_follow_changes, kinds.PersonHappening(watcher), watcher.began, function(heard)
 				local call = { does = "people.AddressBook.follow_changes", on = on(), heard = heard } --: is(call, AddressBook_follow_changes)
 				return call
 			end) or nil,
-			remove_with_all_people = own_remove_with_all_people and watching.called(own_remove_with_all_people, watching.nothing, watcher.began, function(result)
+			remove_with_all_people = own_remove_with_all_people and watching.wrap_async_function(own_remove_with_all_people, watching.no_value, watcher.began, function(result)
 				local call = { does = "people.AddressBook.remove_with_all_people", on = on(), result = result } --: is(call, AddressBook_remove_with_all_people)
 				return call
 			end) or nil,
@@ -408,7 +408,7 @@ function kinds.AddressBook(watcher)
 		AddressBook_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.AddressBook(value)
 	--: is(value, people.AddressBook)
@@ -425,7 +425,7 @@ end
 
 function kinds.AddressBookAccount(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(people.AddressBookAccount, people.AddressBookAccount))
+	--: returns(watching.ValueWrapper(people.AddressBookAccount, people.AddressBookAccount))
 	local function unwrap(value)
 		--: is(value, people.AddressBookAccount)
 		--: returns(people.AddressBookAccount)
@@ -439,13 +439,13 @@ function kinds.AddressBookAccount(watcher)
 		local kept = {} --: is(kept, List(people.AddressBookAccount))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			list_address_books = watching.called(own_list_address_books, watching.list(kinds.AddressBook(watcher)), watcher.began, function(result)
+			list_address_books = watching.wrap_async_function(own_list_address_books, watching.list(kinds.AddressBook(watcher)), watcher.began, function(result)
 				local call = { does = "people.AddressBookAccount.list_address_books", on = on(), result = result } --: is(call, AddressBookAccount_list_address_books)
 				return call
 			end),
 			add_address_book = own_add_address_book and function(given, told)
-			local given_noted = watching.text.note(given)
-			return watching.called(function(own_told) return own_add_address_book(watching.text.unwrap(given), own_told) end, kinds.AddressBook(watcher), watcher.began, function(result)
+			local given_noted = watching.text.create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_add_address_book(watching.text.unwrap(given), own_told) end, kinds.AddressBook(watcher), watcher.began, function(result)
 				local call = { does = "people.AddressBookAccount.add_address_book", on = on(), given = given_noted, result = result } --: is(call, AddressBookAccount_add_address_book)
 				return call
 			end)(told)
@@ -455,7 +455,7 @@ function kinds.AddressBookAccount(watcher)
 		AddressBookAccount_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.AddressBookAccount(_)
 	--: is(_, people.AddressBookAccount)

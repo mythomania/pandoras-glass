@@ -38,12 +38,12 @@ local way = require("pdog.way")
 local xlsx = require("tables.xlsx")
 local zips = require("files.formats.zip")
 
---: Options = { tools = zips.Tools, open_database = Optional(Function({ String }, { sqlite.Asking })), path_of = Function({ String }, { Optional(String) }), coloring = open_text.Coloring, view_of = Function({ String }, { Optional(String) }) }
+--: Options = { tools = zips.ZipFormatDependencies, open_database = Optional(Function({ String }, { sqlite.DatabaseClient })), path_of = Function({ String }, { Optional(String) }), coloring = open_text.Coloring, view_of = Function({ String }, { Optional(String) }) }
 --: One = { name = String, changed = changeds.Changed, grid = grids.Grid, shown = grid_shown.Shown, choosers = Function({}, { List(choosers.Chooser) }) }
 -- How the user wants a table to be read, where the file doesn't specify it. reads: "number" or "text", by column id
 --: Choice = { has_names = Optional(Boolean), reads = Map(String, String) }
---: extends(grid_shown.Shown, shown.Shown)
---: extends(file_at.Look, csv.Look)
+--: extends(grid_shown.Shown, shown.DocumentView)
+--: extends(file_at.Look, csv.GetCurrentFile)
 
 local WORKBOOKS = { xlsx = true, xlsm = true, xltx = true, xltm = true } --: is(WORKBOOKS, Set(String))
 -- The separators for file extensions that determine them.
@@ -84,25 +84,25 @@ end
 
 -- The beginning of a file as if that were all of it.
 local function first_part(tools, content)
-	--: is(tools, results.Tools); is(content, String)
+	--: is(tools, results.EventLoop); is(content, String)
 	--: returns(file_at.Look)
-	local file = { is_same_as = function() return false end, size_bytes = #content, changed_at_unix_seconds = nil, version = nil, is_program = nil, unpacks_before_bytes = nil, loses_if_changed = {}, read = function(told) return results.later(tools, told, results.done(content)) end, read_part = function(range, told)
-		return results.later(tools, told, results.done(content:sub(range.from_byte + 1, range.from_byte + range.count_bytes)))
+	local file = { is_same_as = function() return false end, size_bytes = #content, changed_at_unix_seconds = nil, version = nil, is_program = nil, unpacks_before_bytes = nil, data_losses_on_change = {}, read = function(told) return results.deliver_later(tools, told, results.success(content)) end, read_part = function(range, told)
+		return results.deliver_later(tools, told, results.success(content:sub(range.from_byte + 1, range.from_byte + range.count_bytes)))
 	end, replace = nil } --: is(file, files.File)
 	return function(told)
-		--: is(told, results.Told(files.File))
-		return results.later(tools, told, results.done(file))
+		--: is(told, results.ResultCallback(files.File))
+		return results.deliver_later(tools, told, results.success(file))
 	end
 end
 
 -- The same tables, read with the user's choices.
 local function with_choices(tools, inner, choices)
-	--: is(tools, results.Tools); is(inner, tables.Tables); is(choices, Map(String, Choice))
+	--: is(tools, results.EventLoop); is(inner, tables.Tables); is(choices, Map(String, Choice))
 	--: returns(tables.Tables)
-	return { list = inner.list, change = inner.change, what_is_lost = inner.what_is_lost, add_table = inner.add_table, open = function(name, told)
-		--: is(name, String); is(told, results.Told(tables.Table))
-		local steps, choice = results.steps(), choices[name]
-		steps.now(inner.open(name, function(opened)
+	return { list = inner.list, change = inner.change, preview_data_losses = inner.preview_data_losses, add_table = inner.add_table, open = function(name, told)
+		--: is(name, String); is(told, results.ResultCallback(tables.Table))
+		local steps, choice = results.create_operation_sequence(), choices[name]
+		steps.set_current_operation(inner.open(name, function(opened)
 			if opened.is ~= "done" or not choice then return told(opened) end
 			local ids = {}
 			--: is(ids, List(String))
@@ -112,22 +112,22 @@ local function with_choices(tools, inner, choices)
 				--: is(table_, tables.Table); is(i, Number)
 				--: returns()
 				local id, read_as, is_there = ids[i], table_.read_column_as, false
-				if not id or not read_as then return told(results.done(table_)) end
+				if not id or not read_as then return told(results.success(table_)) end
 				for _, column in ipairs(table_.columns) do is_there = is_there or column.id == id end
 				if not is_there then return read(table_, i + 1) end
-				steps.now(read_as(id, choice.reads[id] == "number" and "number" or nil, function(again)
+				steps.set_current_operation(read_as(id, choice.reads[id] == "number" and "number" or nil, function(again)
 					if again.is ~= "done" then return told(again) end
 					read(again.value, i + 1)
 				end))
 			end
 			local has_names, name_it = choice.has_names, opened.value.first_row_as_names
 			if has_names == nil or not name_it or has_names == opened.value.is_first_row_names then return read(opened.value, 1) end
-			steps.now(name_it(has_names, function(again)
+			steps.set_current_operation(name_it(has_names, function(again)
 				if again.is ~= "done" then return told(again) end
 				read(again.value, 1)
 			end))
 		end))
-		return steps.running
+		return steps.operation
 	end }
 end
 
@@ -174,7 +174,7 @@ return function(o)
 	local function tables_of(kind, name, look, at)
 		--: is(kind, String); is(name, String); is(look, file_at.Look); is(at, Function({}, { String }))
 		--: returns(Optional(tables.Tables))
-		if kind == "xlsx" then return xlsx.tables({ tools = tools, look = look }) end
+		if kind == "xlsx" then return xlsx.tables({ dependencies = tools, get_current_file = look }) end
 		if kind == "csv" then
 			local separator = SEPARATORS[ending_of(name)]
 			return csv.file(tools, look, { name = name:match("^(.+)%.[^.]*$") or name, separator = separator ~= "" and separator or nil, has_names = nil })
@@ -182,7 +182,7 @@ return function(o)
 		local begin, path = o.open_database, o.path_of(at())
 		if not begin or not path then return nil end
 		local asking = begin(path)
-		return sqlite.tables({ tools = tools, asking = { ask = function(lane, statements, steps, fail, next_)
+		return sqlite.tables({ event_loop = tools, database_client = { ask = function(lane, statements, steps, fail, next_)
 			-- The file may have been moved or renamed meanwhile.
 			local now = o.path_of(at())
 			if now and now ~= path then path, asking = now, begin(now) end
@@ -191,7 +191,7 @@ return function(o)
 	end
 
 	local function small(begins, _, _, told, of)
-		--: is(begins, String); is(told, Function({ Optional(way.Small) }, {})); is(of, way.SmallOf)
+		--: is(begins, String); is(told, Function({ Optional(way.Thumbnail) }, {})); is(of, way.ThumbnailRequest)
 		--: returns()
 		local kind = kind_of(of.name, begins, o.coloring.language)
 		if not kind then return told(nil) end
@@ -213,7 +213,7 @@ return function(o)
 			is_over = true
 			if read.is ~= "done" then return told(nil) end
 			local first = read.value
-			first.read_rows({ conditions = {}, order = {}, place = { is = "first" }, count = LINES }, function(rows)
+			first.read_rows({ conditions = {}, order = {}, row_position = { is = "first" }, count = LINES }, function(rows)
 				local lines = {}
 				--: is(lines, List(String))
 				if rows.is == "done" then
@@ -227,34 +227,34 @@ return function(o)
 				told({ table = first, picture = nil, text = table.concat(lines, "\n") })
 			end)
 		end)
-		tools.wake(function()
+		tools.schedule(function()
 			if is_over then return end
 			is_over = true
-			running.stop()
+			running.cancel()
 			told(nil)
 		end, tools.now_ms() + SMALL_MS)
 	end
 
 	local function open(around, told)
-		--: is(around, way.Around); is(told, Function({ Optional(way.View) }, {}))
+		--: is(around, way.ViewerContext); is(told, Function({ Optional(way.View) }, {}))
 		--: returns()
 		around.begins(function(begins)
-			local kind = begins.is == "done" and kind_of(around.thing.name, begins.value, o.coloring.language) or nil
+			local kind = begins.is == "done" and kind_of(around.resource.name, begins.value, o.coloring.language) or nil
 			if not kind then return told(nil) end
-			local file = file_at.new({ reach = around.reach, types = around.types, shows = "files.file.File", at = around.at })
-			local own = fields_in(around.saved)
+			local file = file_at.new({ reach = around.resource_client, types = around.types, shows = "files.file.File", at = around.get_address })
+			local own = fields_in(around.saved_state)
 			local encoding = encoded.new({ around = around, language = o.coloring.language, saved = own })
 			local in_utf8 = encoded_file.new({ tools = tools, look = file.look, encoding = encoding, begins = begins.is == "done" and begins.value or "" })
 			if kind == "csv" then file.look = in_utf8.look end
 			local drafts = drafted.new({ tools = tools, look = file.look, field = around.kept:field("draft", { text = "", multiline = true, can_change = false, now_ms = tools.now_ms }) })
 			local look = kind == "csv" and drafts.look or file.look
-			local inner = tables_of(kind, around.thing.name, look, around.at)
+			local inner = tables_of(kind, around.resource.name, look, around.get_address)
 			if not inner then return told(nil) end
 			local choices, scale, noted = choices_from(own.choices), 1, changes.new()
 			if type(own.scale) == "number" then scale = own.scale end
 			local all = with_choices(tools, inner, choices)
 			-- by_name: the open tables. kept: saved state of tables that haven't been opened yet. current: the visible table; nil: the list is visible
-			local by_name, kept, listing, current, list_shown, list_grid = {}, {}, { tables = {}, at_first = nil }, nil, nil, nil
+			local by_name, kept, listing, current, list_shown, list_grid = {}, {}, { tables = {}, active_table_name = nil }, nil, nil, nil
 			--: is(by_name, Map(String, One)); is(kept, Map(String, json.Json)); is(listing, tables.Listing); is(current, Optional(One)); is(list_shown, Optional(grid_shown.Shown)); is(list_grid, Optional(grids.Grid))
 			for name, one in pairs(fields_in(own.tables)) do kept[name] = one end
 			-- sign: identifies the displayed version of the file. trouble: why saving or reading failed
@@ -295,33 +295,33 @@ return function(o)
 			local function count()
 				--: returns(Number, Number)
 				local unsaved, others = 0, 0
-				for _, one in ipairs(opened_ones()) do unsaved, others = unsaved + one:count(), others + one.others end
+				for _, one in ipairs(opened_ones()) do unsaved, others = unsaved + one:count(), others + one.conflict_count end
 				return unsaved, others
 			end
 			local function wrong(why)
 				--: is(why, Optional(String))
 				--: returns()
 				trouble = why
-				noted:wrote("page")
+				noted:record_change("page")
 			end
 			local function heard(one, what)
-				--: is(one, One); is(what, changeds.What)
+				--: is(one, One); is(what, changeds.TableEditsChange)
 				--: returns()
-				one.grid:heard(what)
-				noted:wrote("unsaved")
-				around.keep()
+				one.grid:handle_table_change(what)
+				noted:record_change("unsaved")
+				around.on_state_changed()
 				local unsaved, others = count()
-				local now = ("%d %d %d"):format(unsaved > 0 and 1 or 0, others, #one.changed.lost)
+				local now = ("%d %d %d"):format(unsaved > 0 and 1 or 0, others, #one.changed.data_losses)
 				if now ~= last_said then
 					last_said = now
-					noted:wrote("page")
+					noted:record_change("page")
 				end
 			end
 
 			local function draw(grid, name)
 				--: is(grid, grids.Grid); is(name, String)
 				--: returns(grid_shown.Shown)
-				return grid_shown.new(grid, { person = around.person, kept = around.kept, name = name, size = LETTERS * scale, colors = function() return around.seen("table", around.thing).cells end })
+				return grid_shown.new(grid, { person = around.person, ui_state = around.kept, name = name, size = LETTERS * scale, colors = function() return around.get_theme("table", around.resource).cells end })
 			end
 			-- Calls next_ when the first rows are loaded, or after WAIT_MS.
 			local function when_there(grid, next_)
@@ -339,7 +339,7 @@ return function(o)
 					grid:start()
 					go()
 				end)
-				tools.wake(go, tools.now_ms() + WAIT_MS)
+				tools.schedule(go, tools.now_ms() + WAIT_MS)
 			end
 
 			local function open_table(name, next_)
@@ -349,17 +349,17 @@ return function(o)
 				if known then return next_(known, "") end
 				all.open(name, function(opened)
 					if is_closed then return end
-					if opened.is ~= "done" then return next_(nil, results.why(opened)) end
+					if opened.is ~= "done" then return next_(nil, results.error_message_from_result(opened)) end
 					local already = by_name[name]
 					if already then return next_(already, "") end
 					local was = fields_in(kept[name])
 					local one = nil --: is(one, Optional(One))
-					local changed = changeds.new({ tools = tools, tables = all, table = opened.value, saved = was.changes, is_seen = function(what)
+					local changed = changeds.new({ event_loop = tools, tables = all, table = opened.value, saved_state = was.changes, on_table_edits_changed = function(what)
 						local now = one
 						if now then heard(now, what) end
 					end })
 					local key = around.key("edit")
-					local grid = grids.new({ tools = tools, table = changed.table, writes = can_write and changed:writes() or nil, saved = was.grid, say = around.say,
+					local grid = grids.new({ event_loop = tools, table = changed.table, table_writer = can_write and changed:create_table_editor() or nil, saved_state = was.grid, show_message = around.show_message,
 						view_only = "View only. " .. (key and "Press " .. key .. " to edit." or "Choose “" .. around.label("edit") .. "” to edit.") })
 					local new = { name = name, changed = changed, grid = grid, shown = draw(grid, name), choosers = grid_choosers.new(grid, around) } --: is(new, One)
 					one, by_name[name], kept[name] = new, new, nil
@@ -370,7 +370,7 @@ return function(o)
 					end
 					if changed:count() == 0 then return ready() end
 					-- The file may have changed since these changes were made.
-					changed:check(function() ready() end)
+					changed:check_for_conflicts(function() ready() end)
 				end)
 			end
 
@@ -378,13 +378,13 @@ return function(o)
 			local function show_list(next_)
 				--: is(next_, Function({}, {}))
 				--: returns()
-				local grid = grids.new({ tools = tools, table = listed.table(tools, listing, around.thing.name), open = function(key) go_to(key) end })
-				grid.asks = true
-				list_grid, list_shown = grid, draw(grid, around.thing.name)
+				local grid = grids.new({ event_loop = tools, table = listed.table(tools, listing, around.resource.name), open = function(key) go_to(key) end })
+				grid.is_focus_requested = true
+				list_grid, list_shown = grid, draw(grid, around.resource.name)
 				when_there(grid, function()
 					current = nil
-					noted:wrote("page")
-					around.keep()
+					noted:record_change("page")
+					around.on_state_changed()
 					next_()
 				end)
 			end
@@ -397,11 +397,11 @@ return function(o)
 				open_table(name, function(one, why)
 					if mine ~= token or is_closed then return end
 					if not one then return wrong("Can't open “" .. name .. "”: " .. why) end
-					current, one.grid.asks = one, true
-					one.grid.changes:wrote("")
-					noted:wrote("page")
-					noted:wrote("unsaved")
-					around.keep()
+					current, one.grid.is_focus_requested = one, true
+					one.grid.changes:record_change("")
+					noted:record_change("page")
+					noted:record_change("unsaved")
+					around.on_state_changed()
 				end)
 			end
 			-- The tables to step through, and the position of the current one.
@@ -423,7 +423,7 @@ return function(o)
 			local function is_typing()
 				--: returns(Boolean)
 				local is_so = false
-				each(function(one) is_so = is_so or one.grid.typed ~= nil or one.grid.changing > 0 end)
+				each(function(one) is_so = is_so or one.grid.edited_cell ~= nil or one.grid.changing > 0 end)
 				return is_so
 			end
 			local function read_again(next_)
@@ -431,7 +431,7 @@ return function(o)
 				--: returns()
 				all.list(function(found)
 					if is_closed then return end
-					if found.is ~= "done" then return next_(results.why(found)) end
+					if found.is ~= "done" then return next_(results.error_message_from_result(found)) end
 					listing = found.value
 					local names = {}
 					--: is(names, List(String))
@@ -442,14 +442,14 @@ return function(o)
 						local name = names[i]
 						local one = name and by_name[name]
 						if not name or not one then
-							noted:wrote("page")
+							noted:record_change("page")
 							return next_(nil)
 						end
-						one.changed:check(function(checked)
+						one.changed:check_for_conflicts(function(checked)
 							if checked.is == "done" or checked.is == "stopped" then return go(i + 1) end
-							if one.changed:count() > 0 then return next_("The changes in “" .. name .. "” no longer apply: " .. results.why(checked)) end
+							if one.changed:count() > 0 then return next_("The changes in “" .. name .. "” no longer apply: " .. results.error_message_from_result(checked)) end
 							-- Its columns have changed, or it no longer exists.
-							local fields = { grid = one.grid:out() } --: is(fields, Map(String, json.Json))
+							local fields = { grid = one.grid:serialize_state() } --: is(fields, Map(String, json.Json))
 							by_name[name], kept[name] = nil, { is = "object", fields = fields }
 							if current ~= one then return go(i + 1) end
 							for _, each_ in ipairs(listing.tables) do
@@ -466,14 +466,14 @@ return function(o)
 			end
 			-- Reads the open tables again without their changes, because these are in the draft now, or were discarded.
 			local function forget()
-				each(function(one) kept[one.name] = { is = "object", fields = { grid = one.grid:out() } } end)
+				each(function(one) kept[one.name] = { is = "object", fields = { grid = one.grid:serialize_state() } } end)
 				by_name = {}
 			end
 			-- The file has changed, and there is a draft.
 			local function compare()
 				drafts.compare(function(now)
 					if is_closed then return end
-					if now.is ~= "done" then return wrong("Can't read the file: " .. results.why(now)) end
+					if now.is ~= "done" then return wrong("Can't read the file: " .. results.error_message_from_result(now)) end
 					if now.value == "base" then return end
 					if now.value == "draft" then
 						drafts.clear()
@@ -481,7 +481,7 @@ return function(o)
 						return read_again(wrong)
 					end
 					is_behind = true
-					noted:wrote("page")
+					noted:record_change("page")
 				end)
 			end
 			local function looked()
@@ -494,10 +494,10 @@ return function(o)
 					return
 				end
 				-- Don't replace the table while the user is typing in it.
-				if is_typing() then return tools.wake(looked, tools.now_ms() + RETRY_MS) end
+				if is_typing() then return tools.schedule(looked, tools.now_ms() + RETRY_MS) end
 				file.sign(function(now)
 					if is_closed then return end
-					if now.is ~= "done" then return wrong("Can't read the file: " .. results.why(now)) end
+					if now.is ~= "done" then return wrong("Can't read the file: " .. results.error_message_from_result(now)) end
 					if now.value == sign then return end
 					sign = now.value
 					if drafts.text() then return compare() end
@@ -528,11 +528,11 @@ return function(o)
 					is_logged_again = true
 					return
 				end
-				if is_typing() or is_saving then return tools.wake(logged, tools.now_ms() + RETRY_MS) end
+				if is_typing() or is_saving then return tools.schedule(logged, tools.now_ms() + RETRY_MS) end
 				is_logged = true
 				read_again(function(why)
 					wrong(why)
-					tools.wake(function()
+					tools.schedule(function()
 						is_logged = false
 						if not is_logged_again then return end
 						is_logged_again = false
@@ -541,7 +541,7 @@ return function(o)
 				end)
 			end
 			if kind == "sqlite" then
-				local folder_at, name = thing.place_of(around.at())
+				local folder_at, name = thing.split_entry_address(around.get_address())
 				if folder_at and name then around.follow(folder_at, name .. "-wal", logged) end
 			end
 
@@ -566,7 +566,7 @@ return function(o)
 				local function write()
 					--: returns()
 					-- Pasted cells are only added after the table's rows were read.
-					if is_typing() then return tools.wake(write, tools.now_ms() + 10) end
+					if is_typing() then return tools.schedule(write, tools.now_ms() + 10) end
 					around.note()
 					-- If there's only a draft, the tables have nothing to write.
 					local function put(next_)
@@ -574,7 +574,7 @@ return function(o)
 						--: returns()
 						local draft = drafts.text()
 						if count() > 0 or not draft and not is_all then
-							changeds.save(opened_ones(), function(result) if result.is == "done" then next_(results.done(true)) else next_(result) end end)
+							changeds.save(opened_ones(), function(result) if result.is == "done" then next_(results.success(true)) else next_(result) end end)
 							return
 						end
 						drafts.look(function(found)
@@ -584,10 +584,10 @@ return function(o)
 							local function put_there(whole)
 								--: is(whole, results.Result(String))
 								if whole.is ~= "done" then return next_(whole) end
-								replace(whole.value, function(replaced) if replaced.is == "done" then next_(results.done(true)) else next_(replaced) end end)
+								replace(whole.value, function(replaced) if replaced.is == "done" then next_(results.success(true)) else next_(replaced) end end)
 							end
-							--: is(put_there, results.Told(String))
-							if draft then put_there(results.done(draft)) else found.value.read(put_there) end
+							--: is(put_there, results.ResultCallback(String))
+							if draft then put_there(results.success(draft)) else found.value.read(put_there) end
 						end)
 					end
 					put(function(result)
@@ -595,7 +595,7 @@ return function(o)
 							--: returns()
 							is_saving = false
 							around.note()
-							noted:wrote("unsaved")
+							noted:record_change("unsaved")
 							if looks_again then
 								looks_again = false
 								looked()
@@ -603,12 +603,12 @@ return function(o)
 							settled()
 						end
 						if result.is ~= "done" then
-							wrong("Not saved: " .. results.why(result))
+							wrong("Not saved: " .. results.error_message_from_result(result))
 							if drafts.text() then compare() end
 							return finish()
 						end
 						wrong(nil)
-						around.say("Saved")
+						around.show_message("Saved")
 						file.sign(function(now)
 							if now.is == "done" then sign = now.value else sign = "" end
 							finish()
@@ -619,33 +619,33 @@ return function(o)
 			end
 			-- The content that saving would write: it's captured instead of being written.
 			local function content(told_content)
-				--: is(told_content, results.Told(String))
+				--: is(told_content, results.ResultCallback(String))
 				--: returns()
 				local coming = {}
-				--: is(coming, List(tables.Changes))
+				--: is(coming, List(tables.TableChanges))
 				for _, one in ipairs(opened_ones()) do if one:count() > 0 then coming[#coming + 1] = one:changes() end end
 				if #coming == 0 then
 					look(function(found) if found.is == "done" then found.value.read(told_content) else told_content(found) end end)
 					return
 				end
 				local caught = nil --: is(caught, Optional(String))
-				local copy = tables_of(kind, around.thing.name, function(hear)
+				local copy = tables_of(kind, around.resource.name, function(hear)
 					return look(function(found)
 						if found.is ~= "done" then return hear(found) end
 						local other = found.value
 						other.replace = function(bytes, done)
 							caught = bytes
-							return results.later(tools, done, results.done(other))
+							return results.deliver_later(tools, done, results.success(other))
 						end
-						hear(results.done(other))
+						hear(results.success(other))
 					end)
-				end, around.at)
+				end, around.get_address)
 				local change = copy and copy.change
 				if not change then return end
 				change(coming, function(result)
 					local bytes = caught
 					if result.is ~= "done" then return told_content(result) end
-					told_content(bytes and results.done(bytes) or results.failed("nothing was written"))
+					told_content(bytes and results.success(bytes) or results.failed("nothing was written"))
 				end)
 			end
 			-- The window goes on with another file, which has all changes.
@@ -658,7 +658,7 @@ return function(o)
 				if not folder or not name or not go_on then return context.finish() end
 				content(function(made)
 					if made.is == "done" then return go_on(name, encoding.bytes(made.value), folder, function(now) is_taken = now end, context.finish) end
-					wrong("Not saved: " .. results.why(made))
+					wrong("Not saved: " .. results.error_message_from_result(made))
 					context.finish()
 				end)
 			end
@@ -670,9 +670,9 @@ return function(o)
 				forget()
 				wrong(nil)
 				if one then go_to(one.name) end
-				around.keep()
+				around.on_state_changed()
 			end
-			local tool = { id = "cells", stays = true, says = "Enter: edit cell · Insert: add row · Delete: clear", begin = function()
+			local tool = { id = "cells", is_active_after_undo = true, usage_hint = "Enter: edit cell · Insert: add row · Delete: clear", activate = function()
 				is_editing = true
 				each(function(one) one.grid:let_change(true) end)
 			end, finish = function()
@@ -681,24 +681,24 @@ return function(o)
 					one.shown:end_typing()
 					one.grid:let_change(false)
 				end)
-			end, give_up = function()
+			end, cancel_current_operation = function()
 				local one = current
-				if not one or not one.grid.typed then return false end
-				one.grid:give_up()
+				if not one or not one.grid.edited_cell then return false end
+				one.grid:cancel_cell_edit()
 				return true
 			end } --: is(tool, way.Tool)
 			local function settle(is_ours)
 				--: is(is_ours, Boolean)
 				--: returns()
 				if not is_behind then
-					for _, one in ipairs(opened_ones()) do if one.others > 0 then one:settle(nil, is_ours) end end
+					for _, one in ipairs(opened_ones()) do if one.conflict_count > 0 then one:resolve_conflicts(nil, is_ours) end end
 					wrong(nil)
 					if is_ours then save() end
 					return
 				end
 				if is_ours then
 					drafts.rebase(function(made)
-						if made.is ~= "done" then return wrong("Can't read the file: " .. results.why(made)) end
+						if made.is ~= "done" then return wrong("Can't read the file: " .. results.error_message_from_result(made)) end
 						is_behind = false
 						wrong(nil)
 						save()
@@ -725,12 +725,12 @@ return function(o)
 				if so and own_text then own_text.field:ask() end
 				local one = current
 				if not so and one then
-					one.grid.asks = true
-					one.grid.changes:wrote("")
+					one.grid.is_focus_requested = true
+					one.grid.changes:record_change("")
 				end
-				noted:wrote("page")
-				noted:wrote("unsaved")
-				around.keep()
+				noted:record_change("page")
+				noted:record_change("unsaved")
+				around.on_state_changed()
 			end
 			-- next_(whether the text is available)
 			local function with_text(next_)
@@ -747,23 +747,23 @@ return function(o)
 				local is_ready = true
 				each(function(one) is_ready = one.shown:end_typing() and is_ready end)
 				if not is_ready then return end
-				if is_typing() then return around.say("Wait until the cells are pasted.") end
-				if is_blocked() then return around.say("Choose “Keep my version” or “Load the version on disk” first.") end
+				if is_typing() then return around.show_message("Wait until the cells are pasted.") end
+				if is_blocked() then return around.show_message("Choose “Keep my version” or “Load the version on disk” first.") end
 				is_switching = true
 				local function failed(why)
 					--: is(why, String)
 					--: returns()
 					is_switching = false
-					around.say("Can't show as text: " .. why)
+					around.show_message("Can't show as text: " .. why)
 				end
 				file.look(function(found)
-					if found.is ~= "done" then return failed(results.why(found)) end
+					if found.is ~= "done" then return failed(results.error_message_from_result(found)) end
 					local size = found.value.size_bytes
 					if size and size > open_text.MOST_BYTES then return failed("the file is too large") end
 					found.value.read(function(real)
-						if real.is ~= "done" then return failed(results.why(real)) end
+						if real.is ~= "done" then return failed(results.error_message_from_result(real)) end
 						content(function(made)
-							if made.is ~= "done" then return failed(results.why(made)) end
+							if made.is ~= "done" then return failed(results.error_message_from_result(made)) end
 							with_text(function(is_there)
 								local own_text = text
 								if is_closed then return end
@@ -780,7 +780,7 @@ return function(o)
 			local function to_table()
 				local own_text, before = text, resumes
 				if is_switching or not own_text then return end
-				if not own_text.is_settled() then return around.say("Save or choose a version first.") end
+				if not own_text.is_settled() then return around.show_message("Save or choose a version first.") end
 				local mine, real = own_text.bytes(), own_text.file_bytes()
 				if before and before.text == mine and before.file == real and current then
 					turned(false)
@@ -793,16 +793,16 @@ return function(o)
 					--: returns()
 					back()
 					is_switching = false
-					around.say("Can't show as table: " .. why)
+					around.show_message("Can't show as table: " .. why)
 				end
 				-- Test it separately first, because a text is often invalid while it's being edited.
 				all.list(function(found)
-					if found.is ~= "done" then return failed(results.why(found)) end
-					local first = first_of.of(found.value)
+					if found.is ~= "done" then return failed(results.error_message_from_result(found)) end
+					local first = first_of.find_default_table_name(found.value)
 					if not first then return failed("it's empty") end
 					all.open(first, function(opened)
 						if is_closed then return end
-						if opened.is ~= "done" then return failed(results.why(opened)) end
+						if opened.is ~= "done" then return failed(results.error_message_from_result(opened)) end
 						if #opened.value.columns == 0 then return failed("it's empty") end
 						forget()
 						listing = found.value
@@ -827,15 +827,15 @@ return function(o)
 				if id == "keep_mine" then return "Keep my version" elseif id == "take_theirs" then return "Load the version on disk" end
 				local one = current
 				if not one then return nil end
-				local about, table_ = one.grid:about(), one.changed.table
+				local about, table_ = one.grid:get_status(), one.changed.table
 				local name = "“" .. about.column .. "”"
 				if id == "first_row_names" and table_.is_first_row_names then return "Use first row as data" end
 				if one.grid.active then if id == "column_number" then return "Treat " .. name .. " as numbers" elseif id == "column_text" then return "Treat " .. name .. " as text" end end
 				return grid_actions.label(id, one.grid)
 			end
 			local function top_of()
-				local sheet, out, one = around.seen("table", around.thing).table(scale), {}, current
-				--: is(out, List(things.Thing))
+				local sheet, out, one = around.get_theme("table", around.resource).table(scale), {}, current
+				--: is(out, List(things.PageElement))
 				local names, at = names_now()
 				if one and #names > 1 then
 					local source = { count = function() return #names end, key_at = function(i) return names[i] end, index_of = function(key)
@@ -847,35 +847,35 @@ return function(o)
 				if kind == "csv" then for _, each_ in ipairs(encoding.top(sheet.note)) do out[#out + 1] = each_ end end
 				local unsaved, others = count()
 				local why = others > 0 and (others == 1 and "Another app changed 1 of the rows you changed." or "Another app changed " .. others .. " of the rows you changed.") or is_behind and "Another app changed this file. Your changes aren't saved." or trouble
-				if why then out[#out + 1] = { kind = "text", key = "trouble", look = sheet.trouble, text = why, live = "alert" } end
+				if why then out[#out + 1] = { kind = "text", key = "trouble", style_rule = sheet.trouble, text = why, live = "alert" } end
 				if others > 0 or is_behind then
 					local choices_ = {}
-					--: is(choices_, List(things.Thing))
-					for _, id in ipairs({ "keep_mine", "take_theirs" }) do choices_[#choices_ + 1] = { kind = "button", key = id, look = sheet.choice, text = label(id) or id, press = function() around.run(id, { around.thing }) end } end
-					out[#out + 1] = { kind = "group", key = "choices", look = sheet.both, children = choices_ }
+					--: is(choices_, List(things.PageElement))
+					for _, id in ipairs({ "keep_mine", "take_theirs" }) do choices_[#choices_ + 1] = { kind = "button", key = id, style_rule = sheet.choice, text = label(id) or id, press = function() around.run(id, { around.resource }) end } end
+					out[#out + 1] = { kind = "group", key = "choices", style_rule = sheet.both, children = choices_ }
 				end
 				if trouble and encoding.is_other() and unsaved > 0 then
-					out[#out + 1] = { kind = "group", key = "utf8", look = sheet.both, children = { { kind = "button", key = "save_as_utf8", look = sheet.choice, text = around.label("save_as_utf8"), press = function() around.run("save_as_utf8", { around.thing }) end } } }
+					out[#out + 1] = { kind = "group", key = "utf8", style_rule = sheet.both, children = { { kind = "button", key = "save_as_utf8", style_rule = sheet.choice, text = around.label("save_as_utf8"), press = function() around.run("save_as_utf8", { around.resource }) end } } }
 				end
 				local lost = {}
 				--: is(lost, List(String))
 				if unsaved > 0 and not trouble then
-					for _, each_ in ipairs(one and one.changed.lost or {}) do lost[#lost + 1] = each_.what end
+					for _, each_ in ipairs(one and one.changed.data_losses or {}) do lost[#lost + 1] = each_.lost_item_description end
 				end
-				if #lost > 0 then out[#out + 1] = { kind = "text", key = "lost", look = sheet.note, text = "Saving removes " .. table.concat(lost, ", ") .. "." } end
-				local left_out = one and one.grid:about().left_out or {}
-				if #left_out > 0 then out[#out + 1] = { kind = "text", key = "left_out", look = sheet.note, text = "Not shown: " .. table.concat(left_out, ", ") } end
+				if #lost > 0 then out[#out + 1] = { kind = "text", key = "lost", style_rule = sheet.note, text = "Saving removes " .. table.concat(lost, ", ") .. "." } end
+				local left_out = one and one.grid:get_status().omitted_content_labels or {}
+				if #left_out > 0 then out[#out + 1] = { kind = "text", key = "left_out", style_rule = sheet.note, text = "Not shown: " .. table.concat(left_out, ", ") } end
 				return out, sheet
 			end
 			local function page()
 				--: returns(things.Page)
 				noted:read("page")
 				local own_text = text
-				if is_text and own_text then return own_text.page(around.seen("text", around.thing).text(scale), {}) end
+				if is_text and own_text then return own_text.page(around.get_theme("text", around.resource).text(scale), {}) end
 				local one = current
 				if one then one.grid.changes:read("about") end
 				local top, sheet = top_of()
-				return { title = around.thing.name, look = sheet, top = top, main = { kind = "document", key = "cells", document = one and "table " .. one.name or "list", label = one and one.name or around.thing.name } }
+				return { title = around.resource.name, style_sheet = sheet, top = top, main = { kind = "document", key = "cells", document = one and "table " .. one.name or "list", label = one and one.name or around.resource.name } }
 			end
 
 			-- Actions ----------------------------------------------------------------------------------
@@ -885,7 +885,7 @@ return function(o)
 				local own_text = text
 				if is_text and own_text then
 					local all_ = own_text.actions()
-					all_[#all_ + 1] = { id = "as_table", needs = {}, run = function(_, context)
+					all_[#all_ + 1] = { id = "as_table", required_parameters = {}, run = function(_, context)
 						to_table()
 						context.finish()
 					end }
@@ -896,7 +896,7 @@ return function(o)
 				local function add(id, run)
 					--: is(id, String); is(run, Function({}, {}))
 					--: returns()
-					out[#out + 1] = { id = id, needs = {}, run = function(_, context)
+					out[#out + 1] = { id = id, required_parameters = {}, run = function(_, context)
 						run()
 						context.finish()
 					end }
@@ -909,7 +909,7 @@ return function(o)
 					add("take_theirs", function() settle(false) end)
 				elseif unsaved > 0 and not is_saving then add("save", function() save() end) end
 				if kind ~= "sqlite" and around.save_as and not is_saving then
-					out[#out + 1] = { id = "save_as", needs = { places.param(function() return around.thing.name end) }, run = save_as }
+					out[#out + 1] = { id = "save_as", required_parameters = { places.param(function() return around.resource.name end) }, run = save_as }
 				end
 				if kind == "csv" then
 					encoding.actions(add)
@@ -931,13 +931,13 @@ return function(o)
 					-- there, and then one key would do two different things within one file.
 					add("next_table", function() go_to(names[at % #names + 1] or "") end)
 					add("previous_table", function() go_to(names[(math.max(at, 1) - 2) % #names + 1] or "") end)
-					if one then add("show_tables", function() if one.shown:end_typing() then show_list(way.nothing) end end) end
+					if one then add("show_tables", function() if one.shown:end_typing() then show_list(way.do_nothing) end end) end
 				end
 				if not one then return out end
 				local grid, table_ = one.grid, one.changed.table
 				local active = grid.active
 				local column = active and table_.columns[active.column]
-				grid_actions.add(out, grid, one.shown, around)
+				grid_actions.add_grid_actions(out, grid, one.shown, around)
 				-- Reads the table again with a different choice.
 				local function choose(set)
 					--: is(set, Function({ Choice }, {}))
@@ -945,7 +945,7 @@ return function(o)
 					local choice = choices[one.name] or { has_names = nil, reads = {} } --: is(choice, Choice)
 					choices[one.name] = choice
 					set(choice)
-					one.changed:check(function(checked) if checked.is == "done" then return wrong(nil) end wrong("Can't read the table: " .. results.why(checked)) end)
+					one.changed:check_for_conflicts(function(checked) if checked.is == "done" then return wrong(nil) end wrong("Can't read the table: " .. results.error_message_from_result(checked)) end)
 				end
 				if table_.first_row_as_names then add("first_row_names", function()
 					-- The column ids change with the names.
@@ -953,7 +953,7 @@ return function(o)
 				end) end
 				if not active or not column then return out end
 				if table_.read_column_as then
-					local is_number = column.reads == "number"
+					local is_number = column.interpreted_type == "number"
 					add(is_number and "column_text" or "column_number", function() choose(function(choice) choice.reads[column.id] = is_number and "text" or "number" end) end)
 				end
 				return out
@@ -970,16 +970,16 @@ return function(o)
 				end
 				local one = current
 				if not one or not one.changed:can(is_forth) then return false end
-				history.text = one.changed:last(is_forth) or ""
+				history.text = one.changed:find_step_name(is_forth) or ""
 				return true
 			end
 			history.step = function(is_forth)
 				local one, own_text = current, text
 				if is_text and own_text then return own_text.history.step(is_forth) end
 				if not one then return false end
-				one.grid:give_up()
-				local key, column = one.changed:step(is_forth)
-				if key then one.grid:go_to(key, column or 1) end
+				one.grid:cancel_cell_edit()
+				local key, column = one.changed:undo_or_redo(is_forth)
+				if key then one.grid:activate_cell(key, column or 1) end
 				return true
 			end
 			local function out()
@@ -988,9 +988,9 @@ return function(o)
 				--: is(tables_out, Map(String, json.Json)); is(fields, Map(String, json.Json))
 				for name, one in pairs(kept) do tables_out[name] = one end
 				each(function(one)
-					local changed = one.changed:out()
+					local changed = one.changed:serialize_state()
 					-- The text already includes the changes.
-					tables_out[one.name] = { is = "object", fields = { grid = one.grid:out(), changes = not is_text and not is_taken and changed or NOTHING } }
+					tables_out[one.name] = { is = "object", fields = { grid = one.grid:serialize_state(), changes = not is_text and not is_taken and changed or NOTHING } }
 				end)
 				fields.tables, fields.current = { is = "object", fields = tables_out }, now and now.name or false
 				local own_text = text
@@ -1047,13 +1047,13 @@ return function(o)
 					local own_text = text
 					if is_text and own_text then return own_text.unsaved() end
 					return count() > 0 or drafts.text() ~= nil
-				end, says = function()
+				end, get_status_message = function()
 					noted:read("unsaved")
 					noted:read("page")
 					local unsaved = count()
 					if is_text or drafts.text() then return nil end
 					return unsaved > 0 and (unsaved == 1 and "Unsaved changes in 1 row" or "Unsaved changes in " .. unsaved .. " rows") or nil
-				end, out = out, actions = actions, choosers = function()
+				end, serialize_state = out, actions = actions, choosers = function()
 					noted:read("page")
 					local one = current
 					return one and not is_text and one.choosers() or {}
@@ -1064,8 +1064,8 @@ return function(o)
 					scale = by and math.max(0.5, math.min(4, scale * by)) or 1
 					each(function(one) one.shown:resize(LETTERS * scale) end)
 					if list_shown then list_shown:resize(LETTERS * scale) end
-					noted:wrote("page")
-					around.keep()
+					noted:record_change("page")
+					around.on_state_changed()
 				end, places = function()
 					local out, now = {}, current
 					--: is(out, List(way.Place))
@@ -1075,7 +1075,7 @@ return function(o)
 						out[#out + 1] = { key = one.name, label = one.name, words = kind == "xlsx" and "sheet" or "table", note = kind == "xlsx" and "Sheet" or "Table", go = function() go_to(one.name) end }
 					end
 					return out
-				end, is_paper = true, looked = looked, reload = function(done)
+				end, is_paper = true, check_for_changes = looked, reload = function(done)
 					local own_text = text
 					if is_text and own_text then return own_text.reload(done) end
 					if drafts.text() then
@@ -1089,7 +1089,7 @@ return function(o)
 					end)
 				end, shows_as = function() return is_text and "as_text" or "as_table" end, default_of = function(id)
 					local value, setting_of = id == "as_table" and "table" or id == "as_text" and "text" or nil, around.view_setting
-					local key = SEPARATORS[ending_of(around.thing.name)] == "\t" and "tsv" or "csv"
+					local key = SEPARATORS[ending_of(around.resource.name)] == "\t" and "tsv" or "csv"
 					local setting = kind == "csv" and setting_of and setting_of(key) or nil
 					if not value or not setting then return nil end
 					local out = { label = key:upper(), is_now = (setting.value or "table") == value, set = function() setting.set(value ~= "table" and value or nil) end } --: is(out, way.Default)
@@ -1102,7 +1102,7 @@ return function(o)
 			local function begin_as_text(why)
 				--: is(why, Optional(String))
 				--: returns()
-				if why then around.log(around.thing.name .. ": " .. why) end
+				if why then around.log(around.resource.name .. ": " .. why) end
 				if kind ~= "csv" then return told(nil) end
 				with_text(function(is_there)
 					local own_text = text
@@ -1125,7 +1125,7 @@ return function(o)
 				end
 				if #names == 1 then return names[1] end
 				if wanted == false or kind == "sqlite" then return nil end
-				return first_of.of(listing)
+				return first_of.find_default_table_name(listing)
 			end
 			local show_first
 			show_first = function()
@@ -1142,7 +1142,7 @@ return function(o)
 					end
 					-- There is no cell to type into.
 					if kind == "csv" and #one.grid.table.columns == 0 then return begin_as_text(nil) end
-					current, one.grid.asks = one, true
+					current, one.grid.is_focus_requested = one, true
 					begin()
 					if drafts.text() then compare() end
 				end)
@@ -1160,7 +1160,7 @@ return function(o)
 			end
 			file.look(function(found)
 				if found.is ~= "done" then return told(nil) end
-				if kind == "csv" and (chosen or drafts.text() == nil and o.view_of(SEPARATORS[ending_of(around.thing.name)] == "\t" and "tsv" or "csv")) == "text" then
+				if kind == "csv" and (chosen or drafts.text() == nil and o.view_of(SEPARATORS[ending_of(around.resource.name)] == "\t" and "tsv" or "csv")) == "text" then
 					can_write = found.value.replace ~= nil
 					return begin_as_text(nil)
 				end
@@ -1169,7 +1169,7 @@ return function(o)
 					if now.is == "done" then sign = now.value else sign = "" end
 					all.list(function(names)
 						if names.is ~= "done" then
-							return begin_as_text(results.why(names))
+							return begin_as_text(results.error_message_from_result(names))
 						end
 						listing = names.value
 						local unsaved = {}
@@ -1184,6 +1184,6 @@ return function(o)
 			end)
 		end)
 	end
-	local own = { id = "table", shows = "files.file.File", open = open, small = small } --: is(own, way.Way)
+	local own = { id = "table", supported_type_name = "files.file.File", open = open, create_thumbnail = small } --: is(own, way.Viewer)
 	return own
 end

@@ -10,17 +10,17 @@ local results = require("results")
 local services = require("net.service")
 local stores = require("stores.store")
 
---: Options = { tools = results.Tools, connection = services.Connection }
+--: Options = { tools = results.EventLoop, connection = services.Connection }
 
 return function(options)
 	--: is(options, Options)
 	local function list(words, page, told)
 		--: is(words, String)
 		--: is(page, Number)
-		--: is(told, results.Told(results.Part(stores.Offer)))
-		--: returns(results.Running)
+		--: is(told, results.ResultCallback(results.ListPage(stores.Offer)))
+		--: returns(results.Operation)
 		return itch_service.searchGames(options.connection, { query = words, page = page }, function(answer, outcome)
-			if not answer then return told(outcomes.trouble(outcome, false)) end
+			if not answer then return told(outcomes.error_result_from_outcome(outcome, false)) end
 			local all = {}
 			--: is(all, List(stores.Offer))
 			for i, one in ipairs(answer.games) do
@@ -29,14 +29,14 @@ return function(options)
 				local kind, released = one.classification, one.published_at or ""
 				local price = nil
 				--: is(price, Optional(stores.Price))
-				if one.min_price or one.can_be_bought == false then price = { amount = amounts.of("USD", one.min_price or 0, 2), usual = nil } end
+				if one.min_price or one.can_be_bought == false then price = { amount = amounts.create("USD", one.min_price or 0, 2), usual = nil } end
 				all[i] = { title = one.title, text = text, makers = maker and { maker } or {}, price = price, page_address = one.url, look = function(told_more)
 					-- The API has no details beyond the search result.
-					return results.later(options.tools, told_more, results.done(stores.details(text, kind and { kind } or {}, released:match("^%d+%-%d+%-%d+") or "")))
+					return results.deliver_later(options.tools, told_more, results.success(stores.details(text, kind and { kind } or {}, released:match("^%d+%-%d+%-%d+") or "")))
 				end }
 			end
 			local has_more = #all > 0 and #all >= (answer.per_page or math.huge)
-			told(results.part(all, has_more and function(told_more) return list(words, page + 1, told_more) end or nil))
+			told(results.list_page_result(all, has_more and function(told_more) return list(words, page + 1, told_more) end or nil))
 		end)
 	end
 	return { name = "itch.io", search = function(words, told) return list(words, 1, told) end }

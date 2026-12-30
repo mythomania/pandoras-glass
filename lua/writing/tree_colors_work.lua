@@ -13,7 +13,7 @@ local c_colors = require("c.colors")
 local child = require("locked.child")
 local memories = require("bind.memory")
 
---: System = { film = Optional(child.Film), place = child.Place, memory = memories.Memory, libraries = { colors = c_colors.Library } }
+--: System = { film = Optional(child.Film), place = child.SharedMemoryWriter, memory = memories.Memory, libraries = { colors = c_colors.Library } }
 --: Asked = { path = String, symbol = String, is_shipped = Boolean, first_wins = Number, names = String, colors = Number, inner = Number }
 
 -- The most stretches that are given at once.
@@ -29,7 +29,7 @@ return function(sys)
 		--: returns(memories.Bytes)
 		local room, got = memory.Bytes(size), 0
 		while got < size do
-			local n = file.read(at + got, room:part(got, size - got))
+			local n = file.read(at + got, room:subarray(got, size - got))
 			if not n or n == 0 then error("something is missing", 0) end
 			got = got + n
 		end
@@ -109,9 +109,9 @@ return function(sys)
 				if not colors.colors_read(all) then error("it can't be read", 0) end
 				local n = colors.colors_find(all, from, to, found)
 				if not n then error("there isn't enough memory", 0) end
-				if n > 0 then write(found:part(0, n * 12), 0) end
+				if n > 0 then write(found:subarray(0, n * 12), 0) end
 				local length = colors.colors_missing(all, missing) or 0
-				if length > 0 then write(missing:part(0, length), n * 12) end
+				if length > 0 then write(missing:subarray(0, length), n * 12) end
 				return { n, length }, ""
 			end
 			error("nobody asks that", 0)

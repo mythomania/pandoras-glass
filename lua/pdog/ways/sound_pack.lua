@@ -37,12 +37,12 @@ local M = {}
 --:   pack_sound_decoder = decoded_sounds.SoundDecoder,
 --:   decode_pack_icon = Function({ String, Number, Function({ Optional(paints.Image) }, {}) }, {}),
 --:   generate_random_bytes = Function({ Number }, { String }),
---:   default_folder_viewer = way.Way,
+--:   default_folder_viewer = way.Viewer,
 --: }
 --: SoundPackViewers = {
---:   pack_folder_viewer = way.Way,
---:   pack_file_viewer = way.Way,
---:   alternative_folder_view = also.Other,
+--:   pack_folder_viewer = way.Viewer,
+--:   pack_file_viewer = way.Viewer,
+--:   alternative_folder_view = also.AlternativeView,
 --: }
 --: PackStyles = {
 --:   styled_document = seens.Document,
@@ -62,23 +62,23 @@ local ZIP_SIGNATURE = "PK\3\4"
 
 -- path_names: the path relative to the folder. The result is the content of the file.
 local function read_file_in_folder(context, folder_address, path_names, max_bytes, callback)
-	--: is(context, way.Around); is(folder_address, String); is(path_names, List(String)); is(max_bytes, Number); is(callback, results.Told(String))
+	--: is(context, way.ViewerContext); is(folder_address, String); is(path_names, List(String)); is(max_bytes, Number); is(callback, results.ResultCallback(String))
 	--: returns()
 	local address = folder_address
-	for _, name in ipairs(path_names) do address = thing.in_folder(context.reach, address, name) end
-	context.reach.find(address, function(result)
+	for _, name in ipairs(path_names) do address = thing.in_folder(context.resource_client, address, name) end
+	context.resource_client.find_resource(address, function(result)
 		if result.is ~= "done" then return callback(results.failed("file not found")) end
-		local item = thing.read(context.types, result.value.type, result.value.value)
-		local file = item and thing.part(context.types, item, FILE_TYPE)
+		local item = thing.read(context.types, result.value.type_name, result.value.value)
+		local file = item and thing.find_part_of_type(context.types, item, FILE_TYPE)
 		if not file then return callback(results.failed("not a file")) end
 		local size_bytes = file.value.size_bytes
 		local too_large_result = results.failed("larger than " .. max_bytes / 2 ^ 20 .. " MiB")
 		if type(size_bytes) == "number" and size_bytes > max_bytes then return callback(too_large_result) end
-		context.reach.call(file.seen, "read_part", { is = "object", fields = { from_byte = 0, count_bytes = max_bytes + 1 } }, function(read_result)
+		context.resource_client.call(file.versioned_address, "read_part", { is = "object", fields = { from_byte = 0, count_bytes = max_bytes + 1 } }, function(read_result)
 			local bytes = read_result.is == "done" and read_result.value.value or nil
 			if type(bytes) ~= "string" then return callback(results.failed("can't be read")) end
 			if #bytes > max_bytes then return callback(too_large_result) end
-			callback(results.done(bytes))
+			callback(results.success(bytes))
 		end)
 	end)
 end
@@ -86,20 +86,20 @@ end
 -- Calls back with the address of the only top-level folder of a ZIP if that folder contains the config.json of a sound pack, otherwise with nil. __MACOSX is ignored, like in Mechvibes (is_archive_noise in soundpack_validator.rs).
 -- Listing an archive with many entries is slow, so config.json is checked first.
 local function find_pack_folder(context, archive_address, first_bytes, callback)
-	--: is(context, way.Around); is(archive_address, String); is(first_bytes, String); is(callback, Function({ Optional(String) }, {}))
+	--: is(context, way.ViewerContext); is(archive_address, String); is(first_bytes, String); is(callback, Function({ Optional(String) }, {}))
 	--: returns()
 	local folder_name = zip_beginning.find_first_folder(first_bytes)
 	if not folder_name then return callback(nil) end
 	read_file_in_folder(context, archive_address, { folder_name, CONFIG_NAME }, mechvibes_pack.MAX_CONFIG_BYTES, function(result)
 		if result.is ~= "done" or not mechvibes_pack.may_be_pack(result.value) then return callback(nil) end
-		context.reach.call(archive_address, "list", nil, function(list_result)
+		context.resource_client.call(archive_address, "list", nil, function(list_result)
 			local listing_fields = list_result.is == "done" and values.fields(list_result.value.value) or nil
 			if not listing_fields or listing_fields.more then return callback(nil) end
 			for _, json_value in ipairs(values.items(listing_fields.items)) do
 				local entry_fields = values.fields(json_value)
 				if entry_fields.is == "folder" and entry_fields.name ~= folder_name and entry_fields.name ~= "__MACOSX" then return callback(nil) end
 			end
-			callback(thing.in_folder(context.reach, archive_address, folder_name))
+			callback(thing.in_folder(context.resource_client, archive_address, folder_name))
 		end)
 	end)
 end
@@ -142,7 +142,7 @@ function M.new(dependencies)
 
 	-- show_files_action: the id of the action that shows the files. Calls back with nil if the folder isn't a sound pack.
 	local function show(context, folder_address, show_files_action, callback)
-		--: is(context, way.Around); is(folder_address, String); is(show_files_action, String); is(callback, Function({ Optional(way.View) }, {}))
+		--: is(context, way.ViewerContext); is(folder_address, String); is(show_files_action, String); is(callback, Function({ Optional(way.View) }, {}))
 		--: returns()
 		local change_log, is_closed, load_count = changes.new(), false, 0
 		local plane = context.kept:plane("keyboard")
@@ -154,7 +154,7 @@ function M.new(dependencies)
 		local clicked_key, cached_styles = nil, nil --: is(clicked_key, Optional(String)); is(cached_styles, Optional(PackStyles))
 		local function notify_change()
 			--: returns()
-			if not is_closed then change_log:wrote("") end
+			if not is_closed then change_log:record_change("") end
 		end
 		local function stop_sounds()
 			--: returns()
@@ -179,8 +179,8 @@ function M.new(dependencies)
 				if new_pack then
 					drawn_keys, plane_height = layout_keys(new_pack)
 					local tools = { sound_decoder = dependencies.pack_sound_decoder, read_pack_file = function(path_names, read_callback) read_file_in_folder(context, folder_address, path_names, decoded_sounds.MAX_FILE_BYTES, read_callback) end, start_timer = function(ms, on_timeout)
-						local timer = context.timers:after(ms, on_timeout)
-						return function() context.timers:stop(timer) end
+						local timer = context.timers:schedule_after(ms, on_timeout)
+						return function() context.timers:cancel_timer(timer) end
 					end } --: is(tools, decoded_sounds.DecodingTools)
 					local new_decoded_pack = decoded_sounds.decode(tools, new_pack, notify_change)
 					decoded_pack, player = new_decoded_pack, typed_sounds.new(sound_output, new_pack, new_decoded_pack, random_integer)
@@ -244,35 +244,35 @@ function M.new(dependencies)
 			clicked_key = nil
 			if w3c_code then release_key(w3c_code) end
 		end
-		local pointer_handler = { begin = function(pointer_position)
+		local pointer_handler = { on_pointer_down = function(pointer_position)
 			local w3c_code, current_player = key_at(pointer_position.x, pointer_position.y), player
 			release_clicked_key()
 			-- Ignore clicks on a key that is held down on the keyboard.
 			if not w3c_code or not current_player or current_player.is_key_down(w3c_code) then return end
 			clicked_key = w3c_code
 			press_key(w3c_code)
-		end, move = function() end, done = release_clicked_key, cancel = function()
+		end, move = function() end, on_pointer_up = release_clicked_key, cancel = function()
 			local was_pressed = clicked_key ~= nil
 			release_clicked_key()
 			return was_pressed
-		end, cursor = function() return nil end } --: is(pointer_handler, planes.Hand)
+		end, cursor = function() return nil end } --: is(pointer_handler, planes.PlaneTool)
 
 		local function current_styles()
 			--: returns(looks.Sheet, seens.Document)
-			local document, styles = context.seen("sound_pack", context.thing).document, cached_styles
+			local document, styles = context.get_theme("sound_pack", context.resource).document, cached_styles
 			if styles and styles.styled_document == document then return styles.pack_sheet, document end
 			local text_color, secondary_text_color = looks.color("pack-ink", document.ink), looks.color("pack-pale", document.pale)
 			local style_sheet = looks.sheet({
-				pack_key = { of = "mark", size = 0.75, color = text_color, align = "center", top = 0.8 },
-				pack_key_silent = { of = "mark", size = 0.75, color = secondary_text_color, align = "center", top = 0.8, solid = 0.6 },
-				pack_top = { of = "group", lay = { kind = "down", gap = 0.375 }, top = 0.75 },
-				pack_head = { of = "group", lay = { kind = "across", gap = 0.75 } },
-				pack_said = { of = "group", lay = { kind = "down", gap = 0.125 } },
-				pack_icon = { of = "picture", most_w = 4, most_h = 4 },
-				pack_note = { of = "text", size = 0.875, color = secondary_text_color },
+				pack_key = { element_kind = "mark", size = 0.75, color = text_color, align = "center", top = 0.8 },
+				pack_key_silent = { element_kind = "mark", size = 0.75, color = secondary_text_color, align = "center", top = 0.8, solid = 0.6 },
+				pack_top = { element_kind = "group", layout = { kind = "down", gap_rem = 0.375 }, top = 0.75 },
+				pack_head = { element_kind = "group", layout = { kind = "across", gap_rem = 0.75 } },
+				pack_said = { element_kind = "group", layout = { kind = "down", gap_rem = 0.125 } },
+				pack_icon = { element_kind = "picture", max_width_rem = 4, max_height_rem = 4 },
+				pack_note = { element_kind = "text", size = 0.875, color = secondary_text_color },
 				-- Contains everything of variable length and has a maximum height, so that the keyboard always stays visible.
-				pack_details = { of = "group", lay = { kind = "down", gap = 0.125 }, most_h = 4.5 },
-				pack_keyboard = { of = "plane" },
+				pack_details = { element_kind = "group", layout = { kind = "down", gap_rem = 0.125 }, max_height_rem = 4.5 },
+				pack_keyboard = { element_kind = "plane" },
 			})
 			cached_styles = { styled_document = document, pack_sheet = style_sheet }
 			return style_sheet, document
@@ -288,36 +288,36 @@ function M.new(dependencies)
 				local border_color = is_down and document.accent or with_opacity(document.line, (has_press_sound or has_release_sound) and 1 or 0.4)
 				display_list:round_rect(bounds.x * scale, bounds.y * scale, bounds.w * scale, bounds.h * scale, 5 * scale, fill_color, math.max(1, scale), border_color)
 			end
-		end } --: is(key_background_layer, planes.Over)
+		end } --: is(key_background_layer, planes.PlaneOverlay)
 
 		local function build_page()
 			--: returns(things.Page)
 			change_log:read("")
 			local style_sheet, document = current_styles()
 			if plane.hand ~= pointer_handler then
-				plane:use(pointer_handler)
+				plane:set_tool(pointer_handler)
 				plane:fit("whole")
 				plane:ask()
 			end
 			local current_pack, current_decoded_pack, current_player = pack, decoded_pack, player
-			local title = current_pack and current_pack.pack_title or context.thing.name
-			local heading_elements = { { kind = "heading", key = "name", text = title } } --: is(heading_elements, List(things.Thing))
+			local title = current_pack and current_pack.pack_title or context.resource.name
+			local heading_elements = { { kind = "heading", key = "name", text = title } } --: is(heading_elements, List(things.PageElement))
 			local function add_note(key, text)
 				--: is(key, String); is(text, String)
 				--: returns()
-				heading_elements[#heading_elements + 1] = { kind = "text", key = key, look = style_sheet.pack_note, text = text }
+				heading_elements[#heading_elements + 1] = { kind = "text", key = key, style_rule = style_sheet.pack_note, text = text }
 			end
 			if current_pack then
 				if current_pack.pack_author then add_note("author", "By " .. current_pack.pack_author) end
 				add_note("format", "Mechvibes sound pack, format " .. current_pack.format_version .. (current_pack.pack_version and ". Version " .. current_pack.pack_version or ""))
 			end
-			local header_elements = {} --: is(header_elements, List(things.Thing))
-			if icon then header_elements[1] = { kind = "picture", key = "icon", look = style_sheet.pack_icon, picture = "icon", label = "" } end
-			header_elements[#header_elements + 1] = { kind = "group", key = "said", look = style_sheet.pack_said, children = heading_elements }
-			local page_elements = { { kind = "group", key = "head", look = style_sheet.pack_head, children = header_elements } } --: is(page_elements, List(things.Thing))
-			local description, detail_elements = current_pack and current_pack.pack_description, {} --: is(detail_elements, List(things.Thing))
+			local header_elements = {} --: is(header_elements, List(things.PageElement))
+			if icon then header_elements[1] = { kind = "picture", key = "icon", style_rule = style_sheet.pack_icon, picture = "icon", label = "" } end
+			header_elements[#header_elements + 1] = { kind = "group", key = "said", style_rule = style_sheet.pack_said, children = heading_elements }
+			local page_elements = { { kind = "group", key = "head", style_rule = style_sheet.pack_head, children = header_elements } } --: is(page_elements, List(things.PageElement))
+			local description, detail_elements = current_pack and current_pack.pack_description, {} --: is(detail_elements, List(things.PageElement))
 			if current_pack and current_decoded_pack then
-				page_elements[#page_elements + 1] = { kind = "text", key = "state", live = "status", look = style_sheet.pack_note, text = current_decoded_pack.has_decoded_all() and instructions or "Loading sounds…" }
+				page_elements[#page_elements + 1] = { kind = "text", key = "state", live = "status", style_rule = style_sheet.pack_note, text = current_decoded_pack.has_decoded_all() and instructions or "Loading sounds…" }
 			end
 			local function add_error(error_message)
 				--: is(error_message, String)
@@ -331,18 +331,18 @@ function M.new(dependencies)
 			for _, error_message in ipairs(current_decoded_pack and current_decoded_pack.decoding_error_messages() or {}) do add_error(error_message) end
 			if current_pack and current_pack.has_random_pitch then add_error("Random pitch isn't supported.") end
 			if description then detail_elements[#detail_elements + 1] = { kind = "text", key = "about", text = description } end
-			if #detail_elements > 0 then page_elements[#page_elements + 1] = { kind = "group", key = "details", label = "Details", look = style_sheet.pack_details, children = detail_elements } end
-			page_elements[#page_elements + 1] = { kind = "group", key = "buttons", look = document.sheet.both, children = { { kind = "button", key = "files", look = document.sheet.choice, text = "Show files", press = function() context.run(show_files_action, { context.thing }) end } } }
-			local elements_above_keyboard = { { kind = "group", key = "", look = style_sheet.pack_top, children = page_elements } } --: is(elements_above_keyboard, List(things.Thing))
-			if not current_pack then return { title = title, look = document.sheet, top = elements_above_keyboard, main = { kind = "text", key = "none", text = "" } } end
-			local key_marks = {} --: is(key_marks, List(planes.Mark))
+			if #detail_elements > 0 then page_elements[#page_elements + 1] = { kind = "group", key = "details", label = "Details", style_rule = style_sheet.pack_details, children = detail_elements } end
+			page_elements[#page_elements + 1] = { kind = "group", key = "buttons", style_rule = document.sheet.both, children = { { kind = "button", key = "files", style_rule = document.sheet.choice, text = "Show files", press = function() context.run(show_files_action, { context.resource }) end } } }
+			local elements_above_keyboard = { { kind = "group", key = "", style_rule = style_sheet.pack_top, children = page_elements } } --: is(elements_above_keyboard, List(things.PageElement))
+			if not current_pack then return { title = title, style_sheet = document.sheet, top = elements_above_keyboard, main = { kind = "text", key = "none", text = "" } } end
+			local key_marks = {} --: is(key_marks, List(planes.PlaneMark))
 			for i, drawn_key in ipairs(drawn_keys) do
 				local has_press_sound, has_release_sound = find_playable_sounds(drawn_key.physical_key.w3c_code)
 				local bounds = drawn_key.key_bounds
-				key_marks[i] = { key = drawn_key.physical_key.w3c_code, look = (has_press_sound or has_release_sound) and style_sheet.pack_key or style_sheet.pack_key_silent, x = bounds.x, y = bounds.y, w = bounds.w, h = bounds.h, text = drawn_key.physical_key.key_legend }
+				key_marks[i] = { key = drawn_key.physical_key.w3c_code, style_rule = (has_press_sound or has_release_sound) and style_sheet.pack_key or style_sheet.pack_key_silent, x = bounds.x, y = bounds.y, w = bounds.w, h = bounds.h, text = drawn_key.physical_key.key_legend }
 			end
 			key_background_layer.version = key_background_layer.version + 1
-			return { title = title, look = document.sheet, top = elements_above_keyboard, main = { kind = "plane", key = "keyboard", look = style_sheet.pack_keyboard, label = "Keyboard. " .. instructions, w = key_places.KEYBOARD_WIDTH * KEY_UNIT, h = plane_height, plane = plane, over = key_background_layer, marks = key_marks } }
+			return { title = title, style_sheet = document.sheet, top = elements_above_keyboard, main = { kind = "plane", key = "keyboard", style_rule = style_sheet.pack_keyboard, label = "Keyboard. " .. instructions, w = key_places.KEYBOARD_WIDTH * KEY_UNIT, h = plane_height, plane = plane, overlay = key_background_layer, marks = key_marks } }
 		end
 
 		load(function(is_pack)
@@ -355,7 +355,7 @@ function M.new(dependencies)
 			local view = { page = build_page, pictures = function(picture_name)
 				change_log:read("")
 				return picture_name == "icon" and icon or nil
-			end, size = function(available_width, available_height) return math.min(available_width or 960, 960), math.min(available_height or 560, 560) end, zoom = function(factor) if factor then plane:by(factor) else plane:be_original() end end, out = function() return nil end, actions = way.no_actions, looked = way.nothing, reload = function(reload_callback)
+			end, size = function(available_width, available_height) return math.min(available_width or 960, 960), math.min(available_height or 560, 560) end, zoom = function(factor) if factor then plane:zoom_by(factor) else plane:be_original() end end, serialize_state = function() return nil end, actions = way.no_actions, check_for_changes = way.do_nothing, reload = function(reload_callback)
 				load(function(is_pack_now) reload_callback(not is_pack_now and "No longer a sound pack." or nil) end)
 			end, key_moved = function(linux_code, is_down)
 				local current_player = player
@@ -374,7 +374,7 @@ function M.new(dependencies)
 				local key_name = key_event.key
 				-- Keys for navigation, the menu and closing keep their function.
 				if key_event.ctrl or key_event.alt or key_event.super or key_name == "tab" or key_name == "escape" or key_name == "menu" or key_name == "f10" and key_event.shift then return false end
-				local pressed_key = not has_key_events and not key_event.again and key_name and key_places.find_by_key_name(key_name)
+				local pressed_key = not has_key_events and not key_event.is_repeat and key_name and key_places.find_by_key_name(key_name)
 				if pressed_key then
 					press_key(pressed_key.w3c_code)
 					-- This platform reports no key releases.
@@ -395,16 +395,16 @@ function M.new(dependencies)
 		end)
 	end
 
-	local pack_folder_viewer = { id = "sound_pack", shows = FOLDER_TYPE, open = function(context, callback)
-		show(context, thing.place(context.part.at), "as_folder", function(view)
+	local pack_folder_viewer = { id = "sound_pack", supported_type_name = FOLDER_TYPE, open = function(context, callback)
+		show(context, thing.strip_version(context.viewed_part.address), "as_folder", function(view)
 			-- pdog.ways.also reads the first bytes, which a folder doesn't have. `context` was created for this call only, so it can be changed.
-			if view then context.begins = function(begins_callback) begins_callback(results.done("")) end end
+			if view then context.begins = function(begins_callback) begins_callback(results.success("")) end end
 			callback(view)
 		end)
-	end } --: is(pack_folder_viewer, way.Way)
-	local pack_file_viewer = { id = "sound_pack_file", shows = FILE_TYPE, open = function(context, callback)
+	end } --: is(pack_folder_viewer, way.Viewer)
+	local pack_file_viewer = { id = "sound_pack_file", supported_type_name = FILE_TYPE, open = function(context, callback)
 		context.begins(function(result)
-			local archive_address = result.is == "done" and result.value:sub(1, #ZIP_SIGNATURE) == ZIP_SIGNATURE and disk.inside_at_of(context.reach, thing.place(context.thing.at)) or nil
+			local archive_address = result.is == "done" and result.value:sub(1, #ZIP_SIGNATURE) == ZIP_SIGNATURE and disk.inside_at_of(context.resource_client, thing.strip_version(context.resource.address)) or nil
 			if not archive_address then return callback(nil) end
 			show(context, archive_address, "as_archive", function(view)
 				if view then return callback(view) end
@@ -413,11 +413,11 @@ function M.new(dependencies)
 				end)
 			end)
 		end)
-	end } --: is(pack_file_viewer, way.Way)
-	local alternative_folder_view = { as = "folder", action = "as_folder", open = function(context, callback)
-		context.saved, context.kept = also.saved_of(context, "folder"), context.kept:under("folder")
+	end } --: is(pack_file_viewer, way.Viewer)
+	local alternative_folder_view = { view_id = "folder", action = "as_folder", open = function(context, callback)
+		context.saved_state, context.kept = also.saved_of(context, "folder"), context.kept:get_scoped_state("folder")
 		dependencies.default_folder_viewer.open(context, callback)
-	end, offers = function(_, _, offers_callback) offers_callback(true) end, shares = false, blocked = "", cant = "The folder can't be read.", first = nil, kind = nil } --: is(alternative_folder_view, also.Other)
+	end, offers = function(_, _, offers_callback) offers_callback(true) end, shares = false, blocked = "", cant = "The folder can't be read.", is_initial_view = nil, kind = nil } --: is(alternative_folder_view, also.AlternativeView)
 	return { pack_folder_viewer = pack_folder_viewer, pack_file_viewer = pack_file_viewer, alternative_folder_view = alternative_folder_view }
 end
 

@@ -36,7 +36,7 @@ local utf8 = require("unicode.utf8")
 
 local M = {}
 
---: Top = { at = Number, over = Number }
+--: Top = { line_start_byte = Number, offset_from_viewport_top_px = Number }
 
 local floor, huge, max, min = math.floor, math.huge, math.max, math.min
 local byte = string.byte
@@ -127,14 +127,14 @@ Long.__index = Long
 
 -- anchor: the first visible line begins at this byte and at y. moved: what show has yet to tell. asked: the last position looked at outside of what is seen, in `other`
 --: Anchor = { at = Number, y = Number }
---: Row = { from = Number, to = Number, height = Number, name = String }
+--: Row = { start_byte = Number, to = Number, height = Number, name = String }
 --: PlacedRow = { row = Row, y = Number }
 -- y: where the row begins, estimated; shift: by how much less than without rows everything after it is down.
 --: KnownRow = { y = Number, shift = Number }
 
 function M.new(content, style, before)
-	--: is(content, pieces.Pieces)
-	--: is(style, layout.Wanted)
+	--: is(content, pieces.PieceTree)
+	--: is(style, layout.TextStyle)
 	--: is(before, Optional(Long))
 	--: returns(Long)
 	local ascent, descent, line = layout.metrics(style.fonts, style.size)
@@ -146,7 +146,7 @@ function M.new(content, style, before)
 	local rows, known_rows, spare = {}, nil, {}
 	--: is(rows, List(Row)); is(known_rows, Optional(List(KnownRow))); is(spare, Map(Number, layout.Para))
 	local wanted = nil --: is(wanted, Optional(Top))
-	return setmetatable({ content = content, wanted = wanted, over = 0, rows = rows, known_rows = known_rows, spare = spare, emphasis = emphasis, style = style, seen = layout.part(style), other = other, asked = 0, width = width,
+	return setmetatable({ content = content, wanted = wanted, over = 0, rows = rows, known_rows = known_rows, spare = spare, emphasis = emphasis, style = style, viewport_layout = layout.create_partial_layout(style), other = other, asked = 0, width = width,
 		line_height = line or ascent + descent, letter = sample:intrinsic_width() / (#SAMPLE * 4 - 1), anchor = anchor, moved = 0, high = LEAST_HEIGHT }, Long)
 end
 
@@ -162,7 +162,7 @@ local function y_without_rows(self, at)
 	--: is(self, Long); is(at, Number)
 	--: returns(Number)
 	if at <= 0 then return 0 end
-	return estimate(self, pieces.before(self.content, at, sizes))
+	return estimate(self, pieces.measure_before(self.content, at, sizes))
 end
 
 local function rows_known(self)
@@ -172,9 +172,9 @@ local function rows_known(self)
 	if known then return known end
 	local out, shift = {}, 0 --: is(out, List(KnownRow))
 	for i, row in ipairs(self.rows) do
-		local from = y_without_rows(self, row.from)
+		local from = y_without_rows(self, row.start_byte)
 		local y = from - shift
-		shift = shift + (row.to > row.from and y_without_rows(self, row.to) - from or 0) - row.height
+		shift = shift + (row.to > row.start_byte and y_without_rows(self, row.to) - from or 0) - row.height
 		out[i] = { y = y, shift = shift }
 	end
 	self.known_rows = out
@@ -199,7 +199,7 @@ local function y_of(self, at)
 	--: returns(Number)
 	local rows = self.rows
 	if #rows == 0 then return y_without_rows(self, at) end
-	local index = last_row(self, function(i) local row = rows[i] return row ~= nil and row.from < at end)
+	local index = last_row(self, function(i) local row = rows[i] return row ~= nil and row.start_byte < at end)
 	local row, known = rows[index], rows_known(self)[index]
 	if not row or not known then return y_without_rows(self, at) end
 	if at < row.to then return known.y end
@@ -210,8 +210,8 @@ end
 local function ends_before(self, at)
 	--: is(self, Long); is(at, Number)
 	--: returns(Number)
-	local ends = pieces.before(self.content, at, sizes)[1] or 0
-	if pieces.between(self.content, at - 1, at + 1) == "\r\n" then return ends - 1 end
+	local ends = pieces.measure_before(self.content, at, sizes)[1] or 0
+	if pieces.get_text_range(self.content, at - 1, at + 1) == "\r\n" then return ends - 1 end
 	return ends
 end
 
@@ -221,7 +221,7 @@ local function paragraph_start(self, at)
 	--: returns(Number)
 	local ends = ends_before(self, at)
 	if ends == 0 then return 0 end
-	local piece, start, before = pieces.find(self.content, sizes, function(sum) return (sum[1] or 0) >= ends end)
+	local piece, start, before = pieces.get_first_matching_piece(self.content, sizes, function(sum) return (sum[1] or 0) >= ends end)
 	local from = 1
 	for _ = 1, ends - (before[1] or 0) do from = (layout.paragraph_end(piece, from) or #piece) + 1 end
 	return min(at, start + from - 1)
@@ -231,13 +231,13 @@ local function paragraph_finish(self, at)
 	--: is(self, Long); is(at, Number)
 	--: returns(Number)
 	local content = self.content
-	local near = pieces.between(content, at, at + CUT)
+	local near = pieces.get_text_range(content, at, at + CUT)
 	local found = layout.paragraph_end(near, 1)
 	-- What looks like CR at the end may be CR LF.
 	if found and found < #near then return at + found end
 	local ends = ends_before(self, at)
 	if ends >= (pieces.measured(content, sizes)[1] or 0) then return content.bytes end
-	local piece, start, before = pieces.find(content, sizes, function(sum) return (sum[1] or 0) > ends end)
+	local piece, start, before = pieces.get_first_matching_piece(content, sizes, function(sum) return (sum[1] or 0) > ends end)
 	local from = 1
 	for _ = 1, ends + 1 - (before[1] or 0) do from = (layout.paragraph_end(piece, from) or #piece) + 1 end
 	return start + from - 1
@@ -247,7 +247,7 @@ end
 local function cut_before(self, at)
 	--: is(self, Long); is(at, Number)
 	--: returns(Number)
-	local text, from = pieces.between(self.content, at - CUT, at), at - CUT
+	local text, from = pieces.get_text_range(self.content, at - CUT, at), at - CUT
 	local skipped = #(text:match("^[\128-\191]*") or "")
 	if skipped <= 3 then text, from = text:sub(skipped + 1), from + skipped end
 	local points, starts = utf8.decode(text)
@@ -290,8 +290,8 @@ local function emphasis_in(self, from, to)
 	local emphasis, out = self.emphasis, {} --: is(out, List(layout.Emphasis))
 	if not emphasis then return out end
 	for _, one in ipairs(emphasis(from, to)) do
-		local a, b = max(one.from, from), min(one.to, to)
-		if a < b then out[#out + 1] = { from = a - from, to = b - from, kind = one.kind } end
+		local a, b = max(one.start_byte, from), min(one.end_byte, to)
+		if a < b then out[#out + 1] = { start_byte = a - from, end_byte = b - from, font_style = one.font_style } end
 	end
 	return out
 end
@@ -302,7 +302,7 @@ local function is_same_emphasis(some, others)
 	if #some ~= #others then return false end
 	for i, one in ipairs(some) do
 		local other = others[i]
-		if not other or one.from ~= other.from or one.to ~= other.to or one.kind ~= other.kind then return false end
+		if not other or one.start_byte ~= other.start_byte or one.end_byte ~= other.end_byte or one.font_style ~= other.font_style then return false end
 	end
 	return true
 end
@@ -316,7 +316,7 @@ local function rows_above(self, at)
 	local index = last_row(self, function(i) local row = rows[i] return row ~= nil and row.to <= at end)
 	local height, from, row = 0, at, rows[index]
 	while row and row.to == from do
-		height, from, index = height + row.height, row.from, index - 1
+		height, from, index = height + row.height, row.start_byte, index - 1
 		row = rows[index]
 	end
 	return height, at - from
@@ -328,11 +328,11 @@ local function after_rows(self, at)
 	--: returns(Number)
 	local rows = self.rows
 	if #rows == 0 then return at end
-	local index = last_row(self, function(i) local row = rows[i] return row ~= nil and row.from < at end)
+	local index = last_row(self, function(i) local row = rows[i] return row ~= nil and row.start_byte < at end)
 	local row = rows[index]
 	if row and row.to > at then at = row.to end
 	row = rows[index + 1]
-	while row and row.from == at do
+	while row and row.start_byte == at do
 		at, index = row.to, index + 1
 		row = rows[index + 1]
 	end
@@ -348,13 +348,13 @@ local function make(self, from, to, reused)
 		spare.above, spare.skipped = above, skipped
 		return spare
 	end
-	local start, begun, style = paragraph_start(self, from), nil, self.seen.style
+	local start, begun, style = paragraph_start(self, from), nil, self.viewport_layout.style
 	--: is(begun, Optional(layout.Begun))
 	if start < from then
-		local beginning = pieces.between(self.content, start, min(from, start + BEGINNING))
+		local beginning = pieces.get_text_range(self.content, start, min(from, start + BEGINNING))
 		begun = { rtl = bidi.paragraph((utf8.decode(beginning)), style.direction).level % 2 == 1, indent = style.hangs and layout.indent_of(beginning, style) or 0 }
 	end
-	local par = layout.paragraph(pieces.between(self.content, from, to), style, reused, begun, emphasis_in(self, from, to))
+	local par = layout.paragraph(pieces.get_text_range(self.content, from, to), style, reused, begun, emphasis_in(self, from, to))
 	par.above, par.skipped = above, skipped
 	return par
 end
@@ -438,7 +438,7 @@ end
 local function settle(self)
 	--: is(self, Long)
 	--: returns()
-	local seen, anchor = self.seen, self.anchor
+	local seen, anchor = self.viewport_layout, self.anchor
 	if not holds(seen, anchor.at) then return end
 	local y = seen:line_of(anchor.at, "down").top
 	self.moved, anchor.y = self.moved + y - anchor.y, y
@@ -472,10 +472,10 @@ local function byte_at(self, y)
 		if y < known.y + row.height then return row.to end
 		y, least = y + known.shift, row.to
 	end
-	if next_row then most = max(least, next_row.from - 1) end
-	local piece, start, before = pieces.find(self.content, sizes, function(sum) return estimate(self, sum) > y end)
+	if next_row then most = max(least, next_row.start_byte - 1) end
+	local piece, start, before = pieces.get_first_matching_piece(self.content, sizes, function(sum) return estimate(self, sum) > y end)
 	local above = estimate(self, before)
-	local with = estimate(self, pieces.before(self.content, start + #piece, sizes))
+	local with = estimate(self, pieces.measure_before(self.content, start + #piece, sizes))
 	local part = with > above and min(1, (y - above) / (with - above)) or 0
 	return max(least, min(most, start + floor(#piece * part)))
 end
@@ -483,13 +483,13 @@ end
 local function near(self, at)
 	--: is(self, Long); is(at, Number)
 	--: returns(layout.Layout)
-	for _, part in ipairs({ self.seen, self.other or self.seen }) do
+	for _, part in ipairs({ self.viewport_layout, self.other or self.viewport_layout }) do
 		if holds(part, at) then
 			local index = part:par_at(at).index
 			if (index > 1 or part.from_byte == 0) and (index < #part.pars or not has_after(self, part)) then return part end
 		end
 	end
-	local part = layout.part(self.style)
+	local part = layout.create_partial_layout(self.style)
 	part.max_width = self.width or huge
 	begin(self, part, at)
 	grow(self, part, 1, 1)
@@ -504,10 +504,10 @@ function Long:show(top, bottom)
 	local wanted = self.wanted
 	if wanted then
 		self.wanted = nil
-		local to = near(self, min(wanted.at, self.content.bytes)):line_of(min(wanted.at, self.content.bytes), "down").top - wanted.over
+		local to = near(self, min(wanted.line_start_byte, self.content.bytes)):line_of(min(wanted.line_start_byte, self.content.bytes), "down").top - wanted.offset_from_viewport_top_px
 		return to - top + self:show(to, to + bottom - top)
 	end
-	local seen, anchor, other = self.seen, self.anchor, self.other
+	local seen, anchor, other = self.viewport_layout, self.anchor, self.other
 	local high = max(bottom - top, 1)
 	self.high = max(high, LEAST_HEIGHT)
 	local far = self.high
@@ -550,7 +550,7 @@ end
 
 function Long:top()
 	--: returns(Top)
-	return self.wanted or { at = self.anchor.at, over = self.over }
+	return self.wanted or { line_start_byte = self.anchor.at, offset_from_viewport_top_px = self.over }
 end
 
 function Long:begin_at(top)
@@ -560,7 +560,7 @@ function Long:begin_at(top)
 end
 
 function Long:height()
-	local seen, content = self.seen, self.content
+	local seen, content = self.viewport_layout, self.content
 	if #seen.pars == 0 then self:show(0, self.high) end
 	local finish = seen.from_y + seen.height
 	if not has_after(self, seen) then return finish end
@@ -572,14 +572,14 @@ function Long:set_width(width)
 	--: returns()
 	if width == self.width then return end
 	self.width, self.other, self.known_rows = width, nil, nil
-	self.seen.max_width = width or huge
-	if #self.seen.pars == 0 then return end
-	place(self, self.seen)
+	self.viewport_layout.max_width = width or huge
+	if #self.viewport_layout.pars == 0 then return end
+	place(self, self.viewport_layout)
 	settle(self)
 end
 
 function Long:emphasize()
-	local seen, is_other = self.seen, false
+	local seen, is_other = self.viewport_layout, false
 	for i, one in ipairs(seen.pars) do
 		local finish = one.start + #one.text
 		if not is_same_emphasis(one.emphasis, emphasis_in(self, one.start, finish)) then
@@ -600,7 +600,7 @@ local MOST = 200
 function Long:replace(from, to, text)
 	--: is(from, Number); is(to, Number); is(text, String)
 	--: returns()
-	local seen, anchor = self.seen, self.anchor
+	local seen, anchor = self.viewport_layout, self.anchor
 	local by = #text - (to - from)
 	self.content, self.other = pieces.replaced(self.content, from, to, text), nil
 	-- The first line of all stays that, whatever is written before it.
@@ -623,7 +623,7 @@ function Long:replace(from, to, text)
 		local at = seen.from_byte
 		local last_kept = kept[#kept]
 		if last_kept then at = last_kept.start + #last_kept.text end
-		if #kept == 0 and (from < at or pieces.between(self.content, at - 1, at + 1) == "\r\n") then
+		if #kept == 0 and (from < at or pieces.get_text_range(self.content, at - 1, at + 1) == "\r\n") then
 			local before = min(at, from)
 			local start = paragraph_start(self, before)
 			at = before - start > LONG and cut_before(self, before) or start
@@ -635,7 +635,7 @@ function Long:replace(from, to, text)
 		while true do
 			at = after_rows(self, at)
 			local finish = block_end(self, at, known)
-			local content = pieces.between(self.content, at, finish)
+			local content = pieces.get_text_range(self.content, at, finish)
 			local is_last = finish >= from + #text
 			local reused = nil --: is(reused, Optional(layout.Para))
 			for _, one in ipairs(old) do
@@ -695,12 +695,12 @@ function Long:move_rows(from, to, by)
 		return at == 0 or ends_paragraph(self, at)
 	end
 	for _, one in ipairs(self.rows) do
-		local moved = one.from >= to and one.from > from
+		local moved = one.start_byte >= to and one.start_byte > from
 		if moved or one.to <= from then
-			local row = moved and { from = one.from + by, to = one.to + by, height = one.height, name = one.name } or one
+			local row = moved and { start_byte = one.start_byte + by, to = one.to + by, height = one.height, name = one.name } or one
 			--: is(row, Row)
 			-- Only near the edit a paragraph can have been joined with another.
-			if (one.from > to + 1 or one.to < from - 1) or is_start(row.from) and is_start(row.to) then out[#out + 1] = row end
+			if (one.start_byte > to + 1 or one.to < from - 1) or is_start(row.start_byte) and is_start(row.to) then out[#out + 1] = row end
 		end
 	end
 	self.rows = out
@@ -709,14 +709,14 @@ end
 function Long:set_rows(rows)
 	--: is(rows, List(Row))
 	--: returns()
-	local seen, anchor, valid, last, is_same = self.seen, self.anchor, {}, 0, true
+	local seen, anchor, valid, last, is_same = self.viewport_layout, self.anchor, {}, 0, true
 	--: is(valid, List(Row))
 	for _, one in ipairs(rows) do
-		local is_start = (one.from == 0 or ends_paragraph(self, one.from)) and (one.to == one.from or ends_paragraph(self, one.to))
-		if is_start and one.from >= last and one.to <= self.content.bytes then
+		local is_start = (one.start_byte == 0 or ends_paragraph(self, one.start_byte)) and (one.to == one.start_byte or ends_paragraph(self, one.to))
+		if is_start and one.start_byte >= last and one.to <= self.content.bytes then
 			valid[#valid + 1], last = one, one.to
 			local old = self.rows[#valid]
-			is_same = is_same and old ~= nil and old.from == one.from and old.to == one.to and old.height == one.height
+			is_same = is_same and old ~= nil and old.start_byte == one.start_byte and old.to == one.to and old.height == one.height
 		end
 	end
 	is_same = is_same and #valid == #self.rows
@@ -739,7 +739,7 @@ function Long:is_hidden(at)
 	--: is(at, Number)
 	--: returns(Boolean)
 	local rows = self.rows
-	local row = rows[last_row(self, function(i) local one = rows[i] return one ~= nil and one.from <= at end)]
+	local row = rows[last_row(self, function(i) local one = rows[i] return one ~= nil and one.start_byte <= at end)]
 	return row ~= nil and at < row.to
 end
 
@@ -752,7 +752,7 @@ end
 function Long:y_at(at)
 	--: is(at, Number)
 	--: returns(Number)
-	local seen, above = self.seen, self:above(at)
+	local seen, above = self.viewport_layout, self:above(at)
 	if #seen.pars == 0 then return y_of(self, at) + above end
 	if at < seen.from_byte then return seen.from_y - (y_of(self, seen.from_byte) - y_of(self, at)) + above end
 	if holds(seen, at) then
@@ -769,14 +769,14 @@ function Long:rows_between(top, bottom)
 	--: returns(List(PlacedRow))
 	local out, rows = {}, self.rows --: is(out, List(PlacedRow))
 	if #rows == 0 then return out end
-	for _, par in ipairs(self.seen.pars) do
+	for _, par in ipairs(self.viewport_layout.pars) do
 		if par.above > 0 and par.top > top and par.top - par.above < bottom then
 			local start = par.start
 			local index = last_row(self, function(i) local one = rows[i] return one ~= nil and one.to <= start end)
 			local row, y, from = rows[index], par.top, start
 			local found = {} --: is(found, List(PlacedRow))
 			while row and row.to == from do
-				y, from, index = y - row.height, row.from, index - 1
+				y, from, index = y - row.height, row.start_byte, index - 1
 				if y < bottom and y + row.height > top then found[#found + 1] = { row = row, y = y } end
 				row = rows[index]
 			end
@@ -797,8 +797,8 @@ local function further(self, at, dir, found)
 	local part = near(self, at)
 	while not found(part) do
 		if dir > 0 and not has_after(self, part) or dir < 0 and part.from_byte == 0 then return end
-		if part == self.seen then
-			part = layout.part(self.style)
+		if part == self.viewport_layout then
+			part = layout.create_partial_layout(self.style)
 			part.max_width = self.width or huge
 			begin(self, part, at)
 			self.other, self.asked = part, at
@@ -811,7 +811,7 @@ end
 function Long:line_at_y(y)
 	--: is(y, Number)
 	--: returns(layout.Line)
-	local seen = self.seen
+	local seen = self.viewport_layout
 	local is_above, is_below = y < seen.from_y, y >= seen.from_y + seen.height
 	if #seen.pars == 0 or is_above and seen.from_byte > 0 or is_below and has_after(self, seen) then
 		-- Its caller goes by the coordinates it knows; the correction is for whoever calls show next.
@@ -840,20 +840,20 @@ function Long:line_from(at, affinity, n)
 	return line
 end
 
-function Long:line_direction(line) return self.seen:line_direction(line) end
+function Long:line_direction(line) return self.viewport_layout:line_direction(line) end
 function Long:caret_rect(at, affinity, width) return near(self, at):caret_rect(at, affinity, width) end
-function Long:hit_line(line, x) return self.seen:hit_line(line, x) end
-function Long:hit_test(x, y) return self.seen:hit_line(self:line_at_y(y), x) end
+function Long:hit_line(line, x) return self.viewport_layout:hit_line(line, x) end
+function Long:hit_test(x, y) return self.viewport_layout:hit_line(self:line_at_y(y), x) end
 -- Runs this as if no paragraph were hidden.
 local function unhidden(self, run)
 	--: is(self, Long); is(run, Function({}, {}))
 	--: returns()
-	local seen, other, asked, rows, known, hides = self.seen, self.other, self.asked, self.rows, self.known_rows, false
-	for _, row in ipairs(rows) do hides = hides or row.to > row.from end
+	local seen, other, asked, rows, known, hides = self.viewport_layout, self.other, self.asked, self.rows, self.known_rows, false
+	for _, row in ipairs(rows) do hides = hides or row.to > row.start_byte end
 	if not hides then return run() end
-	self.seen, self.other, self.rows, self.known_rows = layout.part(self.style), nil, {}, nil
+	self.viewport_layout, self.other, self.rows, self.known_rows = layout.create_partial_layout(self.style), nil, {}, nil
 	run()
-	self.seen, self.other, self.asked, self.rows, self.known_rows = seen, other, asked, rows, known
+	self.viewport_layout, self.other, self.asked, self.rows, self.known_rows = seen, other, asked, rows, known
 end
 
 function Long:move_logical(at, dir)
@@ -879,7 +879,7 @@ function Long:word_at(at) return near(self, at):word_at(at) end
 function Long:selection_rects(from, to, first, last)
 	--: is(from, Number); is(to, Number); is(first, Optional(Number)); is(last, Optional(Number))
 	--: returns(List(layout.Rect))
-	local seen = self.seen
+	local seen = self.viewport_layout
 	if min(from, to) >= seen.finish and seen.finish < self.content.bytes or max(from, to) <= seen.from_byte then return {} end
 	return seen:selection_rects(from, to, first, last)
 end
@@ -904,7 +904,7 @@ function Long:paragraph_at(at)
 	--: returns(Number, Number)
 	local start = paragraph_start(self, at)
 	local finish = paragraph_finish(self, start)
-	local last = pieces.between(self.content, max(start, finish - 3), finish)
+	local last = pieces.get_text_range(self.content, max(start, finish - 3), finish)
 	for _, one in ipairs({ "\r\n$", "[\n\r\v\f\28-\30]$", "\194\133$", "\226\128[\168\169]$" }) do
 		local found = last:find(one)
 		if found then return start, finish - (#last - found + 1) end
@@ -913,16 +913,16 @@ function Long:paragraph_at(at)
 end
 
 -- Whether what is at `at` is laid out near the viewport, so that its coordinates aren't estimated.
-function Long:is_seen(at)
+function Long:is_laid_out(at)
 	--: is(at, Number)
 	--: returns(Boolean)
-	return holds(self.seen, at)
+	return holds(self.viewport_layout, at)
 end
 
 function Long:line_number(at)
 	--: is(at, Number)
 	--: returns(Number)
-	return (pieces.before(self.content, at, pieces.lines)[1] or 0) + 1
+	return (pieces.measure_before(self.content, at, pieces.lines)[1] or 0) + 1
 end
 
 M.Long = Long

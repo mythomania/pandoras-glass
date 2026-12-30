@@ -16,43 +16,43 @@ local function name_of(path)
 	return path:match("([^/]+)/*$") or path
 end
 
-function M.is_place(at)
+function M.can_be_navigation_container(at)
 	--: is(at, String)
 	--: returns(Boolean)
-	return disk.path_of(at) ~= nil or disk.inside_of(at) ~= nil or disk.place_of(at) ~= nil
+	return disk.path_from_address(at) ~= nil or disk.inside_of(at) ~= nil or disk.remote_location_from_address(at) ~= nil
 end
 
 -- The folder that contains what is shown, and the name that this has there.
 function M.parent_of(reach, at, above)
-	--: is(reach, reaching.Reach); is(at, String); is(above, Optional(Function({ String }, { Optional(String), String })))
+	--: is(reach, reaching.ResourceClient); is(at, String); is(above, Optional(Function({ String }, { Optional(String), String })))
 	--: returns(Optional(String), String, String)
-	local path, inside = disk.path_of(at), disk.inside_of(at)
+	local path, inside = disk.path_from_address(at), disk.inside_of(at)
 	local place, called = nil, "" --: is(place, Optional(String))
 	if above then place, called = above(at) end
 	if place and path then return place, called, name_of(path) end
 	if path then
 		if path == "/" then return nil, "", "" end
 		local up = path:match("^(.+)/[^/]+$") or "/"
-		return disk.at_of(reach, up), name_of(up), name_of(path)
+		return disk.entry_address_from_path(reach, up), name_of(up), name_of(path)
 	end
-	local place = disk.place_of(at)
+	local place = disk.remote_location_from_address(at)
 	if place then
 		local names = place.names
 		local opened = addresses.read(place.address, true)
-		if #names > 1 then return (thing.place_of(at)), names[#names - 1] or "", names[#names] or "" end
+		if #names > 1 then return (thing.split_entry_address(at)), names[#names - 1] or "", names[#names] or "" end
 		if not opened then return nil, "", "" end
-		if #names == 1 then return disk.place_at(reach, place.address), addresses.name_of(opened), names[1] or "" end
+		if #names == 1 then return disk.place_at(reach, place.address), addresses.folder_name_from_address(opened), names[1] or "" end
 		-- From the folder that was opened to the one around it on the server. The folder that the login leads to has none that the address tells.
-		local up = addresses.above(opened)
+		local up = addresses.find_parent_address(opened)
 		if not up then return nil, "", "" end
-		return disk.place_at(reach, addresses.write(up)), addresses.name_of(up), addresses.name_of(opened)
+		return disk.place_at(reach, addresses.write(up)), addresses.folder_name_from_address(up), addresses.folder_name_from_address(opened)
 	end
 	if not inside then return nil, "", "" end
 	local names, within = inside.names, inside.within
-	if #names > 1 then return (thing.place_of(at)), names[#names - 1] or "", names[#names] or "" end
+	if #names > 1 then return (thing.split_entry_address(at)), names[#names - 1] or "", names[#names] or "" end
 	-- From the top of an archive to the archive.
 	local last = within[#within]
-	if not last then return disk.at_of(reach, inside.path), name_of(inside.path), names[1] or "" end
+	if not last then return disk.entry_address_from_path(reach, inside.path), name_of(inside.path), names[1] or "" end
 	local outer = {} --: is(outer, List(String))
 	for i = 1, #within - 1 do outer[i] = within[i] or "" end
 	local up = disk.inside_at(reach, inside.path, outer)

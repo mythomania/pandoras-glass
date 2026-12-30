@@ -333,14 +333,14 @@ end
 function M.compact(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Compact_takes)
-	--: is(done, Function({ Optional(Compact_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(Compact_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.lat = M.write_number(arguments.lat)
 	own.lon = M.write_number(arguments.lon)
-	return connection.call("compact", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("compact", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_Compact_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end

@@ -6,7 +6,7 @@
 local M = {}
 
 --: Collector = { count = Function({}, { Number }), step = Function({}, { Boolean }), all = Function({}, {}), set_pause = Function({ Number }, {}), forget_code = Function({}, {}) }
---: Garbage = { before_waiting = Function({ Boolean }, { Optional(Function({ Number }, { Boolean })) }), collect_for = Function({ Number }, { Boolean }), collect_often = Function({ Boolean }, {}) }
+--: Garbage = { create_idle_garbage_collector = Function({ Boolean }, { Optional(Function({ Number }, { Boolean })) }), collect_garbage_for_ms = Function({ Number }, { Boolean }), set_frequent_garbage_collection = Function({ Boolean }, {}) }
 
 -- So many KB of garbage are kept. LuaJIT only collects while it allocates, so a program that waits would keep what a closed text or a saved copy has left, which can be hundreds of MB.
 local KEPT = 32768
@@ -27,7 +27,7 @@ function M.new(collector, now_ms)
 		until now_ms() >= until_ms
 		return false
 	end
-	return { collect_for = collect_for, before_waiting = function(has_closed)
+	return { collect_garbage_for_ms = collect_for, create_idle_garbage_collector = function(has_closed)
 		local count = collector.count()
 		if count < least then least = count end
 		if count - (has_closed and 0 or least) < KEPT then return nil end
@@ -48,7 +48,7 @@ function M.new(collector, now_ms)
 			least = count
 			return true
 		end
-	end, collect_often = function(is_so)
+	end, set_frequent_garbage_collection = function(is_so)
 		collector.set_pause(is_so and OFTEN or USUAL)
 		-- A new pace counts from the end of a collection.
 		if is_so then collector.all() end

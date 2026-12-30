@@ -28,8 +28,8 @@ local results = require("results")
 
 local M = {}
 
---: local Running = results.Running
---: local Nothing = results.Nothing
+--: local Running = results.Operation
+--: local Nothing = results.NoValue
 --: MessageFraming = OneOf("lines", "content lengths")
 --: WrittenBy = OneOf("program", "us")
 --: ProgramAbout = { kept_id = results.Key(String), program_kind = String, program_note = results.Content(String), runs_in_directory = String }
@@ -37,7 +37,7 @@ local M = {}
 --: KeptMessage = { is = "message", message_number = Number, stands_from = Number, written_by = WrittenBy, message_text = results.Content(String), told_at_unix_seconds = Number }
 --: UpToNow = { is = "up to now", last_by_us = Number, lost_messages = Number, is_ended_by_then = Boolean }
 --: Fullness = { is = "full", has_to_wait = Boolean, kept_until = Number }
---: ProgramEnded = { is = "ended", exit_status = Optional(Number), ended_by_signal = Optional(Number), end_reason = Optional(String), last_said = results.Content(String), was_asked = Boolean }
+--: ProgramEnded = { is = "ended", exit_status = Optional(Number), ended_by_signal = Optional(Number), end_reason = Optional(String), stderr_tail = results.Content(String), was_asked = Boolean }
 --: LostTrack = { is = "lost track" }
 --: ProgramHappening = OneOf(KeptMessage, UpToNow, Fullness, ProgramEnded, LostTrack)
 --: MessageWriting = { heard_number = Number, writing_tag = String, written_text = results.Content(String) }
@@ -45,21 +45,21 @@ local M = {}
 --: OthersWrote = { is = "others wrote" }
 --: WriteOutcome = OneOf(MessageWritten, OthersWrote)
 --: Shortening = { shortened_numbers = List(Number), stand_in_text = Optional(results.Content(String)), is_loss = Boolean }
---: KeptProgram = { kept_id = results.Key(String), program_kind = String, program_note = results.Content(String), runs_in_directory = String, most_kept_bytes = Number, follow_happenings = results.ReadOnly(Function({ Number, results.Follower(ProgramHappening) }, { Running })), write_message = results.Idempotent(Function({ MessageWriting, results.Told(WriteOutcome) }, { Running })), shorten_messages = Function({ Shortening, results.Told(Fullness) }, { Running }), end_program = results.Idempotent(Function({ Number, results.Told(Nothing) }, { Running })), remove_program = results.Idempotent(Function({ results.Told(Nothing) }, { Running })) }
---: KeptPrograms = { follow_programs = results.ReadOnly(Function({ results.Follower(List(KeptProgram)) }, { Running })), start_program = results.Idempotent(Function({ NewProgram, results.Told(KeptProgram) }, { Running })) }
+--: KeptProgram = { kept_id = results.Key(String), program_kind = String, program_note = results.Content(String), runs_in_directory = String, most_kept_bytes = Number, follow_happenings = results.ReadOnly(Function({ Number, results.Follower(ProgramHappening) }, { Running })), write_message = results.Idempotent(Function({ MessageWriting, results.ResultCallback(WriteOutcome) }, { Running })), shorten_messages = Function({ Shortening, results.ResultCallback(Fullness) }, { Running }), end_program = results.Idempotent(Function({ Number, results.ResultCallback(Nothing) }, { Running })), remove_program = results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running })) }
+--: KeptPrograms = { follow_programs = results.ReadOnly(Function({ results.Follower(List(KeptProgram)) }, { Running })), start_program = results.Idempotent(Function({ NewProgram, results.ResultCallback(KeptProgram) }, { Running })) }
 --: extends(NewProgram, ProgramAbout); extends(KeptProgram, ProgramAbout)
 
 -- What writing told, as one of its cases.
-function M.written(number)
+function M.create_written_result(number)
 	--: is(number, Number)
 	--: returns(results.Result(WriteOutcome))
 	local outcome = { is = "written", written_number = number } --: is(outcome, WriteOutcome)
-	return results.done(outcome)
+	return results.success(outcome)
 end
 function M.others_wrote()
 	--: returns(results.Result(WriteOutcome))
 	local outcome = { is = "others wrote" } --: is(outcome, WriteOutcome)
-	return results.done(outcome)
+	return results.success(outcome)
 end
 
 return M

@@ -37,14 +37,14 @@ local M = {}
 -- The things and words that were handed out here and what each stands for, as anybody can make a table that looks like one, or change it.
 --: Given = { scope = Scope, id = String }
 --: Meant = { thing = String, field = String, after = Boolean }
---: Issued = { things = Map(Thing, Given), words = Map(Word, Meant), contents = Map(Content, Named) }
+--: Issued = { things = Map(StoredObject, Given), words = Map(Word, Meant), contents = Map(Content, Named) }
 -- Bytes of any size that never change: a picture, a film. hash: SHA-256, as hexadecimal digits. read(at, count) -> bytes from `at` on (from
 -- 0), fewer at the end, or nil and why. It waits for the disk, so a window asks for little
 --: Content = { hash = String, size = Number, read = Function({ Number, Number }, { Optional(String), Optional(String) }) }
 --: Named = { hash = String, size = Number }
 -- done(content, why): called later, never at once
 -- Bytes that come in pieces. write(bytes) -> true, or nil and why. After finish or drop it's over
---: Coming = { write = Function({ String }, { Optional(Boolean), Optional(String) }), finish = Function({ Function({ Optional(Content), Optional(String) }, {}) }, {}), drop = Function({}, {}) }
+--: Coming = { write = Function({ String }, { Optional(Boolean), Optional(String) }), finish = Function({ Function({ Optional(Content), Optional(String) }, {}) }, {}), cancel = Function({}, {}) }
 
 -- content: nil if there's none in this field. parts(with_deleted)
 --: Look = { id = String, text = Function({ String }, { Optional(String) }), number = Function({ String }, { Optional(Number) }), flag = Function({ String }, { Optional(Boolean) }),
@@ -56,9 +56,9 @@ local M = {}
 -- ended: the change that ended it, nil if it's still so
 --: Was = { value = Function({}, { Optional(Plain) }), link = Function({}, { Optional(String) }), content = Function({}, { Optional(Content) }), author = Author, change = Number, time = Number, says = Optional(String), ended = Optional(Number) }
 -- things: the ids of what it wrote to
---: Entry = { change = Number, time = Number, author = Author, says = Optional(String), things = Function({}, { List(String) }) }
+--: Entry = { change = Number, time = Number, author = Author, says = Optional(String), list_changed_object_ids = Function({}, { List(String) }) }
 -- Called when a change that had to wait was done, or with why it failed
---: Ended = Function({ Optional(String) }, {})
+--: CompletionCallback = Function({ Optional(String) }, {})
 -- What undo leaves as it is. field: one of the fields it's about; why:
 --   "changed": somebody has written there since, or, if the thing itself would go, a person has written on it
 --   "deleted": it was deleted since, or what it would be on
@@ -71,7 +71,7 @@ local M = {}
 --: Back = { changed = List(String), left = List(Left), change = Optional(Number) }
 -- An undo of its own. says: what going back would take back and going forth would do again. step(forth)
 -- -> nil: it waits its turn, and ended(why, back) is called when it was done or failed
---: Doing = { change = Function({ List(Word), Function({}, {}), Optional(Ended) }, { Boolean }), says = Function({}, { Optional(String), Optional(String) }),
+--: Doing = { change = Function({ List(Word), Function({}, {}), Optional(CompletionCallback) }, { Boolean }), says = Function({}, { Optional(String), Optional(String) }),
 --:     step = Function({ Boolean, Optional(Function({ Optional(String), Optional(Back) }, {})) }, { Optional(Back) }) }
 -- The undos of one name on all things, as one: what was done last, to whichever of them, is the next to be taken back.
 --: Doings = { says = Function({}, { Optional(String), Optional(String) }), step = Function({ Boolean, Optional(Function({ Optional(String), Optional(Back) }, {})) }, { Optional(Back) }) }
@@ -81,19 +81,19 @@ local M = {}
 -- add: at is the place among the others, between those of its neighbors, as text. Added twice, it's there once
 -- was, log: newest first, at most `most` from before the change `before`; nil: from now, 100. at: after that change; 0: before all
 -- put_back: writes what the field, or all of the thing, said then. It's part of a change, like `set`
---: Thing = { id = String, text = Function({ String }, { Optional(String) }), number = Function({ String }, { Optional(Number) }), flag = Function({ String }, { Optional(Boolean) }),
---:     link = Function({ String }, { Optional(Thing) }), links = Function({ String }, { List(Thing) }), content = Function({ String }, { Optional(Content) }), parts = Function({ Optional(Boolean) }, { List(Thing) }), is_gone = Function({}, { Boolean }),
+--: StoredObject = { id = String, text = Function({ String }, { Optional(String) }), number = Function({ String }, { Optional(Number) }), flag = Function({ String }, { Optional(Boolean) }),
+--:     link = Function({ String }, { Optional(StoredObject) }), links = Function({ String }, { List(StoredObject) }), content = Function({ String }, { Optional(Content) }), list_child_objects = Function({ Optional(Boolean) }, { List(StoredObject) }), is_deleted = Function({}, { Boolean }),
 --:     said = Function({ String }, { List(Said) }), look = Function({}, { Look }),
---:     set = Function({ String, Optional(Plain) }, {}), set_link = Function({ String, Optional(Thing) }, {}), set_content = Function({ String, Optional(Content) }, {}), unsay = Function({ String }, {}),
---:     add = Function({ String, Thing, String }, {}), take = Function({ String, Thing }, {}), delete = Function({}, {}), restore = Function({}, {}),
+--:     set = Function({ String, Optional(Plain) }, {}), set_link = Function({ String, Optional(StoredObject) }, {}), set_content = Function({ String, Optional(Content) }, {}), unsay = Function({ String }, {}),
+--:     add_object_link = Function({ String, StoredObject, String }, {}), remove_link = Function({ String, StoredObject }, {}), delete = Function({}, {}), restore = Function({}, {}),
 --:     before = Function({ String }, { Word }), after = Function({ String }, { Word }),
---:     change = Function({ List(Word), Function({}, {}), Optional(Ended) }, { Boolean }), doing = Function({ String }, { Doing }),
+--:     change = Function({ List(Word), Function({}, {}), Optional(CompletionCallback) }, { Boolean }), doing = Function({ String }, { Doing }),
 --:     was = Function({ String, Optional(Number), Optional(Number) }, { List(Was) }), at = Function({ Number }, { Look }),
 --:     log = Function({ Optional(Number), Optional(Number) }, { List(Entry) }), put_back = Function({ Number, Optional(String) }, {}) }
 -- links: field -> the id of a thing that it has to link to, or several, all of them. with_parts: what is on it, and on that, counts as
 -- its own: each link and condition can be on another part. All of it has to hold. conditions: as everywhere (finding.property), about its fields; a number there can be one or a time. A link
 -- is no property, and neither are "kind" and "where". The conditions aren't changed any more by whoever hands them in. order: a field, "title" if it isn't there. Numbers come first, then texts, folded, then those without
---: Query = { kind = Optional(String), links = Optional(Map(String, OneOf(String, List(String)))), with_parts = Optional(Boolean), conditions = Optional(List(property.Condition)), order = Optional(String) }
+--: Query = { object_type = Optional(String), links = Optional(Map(String, OneOf(String, List(String)))), with_parts = Optional(Boolean), conditions = Optional(List(property.Condition)), order = Optional(String) }
 -- thing(id) -> nil if it isn't in this store. named: the same thing for the same name, at every place; in a smaller store, only its own
 -- change(says, f, ended) -> true: all that f writes is one change: all of it or, after an error, nothing. Nothing is written outside of one.
 --   False: it goes on in keeper.work, before all later ones, and then ended() is called, or ended(why) if it failed. Because
@@ -103,9 +103,9 @@ local M = {}
 -- receive() -> where the bytes of a new content go, or nil and why
 -- moment(time) -> the last change until then. at(change).find looks at how everything was. put_back: all that changed since
 --: Then = { thing = Function({ String }, { Optional(Look) }), find = Function({ Query }, { found.Result }) }
---: Store = { receive = Function({}, { Optional(Coming), Optional(String) }), thing = Function({ String }, { Optional(Thing) }), new = Function({}, { Thing }), named = Function({ String }, { Thing }),
---:     change = Function({ List(Word), Function({}, {}), Optional(Ended) }, { Boolean }), doing = Function({ String }, { Doing }), doings = Function({ String }, { Doings }), find = Function({ Query }, { found.Result }),
---:     within = Function({ Thing }, { Store }), log = Function({ Optional(Number), Optional(Number) }, { List(Entry) }), moment = Function({ Number }, { Number }),
+--: Store = { receive = Function({}, { Optional(Coming), Optional(String) }), find_object = Function({ String }, { Optional(StoredObject) }), create_object = Function({}, { StoredObject }), named = Function({ String }, { StoredObject }),
+--:     change = Function({ List(Word), Function({}, {}), Optional(CompletionCallback) }, { Boolean }), doing = Function({ String }, { Doing }), doings = Function({ String }, { Doings }), find_objects = Function({ Query }, { found.Result }),
+--:     within = Function({ StoredObject }, { Store }), log = Function({ Optional(Number), Optional(Number) }, { List(Entry) }), moment = Function({ Number }, { Number }),
 --:     at = Function({ Number }, { Then }), put_back = Function({ Number }, {}) }
 -- person: the store as the person at the device has it. for_program(author, thing): what a program is handed, all of it or a thing with
 -- what's on it. notice() -> whether another process changed something, and tells who reads it; before each picture, and now and then
@@ -118,9 +118,9 @@ local M = {}
 -- loses them. path_of(content) -> its file, to open it with sys.open_picture and so on; nobody may write to it. settle(done) ->
 -- whether all of it would survive a power cut now; if not, done() is called as soon as it would. close() stores the changes that still
 -- wait -> how many are lost, as another process was writing for some seconds without a pause
---: Keeper = { person = Store, for_program = Function({ Author, Optional(Thing) }, { Store }), notice = Function({}, { Boolean }), work = Function({ Number }, { Optional(Number) }),
+--: StoreManager = { person = Store, for_program = Function({ Author, Optional(StoredObject) }, { Store }), notice = Function({}, { Boolean }), work = Function({ Number }, { Optional(Number) }),
 --:     take_in = Function({ String, Function({ Optional(Content), Optional(String) }, {}) }, {}), taking = Function({}, { Number }), path_of = Function({ Content }, { String }),
---:     erase = Function({ List(Thing), List(Word), Optional(Ended) }, { Boolean }), waiting = Function({}, { Number, Optional(Number), Optional(Number) }), settle = Function({ Function({}, {}) }, { Boolean }), close = Function({}, { Number }) }
+--:     erase = Function({ List(StoredObject), List(Word), Optional(CompletionCallback) }, { Boolean }), waiting = Function({}, { Number, Optional(Number), Optional(Number) }), settle = Function({ Function({}, {}) }, { Boolean }), close = Function({}, { Number }) }
 --: Options = { library = c_sqlite.Library, memory = memories.Memory, path = String, random = Function({ Number }, { String }), clock = Function({}, { Number }),
 --:     contents = Optional(contents_of_stores.Contents), now_ms = Function({}, { Number }), log = Function({ String }, {}), later = Optional(Function({}, {})), helper = Optional(Helper) }
 -- Another process, which does for this one what takes long. tidy(): there may be something. settle(done): calls done() once all that was
@@ -129,7 +129,7 @@ local M = {}
 --: Helper = { take = Function({ String, Optional(String), Function({ Boolean, Optional(String), Optional(Number), Optional(String) }, {}) }, {}),
 --:     tidy = Function({}, {}), settle = Function({ Function({ Boolean }, {}) }, {}), is_there = Function({}, { Boolean }), close = Function({}, {}) }
 -- A change that waits. run(is_again, ms) -> whether it was done. ms: when it should stand still if it isn't
---: Waiting = { run = Function({ Boolean, Number }, { Boolean }), ended = Ended }
+--: Waiting = { run = Function({ Boolean, Number }, { Boolean }), ended = CompletionCallback }
 -- What all that is handed out by one keeper shares. queue: the changes that wait, the first one first
 -- done: tells that something was written
 --: Shared = { kept = kept_things.Kept, now_ms = Function({}, { Number }), lists = found.Lists, queue = List(Waiting), later = Function({}, {}), tidy = Function({}, {}), log = Function({ String }, {}),
@@ -387,7 +387,7 @@ local function entry_of(scope, n)
 	if not change then return nil end
 	local wrote = change.wrote
 	return { change = n, time = change.time, author = { program = change.program, version = change.version }, says = words_of(scope, n),
-		things = function()
+		list_changed_object_ids = function()
 			local ids, known = {}, {}
 			--: is(ids, List(String))
 			--: is(known, Map(Number, Boolean))
@@ -596,7 +596,7 @@ end
 -- they could have themselves: from the same store and in the same name. An id that somebody only knows isn't.
 local function linkable(scope, thing)
 	--: is(scope, Scope)
-	--: is(thing, Thing)
+	--: is(thing, StoredObject)
 	--: returns(String)
 	local given = scope.issued.things[thing]
 	if not given then error("this is no thing of this store", 0) end
@@ -626,7 +626,7 @@ local function perform(scope, doing, says, f, ended)
 	--: is(doing, String)
 	--: is(says, Function({}, { String }))
 	--: is(f, Function({}, {}))
-	--: is(ended, Optional(Ended))
+	--: is(ended, Optional(CompletionCallback))
 	--: returns(Boolean)
 	local kept, shared = scope.kept, scope.shared
 	if writing[kept] then error("a change inside of a change", 0) end
@@ -962,12 +962,12 @@ local function step(scope, doing, forth, ended)
 		if has_written then back.change = kept:last() + 1 end
 		kept:mark(target, not has_written and "nothing" or forth and "back" or "again")
 	end, function(why)
-		kept.changes:wrote("doing/" .. doing)
-		kept.changes:wrote("doing/any")
+		kept.changes:record_change("doing/" .. doing)
+		kept.changes:record_change("doing/any")
 		if ended then ended(why, not why and back or nil) end
 	end)
-	kept.changes:wrote("doing/" .. doing)
-	kept.changes:wrote("doing/any")
+	kept.changes:record_change("doing/" .. doing)
+	kept.changes:record_change("doing/any")
 	return is_done and back or nil
 end
 
@@ -1109,12 +1109,12 @@ end
 function thing_of(scope, id)
 	--: is(scope, Scope)
 	--: is(id, String)
-	--: returns(Thing)
+	--: returns(StoredObject)
 	local function things(ids)
 		--: is(ids, List(String))
-		--: returns(List(Thing))
+		--: returns(List(StoredObject))
 		local list = {}
-		--: is(list, List(Thing))
+		--: is(list, List(StoredObject))
 		for i, other in ipairs(ids) do list[i] = thing_of(scope, other) end
 		return list
 	end
@@ -1141,8 +1141,8 @@ function thing_of(scope, id)
 		end,
 		links = function(field) return things(links(scope, id, field)) end,
 		content = function(field) return content_of(scope, read(scope, id, field)) end,
-		parts = function(with_deleted) return things(parts(scope, id, with_deleted)) end,
-		is_gone = function() return flag(scope, id, "gone") == true end,
+		list_child_objects = function(with_deleted) return things(parts(scope, id, with_deleted)) end,
+		is_deleted = function() return flag(scope, id, "gone") == true end,
 		said = function(field)
 			read(scope, id, field)
 			local kept, all = scope.kept, {}
@@ -1183,8 +1183,8 @@ function thing_of(scope, id)
 			write(scope, id, field, nil, packed.content(named.hash, named.size))
 		end,
 		unsay = function(field) write(scope, id, field, nil, nil) end,
-		add = function(field, thing, at) write(scope, id, field, linkable(scope, thing), packed.value(at)) end,
-		take = function(field, thing) write(scope, id, field, linkable(scope, thing), packed.NOTHING) end,
+		add_object_link = function(field, thing, at) write(scope, id, field, linkable(scope, thing), packed.value(at)) end,
+		remove_link = function(field, thing) write(scope, id, field, linkable(scope, thing), packed.NOTHING) end,
 		delete = function() delete(scope, id) end,
 		restore = function() restore(scope, id) end,
 		before = function(field) return word(field, false) end,
@@ -1199,7 +1199,7 @@ function thing_of(scope, id)
 		end,
 		put_back = function(change, field) put_back(scope, id, change, field) end,
 	}
-	--: is(thing, Thing)
+	--: is(thing, StoredObject)
 	scope.issued.things[thing] = { scope = scope, id = id }
 	return thing
 end
@@ -1221,7 +1221,7 @@ local function asked(scope, query)
 	--: is(scope, Scope)
 	--: is(query, Query)
 	--: returns(found.Wanted)
-	local kept, root, kind, with_parts, links = scope.kept, scope.root, query.kind, query.with_parts == true, {}
+	local kept, root, kind, with_parts, links = scope.kept, scope.root, query.object_type, query.with_parts == true, {}
 	--: is(links, List(found.Link))
 	-- Copies, as whoever asked can change theirs later.
 	for field, ids in pairs(query.links or {}) do
@@ -1322,7 +1322,7 @@ function store_of(scope)
 		return thing ~= nil and kept:is_known(thing) and inside(scope, id)
 	end
 	return {
-		thing = function(id) return is_here(id) and thing_of(scope, id) or nil end,
+		find_object = function(id) return is_here(id) and thing_of(scope, id) or nil end,
 		receive = function()
 			local contents, shared = scope.shared.contents, scope.shared
 			if not contents then return nil, "this store was opened without its contents" end
@@ -1347,7 +1347,7 @@ function store_of(scope)
 					end
 					shared.take(incoming.name, nil, done, trouble)
 				end,
-				drop = function()
+				cancel = function()
 					if is_over then return end
 					is_over = true
 					incoming:close()
@@ -1355,13 +1355,13 @@ function store_of(scope)
 				end,
 			}
 		end,
-		new = function() return thing_of(scope, hash.hex(kept.random(16))) end,
+		create_object = function() return thing_of(scope, hash.hex(kept.random(16))) end,
 		-- In a smaller store it's another name than outside, or a program could ask what there is.
 		named = function(name) return thing_of(scope, hash.hex(hash.sha256((root and "in " .. root .. "\0" or "") .. name)):sub(1, 32)) end,
 		change = function(says, f, ended) return perform(scope, "", function() return pack_words(scope, says) end, f, ended) end,
 		doing = function(name) return doing_of(scope, root or "", name) end,
 		doings = function(name) return doings_of(scope, name) end,
-		find = function(query)
+		find_objects = function(query)
 			return scope.shared.lists:find(asked(scope, query))
 		end,
 		within = function(thing)
@@ -1396,13 +1396,13 @@ end
 
 function M.open(options)
 	--: is(options, Options)
-	--: returns(Optional(Keeper), Optional(String))
+	--: returns(Optional(StoreManager), Optional(String))
 	local opened, why = kept_things.open({ library = options.library, memory = options.memory, path = options.path, random = options.random, clock = options.clock,
 		now_ms = options.now_ms, is_helped = options.helper ~= nil })
 	if not opened then return nil, why end
 	local kept, things, words, named = opened, weak_map(), weak_map(), weak_map()
 	--: is(named, Map(Content, Named))
-	--: is(things, Map(Thing, Given))
+	--: is(things, Map(StoredObject, Given))
 	--: is(words, Map(Word, Meant))
 	local issued = { things = things, words = words, contents = named }
 	--: is(issued, Issued)
@@ -1467,7 +1467,7 @@ function M.open(options)
 		end,
 		notice = function() return kept:notice() end,
 		erase = function(list, says, ended)
-			--: is(list, List(Thing)); is(says, List(Word)); is(ended, Optional(Ended))
+			--: is(list, List(StoredObject)); is(says, List(Word)); is(ended, Optional(CompletionCallback))
 			local scope = { kept = kept, shared = shared, issued = issued, author = PERSON, root = nil, at = nil }
 			--: is(scope, Scope)
 			local ids = {} --: is(ids, List(String))

@@ -20,9 +20,9 @@ local NAME = "org.freedesktop.UDisks2.Block"
 --: Properties = { Device = Optional(String),
 --:     PreferredDevice = Optional(String),
 --:     Symlinks = Optional(List(String)),
---:     DeviceNumber = Optional(wire.Whole),
+--:     DeviceNumber = Optional(wire.Integer64),
 --:     Id = Optional(String),
---:     Size = Optional(wire.Whole),
+--:     Size = Optional(wire.Integer64),
 --:     ReadOnly = Optional(Boolean),
 --:     Drive = Optional(String),
 --:     MDRaid = Optional(String),
@@ -52,7 +52,7 @@ local writing = {}
 function reading.aDsvE(from)
 	--: is(from, wire.Reader)
 	--: returns(Map(String, values.Variant))
-	local map = wire.map(from, calls.reading.s, values.read_variant)
+	local map = wire.map(from, calls.readers.s, values.read_variant)
 	--: is(map, Map(String, values.Variant))
 	return map
 end
@@ -77,7 +77,7 @@ end
 function reading.aay(from)
 	--: is(from, wire.Reader)
 	--: returns(List(String))
-	local list = wire.items(from, 4, calls.reading.ay)
+	local list = wire.items(from, 4, calls.readers.ay)
 	--: is(list, List(String))
 	return list
 end
@@ -85,7 +85,7 @@ end
 function reading.as(from)
 	--: is(from, wire.Reader)
 	--: returns(List(String))
-	local list = wire.items(from, 4, calls.reading.s)
+	local list = wire.items(from, 4, calls.readers.s)
 	--: is(list, List(String))
 	return list
 end
@@ -107,59 +107,59 @@ function writing.SsaDsvEE(to, value)
 end
 
 function call.AddConfigurationItem(object, item, options_, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(item, Struct_saDsvE)
 	--: is(options_, Map(String, values.Variant))
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "AddConfigurationItem", signature = "(sa{sv})a{sv}", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "AddConfigurationItem", signature = "(sa{sv})a{sv}", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		writing.SsaDsvEE(to, item)
 		writing.aDsvE(to, options_)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.RemoveConfigurationItem(object, item, options_, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(item, Struct_saDsvE)
 	--: is(options_, Map(String, values.Variant))
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "RemoveConfigurationItem", signature = "(sa{sv})a{sv}", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "RemoveConfigurationItem", signature = "(sa{sv})a{sv}", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		writing.SsaDsvEE(to, item)
 		writing.aDsvE(to, options_)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.UpdateConfigurationItem(object, old_item, new_item, options_, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(old_item, Struct_saDsvE)
 	--: is(new_item, Struct_saDsvE)
 	--: is(options_, Map(String, values.Variant))
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "UpdateConfigurationItem", signature = "(sa{sv})(sa{sv})a{sv}", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "UpdateConfigurationItem", signature = "(sa{sv})(sa{sv})a{sv}", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		writing.SsaDsvEE(to, old_item)
 		writing.SsaDsvEE(to, new_item)
 		writing.aDsvE(to, options_)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.GetSecretConfiguration(object, options_, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(options_, Map(String, values.Variant))
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(GetSecretConfigurationAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "GetSecretConfiguration", signature = "a{sv}", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "GetSecretConfiguration", signature = "a{sv}", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		writing.aDsvE(to, options_)
@@ -172,27 +172,27 @@ function call.GetSecretConfiguration(object, options_, options, done)
 end
 
 function call.Format(object, type_, options_, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(type_, String)
 	--: is(options_, Map(String, values.Variant))
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "Format", signature = "sa{sv}", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "Format", signature = "sa{sv}", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(type_)
 		writing.aDsvE(to, options_)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.OpenForBackup(object, options_, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(options_, Map(String, values.Variant))
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(OpenForBackupAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "OpenForBackup", signature = "a{sv}", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "OpenForBackup", signature = "a{sv}", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		writing.aDsvE(to, options_)
@@ -205,12 +205,12 @@ function call.OpenForBackup(object, options_, options, done)
 end
 
 function call.OpenForRestore(object, options_, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(options_, Map(String, values.Variant))
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(OpenForRestoreAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "OpenForRestore", signature = "a{sv}", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "OpenForRestore", signature = "a{sv}", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		writing.aDsvE(to, options_)
@@ -223,12 +223,12 @@ function call.OpenForRestore(object, options_, options, done)
 end
 
 function call.OpenForBenchmark(object, options_, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(options_, Map(String, values.Variant))
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(OpenForBenchmarkAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "OpenForBenchmark", signature = "a{sv}", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "OpenForBenchmark", signature = "a{sv}", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		writing.aDsvE(to, options_)
@@ -241,13 +241,13 @@ function call.OpenForBenchmark(object, options_, options, done)
 end
 
 function call.OpenDevice(object, mode, options_, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(mode, String)
 	--: is(options_, Map(String, values.Variant))
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(OpenDeviceAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "OpenDevice", signature = "sa{sv}", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "OpenDevice", signature = "sa{sv}", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(mode)
@@ -261,228 +261,228 @@ function call.OpenDevice(object, mode, options_, options, done)
 end
 
 function call.Rescan(object, options_, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(options_, Map(String, values.Variant))
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "Rescan", signature = "a{sv}", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "Rescan", signature = "a{sv}", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		writing.aDsvE(to, options_)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.RestoreEncryptedHeader(object, backup_file, options_, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(backup_file, String)
 	--: is(options_, Map(String, values.Variant))
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "RestoreEncryptedHeader", signature = "sa{sv}", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "RestoreEncryptedHeader", signature = "sa{sv}", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(backup_file)
 		writing.aDsvE(to, options_)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function read.Device(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Device", "ay", calls.reading.ay, options, done)
+	return calls.read(object, NAME, "Device", "ay", calls.readers.ay, options, done)
 end
 
 function read.PreferredDevice(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "PreferredDevice", "ay", calls.reading.ay, options, done)
+	return calls.read(object, NAME, "PreferredDevice", "ay", calls.readers.ay, options, done)
 end
 
 function read.Symlinks(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(String)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Symlinks", "aay", reading.aay, options, done)
 end
 
 function read.DeviceNumber(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "DeviceNumber", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "DeviceNumber", "t", calls.readers.t, options, done)
 end
 
 function read.Id(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Id", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "Id", "s", calls.readers.s, options, done)
 end
 
 function read.Size(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Size", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "Size", "t", calls.readers.t, options, done)
 end
 
 function read.ReadOnly(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "ReadOnly", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "ReadOnly", "b", calls.readers.b, options, done)
 end
 
 function read.Drive(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Drive", "o", calls.reading.o, options, done)
+	return calls.read(object, NAME, "Drive", "o", calls.readers.o, options, done)
 end
 
 function read.MDRaid(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "MDRaid", "o", calls.reading.o, options, done)
+	return calls.read(object, NAME, "MDRaid", "o", calls.readers.o, options, done)
 end
 
 function read.MDRaidMember(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "MDRaidMember", "o", calls.reading.o, options, done)
+	return calls.read(object, NAME, "MDRaidMember", "o", calls.readers.o, options, done)
 end
 
 function read.IdUsage(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "IdUsage", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "IdUsage", "s", calls.readers.s, options, done)
 end
 
 function read.IdType(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "IdType", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "IdType", "s", calls.readers.s, options, done)
 end
 
 function read.IdVersion(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "IdVersion", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "IdVersion", "s", calls.readers.s, options, done)
 end
 
 function read.IdLabel(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "IdLabel", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "IdLabel", "s", calls.readers.s, options, done)
 end
 
 function read.IdUUID(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "IdUUID", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "IdUUID", "s", calls.readers.s, options, done)
 end
 
 function read.Configuration(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(Struct_saDsvE)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Configuration", "a(sa{sv})", reading.aSsaDsvEE, options, done)
 end
 
 function read.CryptoBackingDevice(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "CryptoBackingDevice", "o", calls.reading.o, options, done)
+	return calls.read(object, NAME, "CryptoBackingDevice", "o", calls.readers.o, options, done)
 end
 
 function read.HintPartitionable(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "HintPartitionable", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "HintPartitionable", "b", calls.readers.b, options, done)
 end
 
 function read.HintSystem(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "HintSystem", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "HintSystem", "b", calls.readers.b, options, done)
 end
 
 function read.HintIgnore(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "HintIgnore", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "HintIgnore", "b", calls.readers.b, options, done)
 end
 
 function read.HintAuto(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "HintAuto", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "HintAuto", "b", calls.readers.b, options, done)
 end
 
 function read.HintName(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "HintName", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "HintName", "s", calls.readers.s, options, done)
 end
 
 function read.HintIconName(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "HintIconName", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "HintIconName", "s", calls.readers.s, options, done)
 end
 
 function read.HintSymbolicIconName(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "HintSymbolicIconName", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "HintSymbolicIconName", "s", calls.readers.s, options, done)
 end
 
 function read.UserspaceMountOptions(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(String)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "UserspaceMountOptions", "as", reading.as, options, done)
@@ -660,13 +660,13 @@ end
 
 -- All of its properties, now and whenever some change (dbus.live).
 local function follow(object, options, tell)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
-	--: returns(live.Live)
+	--: returns(live.MirrorSubscription)
 	local none = {}
 	--: is(none, Properties)
-	return live.kept(object, NAME, options, none, read_onto, tell)
+	return live.mirror_typed_properties(object, NAME, options, none, read_onto, tell)
 end
 
 return { call = call, read = read, NAME = NAME, follow = follow }

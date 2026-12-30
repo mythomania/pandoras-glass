@@ -104,7 +104,7 @@ function TextInput:event(opcode, payload)
 		local text = read_string(payload, 0)
 		pending.commit = text ~= "" and text or nil
 	elseif opcode == 4 then
-		pending.delete = { before = read_u32(payload, 0), after = read_u32(payload, 4) }
+		pending.delete = { before_length_bytes = read_u32(payload, 0), after_length_bytes = read_u32(payload, 4) }
 	elseif opcode == 5 then -- done
 		self.pending = no_event()
 		local preedit, shown = pending.preedit, self.preedit

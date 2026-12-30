@@ -16,12 +16,12 @@ local times = require("services.times")
 
 local M = {}
 
---: MailboxOptions = { tools = results.Tools, connection = services.Connection, poll_ms = Number }
---: SenderTools = { now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), unix_time = Function({}, { Number }) }
---: extends(SenderTools, results.Tools)
+--: MailboxOptions = { tools = results.EventLoop, connection = services.Connection, poll_ms = Number }
+--: SenderTools = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), unix_time = Function({}, { Number }) }
+--: extends(SenderTools, results.EventLoop)
 --: SenderOptions = { tools = SenderTools, connection = services.Connection, from = mails.Person }
 --: local Mail = mails.Mail
---: local Nothing = results.Nothing
+--: local Nothing = results.NoValue
 --: Summaries = List(mailpit.MessageSummary)
 
 -- What it finds is more than what was asked for, so that has to be looked at again: `fits`.
@@ -57,12 +57,12 @@ function M.mailbox(options)
 	-- Mailpit does as if it had changed one that isn't there, too.
 	local function if_there(id, steps, told, next_)
 		--: is(id, String)
-		--: is(steps, results.Steps)
-		--: is(told, Function({ results.Trouble }, {}))
+		--: is(steps, results.OperationSequence)
+		--: is(told, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({}, {}))
 		--: returns()
-		steps.now(mailpit.GetHeadersParams(connection, { ID = id }, function(answer, outcome)
-			if answer then next_() else told(outcomes.trouble(outcome, false)) end
+		steps.set_current_operation(mailpit.GetHeadersParams(connection, { ID = id }, function(answer, outcome)
+			if answer then next_() else told(outcomes.error_result_from_outcome(outcome, false)) end
 		end))
 	end
 
@@ -72,50 +72,50 @@ function M.mailbox(options)
 		--: is(about, mailpit.MessageSummary)
 		--: is(is_read, Boolean)
 		--: is(labels, List(String))
-		--: is(told, results.Told(Mail))
-		--: returns(results.Running)
+		--: is(told, results.ResultCallback(Mail))
+		--: returns(results.Operation)
 		-- It would leave out those that it can't have, or change them, and say nothing.
 		for _, one in ipairs(labels) do
 			if #one > 100 or one:find("[^%w%-_.@ ]") or one:find("^ ") or one:find(" $") or one:find("  ") or one == "" then
-				return results.later(tools, told, results.failed(("Mailpit doesn't support %q as a label"):format(one)))
+				return results.deliver_later(tools, told, results.failed(("Mailpit doesn't support %q as a label"):format(one)))
 			end
 		end
-		local steps = results.steps()
+		local steps = results.create_operation_sequence()
 		if_there(id, steps, told, function()
-			steps.now(mailpit.SetTagsParams(connection, { body = { IDs = only(id), Tags = labels } }, outcomes.expect(true, told, function()
+			steps.set_current_operation(mailpit.SetTagsParams(connection, { body = { IDs = only(id), Tags = labels } }, outcomes.expect(true, told, function()
 				local function unclear(trouble)
-					--: is(trouble, results.Trouble)
+					--: is(trouble, results.ErrorResult)
 					--: returns()
-					told({ is = "unclear", why = "the labels were set, but can't be read back: " .. results.why(trouble) })
+					told({ is = "unclear", error_message = "the labels were set, but can't be read back: " .. results.error_message_from_result(trouble) })
 				end
 				-- One that it knew before stays in the case that it had.
-				steps.now(mailpit.GetAllTags(connection, {}, outcomes.expect(false, unclear, function(known)
+				steps.set_current_operation(mailpit.GetAllTags(connection, {}, outcomes.expect(false, unclear, function(known)
 					--: is(known, List(String))
 					local wanted, now = {}, {}
 					--: is(wanted, Set(String)); is(now, List(String))
 					for _, one in ipairs(labels) do wanted[one:lower()] = true end
 					for _, one in ipairs(known) do if wanted[one:lower()] then now[#now + 1] = one end end
-					told(results.done(mail(id, about, is_read, now)))
+					told(results.success(mail(id, about, is_read, now)))
 				end)))
 			end)))
 		end)
-		return steps.running
+		return steps.operation
 	end
 	local function changed(id, about, is_read, labels)
 		--: is(id, String)
 		--: is(about, mailpit.MessageSummary)
 		--: is(is_read, Boolean)
 		--: is(labels, List(String))
-		--: returns(Function({ results.Told(Mail) }, { results.Running }))
+		--: returns(Function({ results.ResultCallback(Mail) }, { results.Operation }))
 		return function(told)
-			--: is(told, results.Told(Mail))
-			local steps = results.steps()
+			--: is(told, results.ResultCallback(Mail))
+			local steps = results.create_operation_sequence()
 			if_there(id, steps, told, function()
-				steps.now(mailpit.SetReadStatusParams(connection, { tz = nil, body = { IDs = only(id), Read = is_read, Search = nil } }, function(_, outcome)
-					if outcome.is == "answer" then told(results.done(mail(id, about, is_read, labels))) else told(outcomes.trouble(outcome, true)) end
+				steps.set_current_operation(mailpit.SetReadStatusParams(connection, { tz = nil, body = { IDs = only(id), Read = is_read, Search = nil } }, function(_, outcome)
+					if outcome.is == "answer" then told(results.success(mail(id, about, is_read, labels))) else told(outcomes.error_result_from_outcome(outcome, true)) end
 				end))
 			end)
-			return steps.running
+			return steps.operation
 		end
 	end
 
@@ -133,13 +133,13 @@ function M.mailbox(options)
 				-- Its other ways to read one mark it as read.
 				return mailpit.DownloadRawParams(connection, { ID = id }, outcomes.expect(false, told, function(bytes)
 					--: is(bytes, String)
-					told(results.done(message.read(tools, bytes)))
+					told(results.success(message.read(tools, bytes)))
 				end))
 			end,
 			mark_as_read = changed(id, about, true, labels), mark_as_unread = changed(id, about, false, labels),
 			remove_for_good = function(told)
 				return mailpit.DeleteMessagesParams(connection, { body = { IDs = only(id) } }, function(_, outcome)
-					if outcome.is == "answer" then told(results.nothing) else told(outcomes.trouble(outcome, true)) end
+					if outcome.is == "answer" then told(results.success_without_value) else told(outcomes.error_result_from_outcome(outcome, true)) end
 				end)
 			end } --: is(made, Mail)
 		return made
@@ -158,19 +158,19 @@ function M.mailbox(options)
 
 	-- `count` mails from the newest on, but for the first `from`.
 	local function ask(steps, query, from, count, fail, next_)
-		--: is(steps, results.Steps)
+		--: is(steps, results.OperationSequence)
 		--: is(query, Optional(String))
 		--: is(from, Number)
 		--: is(count, Number)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ Summaries }, {}))
 		--: returns()
 		local hear = outcomes.expect(false, fail, function(answer)
 			--: is(answer, mailpit.MessagesSummary)
 			next_(answer.messages or {})
 		end)
-		if query then steps.now(mailpit.SearchParams(connection, { query = query, start = ("%d"):format(from), limit = ("%d"):format(count), tz = nil }, hear))
-		else steps.now(mailpit.GetMessagesParams(connection, { start = from, limit = count }, hear)) end
+		if query then steps.set_current_operation(mailpit.SearchParams(connection, { query = query, start = ("%d"):format(from), limit = ("%d"):format(count), tz = nil }, hear))
+		else steps.set_current_operation(mailpit.GetMessagesParams(connection, { start = from, limit = count }, hear)) end
 	end
 
 	-- Mails that came or went since the last part have moved the others, so it begins with one that was told before.
@@ -180,9 +180,9 @@ function M.mailbox(options)
 		--: is(from, Number)
 		--: is(before, Set(String))
 		--: is(newest, Optional(Number))
-		--: is(told, results.Told(results.Part(Mail)))
-		--: returns(results.Running)
-		local steps = results.steps()
+		--: is(told, results.ResultCallback(results.ListPage(Mail)))
+		--: returns(results.Operation)
+		local steps = results.create_operation_sequence()
 		local function look(at)
 			--: is(at, Number)
 			--: returns()
@@ -198,48 +198,48 @@ function M.mailbox(options)
 						ids[one.ID or ""] = true
 					end
 				end
-				if #found < PART then return told(results.part(all, nil)) end
+				if #found < PART then return told(results.list_page_result(all, nil)) end
 				if #all == 0 then
 					before, newest = ids, last
 					return look(at + PART - 1)
 				end
-				told(results.part(all, function(more) return list(query, at + PART - 1, ids, last, more) end))
+				told(results.list_page_result(all, function(more) return list(query, at + PART - 1, ids, last, more) end))
 			end)
 		end
 		look(from)
-		return steps.running
+		return steps.operation
 	end
 
 	-- All with this one are few: it's copies of one mail.
 	local function look_for(steps, message_id, is_it, told)
-		--: is(steps, results.Steps); is(message_id, String); is(is_it, Function({ mailpit.MessageSummary }, { Boolean })); is(told, results.Told(Optional(Mail)))
+		--: is(steps, results.OperationSequence); is(message_id, String); is(is_it, Function({ mailpit.MessageSummary }, { Boolean })); is(told, results.ResultCallback(Optional(Mail)))
 		--: returns()
 		local own = message_id:match("^%s*<([^<>%s\"]+)>%s*$")
-		if not own then return told(results.done(nil)) end
+		if not own then return told(results.success(nil)) end
 		ask(steps, '"message-id:' .. own .. '"', 0, PART, told, function(found)
-			for _, one in ipairs(found) do if is_it(one) then return told(results.done(told_mail(one))) end end
-			told(results.done(nil))
+			for _, one in ipairs(found) do if is_it(one) then return told(results.success(told_mail(one))) end end
+			told(results.success(nil))
 		end)
 	end
 	return { name = "Mailpit", is_for = "inbox", list_mails = function(told) return list(nil, 0, {}, nil, told) end, find_one = function(key, told)
-		local steps = results.steps()
+		local steps = results.create_operation_sequence()
 		-- What it tells of a mail by its id alone marks it as read, so it's looked for by a header.
-		steps.now(mailpit.GetHeadersParams(connection, { ID = key }, function(answer, outcome)
-			if not answer then return told(outcome.is == "refused" and outcome.code == "404" and results.done(nil) or outcomes.trouble(outcome, false)) end
+		steps.set_current_operation(mailpit.GetHeadersParams(connection, { ID = key }, function(answer, outcome)
+			if not answer then return told(outcome.is == "refused" and outcome.code == "404" and results.success(nil) or outcomes.error_result_from_outcome(outcome, false)) end
 			for name, all in pairs(answer) do
 				local message_id = name:lower() == "message-id" and all[1]
 				if message_id then return look_for(steps, message_id, function(one) return one.ID == key end, told) end
 			end
 			told(results.failed("Mailpit can't find a mail without a Message-ID"))
 		end))
-		return steps.running
+		return steps.operation
 	end, find_one_by_message_id = function(message_id, told)
-		local steps = results.steps()
-		tools.wake(function() look_for(steps, message_id, function(one) return "<" .. (one.MessageID or "") .. ">" == message_id end, told) end, tools.now_ms())
-		return steps.running
-	end, find = function(conditions, told) return finding.find(false, function(narrowed, hear)
+		local steps = results.create_operation_sequence()
+		tools.schedule(function() look_for(steps, message_id, function(one) return "<" .. (one.MessageID or "") .. ">" == message_id end, told) end, tools.now_ms())
+		return steps.operation
+	end, find_items = function(conditions, told) return finding.search_mails(false, function(narrowed, hear)
 		--: is(narrowed, finding.Narrowed)
-		--: is(hear, results.Told(results.Part(Mail)))
+		--: is(hear, results.ResultCallback(results.ListPage(Mail)))
 		local query = {} --: is(query, List(String))
 		local function add(prefix, value)
 			--: is(prefix, String)
@@ -267,19 +267,19 @@ function M.mailbox(options)
 		return list(#query > 0 and table.concat(query, " ") or nil, 0, {}, nil, hear)
 	end, conditions, told) end, follow_new_mails = function(given)
 		--: is(given, results.Follower(Mail))
-		local steps, is_over, follower = results.steps(), false, results.steady(given)
+		local steps, is_over, follower = results.create_operation_sequence(), false, results.steady(given)
 		-- The newest mails that were told, and when the newest of them came; nil: not looked yet.
 		local known, newest = {}, nil
 		--: is(known, Set(String)); is(newest, Optional(Number))
 		local look
 		local function again()
-			tools.wake(function() if not is_over then look() end end, tools.now_ms() + options.poll_ms)
+			tools.schedule(function() if not is_over then look() end end, tools.now_ms() + options.poll_ms)
 		end
 		local function fail(result)
-			--: is(result, results.Trouble)
+			--: is(result, results.ErrorResult)
 			--: returns()
 			if is_over then return end
-			follower.interrupted(results.why(result))
+			follower.interrupted(results.error_message_from_result(result))
 			again()
 		end
 		look = function()
@@ -302,11 +302,11 @@ function M.mailbox(options)
 					if not is_end then return go(from + PART) end
 					local first = fresh[1]
 					newest = first and came_at(first) or newest or 0
-					follower.started({ can_have_missed_some = false })
+					follower.started({ can_have_missed_events = false })
 					if since then
 						for i = #fresh, 1, -1 do
 							local one = fresh[i]
-							if one and not is_over then follower.heard(told_mail(one)) end
+							if one and not is_over then follower.on_event(told_mail(one)) end
 						end
 					end
 					again()
@@ -315,9 +315,9 @@ function M.mailbox(options)
 			go(0)
 		end
 		look()
-		return { stop = function()
+		return { cancel = function()
 			is_over = true
-			steps.running.stop()
+			steps.operation.cancel()
 		end }
 	end }
 end
@@ -325,7 +325,7 @@ function M.account(options)
 	--: is(options, MailboxOptions)
 	--: returns(mails.MailAccount)
 	local mailbox = M.mailbox(options)
-	return { list_mailboxes = function(told) return results.later(options.tools, told, results.done({ mailbox })) end }
+	return { list_mailboxes = function(told) return results.deliver_later(options.tools, told, results.success({ mailbox })) end }
 end
 
 function M.sender(options)
@@ -335,10 +335,10 @@ function M.sender(options)
 
 	return { send_mail = function(mail, told)
 		--: is(mail, mails.NewMail)
-		--: is(told, results.Told(mails.SentMail))
+		--: is(told, results.ResultCallback(mails.SentMail))
 		local to, cc, hidden, attachments, headers = {}, {}, {}, {}, {}
 		--: is(to, List(mailpit.SendMessageParams_body_To_item)); is(cc, List(mailpit.SendMessageParams_body_Cc_item)); is(hidden, List(String)); is(attachments, List(mailpit.SendMessageParams_body_Attachments_item)); is(headers, Map(String, String))
-		if #mail.recipients + #mail.copy_recipients + #mail.hidden_recipients == 0 then return results.later(options.tools, told, results.failed("it has no recipients")) end
+		if #mail.recipients + #mail.copy_recipients + #mail.hidden_recipients == 0 then return results.deliver_later(options.tools, told, results.failed("it has no recipients")) end
 		for i, one in ipairs(mail.recipients) do to[i] = { Email = one.address, Name = one.name } end
 		for i, one in ipairs(mail.copy_recipients) do cc[i] = { Email = one.address, Name = one.name } end
 		for i, one in ipairs(mail.hidden_recipients) do hidden[i] = one.address end
@@ -349,7 +349,7 @@ function M.sender(options)
 			Subject = message.one_line(mail.subject), Text = mail.text, Attachments = attachments, Headers = headers, HTML = mail.html, ReplyTo = nil, Tags = nil } }, outcomes.expect(true, told, function()
 			-- It takes all or none, and doesn't tell which Message-ID it has given the mail.
 			local sent = { not_sent_to = {}, reference = nil, sent_at_unix_seconds = options.tools.unix_time() } --: is(sent, mails.SentMail)
-			told(results.done(sent))
+			told(results.success(sent))
 		end))
 	end }
 end

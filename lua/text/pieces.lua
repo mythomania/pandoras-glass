@@ -47,25 +47,25 @@ local LONG, BLOCK, PART = 65536, 2048, 8192
 --: Measured = List(Number)
 -- A long string. starts: where its blocks begin, and its length at the end; empty until somebody asks. sums: for each number of a measure, the sums of the blocks before each start
 -- parts: those of M.halves, by where they begin and then where they end
---: Base = { text = String, starts = List(Number), sums = Map(Measure, List(List(Number))), parts = Map(Number, Map(Number, Pieces)) }
+--: Base = { text = String, starts = List(Number), sums = Map(Measure, List(List(Number))), parts = Map(Number, Map(Number, PieceTree)) }
 -- left and right; or a piece; or the bytes of a base from `from` on, and then halves once somebody asked for them
---: Pieces = { bytes = Number, height = Number, piece = String, base = Optional(Base), from = Number, left = Optional(Pieces), right = Optional(Pieces), halves = Optional(List(Pieces)) }
---: Measure = { of = Function({ String, Number, Number }, { Measured }), known = Map(Pieces, Measured) }
+--: PieceTree = { bytes = Number, height = Number, piece = String, base = Optional(Base), from = Number, left = Optional(PieceTree), right = Optional(PieceTree), halves = Optional(List(PieceTree)) }
+--: Measure = { of = Function({ String, Number, Number }, { Measured }), known = Map(PieceTree, Measured) }
 
 local function leaf(text)
 	--: is(text, String)
-	--: returns(Pieces)
+	--: returns(PieceTree)
 	return { bytes = #text, height = 0, piece = text, from = 0, base = nil, left = nil, right = nil, halves = nil }
 end
 local function range_of(base, from, to)
 	--: is(base, Base); is(from, Number); is(to, Number)
-	--: returns(Pieces)
+	--: returns(PieceTree)
 	return { bytes = to - from, height = 0, piece = "", from = from, base = base, left = nil, right = nil, halves = nil }
 end
 
 -- The bytes of a leaf from `from` to before `to`, which are in it.
 local function in_leaf(one, from, to)
-	--: is(one, Pieces); is(from, Number); is(to, Number)
+	--: is(one, PieceTree); is(from, Number); is(to, Number)
 	--: returns(String)
 	local base = one.base
 	if base then
@@ -77,15 +77,15 @@ local function in_leaf(one, from, to)
 end
 
 local function branch(left, right)
-	--: is(left, Pieces); is(right, Pieces)
-	--: returns(Pieces)
+	--: is(left, PieceTree); is(right, PieceTree)
+	--: returns(PieceTree)
 	return { bytes = left.bytes + right.bytes, height = max(left.height, right.height) + 1, piece = "", from = 0, base = nil, left = left, right = right, halves = nil }
 end
 
 -- A branch of two whose heights differ by 2 at most, balanced as in an AVL tree.
 local function balanced(left, right)
-	--: is(left, Pieces); is(right, Pieces)
-	--: returns(Pieces)
+	--: is(left, PieceTree); is(right, PieceTree)
+	--: returns(PieceTree)
 	local a, b, c, d = left.left, left.right, right.left, right.right
 	if left.height > right.height + 1 and a and b then
 		local inner, outer = b.left, b.right
@@ -100,8 +100,8 @@ local function balanced(left, right)
 end
 
 local function joined(left, right)
-	--: is(left, Optional(Pieces)); is(right, Optional(Pieces))
-	--: returns(Pieces)
+	--: is(left, Optional(PieceTree)); is(right, Optional(PieceTree))
+	--: returns(PieceTree)
 	if not left or left.bytes == 0 then return right or left or leaf("") end
 	if not right or right.bytes == 0 then return left end
 	local a, b, c, d = left.left, left.right, right.left, right.right
@@ -121,15 +121,15 @@ local function cut_at(text, at)
 	return from
 end
 
-function M.of(text)
+function M.from_text(text)
 	--: is(text, String)
-	--: returns(Pieces)
+	--: returns(PieceTree)
 	if #text <= PIECE then return leaf(text) end
 	if #text > LONG then
 		local base = { text = text, starts = {}, sums = {}, parts = {} } --: is(base, Base)
 		return range_of(base, 0, #text)
 	end
-	local leaves, at = {}, 0 --: is(leaves, List(Pieces))
+	local leaves, at = {}, 0 --: is(leaves, List(PieceTree))
 	while at < #text do
 		local rest = #text - at
 		-- The last two share what is left, so that none is small.
@@ -140,7 +140,7 @@ function M.of(text)
 	end
 	local function made(first, last)
 		--: is(first, Number); is(last, Number)
-		--: returns(Pieces)
+		--: returns(PieceTree)
 		local middle = floor((first + last) / 2)
 		local one = leaves[first]
 		if first >= last and one then return one end
@@ -150,13 +150,13 @@ function M.of(text)
 end
 
 function M.length(all)
-	--: is(all, Pieces)
+	--: is(all, PieceTree)
 	--: returns(Number)
 	return all.bytes
 end
 
 local function collect(all, from, to, out)
-	--: is(all, Pieces); is(from, Number); is(to, Number); is(out, List(String))
+	--: is(all, PieceTree); is(from, Number); is(to, Number); is(out, List(String))
 	--: returns()
 	local left, right = all.left, all.right
 	if from >= to or from >= all.bytes or to <= 0 then return end
@@ -166,8 +166,8 @@ local function collect(all, from, to, out)
 	else out[#out + 1] = in_leaf(all, max(0, from), min(to, all.bytes)) end
 end
 
-function M.between(all, from, to)
-	--: is(all, Pieces); is(from, Number); is(to, Number)
+function M.get_text_range(all, from, to)
+	--: is(all, PieceTree); is(from, Number); is(to, Number)
 	--: returns(String)
 	local out = {} --: is(out, List(String))
 	collect(all, from, to, out)
@@ -175,16 +175,16 @@ function M.between(all, from, to)
 	return #out == 1 and one or table.concat(out)
 end
 
-function M.whole(all)
-	--: is(all, Pieces)
+function M.get_text(all)
+	--: is(all, PieceTree)
 	--: returns(String)
-	return M.between(all, 0, all.bytes)
+	return M.get_text_range(all, 0, all.bytes)
 end
 
 -- The two parts of a range of a long string, or nil if it's short.
 local function cut_range(one, at)
-	--: is(one, Pieces); is(at, Number)
-	--: returns(Optional(Pieces), Optional(Pieces))
+	--: is(one, PieceTree); is(at, Number)
+	--: returns(Optional(PieceTree), Optional(PieceTree))
 	local base = one.base
 	if not base or at <= 0 or at >= one.bytes then return nil, nil end
 	local cut = cut_at(base.text, one.from + at)
@@ -194,8 +194,8 @@ end
 
 -- The pieces that end before `at` and the rest: the piece with the byte before `at`, or the first, is the first of the rest. A long range is cut SMALL bytes before `at`.
 local function split_before(all, at)
-	--: is(all, Pieces); is(at, Number)
-	--: returns(Optional(Pieces), Pieces)
+	--: is(all, PieceTree); is(at, Number)
+	--: returns(Optional(PieceTree), PieceTree)
 	local left, right = all.left, all.right
 	if not left or not right then
 		local before, rest = cut_range(all, at - SMALL)
@@ -211,8 +211,8 @@ end
 
 -- The pieces up to the one with the byte at `at`, or to the last, and those after it. A long range is cut SMALL bytes after `at`.
 local function split_after(all, at)
-	--: is(all, Pieces); is(at, Number)
-	--: returns(Pieces, Optional(Pieces))
+	--: is(all, PieceTree); is(at, Number)
+	--: returns(PieceTree, Optional(PieceTree))
 	local left, right = all.left, all.right
 	if not left or not right then
 		local first, after = cut_range(all, at + SMALL)
@@ -227,34 +227,34 @@ local function split_after(all, at)
 end
 
 function M.replaced(all, from, to, text)
-	--: is(all, Pieces); is(from, Number); is(to, Number); is(text, String)
-	--: returns(Pieces)
+	--: is(all, PieceTree); is(from, Number); is(to, Number); is(text, String)
+	--: returns(PieceTree)
 	-- The pieces on both sides are cut anew too, so that no cut comes to lie within a code point or CR LF, and none gets small.
 	local before, rest = split_before(all, from)
 	local start = before and before.bytes or 0
 	local touched, after = split_after(rest, to - start)
-	local new = M.of(M.between(touched, 0, from - start) .. text .. M.between(touched, to - start, touched.bytes))
+	local new = M.from_text(M.get_text_range(touched, 0, from - start) .. text .. M.get_text_range(touched, to - start, touched.bytes))
 	if new.bytes < SMALL and (before or after) then
 		-- Joined with a neighbor, or many small edits would leave many small pieces.
 		if after then
 			local next_one, others = split_after(after, 0)
-			new, after = M.of(M.whole(new) .. M.whole(next_one)), others
+			new, after = M.from_text(M.get_text(new) .. M.get_text(next_one)), others
 		elseif before then
 			local others, last = split_before(before, before.bytes)
-			new, before = M.of(M.whole(last) .. M.whole(new)), others
+			new, before = M.from_text(M.get_text(last) .. M.get_text(new)), others
 		end
 	end
 	return joined(joined(before, new), after)
 end
 
-function M.joined(before, after)
-	--: is(before, Pieces); is(after, Pieces)
-	--: returns(Pieces)
+function M.concatenate(before, after)
+	--: is(before, PieceTree); is(after, PieceTree)
+	--: returns(PieceTree)
 	if before.bytes == 0 then return after end
 	if after.bytes == 0 then return before end
 	-- No range may begin within a code point or CR LF, so what is cut there goes to the one before.
-	local begins = M.between(after, 0, 3)
-	local cut = begins:match("^[\128-\191]+") or begins:sub(1, 1) == "\n" and M.between(before, before.bytes - 1, before.bytes) == "\r" and "\n"
+	local begins = M.get_text_range(after, 0, 3)
+	local cut = begins:match("^[\128-\191]+") or begins:sub(1, 1) == "\n" and M.get_text_range(before, before.bytes - 1, before.bytes) == "\r" and "\n"
 	if cut then
 		before, after = M.replaced(before, before.bytes, before.bytes, cut), M.replaced(after, 0, #cut, "")
 		if after.bytes == 0 then return before end
@@ -266,13 +266,13 @@ end
 local WINDOW = 262144
 
 function M.is_equal(all, other)
-	--: is(all, Pieces); is(other, Pieces)
+	--: is(all, PieceTree); is(other, PieceTree)
 	--: returns(Boolean)
 	if all == other then return true end
 	if all.bytes ~= other.bytes then return false end
 	-- What is left to compare of each, the next one last.
 	local mine, theirs, my_at, their_at = { all }, { other }, 0, 0
-	--: is(mine, List(Pieces)); is(theirs, List(Pieces))
+	--: is(mine, List(PieceTree)); is(theirs, List(PieceTree))
 	while true do
 		local a, b = mine[#mine], theirs[#theirs]
 		if not a or not b then return true end
@@ -306,12 +306,12 @@ function M.is_equal(all, other)
 end
 
 function M.search(all, text, from)
-	--: is(all, Pieces); is(text, String); is(from, Number)
+	--: is(all, PieceTree); is(text, String); is(from, Number)
 	--: returns(Optional(Number))
 	if text == "" then return nil end
 	local at = max(0, from)
 	while at + #text <= all.bytes do
-		local found = M.between(all, at, at + WINDOW + #text - 1):find(text, 1, true)
+		local found = M.get_text_range(all, at, at + WINDOW + #text - 1):find(text, 1, true)
 		if found then return at + found - 1 end
 		at = at + WINDOW
 	end
@@ -323,7 +323,7 @@ end
 -- From `from` to before `to`: kept if both are multiples of PART or the end of the string, as edits leave those as they are. The others are few.
 local function part_of(base, from, to)
 	--: is(base, Base); is(from, Number); is(to, Number)
-	--: returns(Pieces)
+	--: returns(PieceTree)
 	if from % PART > 0 or to % PART > 0 and to < #base.text then return range_of(base, from, to) end
 	local here = base.parts[from] or {}
 	local one = here[to] or range_of(base, from, to)
@@ -332,8 +332,8 @@ local function part_of(base, from, to)
 end
 
 function M.halves(all)
-	--: is(all, Pieces)
-	--: returns(Optional(Pieces), Optional(Pieces))
+	--: is(all, PieceTree)
+	--: returns(Optional(PieceTree), Optional(PieceTree))
 	local left, right, base, known = all.left, all.right, all.base, all.halves
 	if left and right then return left, right end
 	if known then return known[1], known[2] end
@@ -349,29 +349,29 @@ function M.halves(all)
 end
 
 function M.bytes_of(all)
-	--: is(all, Pieces)
+	--: is(all, PieceTree)
 	--: returns(String, Number, Number)
 	local base = all.base
 	if base then return base.text, all.from + 1, all.from + all.bytes end
-	if all.left then return M.whole(all), 1, all.bytes end
+	if all.left then return M.get_text(all), 1, all.bytes end
 	return all.piece, 1, all.bytes
 end
 
 -- Measures --------------------------------------------------------------------
 
 local function is_middle(all, at)
-	--: is(all, Pieces); is(at, Number)
+	--: is(all, PieceTree); is(at, Number)
 	--: returns(Boolean)
-	return at < all.bytes and M.between(all, at, at + 1):find("^[\128-\191]") ~= nil
+	return at < all.bytes and M.get_text_range(all, at, at + 1):find("^[\128-\191]") ~= nil
 end
 
-function M.changed(all, other)
-	--: is(all, Pieces); is(other, Pieces)
+function M.get_changed_range(all, other)
+	--: is(all, PieceTree); is(other, PieceTree)
 	--: returns(Number, Number, Number)
 	if all == other then return all.bytes, all.bytes, all.bytes end
 	local from, most = 0, min(all.bytes, other.bytes)
 	while from < most do
-		local a, b = M.between(all, from, min(most, from + WINDOW)), M.between(other, from, min(most, from + WINDOW))
+		local a, b = M.get_text_range(all, from, min(most, from + WINDOW)), M.get_text_range(other, from, min(most, from + WINDOW))
 		if a ~= b then
 			local i = 1
 			while byte(a, i) == byte(b, i) do i = i + 1 end
@@ -384,7 +384,7 @@ function M.changed(all, other)
 	local after, rest = 0, most - from
 	while after < rest do
 		local count = min(WINDOW, rest - after)
-		local a, b = M.between(all, all.bytes - after - count, all.bytes - after), M.between(other, other.bytes - after - count, other.bytes - after)
+		local a, b = M.get_text_range(all, all.bytes - after - count, all.bytes - after), M.get_text_range(other, other.bytes - after - count, other.bytes - after)
 		if a ~= b then
 			local i = 0
 			while byte(a, count - i) == byte(b, count - i) do i = i + 1 end
@@ -398,18 +398,18 @@ function M.changed(all, other)
 end
 
 function M.sharing(all, other)
-	--: is(all, Pieces); is(other, Pieces)
-	--: returns(Pieces)
-	local from, to, other_to = M.changed(all, other)
+	--: is(all, PieceTree); is(other, PieceTree)
+	--: returns(PieceTree)
+	local from, to, other_to = M.get_changed_range(all, other)
 	if from == 0 and to == all.bytes then return all end
 	if from == to and from == other_to then return other end
-	return M.replaced(other, from, other_to, M.between(all, from, to))
+	return M.replaced(other, from, other_to, M.get_text_range(all, from, to))
 end
 
 function M.measure(of)
 	--: is(of, Function({ String, Number, Number }, { Measured }))
 	--: returns(Measure)
-	local known = weak_map() --: is(known, Map(Pieces, Measured))
+	local known = weak_map() --: is(known, Map(PieceTree, Measured))
 	return { of = of, known = known }
 end
 
@@ -485,7 +485,7 @@ local function measured_between(base, from, to, measure)
 end
 
 function M.measured(all, measure)
-	--: is(all, Pieces); is(measure, Measure)
+	--: is(all, PieceTree); is(measure, Measure)
 	--: returns(Measured)
 	local found, left, right, base = measure.known[all], all.left, all.right, all.base
 	if found then return found end
@@ -496,8 +496,8 @@ function M.measured(all, measure)
 	return found
 end
 
-function M.before(all, at, measure)
-	--: is(all, Pieces); is(at, Number); is(measure, Measure)
+function M.measure_before(all, at, measure)
+	--: is(all, PieceTree); is(at, Number); is(measure, Measure)
 	--: returns(Measured)
 	if at >= all.bytes then return M.measured(all, measure) end
 	local left, right = all.left, all.right
@@ -506,14 +506,14 @@ function M.before(all, at, measure)
 		if base then return measured_between(base, all.from, all.from + max(0, at), measure) end
 		return measure.of(all.piece, 0, min(all.bytes, max(0, at)))
 	end
-	if at < left.bytes then return M.before(left, at, measure) end
+	if at < left.bytes then return M.measure_before(left, at, measure) end
 	if at == left.bytes then return M.measured(left, measure) end
-	return added(M.measured(left, measure), M.before(right, at - left.bytes, measure))
+	return added(M.measured(left, measure), M.measure_before(right, at - left.bytes, measure))
 end
 
 -- As M.find, in a range of a long string.
 local function find_in_range(one, base, start, before, measure, is_past)
-	--: is(one, Pieces); is(base, Base); is(start, Number); is(before, Measured); is(measure, Measure); is(is_past, Function({ Measured }, { Boolean }))
+	--: is(one, PieceTree); is(base, Base); is(start, Number); is(before, Measured); is(measure, Measure); is(is_past, Function({ Measured }, { Boolean }))
 	--: returns(String, Number, Measured)
 	local starts, from, to = starts_of(base), one.from, one.from + one.bytes
 	local first, last = block_at(starts, from), block_at(starts, to)
@@ -532,8 +532,8 @@ local function find_in_range(one, base, start, before, measure, is_past)
 	return base.text:sub(begins + 1, min(to, starts[low + 1] or to)), start + begins - from, low > first and up_to(low - 1) or before
 end
 
-function M.find(all, measure, is_past)
-	--: is(all, Pieces); is(measure, Measure); is(is_past, Function({ Measured }, { Boolean }))
+function M.get_first_matching_piece(all, measure, is_past)
+	--: is(all, PieceTree); is(measure, Measure); is(is_past, Function({ Measured }, { Boolean }))
 	--: returns(String, Number, Measured)
 	local one, start, before = all, 0, measure.of("", 0, 0)
 	while true do
@@ -548,7 +548,7 @@ function M.find(all, measure, is_past)
 	end
 end
 
-M.points = M.measure(function(text, from, to)
+M.code_point_measure = M.measure(function(text, from, to)
 	local count = 0
 	for i = from + 1, to do
 		local b = byte(text, i) or 0
@@ -558,18 +558,18 @@ M.points = M.measure(function(text, from, to)
 end)
 
 function M.points_before(all, at)
-	--: is(all, Pieces); is(at, Number)
+	--: is(all, PieceTree); is(at, Number)
 	--: returns(Number)
 	at = max(0, min(at, all.bytes))
-	return (M.before(all, at, M.points)[1] or 0) - (is_middle(all, at) and 1 or 0)
+	return (M.measure_before(all, at, M.code_point_measure)[1] or 0) - (is_middle(all, at) and 1 or 0)
 end
 
 function M.point_start(all, index)
-	--: is(all, Pieces); is(index, Number)
+	--: is(all, PieceTree); is(index, Number)
 	--: returns(Number)
 	if index <= 0 then return 0 end
-	if index >= (M.measured(all, M.points)[1] or 0) then return all.bytes end
-	local piece, start, before = M.find(all, M.points, function(sums) return (sums[1] or 0) > index end)
+	if index >= (M.measured(all, M.code_point_measure)[1] or 0) then return all.bytes end
+	local piece, start, before = M.get_first_matching_piece(all, M.code_point_measure, function(sums) return (sums[1] or 0) > index end)
 	local left = index - (before[1] or 0)
 	for i = 1, #piece do
 		local b = byte(piece, i) or 0
@@ -597,10 +597,10 @@ M.lines = M.measure(function(text, from, to)
 end)
 
 function M.line_start(all, line)
-	--: is(all, Pieces); is(line, Number)
+	--: is(all, PieceTree); is(line, Number)
 	--: returns(Number)
 	if line <= 1 then return 0 end
-	local piece, start, before = M.find(all, M.lines, function(sum) return (sum[1] or 0) >= line - 1 end)
+	local piece, start, before = M.get_first_matching_piece(all, M.lines, function(sum) return (sum[1] or 0) >= line - 1 end)
 	local missing, at = line - 1 - (before[1] or 0), 1
 	while missing > 0 do
 		local found = piece:find("[\r\n]", at)

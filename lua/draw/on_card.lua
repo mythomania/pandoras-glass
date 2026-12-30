@@ -251,7 +251,7 @@ function Cards:upload(place, px)
 	local size = place.w * place.h
 	self.counts[px] = rewritten.count(px)
 	self.uploads[#self.uploads + 1] = #self.before + 3
-	self.pixels[#self.pixels + 1] = px:part(0, size)
+	self.pixels[#self.pixels + 1] = px:subarray(0, size)
 	orders.code.upload(self.before, place.page.id, self.pixels_size, place.x, place.y, place.w, place.h)
 	self.pixels_size = self.pixels_size + size
 end
@@ -288,7 +288,7 @@ end
 function Cards:put_planes(p, w, h)
 	--: is(p, planes.Planes); is(w, Number); is(h, Number)
 	--: returns(Image)
-	local all, count = self.converted[p.words] or {}, rewritten.count(p.words)
+	local all, count = self.converted[p.sample_data] or {}, rewritten.count(p.sample_data)
 	--: is(all, Map(Number, Converted))
 	local size = w * 65536 + h
 	local known = all[size]
@@ -313,7 +313,7 @@ function Cards:put_planes(p, w, h)
 		self.large[page.id], self.pictures[px], self.counts[px] = own, there, 0
 		all[size] = new
 		place, known = there, all[size]
-		self.converted[p.words] = all
+		self.converted[p.sample_data] = all
 	end
 	local id = place.page.id
 	local own = self.large[id]
@@ -322,8 +322,8 @@ function Cards:put_planes(p, w, h)
 	known.count = count
 	local layout, words, matrix = planes.layout(p), self.words, planes.coefficients(p)
 	-- As gpu.interface.planes has them. The first one is only known when the order is finished.
-	local list = { 0, layout.pitch, layout.at_u, layout.at_v, layout.pitch_color, layout.bytes, p.step, p.w, p.h, layout.color_w, layout.color_h, p.shift_x, p.shift_y,
-		p.siting_x, p.siting_y, p.turned % 2 == 1 and h or w, p.turned % 2 == 1 and w or h, p.turned }
+	local list = { 0, layout.pitch, layout.at_u, layout.at_v, layout.pitch_color, layout.bytes, p.chroma_sample_stride, p.w, p.h, layout.color_w, layout.color_h, p.shift_x, p.shift_y,
+		p.siting_x, p.siting_y, p.clockwise_quarter_turns % 2 == 1 and h or w, p.clockwise_quarter_turns % 2 == 1 and w or h, p.clockwise_quarter_turns }
 	--: is(list, List(Number))
 	local at, item = words:room(#list + #matrix), words:room(ITEM)
 	for index, value in ipairs(list) do words.own:set(at + index - 1, value) end
@@ -334,7 +334,7 @@ function Cards:put_planes(p, w, h)
 	local sample = { at = at, from = self.pixels_size } --: is(sample, Sample)
 	self.samples[#self.samples + 1] = sample
 	local size = ceil(layout.size / 4)
-	self.pixels[#self.pixels + 1] = p.words:part(0, size)
+	self.pixels[#self.pixels + 1] = p.sample_data:subarray(0, size)
 	self.pixels_size = self.pixels_size + size
 	local map = { 0, item, 0, 0, w, h }
 	--: is(map, List(Number))
@@ -366,7 +366,7 @@ local function new_target(cards, id, left, top, w, h, into_x, into_y, across, co
 	local self = setmetatable({ cards = cards, id = id, left = left, top = top, into_x = into_x, into_y = into_y, scene = nil, maps = {}, own_map = nil, wide = w, high = h, x0 = left, y0 = top, x1 = left + w, y1 = top + h, w = across,
 		cover = cover, draws = draws, is_new = true, taken = nil, at = 0, count = 0, is_slow = false, is_going_on = false, is_bending = false, later = nil,
 		all_x0 = left, all_y0 = top, all_x1 = left + w, all_y1 = top + h }, Target)
-	--: is(self.maps, List(Number)); is(self.scene, Optional(Scene)); is(self.later, Optional(List(scaled.Later))); is(self.own_map, Optional(Number))
+	--: is(self.maps, List(Number)); is(self.scene, Optional(Scene)); is(self.later, Optional(List(scaled.DeferredRenderTask))); is(self.own_map, Optional(Number))
 	return self
 end
 
@@ -388,7 +388,7 @@ function Cards:picture(id, w, h)
 	orders.code.picture(self.before, id, "color", w, h)
 end
 
-function Cards:let_go(id)
+function Cards:release_image(id)
 	--: is(id, Number)
 	--: returns()
 	self.high[id], self.whole[id] = nil, nil
@@ -396,7 +396,7 @@ function Cards:let_go(id)
 end
 
 function Cards:start(id, w, x0, y0, x1, y1, later)
-	--: is(id, Number); is(w, Number); is(x0, Number); is(y0, Number); is(x1, Number); is(y1, Number); is(later, Optional(List(scaled.Later)))
+	--: is(id, Number); is(w, Number); is(x0, Number); is(y0, Number); is(x1, Number); is(y1, Number); is(later, Optional(List(scaled.DeferredRenderTask)))
 	--: returns(Target)
 	local target = new_target(self, id, x0, y0, x1 - x0, y1 - y0, 0, 0, w, self:cover_for(w))
 	target.later = later
@@ -556,7 +556,7 @@ function Target:end_draw()
 			self:clip(x0, y0, x1, y1)
 		end
 		draws[n + 1], draws[n + 2], draws[n + 3], draws[n + 4], draws[n + 5], draws[n + 6], draws[n + 7] = self.at, self.count, taken.masks, taken.picture,
-			taken.behind, taken.replaces and orders.replaces or taken.is_plain and orders.plain or orders.over, map
+			taken.behind, taken.replaces and orders.replaces or taken.is_plain and orders.plain or orders.source_over, map
 	end
 	self.count, self.taken = 0, nil
 end
@@ -928,7 +928,7 @@ function Target:paint(source, paint, by)
 	local cards = self.cards
 	local scene = self.scene
 	if scene and paint.kind == "steps" then
-		local noted = paint.of.changes
+		local noted = paint.image_pyramid.changes
 		scene.looked[noted] = noted.version
 	else
 		-- Other paints never change.
@@ -937,7 +937,7 @@ function Target:paint(source, paint, by)
 		is_going_on = self.is_going_on, is_bending = self.is_bending, later = nil }
 	--: is(where, scaled.Where)
 	if paint.kind == "planes" then
-		local film = paint.of
+		local film = paint.planes
 		local own = cards.paints:plan_planes(paint, by, where, function(w, h) return cards:put_planes(film, w, h) end)
 		if not own then return end
 		if own.kind == "scaled" then return self:scaled(source, own) end
@@ -1087,7 +1087,7 @@ function Target:filtered(plan, x0, y0, x1, y1, contents)
 		local left, top = max(0, floor(edge.x0) - before.x), max(0, floor(edge.y0) - before.y)
 		local color, noise = is_last and plan.color, is_last and plan.noise
 		local list = { before.x, before.y, pass.by, left, top, max(left, min(before.w, ceil(edge.x1) - before.x) - 1), max(top, min(before.h, ceil(edge.y1) - before.y) - 1), #pass.taps / 3, cards:write_floats(pass.taps),
-			color and 1 or noise and 2 or 0, color and color.brightness or noise and noise.amount or 0, color and color.contrast or noise and plan.left or 0, color and color.saturation or noise and plan.top or 0 }
+			color and 1 or noise and 2 or 0, color and color.brightness or noise and noise.peak_to_peak_amplitude or 0, color and color.contrast or noise and plan.left or 0, color and color.saturation or noise and plan.top or 0 }
 		--: is(list, List(Number))
 		local paint = { kind = PAINTS.filtered, at = cards:write(list, noise and WITH_NOISE or PASSED) } --: is(paint, Kind)
 		if is_last then return self:item(x0, y0, x1, y1, NOTHING, NOTHING, false, paint, 0, 1, 0, from.id, 0) end
@@ -1185,7 +1185,7 @@ function Cards:new_scene(what, place, x0, y0, x1, y1, top, bottom, contents)
 	local pieces = scene.pieces
 	pieces[1] = new
 	local piece = pieces[1]
-	local a, b, c, d = shapes.around(place.by, x0, y0, x1, y1)
+	local a, b, c, d = shapes.transform_bounds(place.by, x0, y0, x1, y1)
 	a, b, c, d = floor(a) - 1, floor(b) - 1, ceil(c) + 1, ceil(d) + 1
 	if top and bottom then b, d = max(b, top), max(min(d, bottom), max(b, top)) end
 	local words, records, items, tables, taps = self.words, self.records, self.items, self.tables, self.taps
@@ -1222,10 +1222,10 @@ function Target:waits(movable, what, old, rest, x0, y0, x1, y1, contents)
 	if not one or one.what ~= what then
 		cards:drop_pending(movable)
 		-- The whole visible part, not only what is redrawn now.
-		local a, b, c, d = shapes.around(inverse, self.all_x0 - 1, self.all_y0 - 1, self.all_x1 + 1, self.all_y1 + 1)
+		local a, b, c, d = shapes.transform_bounds(inverse, self.all_x0 - 1, self.all_y0 - 1, self.all_x1 + 1, self.all_y1 + 1)
 		a, b, c, d = max(a, x0), max(b, y0), min(c, x1), min(d, y1)
 		if a >= c or b >= d or a < old.x0 or b < old.y0 or c > old.x1 or d > old.y1 then return false end
-		local _, top, _, bottom = shapes.around(rest.by, a, b, c, d)
+		local _, top, _, bottom = shapes.transform_bounds(rest.by, a, b, c, d)
 		top, bottom = floor(top) - 1, ceil(bottom) + 1
 		local new = { what = what, place = rest, x0 = a, y0 = b, x1 = c, y1 = d, top = top, count = ceil((bottom - top) / ROWS), made = {}, used = cards.order }
 		--: is(new, Pending)
@@ -1243,11 +1243,11 @@ function Target:waits(movable, what, old, rest, x0, y0, x1, y1, contents)
 		end
 		if not one.made[index] then
 			local top = one.top + (index - 1) * ROWS
-			local rows = { x0 = self.all_x0, y0 = top, x1 = self.all_x1, y1 = top + ROWS, make = function()
+			local rows = { x0 = self.all_x0, y0 = top, x1 = self.all_x1, y1 = top + ROWS, run = function()
 				if cards.pending[movable] ~= asked or asked.made[index] or movable.is_going_on then return end
 				asked.made[index] = cards:new_scene(what, asked.place, asked.x0, asked.y0, asked.x1, asked.y1, top, top + ROWS, contents)
 			end }
-			--: is(rows, scaled.Later)
+			--: is(rows, scaled.DeferredRenderTask)
 			later[#later + 1] = rows
 		end
 	end
@@ -1271,7 +1271,7 @@ function Target:moving(movable, what, now, rest, x0, y0, x1, y1, contents)
 	end
 	local inverse = shapes.inverse(now)
 	if not inverse or self.x0 >= self.x1 or self.y0 >= self.y1 then return end
-	local a, b, c, d = shapes.around(inverse, self.x0 - 1, self.y0 - 1, self.x1 + 1, self.y1 + 1)
+	local a, b, c, d = shapes.transform_bounds(inverse, self.x0 - 1, self.y0 - 1, self.x1 + 1, self.y1 + 1)
 	local s0, t0, s1, t1 = max(a, x0), max(b, y0), min(c, x1), min(d, y1)
 	if s0 >= s1 or t0 >= t1 then return end
 	local list, scene, where = cards.scenes[movable] or {}, nil, 0
@@ -1321,7 +1321,7 @@ function Target:moving(movable, what, now, rest, x0, y0, x1, y1, contents)
 			local snap = old and is_there and old.place.snap
 			local e, f = 0, 0
 			if snap then zoom, e, f = snap.scale, snap.ox * snap.scale % 1, snap.oy * snap.scale % 1 end
-			place = shapes.place((e - floor(zoom * s0)) / zoom, (f - floor(zoom * t0)) / zoom, zoom)
+			place = shapes.placement_from_origin_and_scale((e - floor(zoom * s0)) / zoom, (f - floor(zoom * t0)) / zoom, zoom)
 		end
 		if not place then return end
 		local new = cards:new_scene(what, place, s0, t0, s1, t1, nil, nil, contents)
@@ -1342,7 +1342,7 @@ function Target:moving(movable, what, now, rest, x0, y0, x1, y1, contents)
 	else
 		local out = shapes.inverse(scene.place.by)
 		if not out then return end
-		forth, unit = shapes.times(now, out), zoom_of(scene.place.by) / zoom_of(now)
+		forth, unit = shapes.multiply(now, out), zoom_of(scene.place.by) / zoom_of(now)
 	end
 	local back = shapes.inverse(forth)
 	if not back then return end

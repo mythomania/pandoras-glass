@@ -127,7 +127,7 @@ return function(vk, memory, shaders)
 	end
 	for name, code in pairs({ vertex = shaders.solid_vertex, fragment = shaders.solid_fragment, shrink = shaders.solid_shrink }) do
 		local stage = name == "vertex" and "vertex" or "fragment"
-		local wrong = spirv.wrong(code, stage, { bindings = solid.bindings, constants = solid.constants, reals = solid.reals, between = solid.between,
+		local wrong = spirv.wrong(code, stage, { bindings = solid.bindings, constants = solid.constants, reals = solid.reals, between = solid.vertex_output_component_counts,
 			built_ins = solid.built_ins })
 		if wrong then error("the " .. stage .. " shader for triangles: " .. wrong, 0) end
 	end

@@ -7,7 +7,7 @@ local win = require("c.win")
 local lends = weak_map() --: is(lends, Map(on_disk.File, Lend))
 local M = {}
 
-function M.note(file, lend)
+function M.register_handle_access(file, lend)
 	--: is(file, on_disk.File); is(lend, Lend)
 	--: returns()
 	lends[file] = lend

@@ -1,5 +1,5 @@
 // What was seen before, at once, and then what is there now. In a page this stands for lua/web/kept.lua: the browser's own cache keeps it.
-/** @import { Running } from "../results.js" */
+/** @import { Operation } from "../results.js" */
 
 let wants_old = false;
 
@@ -25,9 +25,9 @@ export function is_old_wanted() {
 
 /**
  * @template {{ is: string }} R
- * @param {(told: (result: R) => void) => Running} call
+ * @param {(told: (result: R) => void) => Operation} call
  * @param {(result: R, is_old: boolean) => void} told
- * @returns {Running}
+ * @returns {Operation}
  */
 export function both(call, told) {
 	let is_told = false;

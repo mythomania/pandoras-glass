@@ -14,14 +14,14 @@ local max, min = math.max, math.min
 
 function M.button(o)
 	--: is(o, ButtonOptions)
-	--: returns(controls.Is)
+	--: returns(controls.ControlProperties)
 	return {
-		role = "button", name = o.name, disabled = o.disabled, focusable = true, stays = o.stays,
+		role = "button", name = o.name, disabled = o.disabled, focusable = true, should_preserve_focus = o.stays,
 		press = function() o.press() end,
 		key = function(e)
 			if e.key ~= "enter" and e.text ~= " " then return false end
 			-- Ignores key repeat.
-			if not e.again then o.press() end
+			if not e.is_repeat then o.press() end
 			return true
 		end,
 	}
@@ -32,13 +32,13 @@ end
 
 function M.link(o)
 	--: is(o, LinkOptions)
-	--: returns(controls.Is)
+	--: returns(controls.ControlProperties)
 	return {
 		role = "link", name = o.name, focusable = true,
 		press = function() o.go() end,
 		key = function(e)
 			if e.key ~= "enter" then return false end
-			if not e.again then o.go() end
+			if not e.is_repeat then o.go() end
 			return true
 		end,
 	}
@@ -49,7 +49,7 @@ end
 
 function M.unfold(o)
 	--: is(o, UnfoldOptions)
-	--: returns(controls.Is)
+	--: returns(controls.ControlProperties)
 	local is = M.button({ name = o.name, press = function() o.set(not o.open) end })
 	is.expanded = o.open
 	return is
@@ -60,14 +60,14 @@ end
 
 function M.checkbox(o)
 	--: is(o, CheckboxOptions)
-	--: returns(controls.Is)
+	--: returns(controls.ControlProperties)
 	local function change() o.set(o.checked ~= "true") end
 	return {
 		role = "checkbox", name = o.name, checked = o.checked, disabled = o.disabled, focusable = true,
 		press = change, set = o.set,
 		key = function(e)
 			if e.text ~= " " then return false end
-			if not e.again then change() end
+			if not e.is_repeat then change() end
 			return true
 		end,
 	}
@@ -79,10 +79,10 @@ end
 
 function M.dialog(o)
 	--: is(o, DialogOptions)
-	--: returns(controls.Is)
+	--: returns(controls.ControlProperties)
 	return { role = "dialog", name = o.name, modal = true, key = function(e)
 		if e.key ~= "escape" then return false end
-		if not e.again then o.close() end
+		if not e.is_repeat then o.close() end
 		return true
 	end }
 end
@@ -95,16 +95,16 @@ end
 
 function M.scroll_bar(o)
 	--: is(o, BarOptions)
-	--: returns(controls.Is)
+	--: returns(controls.ControlProperties)
 	local bar = o.bar
 	return {
-		role = "scrollbar", name = o.name, bar = bar, stays = true, across = o.across,
+		role = "scrollbar", name = o.name, bar = bar, should_preserve_focus = true, across = o.across,
 		drag = function(d)
 			local from, to = bar.from, bar.to
 			local seen = to - from
-			if seen >= 1 or d.ends then return end
+			if seen >= 1 or d.is_end then return end
 			local at, long = o.across and d.x or d.y, o.across and d.w or d.h
-			local start, size = bars.thumb(from, to, long, o.least)
+			local start, size = bars.compute_thumb_extent(from, to, long, o.least)
 			local free = max(1e-9, long - size)
 			if d.start then
 				bar.held = nil
@@ -112,7 +112,7 @@ function M.scroll_bar(o)
 				elseif o.track(max(0, min((at - size / 2) / free, 1)) * (1 - seen), at < start) then bar.held = size / 2 end
 			else
 				local held = bar.held
-				if held then bar:go(max(0, min((at - held) / free, 1)) * (1 - seen)) end
+				if held then bar:scroll_to(max(0, min((at - held) / free, 1)) * (1 - seen)) end
 			end
 		end,
 	}

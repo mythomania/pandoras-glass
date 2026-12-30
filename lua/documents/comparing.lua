@@ -87,7 +87,7 @@ local function steps_between(before, after)
 end
 
 -- Words, what is between them, and each letter of scripts that have no such things.
-function M.pieces(text)
+function M.tokenize(text)
 	--: is(text, String)
 	--: returns(List(String))
 	local all, at = {}, 1
@@ -109,10 +109,10 @@ function M.same_places(before, after)
 	return all
 end
 
-function M.words(before, after)
+function M.diff_words(before, after)
 	--: is(before, String); is(after, String)
 	--: returns(List(DifferentPart))
-	local a, b, parts = M.pieces(before), M.pieces(after), {}
+	local a, b, parts = M.tokenize(before), M.tokenize(after), {}
 	--: is(parts, List(DifferentPart))
 	local gone, new = {}, {}
 	--: is(gone, List(String)); is(new, List(String))
@@ -177,7 +177,7 @@ function M.compare(before, after)
 			for i = at, math.min(#new, at + 20) do
 				local other = new[i]
 				if other then
-					local parts = M.words(old.text, other.text)
+					local parts = M.diff_words(old.text, other.text)
 					local how = likeness(parts)
 					if how > most then best, most, best_parts = i, how, parts end
 				end
@@ -254,7 +254,7 @@ local function counts_of(blocks)
 		for _, mark in ipairs(block.marks) do
 			local under = block.text:sub(mark.from_byte + 1, mark.to_byte)
 			local short = under:sub(1, 60)
-			if mark.is == "look" then for word in under:gmatch("%S+") do add(own, mark.look .. word, "that something is " .. mark.look, word) end
+			if mark.is == "look" then for word in under:gmatch("%S+") do add(own, mark.text_style .. word, "that something is " .. mark.text_style, word) end
 			elseif mark.is == "code" then add(own, "inline" .. under, "that something is code", short)
 			elseif mark.is == "link" then
 				add(own, "link" .. mark.address, "a link", mark.address)
@@ -278,7 +278,7 @@ local function counts_of(blocks)
 			local text = documents.text_block(block)
 			if text then text_of(text)
 			else
-				local inner = documents.inner(block)
+				local inner = documents.get_child_blocks(block)
 				if block.is == "list" then
 					for _, item in ipairs(block.items) do
 						add(own, "item " .. tostring(block.is_numbered), block.is_numbered and "an item of a numbered list" or "an item of a list")
@@ -297,18 +297,18 @@ local function counts_of(blocks)
 	return own, words
 end
 
-function M.lost(before, after)
+function M.find_data_losses(before, after)
 	--: is(before, List(Block)); is(after, List(Block))
-	--: returns(List(results.Loss))
+	--: returns(List(results.DataLoss))
 	local own, words = counts_of(before)
 	local new, new_words = counts_of(after)
 	local losses, gone = {}, {}
-	--: is(losses, List(results.Loss)); is(gone, List(String))
+	--: is(losses, List(results.DataLoss)); is(gone, List(String))
 	for _, word in ipairs(words.order) do for _ = 1, (words.count[word] or 0) - (new_words.count[word] or 0) do gone[#gone + 1] = word end end
-	if #gone > 0 then losses[1] = { what = #gone == 1 and "a word" or #gone .. " words", content = table.concat(gone, " ", 1, math.min(#gone, 20)) .. (#gone > 20 and " ..." or ""), why = "the new document doesn't have it" } end
+	if #gone > 0 then losses[1] = { lost_item_description = #gone == 1 and "a word" or #gone .. " words", content = table.concat(gone, " ", 1, math.min(#gone, 20)) .. (#gone > 20 and " ..." or ""), reason = "the new document doesn't have it" } end
 	for _, key in ipairs(own.order) do
 		local count = (own.count[key] or 0) - (new.count[key] or 0)
-		if count > 0 then losses[#losses + 1] = { what = (own.named[key] or key) .. (count > 1 and ", " .. count .. " times" or ""), content = own.content[key], why = "the new document doesn't have it" } end
+		if count > 0 then losses[#losses + 1] = { lost_item_description = (own.named[key] or key) .. (count > 1 and ", " .. count .. " times" or ""), content = own.content[key], reason = "the new document doesn't have it" } end
 	end
 	return losses
 end

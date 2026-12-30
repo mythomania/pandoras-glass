@@ -78,7 +78,7 @@ return function(opts)
 			--: returns()
 			if is_done then return end
 			is_done = true
-			socket.wake(ask_next, nil)
+			socket.schedule(ask_next, nil)
 			for _, each in ipairs(open_ones) do each:close() end
 			if #found > 0 then done(found) else done(nil, why) end
 		end
@@ -92,7 +92,7 @@ return function(opts)
 			open_ones[#open_ones + 1] = one
 			local first, second = opts.random(2):byte(1, 2)
 			local id = (first or 0) * 256 + (second or 0)
-			local question = dns.question(id, host, is_six)
+			local question = dns.create_query(id, host, is_six)
 			local got = ""
 			local function hear()
 				local piece, trouble = one:read(ANSWER)
@@ -109,7 +109,7 @@ return function(opts)
 				local length = (high or 0) * 256 + (low or 0)
 				if #got < 2 or #got < length + 2 then return end
 				local message = got:sub(3, length + 2)
-				local addresses, why = dns.answer(message, id)
+				local addresses, why = dns.parse_response(message, id)
 				if not addresses and not why then return end
 				last_why = why or last_why
 				for _, address in ipairs(addresses or {}) do found[#found + 1] = address end
@@ -136,7 +136,7 @@ return function(opts)
 			waiting = 2
 			ask(server, false)
 			ask(server, true)
-			socket.wake(ask_next, now_ms() + ASK_MS)
+			socket.schedule(ask_next, now_ms() + ASK_MS)
 		end
 		local fine, trouble = pcall(function()
 			ask_next()
@@ -152,7 +152,7 @@ return function(opts)
 		--: is(host, String)
 		--: is(port, Number)
 		--: is(is_allowed, Allowed)
-		--: is(done, streams.Opened)
+		--: is(done, streams.StreamCallback)
 		--: returns(Function({}, {}))
 		local tried, is_done, at, going, addresses = {}, false, 0, 0, {}
 		--: is(tried, List(connections.Connection))
@@ -166,8 +166,8 @@ return function(opts)
 			--: returns()
 			if is_done then return end
 			is_done = true
-			socket.wake(next_one, nil)
-			socket.wake(give_up, nil)
+			socket.schedule(next_one, nil)
+			socket.schedule(give_up, nil)
 			for _, each in ipairs(tried) do
 				if each ~= stream then each:close() end
 			end
@@ -185,7 +185,7 @@ return function(opts)
 			at = at + 1
 			local address = addresses[at]
 			if is_done or not address then return end
-			if at < #addresses then socket.wake(next_one, now_ms() + NEXT_MS) end
+			if at < #addresses then socket.schedule(next_one, now_ms() + NEXT_MS) end
 			local fd, reason = c.socket(#address == 4 and c.AF_INET or c.AF_INET6, c.SOCK_STREAM + c.SOCK_CLOEXEC + c.SOCK_NONBLOCK, 0)
 			if not fd then return failed("socket: " .. reason_of(reason)) end
 			local one, goal = connection(fd), place(address, port)
@@ -205,7 +205,7 @@ return function(opts)
 			end
 			step()
 		end
-		socket.wake(give_up, now_ms() + GIVE_UP_MS)
+		socket.schedule(give_up, now_ms() + GIVE_UP_MS)
 		local stop_looking = function() end
 		-- From the next turn on, so that done never runs before this has returned.
 		local function begin()
@@ -218,10 +218,10 @@ return function(opts)
 				next_one()
 			end)
 		end
-		socket.wake(begin, now_ms())
+		socket.schedule(begin, now_ms())
 		return function()
 			done = function() end
-			socket.wake(begin, nil)
+			socket.schedule(begin, nil)
 			stop_looking()
 			finish(nil)
 		end
@@ -231,7 +231,7 @@ return function(opts)
 		--: is(host, String)
 		--: is(port, Number)
 		--: is(is_allowed, Allowed)
-		--: returns(streams.Reach)
+		--: returns(streams.Connector)
 		assert(port > 0 and port <= 65535 and port % 1 == 0, "a port is a whole number up to 65535")
 		return { name = host .. ":" .. port, open = function(done) return open(host, port, is_allowed, done) end }
 	end

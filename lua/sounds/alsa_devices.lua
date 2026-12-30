@@ -18,7 +18,7 @@ local values = require("apart.values")
 local number_in, text_in, boolean_in, fields_of, items_of = alsa_library.number_in, alsa_library.text_in, alsa_library.boolean_in, alsa_library.fields_of, alsa_library.items_of
 
 --: local Value = values.Value
---: Options = { alsa = alsa_library.Alsa, files = alsa_library.Files, tools = results.Tools, recordings = Optional(own_recordings.Recordings) }
+--: Options = { alsa = alsa_library.Alsa, files = alsa_library.Files, tools = results.EventLoop, recordings = Optional(own_recordings.Recordings) }
 
 -- place: as "PCH, 0", which card and which of its devices
 --: User = { process = String, place = String, name = Optional(String), card_name = Optional(String) }
@@ -31,10 +31,10 @@ return function(options)
 	local alsa, tools, files = options.alsa, options.tools, options.files
 
 	local function change(name, list, told)
-		--: is(name, String); is(list, List(Value)); is(told, results.Told(results.Nothing))
-		--: returns(results.Running)
+		--: is(name, String); is(list, List(Value)); is(told, results.ResultCallback(results.NoValue))
+		--: returns(results.Operation)
 		return alsa.ask(name, list, true, function(result)
-			if result.is == "done" then told(results.nothing) else told(result) end
+			if result.is == "done" then told(results.success_without_value) else told(result) end
 		end)
 	end
 
@@ -42,26 +42,26 @@ return function(options)
 		--: is(card, String); is(is_recording, Boolean); is(control, values.Fields)
 		--: returns(sound_devices.Levels)
 		local function find_level(told)
-			--: is(told, results.Told(sound_devices.Level))
-			--: returns(results.Running)
+			--: is(told, results.ResultCallback(sound_devices.Level))
+			--: returns(results.Operation)
 			return alsa.ask("level", { card, is_recording, control }, false, function(result)
 				if result.is ~= "done" then return told(result) end
 				local level = fields_of(result.value[1])
 				local own = { volume = number_in(level, "volume"), is_muted = not boolean_in(level, "is_on") } --: is(own, sound_devices.Level)
-				told(results.done(own))
+				told(results.success(own))
 			end)
 		end
 		local function change_volume(volume, told)
-			--: is(volume, Number); is(told, results.Told(results.Nothing))
-			--: returns(results.Running)
-			if not (volume >= 0 and volume < math.huge) then return results.later(tools, told, results.failed("a volume can't be below 0")) end
+			--: is(volume, Number); is(told, results.ResultCallback(results.NoValue))
+			--: returns(results.Operation)
+			if not (volume >= 0 and volume < math.huge) then return results.deliver_later(tools, told, results.failed("a volume can't be below 0")) end
 			return change("set_volume", { card, is_recording, control, volume }, told)
 		end
-		local change_is_muted = nil --: is(change_is_muted, Optional(Function({ Boolean, results.Told(results.Nothing) }, { results.Running })))
+		local change_is_muted = nil --: is(change_is_muted, Optional(Function({ Boolean, results.ResultCallback(results.NoValue) }, { results.Operation })))
 		if boolean_in(control, "has_switch") then
 			change_is_muted = function(is_muted, told)
-				--: is(is_muted, Boolean); is(told, results.Told(results.Nothing))
-				--: returns(results.Running)
+				--: is(is_muted, Boolean); is(told, results.ResultCallback(results.NoValue))
+				--: returns(results.Operation)
 				return change("set_switch", { card, is_recording, control, not is_muted }, told)
 			end
 		end
@@ -76,7 +76,7 @@ return function(options)
 			local source = fields_of(one)
 			for i, name in ipairs(items_of(source.fields.items)) do
 				plugs[#plugs + 1] = { name = tostring(name), is_plugged_in = nil, is_used = number_in(source, "chosen") == i, choose = function(told)
-					--: is(told, results.Told(results.Nothing))
+					--: is(told, results.ResultCallback(results.NoValue))
 					return change("choose", { text_in(card, "id"), source, i }, told)
 				end }
 			end
@@ -86,11 +86,11 @@ return function(options)
 
 	local function list(is_recording)
 		--: is(is_recording, Boolean)
-		--: returns(Function({ results.Told(List(sound_devices.SoundDevice)) }, { results.Running }))
+		--: returns(Function({ results.ResultCallback(List(sound_devices.SoundDevice)) }, { results.Operation }))
 		return function(told)
-			--: is(told, results.Told(List(sound_devices.SoundDevice)))
+			--: is(told, results.ResultCallback(List(sound_devices.SoundDevice)))
 			local all = {} --: is(all, List(sound_devices.SoundDevice))
-			if not alsa.has_cards() then return results.later(tools, told, results.done(all)) end
+			if not alsa.has_cards() then return results.deliver_later(tools, told, results.success(all)) end
 			return alsa.ask("cards", {}, false, function(result)
 				if result.is ~= "done" then return told(result) end
 				for _, one in ipairs(items_of(result.value[1])) do
@@ -105,7 +105,7 @@ return function(options)
 							levels = i == 1 and control and levels_of(text_in(card, "id"), is_recording, fields_of(control)) or nil, make_usual = nil }
 					end
 				end
-				told(results.done(all))
+				told(results.success(all))
 			end)
 		end
 	end
@@ -147,27 +147,27 @@ return function(options)
 	end
 
 	local function list_playing(told)
-		--: is(told, results.Told(List(sound_devices.Playing)))
-		--: returns(results.Running)
+		--: is(told, results.ResultCallback(List(sound_devices.Playing)))
+		--: returns(results.Operation)
 		local all = {} --: is(all, List(sound_devices.Playing))
 		for _, one in ipairs(list_users("p")) do all[#all + 1] = { program_name = one.name, about = nil, levels = nil, move_to = nil } end
-		return results.later(tools, told, results.done(all))
+		return results.deliver_later(tools, told, results.success(all))
 	end
 	local function list_recording(told)
-		--: is(told, results.Told(results.WithLosses(List(sound_devices.Recording))))
-		--: returns(results.Running)
-		local all, losses = {}, {} --: is(all, List(sound_devices.Recording)); is(losses, List(results.Loss))
+		--: is(told, results.ResultCallback(results.WithDataLosses(List(sound_devices.Recording))))
+		--: returns(results.Operation)
+		local all, losses = {}, {} --: is(all, List(sound_devices.Recording)); is(losses, List(results.DataLoss))
 		for _, one in ipairs(list_users("c")) do
 			local own = options.recordings and options.recordings.find(tonumber(one.process) or 0, one.place)
 			all[#all + 1] = { program_name = one.name, about = nil, from_name = one.card_name, is_of_output = nil, stop = own and function(done)
-				--: is(done, results.Told(results.Nothing))
+				--: is(done, results.ResultCallback(results.NoValue))
 				own.end_it()
-				return results.later(tools, done, results.nothing)
+				return results.deliver_later(tools, done, results.success_without_value)
 			end or nil }
-			if not own and not losses[1] then losses[1] = { what = "programs that record through one of these, if it is a sound server", why = "the kernel only knows who has the card" } end
+			if not own and not losses[1] then losses[1] = { lost_item_description = "programs that record through one of these, if it is a sound server", reason = "the kernel only knows who has the card" } end
 		end
-		if alsa.has_cards() and not files.stat(PROC) then losses[1] = { what = "all programs that record", why = "this kernel doesn't say who uses its sound cards" } end
-		return results.later(tools, told, results.with_losses(all, losses))
+		if alsa.has_cards() and not files.stat(PROC) then losses[1] = { lost_item_description = "all programs that record", reason = "this kernel doesn't say who uses its sound cards" } end
+		return results.deliver_later(tools, told, results.with_losses(all, losses))
 	end
 
 	local hearing = {} --: is(hearing, Map(Function({ String }, {}), Boolean))
@@ -179,21 +179,21 @@ return function(options)
 	local function follow(follower)
 		--: is(follower, results.Follower(sound_devices.SomethingChanged))
 		local steady, is_stopped, has_been = results.steady(follower), false, false
-		local hearer = alsa.hearer(function() if not is_stopped then steady.heard({}) end end)
+		local hearer = alsa.hearer(function() if not is_stopped then steady.on_event({}) end end)
 		local begin = function() end
 		local function lost(why)
 			--: is(why, String)
 			--: returns()
 			if is_stopped then return end
 			steady.interrupted(why)
-			tools.wake(begin, tools.now_ms() + AGAIN_MS)
+			tools.schedule(begin, tools.now_ms() + AGAIN_MS)
 		end
 		begin = function()
 			if is_stopped then return end
 			alsa.ask("follow", { hearer }, false, function(result)
-				if result.is ~= "done" then return lost(results.why(result)) end
+				if result.is ~= "done" then return lost(results.error_message_from_result(result)) end
 				if is_stopped then return end
-				steady.started({ can_have_missed_some = has_been })
+				steady.started({ can_have_missed_events = has_been })
 				has_been = true
 			end)
 		end
@@ -203,7 +203,7 @@ return function(options)
 			if is_stopped then return end
 			is_stopped = true
 			hearing[lost] = nil
-			tools.wake(begin, nil)
+			tools.schedule(begin, nil)
 			alsa.forget(hearer)
 			if has_been and alsa.has_cards() then alsa.ask("unfollow", { hearer }, false, function() end) end
 		end }

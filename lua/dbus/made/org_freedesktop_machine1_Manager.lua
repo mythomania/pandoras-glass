@@ -16,7 +16,7 @@ local NAME = "org.freedesktop.machine1.Manager"
 --: GetMachineByPIDAnswer = { machine = String }
 --: Struct_ssso = { item1 = String, item2 = String, item3 = String, item4 = String }
 --: ListMachinesAnswer = { machines = List(Struct_ssso) }
---: Struct_ssbttto = { item1 = String, item2 = String, item3 = Boolean, item4 = wire.Whole, item5 = wire.Whole, item6 = wire.Whole, item7 = String }
+--: Struct_ssbttto = { item1 = String, item2 = String, item3 = Boolean, item4 = wire.Integer64, item5 = wire.Integer64, item6 = wire.Integer64, item7 = String }
 --: ListImagesAnswer = { images = List(Struct_ssbttto) }
 --: Struct_sv = { item1 = String, item2 = values.Variant }
 --: CreateMachineAnswer = { path = String }
@@ -38,7 +38,7 @@ local NAME = "org.freedesktop.machine1.Manager"
 --: GetImageMachineIDAnswer = { id = String }
 --: GetImageMachineInfoAnswer = { machine_info = Map(String, String) }
 --: GetImageOSReleaseAnswer = { os_release = Map(String, String) }
---: Struct_st = { item1 = String, item2 = wire.Whole }
+--: Struct_st = { item1 = String, item2 = wire.Integer64 }
 --: CleanPoolAnswer = { images = List(Struct_st) }
 --: MapFromMachineUserAnswer = { uid_outer = Number }
 --: MapToMachineUserAnswer = { machine_name = String, machine_path = String, uid_inner = Number }
@@ -48,8 +48,8 @@ local NAME = "org.freedesktop.machine1.Manager"
 --: MachineRemovedSignal = { machine = String, path = String }
 -- Each may be missing: many programs leave out what they don't have, and what isn't of the type that was described is left out here.
 --: Properties = { PoolPath = Optional(String),
---:     PoolUsage = Optional(wire.Whole),
---:     PoolLimit = Optional(wire.Whole) }
+--:     PoolUsage = Optional(wire.Integer64),
+--:     PoolLimit = Optional(wire.Integer64) }
 --: Row = { signature = String, read = Function({ wire.Reader, Properties }, {}) }
 
 local call = {}
@@ -112,7 +112,7 @@ end
 function reading.aDssE(from)
 	--: is(from, wire.Reader)
 	--: returns(Map(String, String))
-	local map = wire.map(from, calls.reading.s, calls.reading.s)
+	local map = wire.map(from, calls.readers.s, calls.readers.s)
 	--: is(map, Map(String, String))
 	return map
 end
@@ -165,12 +165,12 @@ function writing.as(to, value)
 end
 
 function call.GetMachine(object, name, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(name, String)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(GetMachineAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "GetMachine", signature = "s", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "GetMachine", signature = "s", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(name)
@@ -183,12 +183,12 @@ function call.GetMachine(object, name, options, done)
 end
 
 function call.GetImage(object, name, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(name, String)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(GetImageAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "GetImage", signature = "s", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "GetImage", signature = "s", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(name)
@@ -201,12 +201,12 @@ function call.GetImage(object, name, options, done)
 end
 
 function call.GetMachineByPID(object, pid, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(pid, Number)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(GetMachineByPIDAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "GetMachineByPID", signature = "u", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "GetMachineByPID", signature = "u", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:u(pid)
@@ -219,11 +219,11 @@ function call.GetMachineByPID(object, pid, options, done)
 end
 
 function call.ListMachines(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(ListMachinesAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "ListMachines", signature = "", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "ListMachines", signature = "", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "a(ssso)", function(from)
 		--: is(from, wire.Reader)
 		local all = { machines = reading.aSsssoE(from) }
@@ -233,11 +233,11 @@ function call.ListMachines(object, options, done)
 end
 
 function call.ListImages(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(ListImagesAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "ListImages", signature = "", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "ListImages", signature = "", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "a(ssbttto)", function(from)
 		--: is(from, wire.Reader)
 		local all = { images = reading.aSssbtttoE(from) }
@@ -247,7 +247,7 @@ function call.ListImages(object, options, done)
 end
 
 function call.CreateMachine(object, name, id, service, class, leader, root_directory, scope_properties, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(name, String)
 	--: is(id, String)
 	--: is(service, String)
@@ -255,10 +255,10 @@ function call.CreateMachine(object, name, id, service, class, leader, root_direc
 	--: is(leader, Number)
 	--: is(root_directory, String)
 	--: is(scope_properties, List(Struct_sv))
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(CreateMachineAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "CreateMachine", signature = "sayssusa(sv)", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "CreateMachine", signature = "sayssusa(sv)", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(name)
@@ -277,7 +277,7 @@ function call.CreateMachine(object, name, id, service, class, leader, root_direc
 end
 
 function call.CreateMachineWithNetwork(object, name, id, service, class, leader, root_directory, ifindices, scope_properties, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(name, String)
 	--: is(id, String)
 	--: is(service, String)
@@ -286,10 +286,10 @@ function call.CreateMachineWithNetwork(object, name, id, service, class, leader,
 	--: is(root_directory, String)
 	--: is(ifindices, List(Number))
 	--: is(scope_properties, List(Struct_sv))
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(CreateMachineWithNetworkAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "CreateMachineWithNetwork", signature = "sayssusaia(sv)", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "CreateMachineWithNetwork", signature = "sayssusaia(sv)", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(name)
@@ -309,14 +309,14 @@ function call.CreateMachineWithNetwork(object, name, id, service, class, leader,
 end
 
 function call.CreateMachineEx(object, name, properties, scope_properties, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(name, String)
 	--: is(properties, List(Struct_sv))
 	--: is(scope_properties, List(Struct_sv))
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(CreateMachineExAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "CreateMachineEx", signature = "sa(sv)a(sv)", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "CreateMachineEx", signature = "sa(sv)a(sv)", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(name)
@@ -331,17 +331,17 @@ function call.CreateMachineEx(object, name, properties, scope_properties, option
 end
 
 function call.RegisterMachine(object, name, id, service, class, leader, root_directory, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(name, String)
 	--: is(id, String)
 	--: is(service, String)
 	--: is(class, String)
 	--: is(leader, Number)
 	--: is(root_directory, String)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(RegisterMachineAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "RegisterMachine", signature = "sayssus", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "RegisterMachine", signature = "sayssus", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(name)
@@ -359,7 +359,7 @@ function call.RegisterMachine(object, name, id, service, class, leader, root_dir
 end
 
 function call.RegisterMachineWithNetwork(object, name, id, service, class, leader, root_directory, ifindices, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(name, String)
 	--: is(id, String)
 	--: is(service, String)
@@ -367,10 +367,10 @@ function call.RegisterMachineWithNetwork(object, name, id, service, class, leade
 	--: is(leader, Number)
 	--: is(root_directory, String)
 	--: is(ifindices, List(Number))
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(RegisterMachineWithNetworkAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "RegisterMachineWithNetwork", signature = "sayssusai", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "RegisterMachineWithNetwork", signature = "sayssusai", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(name)
@@ -389,13 +389,13 @@ function call.RegisterMachineWithNetwork(object, name, id, service, class, leade
 end
 
 function call.RegisterMachineEx(object, name, properties, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(name, String)
 	--: is(properties, List(Struct_sv))
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(RegisterMachineExAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "RegisterMachineEx", signature = "sa(sv)", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "RegisterMachineEx", signature = "sa(sv)", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(name)
@@ -409,55 +409,55 @@ function call.RegisterMachineEx(object, name, properties, options, done)
 end
 
 function call.UnregisterMachine(object, name, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(name, String)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "UnregisterMachine", signature = "s", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "UnregisterMachine", signature = "s", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(name)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.TerminateMachine(object, id, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(id, String)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "TerminateMachine", signature = "s", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "TerminateMachine", signature = "s", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(id)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.KillMachine(object, name, whom, signal, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(name, String)
 	--: is(whom, String)
 	--: is(signal, Number)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "KillMachine", signature = "ssi", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "KillMachine", signature = "ssi", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(name)
 		to:s(whom)
 		to:i(signal)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.GetMachineAddresses(object, name, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(name, String)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(GetMachineAddressesAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "GetMachineAddresses", signature = "s", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "GetMachineAddresses", signature = "s", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(name)
@@ -470,12 +470,12 @@ function call.GetMachineAddresses(object, name, options, done)
 end
 
 function call.GetMachineSSHInfo(object, name, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(name, String)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(GetMachineSSHInfoAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "GetMachineSSHInfo", signature = "s", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "GetMachineSSHInfo", signature = "s", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(name)
@@ -488,12 +488,12 @@ function call.GetMachineSSHInfo(object, name, options, done)
 end
 
 function call.GetMachineOSRelease(object, name, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(name, String)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(GetMachineOSReleaseAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "GetMachineOSRelease", signature = "s", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "GetMachineOSRelease", signature = "s", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(name)
@@ -506,12 +506,12 @@ function call.GetMachineOSRelease(object, name, options, done)
 end
 
 function call.OpenMachinePTY(object, name, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(name, String)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(OpenMachinePTYAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "OpenMachinePTY", signature = "s", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "OpenMachinePTY", signature = "s", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(name)
@@ -524,12 +524,12 @@ function call.OpenMachinePTY(object, name, options, done)
 end
 
 function call.OpenMachineLogin(object, name, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(name, String)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(OpenMachineLoginAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "OpenMachineLogin", signature = "s", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "OpenMachineLogin", signature = "s", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(name)
@@ -542,16 +542,16 @@ function call.OpenMachineLogin(object, name, options, done)
 end
 
 function call.OpenMachineShell(object, name, user, path, args, environment, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(name, String)
 	--: is(user, String)
 	--: is(path, String)
 	--: is(args, List(String))
 	--: is(environment, List(String))
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(OpenMachineShellAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "OpenMachineShell", signature = "sssasas", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "OpenMachineShell", signature = "sssasas", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(name)
@@ -568,16 +568,16 @@ function call.OpenMachineShell(object, name, user, path, args, environment, opti
 end
 
 function call.BindMountMachine(object, name, source, destination, read_only, mkdir, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(name, String)
 	--: is(source, String)
 	--: is(destination, String)
 	--: is(read_only, Boolean)
 	--: is(mkdir, Boolean)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "BindMountMachine", signature = "sssbb", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "BindMountMachine", signature = "sssbb", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(name)
@@ -585,88 +585,88 @@ function call.BindMountMachine(object, name, source, destination, read_only, mkd
 		to:s(destination)
 		to:b(read_only)
 		to:b(mkdir)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.CopyFromMachine(object, name, source, destination, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(name, String)
 	--: is(source, String)
 	--: is(destination, String)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "CopyFromMachine", signature = "sss", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "CopyFromMachine", signature = "sss", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(name)
 		to:s(source)
 		to:s(destination)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.CopyToMachine(object, name, source, destination, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(name, String)
 	--: is(source, String)
 	--: is(destination, String)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "CopyToMachine", signature = "sss", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "CopyToMachine", signature = "sss", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(name)
 		to:s(source)
 		to:s(destination)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.CopyFromMachineWithFlags(object, name, source, destination, flags, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(name, String)
 	--: is(source, String)
 	--: is(destination, String)
-	--: is(flags, wire.Whole)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(flags, wire.Integer64)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "CopyFromMachineWithFlags", signature = "ssst", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "CopyFromMachineWithFlags", signature = "ssst", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(name)
 		to:s(source)
 		to:s(destination)
 		to:t(flags)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.CopyToMachineWithFlags(object, name, source, destination, flags, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(name, String)
 	--: is(source, String)
 	--: is(destination, String)
-	--: is(flags, wire.Whole)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(flags, wire.Integer64)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "CopyToMachineWithFlags", signature = "ssst", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "CopyToMachineWithFlags", signature = "ssst", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(name)
 		to:s(source)
 		to:s(destination)
 		to:t(flags)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.OpenMachineRootDirectory(object, name, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(name, String)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(OpenMachineRootDirectoryAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "OpenMachineRootDirectory", signature = "s", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "OpenMachineRootDirectory", signature = "s", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(name)
@@ -679,12 +679,12 @@ function call.OpenMachineRootDirectory(object, name, options, done)
 end
 
 function call.GetMachineUIDShift(object, name, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(name, String)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(GetMachineUIDShiftAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "GetMachineUIDShift", signature = "s", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "GetMachineUIDShift", signature = "s", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(name)
@@ -697,72 +697,72 @@ function call.GetMachineUIDShift(object, name, options, done)
 end
 
 function call.RemoveImage(object, name, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(name, String)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "RemoveImage", signature = "s", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "RemoveImage", signature = "s", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(name)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.RenameImage(object, name, new_name, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(name, String)
 	--: is(new_name, String)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "RenameImage", signature = "ss", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "RenameImage", signature = "ss", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(name)
 		to:s(new_name)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.CloneImage(object, name, new_name, read_only, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(name, String)
 	--: is(new_name, String)
 	--: is(read_only, Boolean)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "CloneImage", signature = "ssb", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "CloneImage", signature = "ssb", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(name)
 		to:s(new_name)
 		to:b(read_only)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.MarkImageReadOnly(object, name, read_only, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(name, String)
 	--: is(read_only, Boolean)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "MarkImageReadOnly", signature = "sb", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "MarkImageReadOnly", signature = "sb", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(name)
 		to:b(read_only)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.GetImageHostname(object, name, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(name, String)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(GetImageHostnameAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "GetImageHostname", signature = "s", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "GetImageHostname", signature = "s", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(name)
@@ -775,12 +775,12 @@ function call.GetImageHostname(object, name, options, done)
 end
 
 function call.GetImageMachineID(object, name, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(name, String)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(GetImageMachineIDAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "GetImageMachineID", signature = "s", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "GetImageMachineID", signature = "s", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(name)
@@ -793,12 +793,12 @@ function call.GetImageMachineID(object, name, options, done)
 end
 
 function call.GetImageMachineInfo(object, name, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(name, String)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(GetImageMachineInfoAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "GetImageMachineInfo", signature = "s", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "GetImageMachineInfo", signature = "s", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(name)
@@ -811,12 +811,12 @@ function call.GetImageMachineInfo(object, name, options, done)
 end
 
 function call.GetImageOSRelease(object, name, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(name, String)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(GetImageOSReleaseAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "GetImageOSRelease", signature = "s", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "GetImageOSRelease", signature = "s", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(name)
@@ -829,40 +829,40 @@ function call.GetImageOSRelease(object, name, options, done)
 end
 
 function call.SetPoolLimit(object, size, options, done)
-	--: is(object, services.Object)
-	--: is(size, wire.Whole)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(size, wire.Integer64)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "SetPoolLimit", signature = "t", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "SetPoolLimit", signature = "t", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:t(size)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.SetImageLimit(object, name, size, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(name, String)
-	--: is(size, wire.Whole)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(size, wire.Integer64)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "SetImageLimit", signature = "st", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "SetImageLimit", signature = "st", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(name)
 		to:t(size)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.CleanPool(object, mode, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(mode, String)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(CleanPoolAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "CleanPool", signature = "s", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "CleanPool", signature = "s", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(mode)
@@ -875,13 +875,13 @@ function call.CleanPool(object, mode, options, done)
 end
 
 function call.MapFromMachineUser(object, name, uid_inner, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(name, String)
 	--: is(uid_inner, Number)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(MapFromMachineUserAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "MapFromMachineUser", signature = "su", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "MapFromMachineUser", signature = "su", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(name)
@@ -895,12 +895,12 @@ function call.MapFromMachineUser(object, name, uid_inner, options, done)
 end
 
 function call.MapToMachineUser(object, uid_outer, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(uid_outer, Number)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(MapToMachineUserAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "MapToMachineUser", signature = "u", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "MapToMachineUser", signature = "u", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:u(uid_outer)
@@ -913,13 +913,13 @@ function call.MapToMachineUser(object, uid_outer, options, done)
 end
 
 function call.MapFromMachineGroup(object, name, gid_inner, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(name, String)
 	--: is(gid_inner, Number)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(MapFromMachineGroupAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "MapFromMachineGroup", signature = "su", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "MapFromMachineGroup", signature = "su", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(name)
@@ -933,12 +933,12 @@ function call.MapFromMachineGroup(object, name, gid_inner, options, done)
 end
 
 function call.MapToMachineGroup(object, gid_outer, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(gid_outer, Number)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(MapToMachineGroupAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "MapToMachineGroup", signature = "u", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "MapToMachineGroup", signature = "u", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:u(gid_outer)
@@ -951,10 +951,10 @@ function call.MapToMachineGroup(object, gid_outer, options, done)
 end
 
 function hear.MachineNew(object, heard)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(heard, Function({ Optional(MachineNewSignal), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.hear(object, NAME, "MachineNew", "so", function(from)
+	return calls.subscribe_to_signal(object, NAME, "MachineNew", "so", function(from)
 		--: is(from, wire.Reader)
 		local all = { machine = from:s(), path = from:o() }
 		--: is(all, MachineNewSignal)
@@ -963,10 +963,10 @@ function hear.MachineNew(object, heard)
 end
 
 function hear.MachineRemoved(object, heard)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(heard, Function({ Optional(MachineRemovedSignal), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.hear(object, NAME, "MachineRemoved", "so", function(from)
+	return calls.subscribe_to_signal(object, NAME, "MachineRemoved", "so", function(from)
 		--: is(from, wire.Reader)
 		local all = { machine = from:s(), path = from:o() }
 		--: is(all, MachineRemovedSignal)
@@ -975,27 +975,27 @@ function hear.MachineRemoved(object, heard)
 end
 
 function read.PoolPath(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "PoolPath", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "PoolPath", "s", calls.readers.s, options, done)
 end
 
 function read.PoolUsage(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "PoolUsage", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "PoolUsage", "t", calls.readers.t, options, done)
 end
 
 function read.PoolLimit(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "PoolLimit", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "PoolLimit", "t", calls.readers.t, options, done)
 end
 
 local ROWS = {
@@ -1038,13 +1038,13 @@ end
 
 -- All of its properties, now and whenever some change (dbus.live).
 local function follow(object, options, tell)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
-	--: returns(live.Live)
+	--: returns(live.MirrorSubscription)
 	local none = {}
 	--: is(none, Properties)
-	return live.kept(object, NAME, options, none, read_onto, tell)
+	return live.mirror_typed_properties(object, NAME, options, none, read_onto, tell)
 end
 
 return { call = call, read = read, hear = hear, NAME = NAME, follow = follow }

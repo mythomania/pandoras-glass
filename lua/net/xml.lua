@@ -80,7 +80,7 @@ local function read(text)
 		local start = text:find("<", at, true)
 		local between = text:sub(at, (start or #text + 1) - 1)
 		if #open > 1 then
-			if between ~= "" then M.say(parent, plain(between)) end
+			if between ~= "" then M.append_text(parent, plain(between)) end
 		elseif between:find("%S") then error("text outside of the element", 0) end
 		if not start then break end
 		local follows = text:sub(start + 1, start + 1)
@@ -94,7 +94,7 @@ local function read(text)
 			elseif text:sub(start, start + 8) == "<![CDATA[" then
 				local stop, after = text:find("]]>", start + 9, true)
 				if not stop or not after then error("CDATA without an end", 0) end
-				M.say(parent, text:sub(start + 9, stop - 1))
+				M.append_text(parent, text:sub(start + 9, stop - 1))
 				at = after + 1
 			elseif text:find("^<!DOCTYPE", start) then
 				local stop = text:find("[%[>]", start)
@@ -140,7 +140,7 @@ local function read(text)
 				local short, inner = space_of(own_spaces, key, false)
 				element.attributes[inner == "" and short or "{" .. inner .. "}" .. short] = given[key]
 			end
-			M.add(parent, element)
+			M.append_element(parent, element)
 			if closing == "" then
 				open[#open + 1], all_spaces[#all_spaces + 1], names[#names + 1] = element, own_spaces, name
 			end
@@ -257,7 +257,7 @@ function M.text(element)
 	return table.concat(parts)
 end
 
-function M.add(element, inner)
+function M.append_element(element, inner)
 	--: is(element, Element)
 	--: is(inner, Element)
 	--: returns()
@@ -265,7 +265,7 @@ function M.add(element, inner)
 	--: is(node, Node)
 	element.nodes[#element.nodes + 1] = node
 end
-function M.say(element, text)
+function M.append_text(element, text)
 	--: is(element, Element)
 	--: is(text, String)
 	--: returns()

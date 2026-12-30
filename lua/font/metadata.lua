@@ -13,8 +13,8 @@ local M = {}
 
 --: local Json = json.Json
 --: local Entry = entries.Entry
---: Read = Function({ String, Function({ Optional(List(Entry)), Optional(String) }, {}) }, {})
---: Options = { reader = readings.Reader, path_of = Function({ String }, { Optional(String) }), names = Function({}, { names.Names }) }
+--: ReadFontMetadata = Function({ String, Function({ Optional(List(Entry)), Optional(String) }, {}) }, {})
+--: Options = { reader = readings.FontReader, path_from_address = Function({ String }, { Optional(String) }), names = Function({}, { names.Names }) }
 
 -- Objects with the same fields, which are shown as a table.
 local function rows(name, all)
@@ -36,7 +36,7 @@ function M.sections(face, all_names, known)
 	local called, measures, axes, styles, features, blocks = {}, { number("Glyphs", face.glyphs), number("Characters", face.characters), number("Units per em", face.units), number("Ascender", face.ascender), number("Descender", face.descender) }, {}, {}, {}, {}
 	--: is(called, List(Entry)); is(measures, List(Entry)); is(axes, List(List(Entry))); is(styles, List(List(Entry))); is(features, List(List(Entry))); is(blocks, List(List(Entry)))
 	for _, one in ipairs({ { "Family", face.family }, { "Style", face.style }, { "Version", face.version }, { "Manufacturer", face.manufacturer }, { "Designer", face.designer }, { "Description", face.description }, { "Copyright", face.copyright },
-		{ "License", face.license }, { "License URL", face.license_url } }) do entries.add(called, one[1], one[2]) end
+		{ "License", face.license }, { "License URL", face.license_url } }) do entries.add_text(called, one[1], one[2]) end
 	for i, one in ipairs(face.axes) do axes[i] = { entries.text("Tag", one.tag), entries.text("Name", one.name), number("Minimum", one.min), number("Default", one.default), number("Maximum", one.max) } end
 	for i, one in ipairs(face.styles) do
 		local own = { entries.text("Name", one.name) } --: is(own, List(Entry))
@@ -44,7 +44,7 @@ function M.sections(face, all_names, known)
 		styles[i] = own
 	end
 	local labels = {} --: is(labels, Map(String, String))
-	for _, one in ipairs(features_of.shown(face.features)) do labels[one.tag] = one.label end
+	for _, one in ipairs(features_of.list_selectable_features(face.features)) do labels[one.tag] = one.label end
 	for i, one in ipairs(face.features) do features[i] = { entries.text("Tag", one.tag), entries.text("Name", labels[one.tag] or one.name) } end
 	for i, one in ipairs(characters.sections(face.ranges, known.blocks)) do blocks[i] = { entries.text("Block", one.name), number("Characters", one.count) } end
 	local out = { entries.group("Names", called), entries.group("Measures", measures) } --: is(out, List(Entry))
@@ -67,10 +67,10 @@ end
 
 function M.new(o)
 	--: is(o, Options)
-	--: returns(Read)
+	--: returns(ReadFontMetadata)
 	local function read(at, told)
 		--: is(at, String); is(told, Function({ Optional(List(Entry)), Optional(String) }, {}))
-		local path = o.path_of(at)
+		local path = o.path_from_address(at)
 		if not path then return told(nil, "it isn't a file on this computer") end
 		o.reader.open(path, function(font, why)
 			if not font then return told(nil, why) end
@@ -90,7 +90,7 @@ function M.new(o)
 			end)
 		end)
 	end
-	--: is(read, Read)
+	--: is(read, ReadFontMetadata)
 	return read
 end
 

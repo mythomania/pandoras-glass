@@ -71,7 +71,7 @@ return function(text, source)
 		--: returns(description.Command)
 		local called = table.concat(words, " ")
 		for _, command in ipairs(commands) do
-			if table.concat(command.words, " ") == called then return command end
+			if table.concat(command.command_path, " ") == called then return command end
 		end
 		local new = description.new(words, source)
 		commands[#commands + 1] = new
@@ -185,7 +185,7 @@ return function(text, source)
 					add(given.l, "--", "equals")
 					local said = explained and not explained.is_code and explained.text or ""
 					if #names > 0 then
-						local known = names[1] and description.find(command, names[1].text)
+						local known = names[1] and description.find_option(command, names[1].text)
 						if not known then command.options[#command.options + 1] = { names = names, text = said, section = "" } end
 					elseif #choices > 0 and word == "" and condition and (condition.text:find("needs_command") or condition.text:find("use_subcommand") or condition.text:find("not __fish_seen_subcommand_from")) then
 						for _, choice in ipairs(choices) do

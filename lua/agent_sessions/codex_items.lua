@@ -22,7 +22,7 @@ local M = {}
 local fields_of, items_of, text_of, number_of = schema.fields, schema.items, schema.text, schema.number
 local NONE = {} --: is(NONE, Fields)
 
-function M.kind(item)
+function M.normalized_type_from_item(item)
 	--: is(item, Fields)
 	--: returns(String)
 	return ((text_of(item.type) or ""):lower():gsub("_", ""))
@@ -116,16 +116,16 @@ function M.delegated(item)
 	--: returns(List(String))
 	local all = {}
 	--: is(all, List(String))
-	if M.kind(item) ~= "collabagenttoolcall" then return all end
+	if M.normalized_type_from_item(item) ~= "collabagenttoolcall" then return all end
 	for _, one in ipairs(items_of(either(item, "receiverThreadIds", "receiver_thread_ids")) or {}) do all[#all + 1] = text_of(one) end
 	return all
 end
 
-function M.doing(item, find_session)
+function M.parse_tool_item(item, find_session)
 	--: is(item, Fields)
 	--: is(find_session, Function({ String }, { Optional(sessions.Session) }))
 	--: returns(Optional(sessions.Doing))
-	local kind = M.kind(item)
+	local kind = M.normalized_type_from_item(item)
 	if kind == "commandexecution" then return { is = "runs", command = in_words(item.command), directory = M.directory(text_of(item.cwd)) } end
 	if kind == "filechange" then return { is = "changes", files = files_in(item.changes) } end
 	local tool = text_of(item.tool) or ""
@@ -151,7 +151,7 @@ function M.entry(known, id, item, find_session)
 	--: is(item, Fields)
 	--: is(find_session, Function({ String }, { Optional(sessions.Session) }))
 	--: returns(Optional(sessions.Entry))
-	local kind, text = M.kind(item), text_of(item.text)
+	local kind, text = M.normalized_type_from_item(item), text_of(item.text)
 	if kind == "usermessage" then return known.text(id, "person", texts_in(item.content)) end
 	if kind == "agentmessage" or kind == "plan" then
 		local whole = text or texts_in(item.content)
@@ -163,7 +163,7 @@ function M.entry(known, id, item, find_session)
 		return summary ~= "" and known.thought(id, summary) or nil
 	end
 	if kind == "contextcompaction" then return known.notice(id, "What was said before was summed up for the agent", false) end
-	local does = M.doing(item, find_session)
+	local does = M.parse_tool_item(item, find_session)
 	if not does then return known.unknown(id, text_of(item.type) or "", json.write({ is = "object", fields = item })) end
 	local status = (text_of(item.status) or ""):lower():gsub("_", "")
 	local how = HOW[status] or (status == "" and "done" or "unknown")
@@ -186,9 +186,9 @@ function M.files_of_patch(text)
 		local own = path
 		if not own then return end
 		if adds then
-			local parts = patches.parts(lines)[1]
+			local parts = patches.replacements_from_diff_lines(lines)[1]
 			all[#all + 1] = { is = "written", path = own, content = parts and parts.new_text or "" }
-		elseif #lines > 0 then all[#all + 1] = { is = "edited", path = own, parts = patches.parts(lines) } end
+		elseif #lines > 0 then all[#all + 1] = { is = "edited", path = own, parts = patches.replacements_from_diff_lines(lines) } end
 		path, lines, adds = nil, {}, false
 	end
 	for line in (text .. "\n"):gmatch("([^\n]*)\n") do

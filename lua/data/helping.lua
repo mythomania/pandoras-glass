@@ -15,13 +15,13 @@ local types = require("net.types")
 
 local M = {}
 
---: Options = { tools = results.Tools, description = Function({ String, language.Doc }, { Optional(descriptions.Description) }) }
+--: Options = { event_loop = results.EventLoop, description = Function({ String, language.Doc }, { Optional(descriptions.Description) }) }
 --: local Doc = language.Doc
 --: local Entry = language.Entry
 --: local Type = types.Type
 --: local Pause = Function({}, {})
 -- What is known of a place: the entry there, what it's in and what that may have, and what it may be itself.
---: Known = { entry = Entry, inside = language.Inside, within = Optional(Type), type = Optional(Type), about = Optional(String) }
+--: Known = { entry = Entry, inside = language.ContainerContent, within = Optional(Type), type = Optional(Type), about = Optional(String) }
 
 local SLICE_MS = 4
 -- More choices than this aren't offered as fixes.
@@ -59,12 +59,12 @@ end
 
 function M.new(o)
 	--: is(o, Options)
-	--: returns(helpers.Helper)
-	local tools, is_closed = o.tools, false
+	--: returns(helpers.LanguageAssistant)
+	local tools, is_closed = o.event_loop, false
 	-- Does it in slices, and tells what comes out.
 	local function sliced(work, told)
-		--: is(work, Function({ Pause }, { results.Result(T) })); is(told, results.Told(T))
-		--: returns(results.Running)
+		--: is(work, Function({ Pause }, { results.Result(T) })); is(told, results.ResultCallback(T))
+		--: returns(results.Operation)
 		local is_stopped, ends_ms, result = false, 0, nil --: is(result, Optional(results.Result(T)))
 		local go_on = in_pieces(function(pause)
 			result = work(function() if tools.now_ms() >= ends_ms then pause() end end)
@@ -73,11 +73,11 @@ function M.new(o)
 			--: returns()
 			if is_stopped then return told({ is = "stopped" }) end
 			ends_ms = tools.now_ms() + SLICE_MS
-			if not go_on() then return tools.wake(go, tools.now_ms()) end
-			told(result or { is = "failed", why = "no result" })
+			if not go_on() then return tools.schedule(go, tools.now_ms()) end
+			told(result or { is = "failed", error_message = "no result" })
 		end
-		tools.wake(go, tools.now_ms())
-		return { stop = function() is_stopped = true end, follow_progress = nil }
+		tools.schedule(go, tools.now_ms())
+		return { cancel = function() is_stopped = true end, follow_progress = nil }
 	end
 
 	local function text_of(name, format, content, doc)
@@ -92,13 +92,13 @@ function M.new(o)
 		local function known_at(now, at, own_rules, is_it)
 			--: is(now, Doc); is(at, Number); is(own_rules, rules.Rules); is(is_it, Function({ Entry }, { Boolean }))
 			--: returns(Optional(Known))
-			local inside, type_ = now.inside(language.WHOLE, ""), own_rules.top()
+			local inside, type_ = now.get_container_content(language.WHOLE, ""), own_rules.top()
 			for _, one in ipairs(now.around(at)) do
 				local within = own_rules.within(now, inside, type_)
 				local own_type, about = own_rules.child(inside, within, one.name)
 				if is_it(one) then return { entry = one, inside = inside, within = within, type = own_type, about = about } end
 				if not language.holds_others(one) then return nil end
-				inside, type_ = now.inside(one.value_from, one.key), own_type
+				inside, type_ = now.get_container_content(one.value_from, one.key), own_type
 			end
 			return nil
 		end
@@ -106,7 +106,7 @@ function M.new(o)
 		local function place(from, to)
 			--: is(from, Number); is(to, Number)
 			--: returns(Number, Number)
-			local ends = doc.between(from, math.min(to, from + 400)):find("[\r\n]")
+			local ends = doc.get_text_range(from, math.min(to, from + 400)):find("[\r\n]")
 			if ends and ends > 1 then to = from + ends - 1 end
 			if to > from then return from, to end
 			return from, math.min(from + 1, #content)
@@ -120,7 +120,7 @@ function M.new(o)
 				for _, each in ipairs(doc.around(one.at)) do if each.value_from == one.at then entry = each end end
 			end
 			if entry then
-				local is_name = entry.name ~= nil and entry.name_to > entry.name_from and entry.kind ~= "mistake" and (language.holds_others(entry) or not type_)
+				local is_name = entry.name ~= nil and entry.name_to > entry.name_from and entry.node_type ~= "mistake" and (language.holds_others(entry) or not type_)
 				if is_name then from, to = entry.name_from, entry.name_to
 				elseif not language.holds_others(entry) then from, to = entry.value_from, entry.value_to end
 			end
@@ -128,11 +128,11 @@ function M.new(o)
 			local choices, fixes = type_ and descriptions.choices(type_) or nil, {} --: is(fixes, List(helpers.Fix))
 			if choices and type_ and entry and #choices <= MOST_FIXES then
 				for _, choice in ipairs(choices) do
-					local source = spoken.source_of(choice, descriptions.kind(type_))
+					local source = spoken.source_of(choice, descriptions.node_type_from_data_type(type_))
 					if source then fixes[#fixes + 1] = { title = "Change to " .. choice, changes = { { name = name, from_byte = entry.value_from, to_byte = entry.value_to, text = source } } } end
 				end
 			end
-			return { from_byte = from, to_byte = to, kind = one.entry and "doubt" or "mistake", message = one.why, list_fixes = function(told) return results.later(tools, told, results.done(fixes)) end }
+			return { from_byte = from, to_byte = to, diagnostic_severity = one.entry and "doubt" or "mistake", message = one.why, list_fixes = function(told) return results.deliver_later(tools, told, results.success(fixes)) end }
 		end
 
 		-- Which bytes a name or value takes the place of that is chosen at this byte: the one there, or as much of a word as there is.
@@ -140,11 +140,11 @@ function M.new(o)
 			--: is(at, Number)
 			--: returns(Number, Number)
 			for _, one in ipairs(doc.around(at)) do
-				if one.name and one.name_from <= at and at <= one.name_to and one.name_to > one.name_from and one.kind ~= "mistake" then return one.name_from, one.name_to end
-				if not language.holds_others(one) and one.kind ~= "mistake" and one.kind ~= "comment" and one.value_from <= at and at <= one.value_to then return one.value_from, one.value_to end
+				if one.name and one.name_from <= at and at <= one.name_to and one.name_to > one.name_from and one.node_type ~= "mistake" then return one.name_from, one.name_to end
+				if not language.holds_others(one) and one.node_type ~= "mistake" and one.node_type ~= "comment" and one.value_from <= at and at <= one.value_to then return one.value_from, one.value_to end
 			end
 			local begins, ends = math.max(0, at - 400), math.min(#content, at + 400)
-			local before, after = doc.between(begins, at), doc.between(at, ends)
+			local before, after = doc.get_text_range(begins, at), doc.get_text_range(at, ends)
 			local word = before:match("[\"']?[%w_$@./-]*$") or ""
 			-- In a list, or before a value, what is there isn't a word yet.
 			if word == "-" then word = "" end
@@ -178,15 +178,15 @@ function M.new(o)
 				local now = spoken.read(new, { doc = doc, from = from, to = to, by = #source - (to - from) }, pause)
 				local known = known_at(now, from, own_rules, function(one)
 					-- Files with a name in each line can have one without a value, too; whoever chooses it wants to go on with that.
-					local is_whole = BETWEEN[format.id] ~= nil or behind ~= "" or doc.between(to, math.min(#content, to + 80)):find("^[\"' \t]*[%]:=]") ~= nil
-					if one.kind == "mistake" or one.name == mark and not is_whole then return false end
-					return one.name == mark or not wants_name and one.kind == "text" and (spoken.typed_of(now, one)) == mark
+					local is_whole = BETWEEN[format.id] ~= nil or behind ~= "" or doc.get_text_range(to, math.min(#content, to + 80)):find("^[\"' \t]*[%]:=]") ~= nil
+					if one.node_type == "mistake" or one.name == mark and not is_whole then return false end
+					return one.name == mark or not wants_name and one.node_type == "text" and (spoken.typed_of(now, one)) == mark
 				end)
 				if not known then return false end
 				if known.entry.name ~= mark then
 					local type_ = known.type
 					for _, choice in ipairs(descriptions.choices(type_) or {}) do
-						local own = type_ and spoken.source_of(choice, descriptions.kind(type_))
+						local own = type_ and spoken.source_of(choice, descriptions.node_type_from_data_type(type_))
 						if own then add(choice, own, nil) end
 					end
 					return true
@@ -195,7 +195,7 @@ function M.new(o)
 				for _, field in ipairs(descriptions.fields(known.within)) do
 					pause()
 					local key = inside.key .. "/" .. field.name:gsub("~", "~0"):gsub("/", "~1")
-					if not inside.item_of(key) then add(field.name, name_source(format.id, field.name) .. behind, field.about) end
+					if not inside.item_of(key) then add(field.name, name_source(format.id, field.name) .. behind, field.description) end
 				end
 				return true
 			end
@@ -212,35 +212,35 @@ function M.new(o)
 			--: returns(String)
 			local own_rules = rules_now()
 			local known = known_at(doc, at, own_rules, function(one)
-				return one.name ~= nil and one.name_from <= at and at < one.name_to or not language.holds_others(one) and one.kind ~= "comment" and one.value_from <= at and at < one.value_to
+				return one.name ~= nil and one.name_from <= at and at < one.name_to or not language.holds_others(one) and one.node_type ~= "comment" and one.value_from <= at and at < one.value_to
 			end)
 			local out = {} --: is(out, List(String))
 			if known then
 				out[#out + 1] = known.about
-				out[#out + 1] = known.entry.note
+				out[#out + 1] = known.entry.info_message
 			end
 			return table.concat(out, "\n\n")
 		end
 
 		local function refused(told)
-			--: is(told, results.Told(T))
-			--: returns(results.Running)
-			return results.later(tools, told, { is = "failed", why = OLD })
+			--: is(told, results.ResultCallback(T))
+			--: returns(results.Operation)
+			return results.deliver_later(tools, told, { is = "failed", error_message = OLD })
 		end
 		local function edited(edits, new_content, told)
-			--: is(edits, List(helpers.TextEdit)); is(new_content, Optional(String)); is(told, results.Told(helpers.OpenText))
-			--: returns(results.Running)
+			--: is(edits, List(helpers.TextEdit)); is(new_content, Optional(String)); is(told, results.ResultCallback(helpers.OpenText))
+			--: returns(results.Operation)
 			is_old = true
 			local first, last = edits[1], edits[#edits]
 			return sliced(function(pause)
-				if not first or not last then return results.done(text_of(name, format, content, doc)) end
+				if not first or not last then return results.success(text_of(name, format, content, doc)) end
 				local new, by = doc.content, 0
 				for i = #edits, 1, -1 do
 					local one = edits[i]
 					if one then new, by = pieces.replaced(new, one.from_byte, one.to_byte, one.text), by + #one.text - (one.to_byte - one.from_byte) end
 				end
 				local read = spoken.read(new, { doc = doc, from = first.from_byte, to = last.to_byte, by = by }, pause)
-				return results.done(text_of(name, format, new_content or pieces.whole(new), read))
+				return results.success(text_of(name, format, new_content or pieces.get_text(new), read))
 			end, told)
 		end
 		return { name = name, content = content, list_problems = function(told)
@@ -252,7 +252,7 @@ function M.new(o)
 					pause()
 				end
 				table.sort(out, function(a, b) return a.from_byte < b.from_byte end)
-				return results.done(out)
+				return results.success(out)
 			end, told)
 		end, change = function(new, told)
 			if is_old then return refused(told) end
@@ -262,22 +262,22 @@ function M.new(o)
 			return edited(edits, nil, told)
 		end, close = function(told)
 			is_old = true
-			return results.later(tools, told, results.nothing)
+			return results.deliver_later(tools, told, results.success_without_value)
 		end, complete = function(at, told)
 			if is_old then return refused(told) end
-			return sliced(function(pause) return results.done(completions(at, pause)) end, told)
+			return sliced(function(pause) return results.success(completions(at, pause)) end, told)
 		end, explain = function(at, told)
 			if is_old then return refused(told) end
-			return sliced(function(_) return results.done(explanation(at)) end, told)
+			return sliced(function(_) return results.success(explanation(at)) end, told)
 		end, find_definitions = nil, find_uses = nil, rename = nil }
 	end
 	return { open = function(new, told)
-		local format = languages.of(new.name:match("[^/]*$") or new.name)
-		if is_closed or not format then return results.later(tools, told, { is = "failed", why = is_closed and "it's closed" or "unsupported file name" }) end
-		return sliced(function(pause) return results.done(text_of(new.name, format, new.content, format.language.read(pieces.of(new.content), nil, pause))) end, told)
+		local format = languages.find_format_by_file_name(new.name:match("[^/]*$") or new.name)
+		if is_closed or not format then return results.deliver_later(tools, told, { is = "failed", error_message = is_closed and "it's closed" or "unsupported file name" }) end
+		return sliced(function(pause) return results.success(text_of(new.name, format, new.content, format.language.read(pieces.from_text(new.content), nil, pause))) end, told)
 	end, close = function(told)
 		is_closed = true
-		return results.later(tools, told, results.nothing)
+		return results.deliver_later(tools, told, results.success_without_value)
 	end }
 end
 

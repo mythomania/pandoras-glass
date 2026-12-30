@@ -20,9 +20,9 @@ local M = {}
 --: local Value = tables.Value
 --: LaneName = OneOf("quick", "long", "change")
 --: Answer = { next = Function({}, { Optional(List(Value)) }) }
---: Asking = { ask = Function({ LaneName, List(String), results.Steps, Function({ results.Trouble }, {}), Function({ List(Answer) }, {}) }, {}) }
+--: DatabaseClient = { ask = Function({ LaneName, List(String), results.OperationSequence, Function({ results.ErrorResult }, {}), Function({ List(Answer) }, {}) }, {}) }
 --: Lane = { waiting = List(Function({}, {})), is_running = Boolean }
---: Options = { tools = results.Tools, asking = Asking }
+--: Options = { event_loop = results.EventLoop, database_client = DatabaseClient }
 -- What is known of a table. has_number: whether SQLite counts its rows, and the key is that number. keys: the columns that say which row it is: a hidden one for most. A view has none, and is_view is also so of the rare table whose rows nothing tells apart: they are counted, and can't be changed. can_change: not what is calculated. are_texts: whether the type of the column makes texts of numbers (sqlite.org/datatype3.html, 3.1)
 --: Shape = { name = String, columns = List(String), are_texts = List(Boolean), can_change = List(Boolean), keys = List(String), has_number = Boolean, is_view = Boolean }
 
@@ -31,7 +31,7 @@ local COUNTED, QUESTIONS = '"which row of it"', 3
 local EXACT = 2 ^ 53
 -- Of more bytes only the size is read. A row of an answer can have 2000 values, and this takes two for a column.
 local LARGE, MOST_SIZED = 16384, 900
-M.KINDS = { "text", "number", "nothing", "bytes", "integer" } --: is(M.KINDS, List(tables.Kind))
+M.KINDS = { "text", "number", "nothing", "bytes", "integer" } --: is(M.KINDS, List(tables.ValueType))
 
 local function hex(text)
 	--: is(text, String)
@@ -158,7 +158,7 @@ local function condition_of(shape, ids, one)
 				may = "typeof(" .. x .. ") IN ('text','integer','real')"
 				must = may
 			elseif one.is == "number from to" then
-				may = "(typeof(" .. x .. ") IN ('integer','real')" .. (one.from and " AND " .. x .. ">=" .. literal(one.from) or "") .. (one.to and " AND " .. x .. "<=" .. literal(one.to) or "") .. ")"
+				may = "(typeof(" .. x .. ") IN ('integer','real')" .. (one.min_number and " AND " .. x .. ">=" .. literal(one.min_number) or "") .. (one.max_number and " AND " .. x .. "<=" .. literal(one.max_number) or "") .. ")"
 				must = may
 			elseif one.is == "text has" or one.is == "text is" then
 				local wanted, is_part = fold(one.text), one.is == "text has"
@@ -184,14 +184,14 @@ end
 
 -- What is to be done, and who gets which answer.
 --: Doing = { statements = List(String), hears = Map(Number, Function({ Answer }, {})) }
---: Own = { table_ = tables.Table, add_changes = Function({ tables.Changes, tables.Called, Doing }, { Optional(String) }) }
+--: Own = { table_ = tables.Table, add_changes = Function({ tables.TableChanges, tables.Called, Doing }, { Optional(String) }) }
 -- keys: of the rows that were found, in their order.
 --: Found = { sign = String, keys = List(String), index_of = Map(String, Number) }
 
 function M.tables(options)
 	--: is(options, Options)
 	--: returns(tables.Tables)
-	local tools, ask = options.tools, options.asking.ask
+	local tools, ask = options.event_loop, options.database_client.ask
 	local function lane()
 		--: returns(Lane)
 		return { waiting = {}, is_running = false }
@@ -200,9 +200,9 @@ function M.tables(options)
 	-- Starts when all that was asked before in this lane is over. start(steps, done)
 	local function queued(name, start, told)
 		--: is(name, LaneName)
-		--: is(start, Function({ results.Steps, results.Told(T) }, {})); is(told, results.Told(T))
-		--: returns(results.Running)
-		local own, steps, has_begun, is_over = name == "quick" and quick or name == "long" and long or change_lane, results.steps(), false, false
+		--: is(start, Function({ results.OperationSequence, results.ResultCallback(T) }, {})); is(told, results.ResultCallback(T))
+		--: returns(results.Operation)
+		local own, steps, has_begun, is_over = name == "quick" and quick or name == "long" and long or change_lane, results.create_operation_sequence(), false, false
 		local function go_on()
 			local following = table.remove(own.waiting, 1)
 			own.is_running = following ~= nil
@@ -219,13 +219,13 @@ function M.tables(options)
 		end
 		if not own.is_running then
 			own.is_running = true
-			tools.wake(go_on, tools.now_ms())
+			tools.schedule(go_on, tools.now_ms())
 		end
-		return { stop = function()
-			if has_begun then return steps.running.stop() end
+		return { cancel = function()
+			if has_begun then return steps.operation.cancel() end
 			if is_over then return end
 			is_over = true
-			tools.wake(function() told({ is = "stopped" }) end, tools.now_ms())
+			tools.schedule(function() told({ is = "stopped" }) end, tools.now_ms())
 		end }
 	end
 
@@ -250,7 +250,7 @@ function M.tables(options)
 			if by_number then return digits_of(row[1]) end
 			local parts = {}
 			--: is(parts, List(String))
-			for i = 1, key_count do parts[i] = sign_of(tables.given(row[i])) end
+			for i = 1, key_count do parts[i] = sign_of(tables.value_or_nothing(row[i])) end
 			return table.concat(parts, "|")
 		end
 
@@ -281,7 +281,7 @@ function M.tables(options)
 
 		-- Which columns are asked for.
 		local function span(asked)
-			--: is(asked, tables.Asked)
+			--: is(asked, tables.RowsRequest)
 			--: returns(Number, Number)
 			return math.max(1, asked.from_column or 1), math.min(#names, asked.to_column or #names)
 		end
@@ -296,11 +296,11 @@ function M.tables(options)
 			local values, count = {}, last - first + 1
 			--: is(values, List(Value))
 			for i = 1, count do
-				values[i] = tables.given(line[key_count + i])
+				values[i] = tables.value_or_nothing(line[key_count + i])
 				local size = is_sized(first, last) and line[key_count + count + i] or nil
 				if type(size) == "number" then values[i] = { is = "bytes", bytes = "", size = size } end
 			end
-			return { key = key_of(line), at = 0, number = nil, values = values, looks = nil, is_hidden = nil }
+			return { key = key_of(line), sort_position = 0, number = nil, values = values, cell_styles = nil, is_hidden = nil }
 		end
 		local function selection(first, last)
 			--: is(first, Number); is(last, Number)
@@ -318,9 +318,9 @@ function M.tables(options)
 
 		-- By the hidden number, which any place among them can be found by.
 		local function by_key(lane, asked, steps, done)
-			--: is(lane, LaneName); is(asked, tables.Asked); is(steps, results.Steps); is(done, results.Told(tables.Rows))
+			--: is(lane, LaneName); is(asked, tables.RowsRequest); is(steps, results.OperationSequence); is(done, results.ResultCallback(tables.RowPage))
 			--: returns()
-			local place, key, count = asked.place, shape.keys[1] or "", ("%d"):format(math.max(1, asked.count))
+			local place, key, count = asked.row_position, shape.keys[1] or "", ("%d"):format(math.max(1, asked.count))
 			local first, last = span(asked)
 			local lowest, highest = "(SELECT min(" .. key .. ")" .. from .. ")", "(SELECT max(" .. key .. ")" .. from .. ")"
 			local own, how, is_down = key_literals(place.key or "0")[1] or "0", "", false
@@ -328,7 +328,7 @@ function M.tables(options)
 			elseif place.is == "from" then how = " WHERE " .. key .. ">=" .. own
 			elseif place.is == "before" then how, is_down = " WHERE " .. key .. "<" .. own, true
 			elseif place.is == "last" then is_down = true
-			elseif place.is == "about" then how = (" WHERE %s>=CAST(%s+(%s-%s)*%.17g AS INTEGER)"):format(key, lowest, highest, lowest, place.part or 0) end
+			elseif place.is == "about" then how = (" WHERE %s>=CAST(%s+(%s-%s)*%.17g AS INTEGER)"):format(key, lowest, highest, lowest, place.fraction or 0) end
 			ask(lane, { "SELECT " .. lowest .. "," .. highest, "SELECT " .. selection(first, last) .. from .. how .. " ORDER BY " .. key .. (is_down and " DESC" or "") .. " LIMIT " .. count }, steps, done, function(answers)
 				local ends, lines, rows = all_of(answers[1])[1] or {}, all_of(answers[2]), {}
 				--: is(rows, List(tables.Row))
@@ -336,7 +336,7 @@ function M.tables(options)
 					local line = lines[is_down and #lines + 1 - i or i]
 					if line then
 						local row = row_of(line, first, last)
-						row.at, rows[#rows + 1] = tonumber(row.key), row
+						row.sort_position, rows[#rows + 1] = tonumber(row.key), row
 					end
 				end
 				local lowest_key, highest_key = digits_of(ends[1]), digits_of(ends[2])
@@ -348,9 +348,9 @@ function M.tables(options)
 					return ((tonumber(row.key) or 0) - low + by) / (high - low + 1)
 				end
 				local top, bottom = rows[1], rows[#rows]
-				local told = { rows = rows, from = part_of(top, 0), to = part_of(bottom, 1), is_first = top and top.key == lowest_key or not top and (lowest_key == "" or place.is == "before"), is_last = bottom and bottom.key == highest_key or not bottom and (highest_key == "" or place.is ~= "before") }
-				--: is(told, tables.Rows)
-				done(results.done(told))
+				local told = { rows = rows, start_fraction = part_of(top, 0), end_fraction = part_of(bottom, 1), is_first = top and top.key == lowest_key or not top and (lowest_key == "" or place.is == "before"), is_last = bottom and bottom.key == highest_key or not bottom and (highest_key == "" or place.is ~= "before") }
+				--: is(told, tables.RowPage)
+				done(results.success(told))
 			end)
 		end
 
@@ -364,7 +364,7 @@ function M.tables(options)
 			return false
 		end
 		local function find(lane, conditions, order, steps, fail, next_)
-			--: is(lane, LaneName); is(conditions, List(property.Condition)); is(order, List(tables.Order)); is(steps, results.Steps); is(fail, Function({ results.Trouble }, {})); is(next_, Function({ Found }, {}))
+			--: is(lane, LaneName); is(conditions, List(property.Condition)); is(order, List(tables.Order)); is(steps, results.OperationSequence); is(fail, Function({ results.ErrorResult }, {})); is(next_, Function({ Found }, {}))
 			--: returns()
 			local sign = walked.sign_of(conditions, order)
 			for i, one in ipairs(questions) do
@@ -412,7 +412,7 @@ function M.tables(options)
 							local values = {}
 							--: is(values, List(Value))
 							for k = 1, #names do values[k] = tables.NOTHING end
-							for k, number in ipairs(looked_at) do values[number] = tables.given(line[key_count + 1 + k]) end
+							for k, number in ipairs(looked_at) do values[number] = tables.value_or_nothing(line[key_count + 1 + k]) end
 							is_meant = tables.fits(columns, values, conditions)
 						end
 						if is_meant then
@@ -432,15 +432,15 @@ function M.tables(options)
 		end
 
 		local function read_rows(asked, told)
-			--: is(asked, tables.Asked); is(told, results.Told(tables.Rows))
-			--: returns(results.Running)
+			--: is(asked, tables.RowsRequest); is(told, results.ResultCallback(tables.RowPage))
+			--: returns(results.Operation)
 			local is_by_key = shape.has_number and #asked.conditions == 0 and #asked.order == 0
 			local lane = (is_by_key or known(asked.conditions, asked.order)) and "quick" or "long" --: is(lane, LaneName)
 			return queued(lane, function(steps, done)
-				--: is(steps, results.Steps); is(done, results.Told(tables.Rows))
+				--: is(steps, results.OperationSequence); is(done, results.ResultCallback(tables.RowPage))
 				if is_by_key then return by_key(lane, asked, steps, done) end
 				find(lane, asked.conditions, asked.order, steps, done, function(found)
-					local place, count, all = asked.place, math.max(1, asked.count), #found.keys
+					local place, count, all = asked.row_position, math.max(1, asked.count), #found.keys
 					local function tell_from(from_row, to_row)
 						--: is(from_row, Number); is(to_row, Number)
 						--: returns()
@@ -461,10 +461,10 @@ function M.tables(options)
 							-- One that was removed since is left out.
 							for i = from_row, to_row do
 								local row = by_name[found.keys[i] or ""]
-									if row then row.at, rows[#rows + 1] = i, row end
+									if row then row.sort_position, rows[#rows + 1] = i, row end
 							end
-							local part = { rows = rows, from = all > 0 and (from_row - 1) / all or 0, to = all > 0 and to_row / all or 1, is_first = from_row <= 1, is_last = to_row >= all } --: is(part, tables.Rows)
-							done(results.done(part))
+							local part = { rows = rows, start_fraction = all > 0 and (from_row - 1) / all or 0, end_fraction = all > 0 and to_row / all or 1, is_first = from_row <= 1, is_last = to_row >= all } --: is(part, tables.RowPage)
+							done(results.success(part))
 						end
 						if #wanted == 0 then return tell({}) end
 						ask(lane, { "SELECT " .. selection(first, last) .. from .. " WHERE (" .. key_order .. ") IN (VALUES " .. table.concat(wanted, ",") .. ")" }, steps, done, function(answers) tell(all_of(answers[1])) end)
@@ -480,7 +480,7 @@ function M.tables(options)
 					if place.is == "first" then return tell_from(1, count)
 					elseif place.is == "last" then return tell_from(all - count + 1, all)
 					elseif place.is == "about" then
-						local from_row = math.max(1, math.min(math.floor((place.part or 0) * all) + 1, all - count + 1))
+						local from_row = math.max(1, math.min(math.floor((place.fraction or 0) * all) + 1, all - count + 1))
 						return tell_from(from_row, from_row + count - 1)
 					end
 					local key = place.key or ""
@@ -506,18 +506,18 @@ function M.tables(options)
 		end
 
 		local result = { name = shape.name, columns = columns, kinds = M.KINDS, adds = not shape.is_view and "at the end" or nil, removes = not shape.is_view, read_rows = read_rows, count_rows = function(conditions, told)
-			--: is(conditions, List(property.Condition)); is(told, results.Told(Number))
+			--: is(conditions, List(property.Condition)); is(told, results.ResultCallback(Number))
 			local lane = #conditions > 0 and known(conditions, {}) and "quick" or "long" --: is(lane, LaneName)
 			return queued(lane, function(steps, done)
-				--: is(steps, results.Steps); is(done, results.Told(Number))
-				if #conditions > 0 then return find(lane, conditions, {}, steps, done, function(found) done(results.done(#found.keys)) end) end
-				ask(lane, { "SELECT count(*)" .. from }, steps, done, function(answers) done(results.done(tonumber(digits_of((all_of(answers[1])[1] or {})[1])) or 0)) end)
+				--: is(steps, results.OperationSequence); is(done, results.ResultCallback(Number))
+				if #conditions > 0 then return find(lane, conditions, {}, steps, done, function(found) done(results.success(#found.keys)) end) end
+				ask(lane, { "SELECT count(*)" .. from }, steps, done, function(answers) done(results.success(tonumber(digits_of((all_of(answers[1])[1] or {})[1])) or 0)) end)
 			end, told)
 		end, read_shape = nil, first_row_as_names = nil, read_column_as = nil } --: is(result, tables.Table)
 
 		-- Adds what changes this table, or says why it can't.
 		local function add_changes(changes, called, doing)
-			--: is(changes, tables.Changes); is(called, tables.Called); is(doing, Doing)
+			--: is(changes, tables.TableChanges); is(called, tables.Called); is(doing, Doing)
 			--: returns(Optional(String))
 			if shape.is_view then return shape.name .. " is a view and can't be changed" end
 			local itself, out = "main." .. named(shape.name), doing.statements
@@ -546,7 +546,7 @@ function M.tables(options)
 				for _, cell in ipairs(row.cells) do
 					local name = names[cell.column]
 					if not name then return "there is no such column" end
-					if tables.same(cell.value, cell.was) then continue end
+					if tables.is_same_value(cell.value, cell.was) then continue end
 					problem = problem or problem_of(shape, { cell.value })
 					if not shape.can_change[cell.column] then problem = problem or name .. " is a generated column" end
 					sets[#sets + 1] = named(name) .. "=" .. literal(cell.value)
@@ -571,7 +571,7 @@ function M.tables(options)
 				problem = problem or problem_of(shape, row.values)
 				for i, value in ipairs(row.values) do
 					local name = names[i]
-					if name and tables.kind(value) ~= "nothing" then
+					if name and tables.get_value_type(value) ~= "nothing" then
 						if not shape.can_change[i] then problem = problem or name .. " is a generated column: it must be empty in a new row" end
 						given[#given + 1], written[#written + 1] = named(name), literal(value)
 						checks[#checks + 1] = " AND " .. is_it(name, value)
@@ -592,7 +592,7 @@ function M.tables(options)
 
 	-- What there is of these tables, in their order. One that isn't there is left out.
 	local function read_own(names, steps, done)
-		--: is(names, List(String)); is(steps, results.Steps); is(done, results.Told(List(Own)))
+		--: is(names, List(String)); is(steps, results.OperationSequence); is(done, results.ResultCallback(List(Own)))
 		--: returns()
 		local statements = {}
 		--: is(statements, List(String))
@@ -640,41 +640,41 @@ function M.tables(options)
 				if #shape.keys == 0 then shape.is_view, shape.keys[1] = true, COUNTED end
 				all[i] = table_of(shape)
 			end
-			done(results.done(all))
+			done(results.success(all))
 		end)
 	end
 	local function list(told)
-		--: is(told, results.Told(tables.Listing))
-		--: returns(results.Running)
+		--: is(told, results.ResultCallback(tables.Listing))
+		--: returns(results.Operation)
 		return queued("quick", function(steps, done)
-			--: is(steps, results.Steps); is(done, results.Told(tables.Listing))
+			--: is(steps, results.OperationSequence); is(done, results.ResultCallback(tables.Listing))
 			-- Tables that belong to a virtual one are "shadow", and SQLite's own are called sqlite_…
 			ask("quick", { "SELECT name FROM pragma_table_list WHERE schema='main' AND type IN ('table','view','virtual') AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\' ORDER BY name" }, steps, done, function(answers)
 				local all = {}
 				--: is(all, List(tables.Named))
 				for i, line in ipairs(all_of(answers[1])) do all[i] = { name = text_of(line[1]), is_hidden = false } end
-				local listing = { tables = all, at_first = nil } --: is(listing, tables.Listing)
-				done(results.done(listing))
+				local listing = { tables = all, active_table_name = nil } --: is(listing, tables.Listing)
+				done(results.success(listing))
 			end)
 		end, told)
 	end
 	local function open(name, told)
-		--: is(name, String); is(told, results.Told(tables.Table))
-		--: returns(results.Running)
+		--: is(name, String); is(told, results.ResultCallback(tables.Table))
+		--: returns(results.Operation)
 		return queued("quick", function(steps, done)
-			--: is(steps, results.Steps); is(done, results.Told(tables.Table))
+			--: is(steps, results.OperationSequence); is(done, results.ResultCallback(tables.Table))
 			read_own({ name }, steps, function(read)
 				if read.is ~= "done" then return done(read) end
 				local own = read.value[1]
-				done(own and results.done(own.table_) or results.failed("there is no table " .. name))
+				done(own and results.success(own.table_) or results.failed("there is no table " .. name))
 			end)
 		end, told)
 	end
 	local function change(all, told)
-		--: is(all, List(tables.Changes)); is(told, results.Told(List(tables.Called)))
-		--: returns(results.Running)
+		--: is(all, List(tables.TableChanges)); is(told, results.ResultCallback(List(tables.Called)))
+		--: returns(results.Operation)
 		return queued("change", function(steps, done)
-			--: is(steps, results.Steps); is(done, results.Told(List(tables.Called)))
+			--: is(steps, results.OperationSequence); is(done, results.ResultCallback(List(tables.Called)))
 			local names = {}
 			--: is(names, List(String))
 			for i, changes in ipairs(all) do names[i] = changes.table_name end
@@ -693,34 +693,34 @@ function M.tables(options)
 					if problem then return done(results.failed(problem)) end
 				end
 				ask("change", doing.statements, steps, function(trouble)
-					if trouble.is == "failed" and trouble.why:find("as it was", 1, true) then return done(results.failed("a row has been changed or removed since it was loaded")) end
-					if trouble.is == "failed" and trouble.why:find("as it is", 1, true) then return done(results.failed("the table would convert one of these values to a different one")) end
+					if trouble.is == "failed" and trouble.error_message:find("as it was", 1, true) then return done(results.failed("a row has been changed or removed since it was loaded")) end
+					if trouble.is == "failed" and trouble.error_message:find("as it is", 1, true) then return done(results.failed("the table would convert one of these values to a different one")) end
 					done(trouble)
 				end, function(answers)
 					for i, answer in ipairs(answers) do
 						local hear = doing.hears[i]
 						if hear then hear(answer) end
 					end
-					done(results.done(called))
+					done(results.success(called))
 				end)
 			end)
 		end, told)
 	end
 	return { list = list, open = open, change = change, add_table = function(new, told)
-		--: is(new, tables.NewTable); is(told, results.Told(tables.Table))
+		--: is(new, tables.NewTable); is(told, results.ResultCallback(tables.Table))
 		local names = {}
 		--: is(names, List(String))
 		for i, name in ipairs(new.column_names) do names[i] = named(name) end
-		if #names == 0 then return results.later(tools, told, results.failed("a table needs a column")) end
-		local steps = results.steps()
-		steps.now(queued("change", function(own_steps, done)
-			--: is(own_steps, results.Steps); is(done, results.Told(results.Nothing))
-			ask("change", { "CREATE TABLE main." .. named(new.name) .. "(" .. table.concat(names, ",") .. ")" }, own_steps, done, function() done(results.nothing) end)
+		if #names == 0 then return results.deliver_later(tools, told, results.failed("a table needs a column")) end
+		local steps = results.create_operation_sequence()
+		steps.set_current_operation(queued("change", function(own_steps, done)
+			--: is(own_steps, results.OperationSequence); is(done, results.ResultCallback(results.NoValue))
+			ask("change", { "CREATE TABLE main." .. named(new.name) .. "(" .. table.concat(names, ",") .. ")" }, own_steps, done, function() done(results.success_without_value) end)
 		end, function(added)
 			if added.is ~= "done" then return told(added) end
-			steps.now(open(new.name, told))
+			steps.set_current_operation(open(new.name, told))
 		end))
-		return steps.running
+		return steps.operation
 	end }
 end
 

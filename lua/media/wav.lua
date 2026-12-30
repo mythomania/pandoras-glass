@@ -18,7 +18,7 @@ local floor, max, min = math.floor, math.max, math.min
 
 local M = {}
 
---: Options = { tools = results.Tools, memory = memories.Memory, mixer = mixing.Mixer }
+--: Options = { tools = results.EventLoop, memory = memories.Memory, mixer = mixing.Mixer }
 -- Where the samples of a file are, and all else that they need: `form`, the content of its "fmt " chunk.
 --: Found = { form = String, rate = Number, block = Number, from = Number, count = Number }
 
@@ -84,20 +84,20 @@ function M.saver(options)
 		local film = how.film
 		local problem, track, rate = saving.problem_of_film(how, formats), film.sounds[1], how.samples_per_second or 48000
 		if rate % 1 ~= 0 then problem = "a file needs a whole rate" end
-		if problem or not track then return results.later(tools, told, results.failed(problem or "there's nothing to save")) end
+		if problem or not track then return results.deliver_later(tools, told, results.failed(problem or "there's nothing to save")) end
 		local channels = how.channels or sounds.channels_of(track.sound)
 		local total, at = floor(film.seconds * rate + 0.5), -1
 		local size, quality = total * channels * 4, how.quality
 		local most = quality.is == "at most" and quality.bytes or math.huge
-		if size > 2 ^ 32 - 2 ^ 16 or size + 60 > most then return results.later(tools, told, results.failed("it would be larger than " .. (size + 60 > most and "wanted" or "a WAV file can be"))) end
+		if size > 2 ^ 32 - 2 ^ 16 or size + 60 > most then return results.deliver_later(tools, told, results.failed("it would be larger than " .. (size + 60 > most and "wanted" or "a WAV file can be"))) end
 		local losses, steps = saving.losses_of_film(how), results.steps_with_progress()
-		for name in pairs(film.about) do if not INFO[name] then losses[#losses + 1] = { what = name, why = "it can't be written into WAV" } end end
+		for name in pairs(film.about) do if not INFO[name] then losses[#losses + 1] = { lost_item_description = name, reason = "it can't be written into WAV" } end end
 		local function finish(result)
 			--: is(result, results.Result(files.File))
 			if result.is ~= "done" then return told(result) end
 			told(results.with_losses(result.value, losses))
 		end
-		--: is(finish, results.Told(files.File))
+		--: is(finish, results.ResultCallback(files.File))
 		local first = head(form_of(channels, rate), film.about, size)
 		local writing = pieces.write(how.to, { size_bytes = #first + size }, function(give)
 			if at < 0 then
@@ -106,22 +106,22 @@ function M.saver(options)
 			end
 			if at >= total then return give(nil, nil) end
 			local count = min(total - at, SECONDS * rate)
-			steps.now(mixing.mix({ tools = tools, memory = options.memory, mixer = options.mixer }, { sound = track.sound, samples_per_second = rate, channels = channels, first = at, count = count }, function(result)
+			steps.set_current_operation(mixing.mix({ tools = tools, memory = options.memory, mixer = options.mixer }, { sound = track.sound, samples_per_second = rate, channels = channels, first = at, count = count }, function(result)
 				if result.is ~= "done" then return give(nil, result) end
 				at = at + count
-				steps.tell_progress({ done = at / rate, total = film.seconds, unit = "seconds" })
+				steps.report_progress({ completed_count = at / rate, total = film.seconds, unit = "seconds" })
 				give(result.value.values:bytes():text(0, count * channels * 4), nil)
 			end))
 		end, finish)
-		return { stop = function()
-			writing.stop()
-			steps.running.stop()
-		end, follow_progress = steps.running.follow_progress }
+		return { cancel = function()
+			writing.cancel()
+			steps.operation.cancel()
+		end, follow_progress = steps.operation.follow_progress }
 	end }
 end
 
 function M.recorder(tools, memory)
-	--: is(tools, results.Tools)
+	--: is(tools, results.EventLoop)
 	--: is(memory, memories.Memory)
 	--: returns(recording.Recorder)
 	return { name = "our own WAV", has_pictures = false, record = function(wanted, told)
@@ -145,19 +145,19 @@ function M.recorder(tools, memory)
 				end, finished)
 			end, give_up = function(left)
 				parts = {}
-				results.later(tools, left, results.nothing)
+				results.deliver_later(tools, left, results.success_without_value)
 			end }
 		end }, told)
 	end }
 end
 
 local function files_size(steps, file, fail, next_)
-	--: is(steps, results.Steps)
+	--: is(steps, results.OperationSequence)
 	--: is(file, files.File)
-	--: is(fail, Function({ results.Trouble }, {}))
+	--: is(fail, Function({ results.ErrorResult }, {}))
 	--: is(next_, Function({ Number }, {}))
 	--: returns()
-	steps.now(files.find_size(file, function(found)
+	steps.set_current_operation(files.find_size(file, function(found)
 		if found.is ~= "done" then return fail(found) end
 		next_(found.value)
 	end))
@@ -165,9 +165,9 @@ end
 
 -- Looks through the chunks until the samples begin.
 local function find(steps, file, fail, next_)
-	--: is(steps, results.Steps)
+	--: is(steps, results.OperationSequence)
 	--: is(file, files.File)
-	--: is(fail, Function({ results.Trouble }, {}))
+	--: is(fail, Function({ results.ErrorResult }, {}))
 	--: is(next_, Function({ Found }, {}))
 	--: returns()
 	local at, form = 12, nil
@@ -175,7 +175,7 @@ local function find(steps, file, fail, next_)
 	local function go_on()
 		--: returns()
 		if steps.is_stopped() then return fail({ is = "stopped" }) end
-		steps.now(file.read_part({ from_byte = at, count_bytes = 4096 }, function(part)
+		steps.set_current_operation(file.read_part({ from_byte = at, count_bytes = 4096 }, function(part)
 			if part.is ~= "done" then return fail(part) end
 			local name, size = part.value:sub(1, 4), read_number(part.value, 5, 4)
 			if #part.value < 8 then return fail(results.failed("there are no samples in it")) end
@@ -195,7 +195,7 @@ local function find(steps, file, fail, next_)
 			go_on()
 		end))
 	end
-	steps.now(file.read_part({ from_byte = 0, count_bytes = 12 }, function(part)
+	steps.set_current_operation(file.read_part({ from_byte = 0, count_bytes = 12 }, function(part)
 		if part.is ~= "done" then return fail(part) end
 		if part.value:sub(1, 4) ~= "RIFF" or part.value:sub(9, 12) ~= "WAVE" then return fail(results.failed("this is no WAV file")) end
 		go_on()
@@ -207,8 +207,8 @@ local function copy(form, ranges, to, told)
 	--: is(form, String)
 	--: is(ranges, List(Range))
 	--: is(to, saving.NewFile)
-	--: is(told, results.Told(files.File))
-	--: returns(results.Running)
+	--: is(told, results.ResultCallback(files.File))
+	--: returns(results.Operation)
 	local size, done, i, at, is_begun, steps = 0, 0, 1, 0, false, results.steps_with_progress()
 	for _, one in ipairs(ranges) do size = size + one.count end
 	if size > 2 ^ 32 - 2 ^ 16 then size = -1 end
@@ -228,42 +228,42 @@ local function copy(form, ranges, to, told)
 		if not range then return give(nil, nil) end
 		local current = range
 		local count = min(PIECE, current.count - at)
-		steps.now(current.file.read_part({ from_byte = current.from + at, count_bytes = count }, function(part)
+		steps.set_current_operation(current.file.read_part({ from_byte = current.from + at, count_bytes = count }, function(part)
 			if part.is ~= "done" then return give(nil, part) end
 			if #part.value ~= count then return give(nil, results.failed("a file is shorter than expected")) end
 			at, done = at + count, done + count
-			steps.tell_progress({ done = done, total = size, unit = "bytes" })
+			steps.report_progress({ completed_count = done, total = size, unit = "bytes" })
 			give(part.value, nil)
 		end))
 	end, told)
-	return { stop = function()
-		writing.stop()
-		steps.running.stop()
-	end, follow_progress = steps.running.follow_progress }
+	return { cancel = function()
+		writing.cancel()
+		steps.operation.cancel()
+	end, follow_progress = steps.operation.follow_progress }
 end
 
 function M.cutter(tools)
-	--: is(tools, results.Tools)
+	--: is(tools, results.EventLoop)
 	--: returns(saving.FilmCutter)
 	local formats = { WAV.name } --: is(formats, List(String))
-	local nothing = {} --: is(nothing, List(results.Loss))
+	local nothing = {} --: is(nothing, List(results.DataLoss))
 	return { name = "our own WAV", formats = formats, cut = function(wanted, told)
 		--: is(wanted, saving.FileToCut)
-		local steps, file, from_seconds, to_seconds = results.steps(), wanted.file, wanted.from_seconds, wanted.to_seconds
+		local steps, file, from_seconds, to_seconds = results.create_operation_sequence(), wanted.file, wanted.from_seconds, wanted.to_seconds
 		find(steps, file, told, function(found)
 			local from = max(0, min(found.count, floor(from_seconds * found.rate + 1e-6)))
 			local to = max(from, min(found.count, math.ceil(to_seconds * found.rate - 1e-6)))
 			if from == to then return told(results.failed("there's nothing between these times")) end
-			steps.now(copy(found.form, { { file = file, from = found.from + from * found.block, count = (to - from) * found.block } }, wanted.to, function(result)
+			steps.set_current_operation(copy(found.form, { { file = file, from = found.from + from * found.block, count = (to - from) * found.block } }, wanted.to, function(result)
 				if result.is ~= "done" then return told(result) end
 				local cut = { file = result.value, from_seconds = from / found.rate, to_seconds = to / found.rate } --: is(cut, saving.Cut)
 				told(results.with_losses(cut, nothing))
 			end))
 		end)
-		return steps.running
+		return steps.operation
 	end, join = function(wanted, told)
 		--: is(wanted, saving.FilesToJoin)
-		local steps, ranges, form = results.steps(), {}, nil
+		local steps, ranges, form = results.create_operation_sequence(), {}, nil
 		--: is(ranges, List(Range))
 		--: is(form, Optional(String))
 		local function go_on()
@@ -277,14 +277,14 @@ function M.cutter(tools)
 					go_on()
 				end)
 			end
-			steps.now(copy(known or "", ranges, wanted.to, function(result)
+			steps.set_current_operation(copy(known or "", ranges, wanted.to, function(result)
 				if result.is ~= "done" then return told(result) end
 				told(results.with_losses(result.value, nothing))
 			end))
 		end
-		if #wanted.files == 0 then return results.later(tools, told, results.failed("there's nothing to join")) end
+		if #wanted.files == 0 then return results.deliver_later(tools, told, results.failed("there's nothing to join")) end
 		go_on()
-		return steps.running
+		return steps.operation
 	end }
 end
 

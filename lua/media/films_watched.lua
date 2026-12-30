@@ -25,7 +25,7 @@ local sounds_watched = require("media.sounds_watched")
 --: Film = { seconds = Number, picture = Optional(pictures_watched.Picture), pictures_per_second = Optional(Number), sounds = List(films.Track), subtitles = List(Subtitles), chapters = List(films.Chapter), about = About, cover = Optional(pictures_watched.Picture) }
 --: GivenTexts_read = { does = "films.GivenTexts.read", on = films.GivenTexts, given = films.Between, result = Optional(results.Result(List(Line))) }
 --: Call = OneOf(GivenTexts_read, pictures_watched.Call, sounds_watched.Call)
---: Watcher = { began = watching.Began(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
+--: Watcher = { began = watching.CallStartedCallback(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
 --: Visitor = { GivenTexts = Optional(Function({ films.GivenTexts }, {})), PictureSource = Optional(Function({ pictures.PictureSource }, {})), SoundSource = Optional(Function({ sounds.SoundSource }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
@@ -76,7 +76,7 @@ local function walk_pictures_Picture(value, visitor)
 end
 local function kind_pictures_Picture(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(pictures.Picture, pictures_watched.Picture))
+	--: returns(watching.ValueWrapper(pictures.Picture, pictures_watched.Picture))
 	return pictures_watched.kinds.Picture(pictures_watcher(watcher))
 end
 
@@ -98,20 +98,20 @@ local function walk_sounds_Sound(value, visitor)
 end
 local function kind_sounds_Sound(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(sounds.Sound, sounds.Sound))
+	--: returns(watching.ValueWrapper(sounds.Sound, sounds.Sound))
 	return sounds_watched.kinds.Sound(sounds_watcher(watcher))
 end
 
 function kinds.Line(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(films.Line, Line))
+	--: returns(watching.ValueWrapper(films.Line, Line))
 	local function note(value)
 		--: is(value, films.Line)
 		--: returns(Line)
-		local own = { at_seconds = value.at_seconds, seconds = value.seconds, text = watching.content(keeps(watcher, "Line.text")).note(value.text) } --: is(own, Line)
+		local own = { at_seconds = value.at_seconds, seconds = value.seconds, text = watching.content(keeps(watcher, "Line.text")).create_observed_value(value.text) } --: is(own, Line)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.Line(value)
 	--: is(value, Line)
@@ -121,14 +121,14 @@ end
 
 function kinds.TextLines(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(films.TextLines, TextLines))
+	--: returns(watching.ValueWrapper(films.TextLines, TextLines))
 	local function note(value)
 		--: is(value, films.TextLines)
 		--: returns(TextLines)
-		local own = { is = "lines", lines = watching.list(kinds.Line(watcher)).note(value.lines) } --: is(own, TextLines)
+		local own = { is = "lines", lines = watching.list(kinds.Line(watcher)).create_observed_value(value.lines) } --: is(own, TextLines)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.TextLines(value)
 	--: is(value, TextLines)
@@ -138,8 +138,8 @@ end
 
 function kinds.Between(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(films.Between, films.Between))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(films.Between, films.Between))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Between(value)
 	--: is(value, films.Between)
@@ -149,7 +149,7 @@ end
 
 function kinds.GivenTexts(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(films.GivenTexts, films.GivenTexts))
+	--: returns(watching.ValueWrapper(films.GivenTexts, films.GivenTexts))
 	local function unwrap(value)
 		--: is(value, films.GivenTexts)
 		--: returns(films.GivenTexts)
@@ -164,8 +164,8 @@ function kinds.GivenTexts(watcher)
 		local wrapped = {
 			is = "given",
 			read = function(given, told)
-			local given_noted = kinds.Between(watcher).note(given)
-			return watching.called(function(own_told) return own_read(kinds.Between(watcher).unwrap(given), own_told) end, watching.list(kinds.Line(watcher)), watcher.began, function(result)
+			local given_noted = kinds.Between(watcher).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_read(kinds.Between(watcher).unwrap(given), own_told) end, watching.list(kinds.Line(watcher)), watcher.began, function(result)
 				local call = { does = "films.GivenTexts.read", on = on(), given = given_noted, result = result } --: is(call, GivenTexts_read)
 				return call
 			end)(told)
@@ -175,7 +175,7 @@ function kinds.GivenTexts(watcher)
 		GivenTexts_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.GivenTexts(_)
 	--: is(_, films.GivenTexts)
@@ -192,11 +192,11 @@ end
 
 function kinds.TextsInTime(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(films.TextsInTime, TextsInTime))
+	--: returns(watching.ValueWrapper(films.TextsInTime, TextsInTime))
 	local function note(value)
 		--: is(value, films.TextsInTime)
 		--: returns(TextsInTime)
-		local own = { is = "in time", texts = kinds.Texts(watcher).note(value.texts), from_seconds = value.from_seconds } --: is(own, TextsInTime)
+		local own = { is = "in time", texts = kinds.Texts(watcher).create_observed_value(value.texts), from_seconds = value.from_seconds } --: is(own, TextsInTime)
 		return own
 	end
 	local function unwrap(value)
@@ -213,7 +213,7 @@ function kinds.TextsInTime(watcher)
 			from_seconds = value.from_seconds,
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, note = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
 end
 function texts.TextsInTime(value)
 	--: is(value, TextsInTime)
@@ -229,11 +229,11 @@ end
 
 function kinds.TextsPart(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(films.TextsPart, TextsPart))
+	--: returns(watching.ValueWrapper(films.TextsPart, TextsPart))
 	local function note(value)
 		--: is(value, films.TextsPart)
 		--: returns(TextsPart)
-		local own = { texts = kinds.Texts(watcher).note(value.texts), seconds = value.seconds } --: is(own, TextsPart)
+		local own = { texts = kinds.Texts(watcher).create_observed_value(value.texts), seconds = value.seconds } --: is(own, TextsPart)
 		return own
 	end
 	local function unwrap(value)
@@ -249,7 +249,7 @@ function kinds.TextsPart(watcher)
 			seconds = value.seconds,
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, note = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
 end
 function texts.TextsPart(value)
 	--: is(value, TextsPart)
@@ -265,11 +265,11 @@ end
 
 function kinds.TextSequence(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(films.TextSequence, TextSequence))
+	--: returns(watching.ValueWrapper(films.TextSequence, TextSequence))
 	local function note(value)
 		--: is(value, films.TextSequence)
 		--: returns(TextSequence)
-		local own = { is = "sequence", parts = watching.list(kinds.TextsPart(watcher)).note(value.parts) } --: is(own, TextSequence)
+		local own = { is = "sequence", parts = watching.list(kinds.TextsPart(watcher)).create_observed_value(value.parts) } --: is(own, TextSequence)
 		return own
 	end
 	local function unwrap(value)
@@ -285,7 +285,7 @@ function kinds.TextSequence(watcher)
 			parts = watching.list(kinds.TextsPart(watcher)).wrap(value.parts),
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, note = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
 end
 function texts.TextSequence(value)
 	--: is(value, TextSequence)
@@ -301,14 +301,14 @@ end
 
 function kinds.Texts(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(films.Texts, Texts))
+	--: returns(watching.ValueWrapper(films.Texts, Texts))
 	local function note(value)
 		--: is(value, films.Texts)
 		--: returns(Texts)
-		if value.is == "lines" then return kinds.TextLines(watcher).note(value)
-		elseif value.is == "given" then return kinds.GivenTexts(watcher).note(value)
-		elseif value.is == "in time" then return kinds.TextsInTime(watcher).note(value)
-		else return kinds.TextSequence(watcher).note(value) end
+		if value.is == "lines" then return kinds.TextLines(watcher).create_observed_value(value)
+		elseif value.is == "given" then return kinds.GivenTexts(watcher).create_observed_value(value)
+		elseif value.is == "in time" then return kinds.TextsInTime(watcher).create_observed_value(value)
+		else return kinds.TextSequence(watcher).create_observed_value(value) end
 	end
 	local function unwrap(value)
 		--: is(value, films.Texts)
@@ -326,7 +326,7 @@ function kinds.Texts(watcher)
 		elseif value.is == "in time" then return kinds.TextsInTime(watcher).wrap(value)
 		else return kinds.TextSequence(watcher).wrap(value) end
 	end
-	return { wrap = wrap, unwrap = unwrap, note = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
 end
 function texts.Texts(value)
 	--: is(value, Texts)
@@ -348,7 +348,7 @@ end
 
 function kinds.Track(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(films.Track, films.Track))
+	--: returns(watching.ValueWrapper(films.Track, films.Track))
 	local function unwrap(value)
 		--: is(value, films.Track)
 		--: returns(films.Track)
@@ -363,7 +363,7 @@ function kinds.Track(watcher)
 			title = value.title,
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Track(value)
 	--: is(value, films.Track)
@@ -379,11 +379,11 @@ end
 
 function kinds.Subtitles(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(films.Subtitles, Subtitles))
+	--: returns(watching.ValueWrapper(films.Subtitles, Subtitles))
 	local function note(value)
 		--: is(value, films.Subtitles)
 		--: returns(Subtitles)
-		local own = { texts = kinds.Texts(watcher).note(value.texts), language = value.language, title = value.title } --: is(own, Subtitles)
+		local own = { texts = kinds.Texts(watcher).create_observed_value(value.texts), language = value.language, title = value.title } --: is(own, Subtitles)
 		return own
 	end
 	local function unwrap(value)
@@ -400,7 +400,7 @@ function kinds.Subtitles(watcher)
 			title = value.title,
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, note = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
 end
 function texts.Subtitles(value)
 	--: is(value, Subtitles)
@@ -416,8 +416,8 @@ end
 
 function kinds.Chapter(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(films.Chapter, films.Chapter))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(films.Chapter, films.Chapter))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Chapter(value)
 	--: is(value, films.Chapter)
@@ -427,7 +427,7 @@ end
 
 function kinds.About(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(films.About, About))
+	--: returns(watching.ValueWrapper(films.About, About))
 	return watching.map(watching.content(keeps(watcher, "About")))
 end
 function texts.About(value)
@@ -438,11 +438,11 @@ end
 
 function kinds.Film(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(films.Film, Film))
+	--: returns(watching.ValueWrapper(films.Film, Film))
 	local function note(value)
 		--: is(value, films.Film)
 		--: returns(Film)
-		local own = { seconds = value.seconds, picture = watching.optional(kind_pictures_Picture(watcher)).note(value.picture), pictures_per_second = value.pictures_per_second, sounds = value.sounds, subtitles = watching.list(kinds.Subtitles(watcher)).note(value.subtitles), chapters = value.chapters, about = kinds.About(watcher).note(value.about), cover = watching.optional(kind_pictures_Picture(watcher)).note(value.cover) } --: is(own, Film)
+		local own = { seconds = value.seconds, picture = watching.optional(kind_pictures_Picture(watcher)).create_observed_value(value.picture), pictures_per_second = value.pictures_per_second, sounds = value.sounds, subtitles = watching.list(kinds.Subtitles(watcher)).create_observed_value(value.subtitles), chapters = value.chapters, about = kinds.About(watcher).create_observed_value(value.about), cover = watching.optional(kind_pictures_Picture(watcher)).create_observed_value(value.cover) } --: is(own, Film)
 		return own
 	end
 	local function unwrap(value)
@@ -464,7 +464,7 @@ function kinds.Film(watcher)
 			cover = watching.optional(kind_pictures_Picture(watcher)).wrap(value.cover),
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, note = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
 end
 function texts.Film(value)
 	--: is(value, Film)

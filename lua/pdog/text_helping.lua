@@ -8,7 +8,7 @@
 -- pdog.helping_texts has it.
 local results = require("results")
 
---: local Running = results.Running
+--: local Running = results.Operation
 --: Kind = OneOf("mistake", "doubt", "hint")
 --: NewText = { name = String, text = results.Content(String) }
 --: Place = { name = String, text = results.Content(String), at_byte = Number }
@@ -20,6 +20,6 @@ local results = require("results")
 --: Problems = { problems = List(Problem) }
 --: Choices = { choices = List(Choice) }
 --: Explanation = { about = List(Part) }
---: TextHelping = { list_problems = results.ReadOnly(Function({ NewText, results.Told(Problems) }, { Running })), list_fixes = results.ReadOnly(Function({ Place, results.Told(Choices) }, { Running })), complete = results.ReadOnly(Function({ Place, results.Told(Choices) }, { Running })), explain = results.ReadOnly(Function({ Place, results.Told(Explanation) }, { Running })) }
+--: TextHelping = { list_problems = results.ReadOnly(Function({ NewText, results.ResultCallback(Problems) }, { Running })), list_fixes = results.ReadOnly(Function({ Place, results.ResultCallback(Choices) }, { Running })), complete = results.ReadOnly(Function({ Place, results.ResultCallback(Choices) }, { Running })), explain = results.ReadOnly(Function({ Place, results.ResultCallback(Explanation) }, { Running })) }
 
 return {}

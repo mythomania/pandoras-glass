@@ -88,7 +88,7 @@ local function text_in(list)
 		local look = LOOKS[kind]
 		if look then
 			go(own)
-			marks[#marks + 1] = { is = "look", from_byte = from_byte, to_byte = length, look = look }
+			marks[#marks + 1] = { is = "look", from_byte = from_byte, to_byte = length, text_style = look }
 		elseif kind == "Str" then say(text_of(inside) or "")
 		elseif kind == "Space" or kind == "SoftBreak" then say(" ")
 		elseif kind == "LineBreak" then say("\n")
@@ -103,8 +103,8 @@ local function text_in(list)
 			marks[#marks + 1] = { is = "code", from_byte = from_byte, to_byte = length }
 		elseif kind == "Math" then
 			say(text_of(own[2]) or "")
-			marks[#marks + 1] = { is = "formula", from_byte = from_byte, to_byte = length, notation = "TeX", source = text_of(own[2]) or "", is_alone = node_of(own[1]) == "DisplayMath" }
-		elseif kind == "RawInline" then marks[#marks + 1] = { is = "unknown", from_byte = from_byte, to_byte = from_byte, what = (text_of(own[1]) or "") .. ": " .. (text_of(own[2]) or "") }
+			marks[#marks + 1] = { is = "formula", from_byte = from_byte, to_byte = length, notation = "TeX", source = text_of(own[2]) or "", is_display = node_of(own[1]) == "DisplayMath" }
+		elseif kind == "RawInline" then marks[#marks + 1] = { is = "unknown", from_byte = from_byte, to_byte = from_byte, description = (text_of(own[1]) or "") .. ": " .. (text_of(own[2]) or "") }
 		elseif kind == "Link" or kind == "Image" then
 			go(items(own[2]))
 			local target = items(own[3])
@@ -120,14 +120,14 @@ local function text_in(list)
 			--: is(cited, List(documents.Cited))
 			for _, one in ipairs(items(own[1])) do
 				local its = fields(one)
-				if its then cited[#cited + 1] = { key = text_of(its.citationId) or "", before = text_in(items(its.citationPrefix)).text, after = text_in(items(its.citationSuffix)).text:match("^,?%s*(.-)%s*$") or "" } end
+				if its then cited[#cited + 1] = { key = text_of(its.citationId) or "", prefix = text_in(items(its.citationPrefix)).text, suffix = text_in(items(its.citationSuffix)).text:match("^,?%s*(.-)%s*$") or "" } end
 			end
 			marks[#marks + 1] = { is = "citation", from_byte = from_byte, to_byte = length, cited = cited }
 		elseif kind == "Span" then
 			local about = attributes_of(own[1])
 			local class, id = about.classes[1] or "", about.values.id or ""
 			local by, at_unix_seconds = about.values.author, dates.read(about.values.date or "")
-			if class == "comment-start" then comments[id] = { is = "comment", from_byte = length, to_byte = length, by = by, text = text_in(items(own[2])).text }
+			if class == "comment-start" then comments[id] = { is = "comment", from_byte = length, to_byte = length, author_name = by, text = text_in(items(own[2])).text }
 			elseif class == "comment-end" then
 				local comment = comments[id]
 				if comment then
@@ -138,7 +138,7 @@ local function text_in(list)
 				go(items(own[2]))
 				if class == "insertion" then marks[#marks + 1] = { is = "insertion", from_byte = from_byte, to_byte = length, by = by, at_unix_seconds = at_unix_seconds }
 				elseif class == "deletion" then marks[#marks + 1] = { is = "deletion", from_byte = from_byte, to_byte = length, by = by, at_unix_seconds = at_unix_seconds }
-				elseif class == "mark" then marks[#marks + 1] = { is = "look", from_byte = from_byte, to_byte = length, look = "highlighted" } end
+				elseif class == "mark" then marks[#marks + 1] = { is = "look", from_byte = from_byte, to_byte = length, text_style = "highlighted" } end
 			end
 		end
 	end
@@ -174,7 +174,7 @@ local function one_block(value, out)
 	local function group(what, blocks)
 		--: is(what, String); is(blocks, List(Block))
 		--: returns()
-		if #blocks > 0 then out[#out + 1] = { is = "group", what = what, blocks = blocks } end
+		if #blocks > 0 then out[#out + 1] = { is = "group", group_role = what, blocks = blocks } end
 	end
 	if kind == "Para" or kind == "Plain" then
 		local text = text_in(own)
@@ -192,7 +192,7 @@ local function one_block(value, out)
 		local text, id = text_in(items(own[3])), attributes_of(own[2]).id
 		out[#out + 1] = { is = "heading", text = text.text, marks = text.marks, level = number_of(own[1]) or 1, name = id ~= "" and id or nil }
 	elseif kind == "CodeBlock" then out[#out + 1] = { is = "code", text = text_of(own[2]) or "", marks = {}, language = attributes_of(own[1]).classes[1] }
-	elseif kind == "RawBlock" then out[#out + 1] = { is = "unknown", what = (text_of(own[1]) or "") .. ": " .. (text_of(own[2]) or "") }
+	elseif kind == "RawBlock" then out[#out + 1] = { is = "unknown", description = (text_of(own[1]) or "") .. ": " .. (text_of(own[2]) or "") }
 	elseif kind == "BlockQuote" then out[#out + 1] = { is = "quote", blocks = inner(own) }
 	elseif kind == "BulletList" or kind == "OrderedList" then
 		local list = {}
@@ -217,8 +217,8 @@ local function one_block(value, out)
 		for _, one in ipairs(own) do
 			local pair = items(one)
 			local term = text_in(items(pair[1]))
-			blocks[#blocks + 1] = { is = "group", what = "term", blocks = { { is = "paragraph", text = term.text, marks = term.marks } } }
-			for _, definition in ipairs(items(pair[2])) do blocks[#blocks + 1] = { is = "group", what = "definition", blocks = inner(items(definition)) } end
+			blocks[#blocks + 1] = { is = "group", group_role = "term", blocks = { { is = "paragraph", text = term.text, marks = term.marks } } }
+			for _, definition in ipairs(items(pair[2])) do blocks[#blocks + 1] = { is = "group", group_role = "definition", blocks = inner(items(definition)) } end
 		end
 		group("definitions", blocks)
 	elseif kind == "HorizontalRule" then out[#out + 1] = { is = "line" }
@@ -238,10 +238,10 @@ local function one_block(value, out)
 		local blocks = inner(items(own[3]))
 		local caption = inner(items(items(own[2])[2]))
 		-- The same text is often there twice, as what is said instead of the picture, too.
-		if #caption > 0 and documents.plain(caption) ~= documents.plain(blocks) then blocks[#blocks + 1] = { is = "group", what = "caption", blocks = caption } end
+		if #caption > 0 and documents.plain(caption) ~= documents.plain(blocks) then blocks[#blocks + 1] = { is = "group", group_role = "caption", blocks = caption } end
 		group("figure", blocks)
 	elseif kind == "Div" then group(attributes_of(own[1]).classes[1] or "part", inner(items(own[2])))
-	elseif kind ~= "Null" then out[#out + 1] = { is = "unknown", what = kind } end
+	elseif kind ~= "Null" then out[#out + 1] = { is = "unknown", description = kind } end
 end
 blocks_of = function(list)
 	--: is(list, List(Json))
@@ -365,8 +365,8 @@ function M.write(blocks, title, lose)
 		--: is(block, TextBlock)
 		--: returns(String)
 		local text = nesting.nested(block.text, block.marks, inlines, function(mark, under)
-			if mark.is == "look" and mark.look == "highlighted" then return around("Span", attributes("", "mark"))
-			elseif mark.is == "look" then return around(TAGS[mark.look] or "Emph")
+			if mark.is == "look" and mark.text_style == "highlighted" then return around("Span", attributes("", "mark"))
+			elseif mark.is == "look" then return around(TAGS[mark.text_style] or "Emph")
 			elseif mark.is == "code" then return { opening = "", closing = "", instead = node("Code", "[" .. attributes("") .. "," .. json.text(under) .. "]") }
 			elseif mark.is == "link" or mark.is == "picture" then
 				local own = around(mark.is == "link" and "Link" or "Image", attributes(""))
@@ -376,13 +376,13 @@ function M.write(blocks, title, lose)
 					lose("a formula", "it isn't in TeX", under)
 					return nil
 				end
-				return { opening = "", closing = "", instead = node("Math", '[{"t":"' .. (mark.is_alone and "DisplayMath" or "InlineMath") .. '"},' .. json.text(mark.source) .. "]") }
+				return { opening = "", closing = "", instead = node("Math", '[{"t":"' .. (mark.is_display and "DisplayMath" or "InlineMath") .. '"},' .. json.text(mark.source) .. "]") }
 			elseif mark.is == "note" then return { opening = node("Note", joined(inner(mark.blocks))), closing = "", instead = nil }
 			elseif mark.is == "citation" then
 				local cited = {}
 				--: is(cited, List(String))
 				for i, one in ipairs(mark.cited) do
-					cited[i] = '{"citationId":' .. json.text(one.key) .. ',"citationPrefix":' .. joined(inlines(one.before)) .. ',"citationSuffix":' .. joined(inlines(one.after ~= "" and ", " .. one.after or "")) ..
+					cited[i] = '{"citationId":' .. json.text(one.key) .. ',"citationPrefix":' .. joined(inlines(one.prefix)) .. ',"citationSuffix":' .. joined(inlines(one.suffix ~= "" and ", " .. one.suffix or "")) ..
 						',"citationMode":{"t":"NormalCitation"},"citationNoteNum":1,"citationHash":0}'
 				end
 				return around("Cite", "[" .. table.concat(cited, ",") .. "]")
@@ -391,7 +391,7 @@ function M.write(blocks, title, lose)
 			elseif mark.is == "comment" then
 				comments = comments + 1
 				local id = tostring(comments)
-				return { opening = node("Span", "[" .. attributes("", "comment-start", who(mark.by or "", nil, id)) .. "," .. joined(inlines(mark.text)) .. "]"), closing = node("Span", "[" .. attributes("", "comment-end", who(nil, nil, id)) .. ",[]]"), instead = nil }
+				return { opening = node("Span", "[" .. attributes("", "comment-start", who(mark.author_name or "", nil, id)) .. "," .. joined(inlines(mark.text)) .. "]"), closing = node("Span", "[" .. attributes("", "comment-end", who(nil, nil, id)) .. ",[]]"), instead = nil }
 			elseif mark.is == "tag" then
 				lose("that " .. mark.name .. " is a tag", "pandoc has none")
 				return nil
@@ -399,10 +399,10 @@ function M.write(blocks, title, lose)
 				lose("the embedded content of " .. mark.address, "it can't be found without the original location")
 				return nil
 			elseif mark.is == "substituted" then
-				lose("that a placeholder was written", "pandoc has nothing for that", mark.written)
+				lose("that a placeholder was written", "pandoc has nothing for that", mark.placeholder)
 				return nil
 			else
-				lose("something", "it wasn't understood when it was read", mark.what)
+				lose("something", "it wasn't understood when it was read", mark.description)
 				return nil
 			end
 		end)
@@ -434,7 +434,7 @@ function M.write(blocks, title, lose)
 				out[#out + 1] = node("CodeBlock", "[" .. attributes("", block.language) .. "," .. json.text(block.text:gsub("\n$", "")) .. "]")
 			elseif block.is == "quote" then out[#out + 1] = node("BlockQuote", joined(inner(block.blocks)))
 			elseif block.is == "line" then out[#out + 1] = node("HorizontalRule")
-			elseif block.is == "unknown" then lose("something", "it wasn't understood when it was read", block.what)
+			elseif block.is == "unknown" then lose("something", "it wasn't understood when it was read", block.description)
 			elseif block.is == "list" then
 				local all = {}
 				--: is(all, List(String))
@@ -472,7 +472,7 @@ function M.write(blocks, title, lose)
 				--: is(widths, List(String))
 				for i = 1, columns do widths[i] = '[{"t":"AlignDefault"},{"t":"ColWidthDefault"}]' end
 				out[#out + 1] = node("Table", "[" .. attributes("") .. ",[null,[]],[" .. table.concat(widths, ",") .. "],[" .. attributes("") .. ",[" .. table.concat(headings, ",") .. "]],[[" .. attributes("") .. ",0,[],[" .. table.concat(bodies, ",") .. "]]],[" .. attributes("") .. ",[]]]")
-			elseif block.is == "group" then out[#out + 1] = node("Div", "[" .. attributes("", block.what) .. "," .. joined(inner(block.blocks)) .. "]")
+			elseif block.is == "group" then out[#out + 1] = node("Div", "[" .. attributes("", block.group_role) .. "," .. joined(inner(block.blocks)) .. "]")
 			else continue end
 		end
 		return table.concat(out)

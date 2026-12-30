@@ -17,13 +17,13 @@ local json = require("web.json")
 local M = {}
 
 --: local Json = json.Json
---: Text = { is = "text", format = Optional(String), choices = Optional(List(String)), pattern = Optional(String), least = Optional(Number), most = Optional(Number) }
---: Amount = { is = "number", is_whole = Boolean, format = Optional(String), choices = Optional(List(Number)), least = Optional(Number), most = Optional(Number) }
+--: Text = { is = "text", format = Optional(String), choices = Optional(List(String)), pattern = Optional(String), min_length = Optional(Number), max_length = Optional(Number) }
+--: Amount = { is = "number", is_integer = Boolean, format = Optional(String), choices = Optional(List(Number)), min_value = Optional(Number), max_value = Optional(Number) }
 --: Truth = { is = "boolean" }
 --: Nothing = { is = "null" }
 --: Bytes = { is = "bytes", format = Optional(String) }
---: Items = { is = "list", of = Type, least = Optional(Number), most = Optional(Number) }
---: Record = { is = "record", fields = List(Field), others = Optional(Type) }
+--: Items = { is = "list", element_type = Type, min_items = Optional(Number), max_items = Optional(Number) }
+--: Record = { is = "record", fields = List(Field), additional_fields_type = Optional(Type) }
 --: Either = { is = "either", types = List(Type) }
 --: All = { is = "all", types = List(Type) }
 --: Named = { is = "named", name = String }
@@ -32,7 +32,7 @@ local M = {}
 -- How a field is written in XML. space: its namespace; item: the element of each item of a list; is_flat: these have none around them.
 --: Xml = { name = String, space = Optional(String), item = Optional(String), is_attribute = Boolean, is_flat = Boolean }
 -- usual: what it is if it's left out. is_answer_only: it's given, never taken.
---: Field = { name = String, type = Type, is_required = Boolean, about = Optional(String), usual = Optional(Json), is_answer_only = Optional(Boolean), xml = Optional(Xml) }
+--: Field = { name = String, data_type = Type, is_required = Boolean, description = Optional(String), default_value = Optional(Json), is_answer_only = Optional(Boolean), xml = Optional(Xml) }
 --: Names = Map(String, Type)
 
 -- How far names are followed that only stand for each other.
@@ -49,7 +49,7 @@ end
 function M.number(is_whole)
 	--: is(is_whole, Boolean)
 	--: returns(Type)
-	return { is = "number", is_whole = is_whole }
+	return { is = "number", is_integer = is_whole }
 end
 function M.anything(why)
 	--: is(why, String)
@@ -122,17 +122,17 @@ local function flat(type_, names, depth)
 				local before = at and fields[at]
 				if at and before then
 					-- Said twice: the one that says more, and required if one says so.
-					local better = before.type.is == "anything" and field or before
-					fields[at] = { name = field.name, type = better.type, is_required = before.is_required or field.is_required, about = better.about or field.about,
-						usual = better.usual, is_answer_only = better.is_answer_only }
+					local better = before.data_type.is == "anything" and field or before
+					fields[at] = { name = field.name, data_type = better.data_type, is_required = before.is_required or field.is_required, description = better.description or field.description,
+						default_value = better.default_value, is_answer_only = better.is_answer_only }
 				else
 					fields[#fields + 1] = field
 					places[field.name] = #fields
 				end
 			end
-			if not one.others then is_closed = true end
+			if not one.additional_fields_type then is_closed = true end
 			local is_open = not others or others.is == "anything"
-			if is_open then others = one.others or others end
+			if is_open then others = one.additional_fields_type or others end
 		else
 			local says_nothing = one.is == "anything"
 			if not says_nothing then rest[#rest + 1] = one end
@@ -143,7 +143,7 @@ local function flat(type_, names, depth)
 		if #rest == 0 then return M.anything("no part of it says what it is") end
 		return { is = "all", types = rest }
 	end
-	local record = { is = "record", fields = fields, others = not is_closed and others or nil }
+	local record = { is = "record", fields = fields, additional_fields_type = not is_closed and others or nil }
 	--: is(record, Type)
 	if #rest == 0 then return record end
 	table.insert(rest, 1, record)
@@ -161,7 +161,7 @@ function M.map(type_, change)
 	--: is(type_, Type)
 	--: is(change, Function({ Type }, { Type }))
 	--: returns(Type)
-	if type_.is == "list" then return change({ is = "list", of = M.map(type_.of, change), least = type_.least, most = type_.most }) end
+	if type_.is == "list" then return change({ is = "list", element_type = M.map(type_.element_type, change), min_items = type_.min_items, max_items = type_.max_items }) end
 	if type_.is == "either" or type_.is == "all" then
 		local list = {}
 		--: is(list, List(Type))
@@ -173,11 +173,11 @@ function M.map(type_, change)
 		local fields = {}
 		--: is(fields, List(Field))
 		for i, field in ipairs(type_.fields) do
-			fields[i] = { name = field.name, type = M.map(field.type, change), is_required = field.is_required, about = field.about, usual = field.usual,
+			fields[i] = { name = field.name, data_type = M.map(field.data_type, change), is_required = field.is_required, description = field.description, default_value = field.default_value,
 				is_answer_only = field.is_answer_only, xml = field.xml }
 		end
-		local others = type_.others
-		return change({ is = "record", fields = fields, others = others and M.map(others, change) or nil })
+		local others = type_.additional_fields_type
+		return change({ is = "record", fields = fields, additional_fields_type = others and M.map(others, change) or nil })
 	end
 	return change(type_)
 end
@@ -236,30 +236,30 @@ function check(value, type_, names, place, found)
 			return off('"' .. value:sub(1, 60) .. '" isn\'t one of ' .. table.concat(choices, ", "):sub(1, 200))
 		end
 		local length = characters(value)
-		if type_.least and length < type_.least then off("shorter than " .. type_.least) end
-		if type_.most and length > type_.most then off("longer than " .. type_.most) end
+		if type_.min_length and length < type_.min_length then off("shorter than " .. type_.min_length) end
+		if type_.max_length and length > type_.max_length then off("longer than " .. type_.max_length) end
 	elseif type_.is == "bytes" then
 		if type(value) ~= "string" then return wrong("bytes") end
 	elseif type_.is == "number" then
-		if type(value) ~= "number" then return wrong(type_.is_whole and "a whole number" or "a number") end
-		if type_.is_whole and value % 1 ~= 0 then return off("a whole number was expected") end
-		if type_.is_whole and (value >= EXACT or value <= -EXACT) then return off("too large to be exact") end
+		if type(value) ~= "number" then return wrong(type_.is_integer and "a whole number" or "a number") end
+		if type_.is_integer and value % 1 ~= 0 then return off("a whole number was expected") end
+		if type_.is_integer and (value >= EXACT or value <= -EXACT) then return off("too large to be exact") end
 		local choices = type_.choices
 		if choices then
 			for _, choice in ipairs(choices) do if choice == value then return end end
 			return off(value .. " isn't one of " .. table.concat(choices, ", "):sub(1, 200))
 		end
-		if type_.least and value < type_.least then off("less than " .. type_.least) end
-		if type_.most and value > type_.most then off("more than " .. type_.most) end
+		if type_.min_value and value < type_.min_value then off("less than " .. type_.min_value) end
+		if type_.max_value and value > type_.max_value then off("more than " .. type_.max_value) end
 	elseif type_.is == "boolean" then
 		if type(value) ~= "boolean" then return wrong("true or false") end
 	elseif type_.is == "null" then
 		if type(value) ~= "table" or value.is ~= "null" then return wrong("nothing") end
 	elseif type_.is == "list" then
 		if type(value) ~= "table" or value.is ~= "list" then return wrong("a list") end
-		if type_.least and #value.items < type_.least then off("fewer than " .. type_.least) end
-		if type_.most and #value.items > type_.most then off("more than " .. type_.most) end
-		for i, item in ipairs(value.items) do check(item, type_.of, names, place .. "[" .. i .. "]", found) end
+		if type_.min_items and #value.items < type_.min_items then off("fewer than " .. type_.min_items) end
+		if type_.max_items and #value.items > type_.max_items then off("more than " .. type_.max_items) end
+		for i, item in ipairs(value.items) do check(item, type_.element_type, names, place .. "[" .. i .. "]", found) end
 	elseif type_.is == "record" then
 		if type(value) ~= "table" or value.is ~= "object" then return wrong("a record") end
 		local before = place == "" and "" or place .. "."
@@ -269,14 +269,14 @@ function check(value, type_, names, place, found)
 			known[field.name] = true
 			local item = value.fields[field.name]
 			if item ~= nil then
-				check(item, field.type, names, before .. field.name, found)
+				check(item, field.data_type, names, before .. field.name, found)
 			elseif field.is_required and not field.is_answer_only then
 				found[#found + 1] = before .. field.name .. ": missing"
 			end
 		end
 		for name, item in pairs(value.fields) do
 			if not known[name] then
-				if type_.others then check(item, type_.others, names, before .. name, found)
+				if type_.additional_fields_type then check(item, type_.additional_fields_type, names, before .. name, found)
 				else found[#found + 1] = before .. name .. ": there is no such field" end
 			end
 		end
@@ -299,13 +299,13 @@ function check(value, type_, names, place, found)
 	end
 end
 
-function M.check(value, type_, names)
+function M.validate_value(value, type_, names)
 	--: is(value, Json); is(type_, Type); is(names, Names)
 	--: returns(List(String))
 	return problems_of(value, type_, names, "")
 end
 
-function M.show(type_, names, depth)
+function M.format_type(type_, names, depth)
 	--: is(type_, Type)
 	--: is(names, Names)
 	--: is(depth, Number)
@@ -313,22 +313,22 @@ function M.show(type_, names, depth)
 	if type_.is == "named" then return type_.name end
 	if type_.is == "text" or type_.is == "number" then
 		if type_.is == "text" and type_.choices then return '"' .. table.concat(type_.choices, '" or "') .. '"' end
-		local own = type_.is == "number" and type_.is_whole and "whole number" or type_.is
+		local own = type_.is == "number" and type_.is_integer and "whole number" or type_.is
 		return type_.format and own .. " (" .. type_.format .. ")" or own
 	end
-	if type_.is == "list" then return "list of " .. M.show(type_.of, names, depth) end
+	if type_.is == "list" then return "list of " .. M.format_type(type_.element_type, names, depth) end
 	if type_.is == "either" or type_.is == "all" then
 		local parts = {}
 		--: is(parts, List(String))
-		for _, each in ipairs(type_.types) do parts[#parts + 1] = M.show(each, names, depth - 1) end
+		for _, each in ipairs(type_.types) do parts[#parts + 1] = M.format_type(each, names, depth - 1) end
 		return table.concat(parts, type_.is == "either" and " or " or " and ")
 	end
 	if type_.is == "record" then
 		if depth <= 0 then return "record" end
 		local parts = {}
 		--: is(parts, List(String))
-		for _, field in ipairs(type_.fields) do parts[#parts + 1] = field.name .. (field.is_required and ": " or "?: ") .. M.show(field.type, names, depth - 1) end
-		if type_.others then parts[#parts + 1] = "..." end
+		for _, field in ipairs(type_.fields) do parts[#parts + 1] = field.name .. (field.is_required and ": " or "?: ") .. M.format_type(field.data_type, names, depth - 1) end
+		if type_.additional_fields_type then parts[#parts + 1] = "..." end
 		return "{ " .. table.concat(parts, ", ") .. " }"
 	end
 	return type_.is

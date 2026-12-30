@@ -36,7 +36,7 @@ local function clamped(value, least, most)
 end
 local function rounded(value) return max(1, floor(value + 0.5)) end
 
-function M.of(wanted, side)
+function M.find_side_limits(wanted, side)
 	--: is(wanted, WantedDimensions); is(side, String)
 	--: returns(Optional(SideLimits))
 	if side == "width" then return wanted.width_limits elseif side == "height" then return wanted.height_limits elseif side == "longer_side" then return wanted.longer_side_limits end
@@ -103,7 +103,7 @@ function M.can_misfit(wanted)
 	-- Limits of one kind, such as at most for several sides, always fit together.
 	local has_least, has_most, count = false, false, 0
 	for _, side in ipairs(SIDES) do
-		local limits = M.of(wanted, side)
+		local limits = M.find_side_limits(wanted, side)
 		if limits then count, has_least, has_most = count + 1, has_least or limits.at_least ~= nil, has_most or limits.at_most ~= nil end
 	end
 	return count > 1 and has_least and has_most
@@ -137,14 +137,14 @@ function M.read(value)
 	return has_any and out or nil
 end
 
-function M.written(wanted)
+function M.json_from_dimensions(wanted)
 	--: is(wanted, WantedDimensions)
 	--: returns(json.Json)
 	local fields = {} --: is(fields, Map(String, json.Json))
 	if wanted.scale_percent then fields.percent = wanted.scale_percent end
 	if wanted.when_misfit then fields.misfit = wanted.when_misfit end
 	for _, side in ipairs(SIDES) do
-		local limits = M.of(wanted, side)
+		local limits = M.find_side_limits(wanted, side)
 		if limits then
 			local own = {} --: is(own, Map(String, json.Json))
 			if limits.at_least then own.at_least = limits.at_least end
@@ -164,7 +164,7 @@ function M.label(wanted)
 	local percent, misfit = wanted.scale_percent, wanted.when_misfit
 	if percent then out[1] = percent .. "%" end
 	for _, side in ipairs(SIDES) do
-		local limits = M.of(wanted, side)
+		local limits = M.find_side_limits(wanted, side)
 		if limits then
 			local least, most = limits.at_least, limits.at_most
 			local text = least == most and ("%d"):format(least or 0) or least and most and ("%d to %d"):format(least, most) or least and ("at least %d"):format(least) or ("at most %d"):format(most or 0)

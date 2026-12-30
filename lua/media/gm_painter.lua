@@ -82,7 +82,7 @@ return function(workshop, memory)
 			-- It wants a picture larger than its reach.
 			local reach = max(2, ceil(4 * deviation))
 			local wide, own = images.grown(frame, reach), step.image.frame
-			local padded = images.copied(memory, step.image, wide, function(x, y) return max(0, min(own.width_px - 1, x - reach)), max(0, min(own.height_px - 1, y - reach)) end)
+			local padded = images.remap_image(memory, step.image, wide, function(x, y) return max(0, min(own.width_px - 1, x - reach)), max(0, min(own.height_px - 1, y - reach)) end)
 			return { inputs = inputs(padded), finished = put_together(frame), arguments = function(names)
 				local list = read(names, wide)
 				list[#list + 1] = command.blur(("%dx%.6f"):format(reach, deviation))
@@ -102,7 +102,7 @@ return function(workshop, memory)
 	-- Both of its passes round to 8 bits, and so does what goes in: 3 times half a step, and once more what the opacity is off.
 	return { name = "GraphicsMagick", most_off = 2 / 255, why_not = why_not, paint = function(step, told)
 		local refused = why_not(step)
-		if refused then return results.later(workshop.tools, told, results.failed(refused)) end
+		if refused then return results.deliver_later(workshop.tools, told, results.failed(refused)) end
 		local work = work_of(step)
 		return workshops.work(workshop, work.inputs, function(bench)
 			local list = work.arguments(bench.names)
@@ -110,7 +110,7 @@ return function(workshop, memory)
 			list[#list + 1] = command.raw("rgb:-")
 			bench.run(command.call(list), nil, function(output)
 				local image = work.finished(output)
-				bench.tell(image and results.done(image) or results.failed("GraphicsMagick made something of another size"))
+				bench.tell(image and results.success(image) or results.failed("GraphicsMagick made something of another size"))
 			end)
 		end, told)
 	end }

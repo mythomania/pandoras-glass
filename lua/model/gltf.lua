@@ -385,7 +385,7 @@ local function build(root, source, bin, most_made)
 		details[kind] = list
 	end
 	local lacks = {}
-	--: is(lacks, List(scenes.Lack))
+	--: is(lacks, List(scenes.SceneWarning))
 
 	-- Buffers. A problem is the kind of lack that everything in the buffer has.
 	local file_buffers = items_of(root.buffers) or NONE
@@ -1173,14 +1173,14 @@ local function build(root, source, bin, most_made)
 	for _, kind in ipairs(kinds) do
 		local count, texts = counts[kind] or 0, TEXTS[kind] or {}
 		local text = count == 1 and texts[1] or count .. (texts[2] or "")
-		lacks[#lacks + 1] = { kind = kind, text = text or "", count = count, is_minor = false, details = details[kind] or {} }
+		lacks[#lacks + 1] = { warning_category = kind, text = text or "", count = count, is_minor = false, details = details[kind] or {} }
 	end
 	for _, raw in ipairs(items_of(root.extensionsUsed) or NONE) do
 		local name = text_of(raw)
 		if name and not READ[name] and not SAID_BY_PART[name] then
 			local said = SAID[name]
 			local text = said or SAID_MINOR[name] or quote(name) .. " isn't supported."
-			lacks[#lacks + 1] = { kind = "extension", text = text, count = 1, is_minor = said == nil, details = { name } }
+			lacks[#lacks + 1] = { warning_category = "extension", text = text, count = 1, is_minor = said == nil, details = { name } }
 		end
 	end
 

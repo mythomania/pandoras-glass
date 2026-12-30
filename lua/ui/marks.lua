@@ -32,7 +32,7 @@ local MARKS = {
 local back = {}
 --: is(back, Map(String, Mark))
 
-function M.of(name, rtl)
+function M.get_symbol(name, rtl)
 	--: is(name, String)
 	--: is(rtl, Boolean)
 	--: returns(Mark)

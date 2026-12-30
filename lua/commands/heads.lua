@@ -33,7 +33,7 @@ local function closed(text, at)
 	end
 	return nil
 end
-M.closed = closed
+M.find_closing_bracket = closed
 
 -- The parts between the places where `mark` stands outside of brackets.
 function M.split(text, mark)

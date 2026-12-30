@@ -45,7 +45,7 @@ function M.of_text(memory, frame, bytes)
 	--: returns(Optional(Image))
 	if #bytes ~= frame.width_px * frame.height_px * 8 then return nil end
 	local image = M.new(memory, frame)
-	image.values:bytes():put(0, bytes)
+	image.values:bytes():write_string(0, bytes)
 	return image
 end
 function M.text(image)
@@ -73,7 +73,7 @@ function M.grown(frame, px)
 	--: returns(Frame)
 	return { left_px = frame.left_px - px, top_px = frame.top_px - px, width_px = frame.width_px + 2 * px, height_px = frame.height_px + 2 * px }
 end
-function M.whole(frame, scale)
+function M.round_scaled_frame(frame, scale)
 	--: is(frame, Frame)
 	--: is(scale, Number)
 	--: returns(Frame)
@@ -81,7 +81,7 @@ function M.whole(frame, scale)
 	return { left_px = left, top_px = top, width_px = max(1, floor((frame.left_px + frame.width_px) * scale + 0.5) - left), height_px = max(1, floor((frame.top_px + frame.height_px) * scale + 0.5) - top) }
 end
 
-function M.cut(memory, image, frame)
+function M.crop_image(memory, image, frame)
 	--: is(memory, memories.Memory)
 	--: is(image, Image)
 	--: is(frame, Frame)
@@ -110,7 +110,7 @@ function M.filled(memory, frame, color)
 	return out
 end
 
-function M.copied(memory, image, frame, from)
+function M.remap_image(memory, image, frame, from)
 	--: is(memory, memories.Memory)
 	--: is(image, Image)
 	--: is(frame, Frame)

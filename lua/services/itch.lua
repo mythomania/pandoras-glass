@@ -221,13 +221,13 @@ end
 function M.getGame(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, GetGame_takes)
-	--: is(done, Function({ Optional(GetGame_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(GetGame_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.id = M.write_number(arguments.id)
-	return connection.call("getGame", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("getGame", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_GetGame_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -235,7 +235,7 @@ end
 function M.searchGames(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, SearchGames_takes)
-	--: is(done, Function({ Optional(SearchGames_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(SearchGames_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
@@ -243,7 +243,7 @@ function M.searchGames(connection, arguments, done, hearing)
 	own.query = M.write_text(arguments.query)
 	local v2 = arguments.page
 	if v2 ~= nil then own.page = M.write_number(v2) end
-	return connection.call("searchGames", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("searchGames", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_SearchGames_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end

@@ -33,8 +33,8 @@ local u32, read_u32, read_fixed, read_string = wire.u32, wire.read_u32, wire.rea
 --: Handler = Function({ Number, String, Optional(Descriptor) }, {})
 --: Connection = { new_id = Method({ Optional(Handler), Optional(Map(Number, Boolean)) }, { Number }), adopt = Method({ Number, Handler }, {}), send = Method({ Number, Number, String, Optional(List(Descriptor)) }, {}), destroy = Method({ Number, Number }, {}), global = Method({ String }, { Optional(wire.Global) }), bind = Method({ wire.Global, Number, Optional(Handler) }, { Number, Number }) }
 
---: local Offered = selections.Offered
---: local Given = selections.Given
+--: local Offered = selections.DataSource
+--: local Given = selections.DataOffer
 --: local Keys = selections.Keys
 
 
@@ -153,13 +153,13 @@ local function entered(self, sel, payload)
 			local now = over
 			if now and now.is_dropped then return now.keys end
 			return self.keys() or started
-		end, can_move = function() return math.floor((allowed[types] or 0) / MOVE) % 2 == 1 end, read = function(mime, fn) read(self, sel, id, mime, fn, nil) end, read_part = function(mime, most, fn) return read(self, sel, id, mime, fn, most) end, take = function(mime)
+		end, can_move = function() return math.floor((allowed[types] or 0) / MOVE) % 2 == 1 end, read = function(mime, fn) read(self, sel, id, mime, fn, nil) end, read_part = function(mime, most, fn) return read(self, sel, id, mime, fn, most) end, accept_type = function(mime)
 			local now = over
 			if not now or not sel.offers[id] then return end
 			now.taken = mime ~= nil
 			conn:send(id, 0, u32(serial) .. (mime and wire.string(mime) or u32(0))) -- accept
 			if sel.version >= 3 then conn:send(id, 4, u32(mime and COPY or 0) .. u32(mime and COPY or 0)) end -- set_actions
-		end, done = function()
+		end, finish_reading = function()
 			local now = over
 			-- finish, which is a protocol error if nothing was accepted.
 			if now and sel.offers[id] and now.taken and now.action ~= 0 and sel.version >= 3 then conn:send(id, 3, "") end
@@ -268,7 +268,7 @@ function Selections:offer(which, offered, serial)
 	local had = sel.source
 	if had then
 		conn:destroy(had, 1)
-		local tell = sel.ours and sel.ours.ended
+		local tell = sel.ours and sel.ours.on_offer_ended
 		sel.source, sel.ours = nil, nil
 		if tell then tell(false, false) end
 	end
@@ -279,7 +279,7 @@ function Selections:offer(which, offered, serial)
 	local source = source_of(self, sel, offered, function(gone)
 		if sel.source ~= gone then return end
 		sel.source, sel.ours = nil, nil
-		local tell = offered.ended
+		local tell = offered.on_offer_ended
 		if tell then tell(false, false) end
 	end, nothing)
 	conn:send(sel.device, k.set_selection, u32(source) .. (k.has_serial and u32(serial) or ""))
@@ -315,7 +315,7 @@ function Selections:drag(offered, serial, from, icon, keys)
 		if is_over then return end
 		is_over = true
 		if started == keys then started, let_go = nil, nil end
-		local tell = offered.ended
+		local tell = offered.on_offer_ended
 		if tell then tell(is_taken, is_let_go) end
 	end
 	local ours = nil
@@ -340,7 +340,7 @@ function Selections:given(which)
 	local ours, offer = sel.ours, sel.offer
 	if ours then return selections.from_here(ours, self.later) end
 	if not offer then return nil end
-	return { types = sel.offers[offer] or {}, read = function(mime, fn) read(self, sel, offer, mime, fn, nil) end, take = nothing, done = nothing }
+	return { types = sel.offers[offer] or {}, read = function(mime, fn) read(self, sel, offer, mime, fn, nil) end, accept_type = nothing, finish_reading = nothing }
 end
 
 function Selections:set(which, text, serial)
@@ -401,7 +401,7 @@ function M.of_desktop(conn, seat, pipes, later, in_front)
 	return { follow = function(hear)
 		own.changed = function()
 			local program = in_front()
-			later(function() hear({ given = self:given("clipboard"), find_program = program }) end)
+			later(function() hear({ clipboard_content = self:given("clipboard"), find_program = program }) end)
 		end
 	end, offer = function(offered) self:offer("clipboard", offered, 0) end, close = function() own.changed = nil end }
 end

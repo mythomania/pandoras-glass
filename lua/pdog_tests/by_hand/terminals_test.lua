@@ -78,7 +78,7 @@ tests.goes_on_after_a_break = with_keeper(function(world, impl, reach)
 	local heard, last = {}, nil
 	local following = own.follow({ started = function(gap) heard[#heard + 1] = "started " .. tostring(gap.can_have_missed_some) end, interrupted = function() heard[#heard + 1] = "interrupted" end,
 		heard = function(happening) if happening.is == "seen" then last = happening.screen end end })
-	world.run(function() return last and #using.find(last, "ready") > 0 end)
+	world.run(function() return last and #using.find_text(last, "ready") > 0 end)
 	local result
 	own.type_text({ text = "typed\n" }, function(told) result = told end)
 	one.cut()
@@ -100,11 +100,11 @@ tests.says_so_when_what_kept_it_has_ended = with_keeper(function(world, impl, re
 	local own = run(world, impl, [=[echo $PPID; echo ready; read x]=])
 	local last
 	own.follow({ started = function() end, interrupted = function() end, heard = function(happening) if happening.is == "seen" then last = happening.screen end end })
-	world.run(function() return last and #using.find(last, "ready") > 0 end)
-	support.libc.kill(tonumber(using.text_of(last.rows[1])), support.libc.SIGKILL)
+	world.run(function() return last and #using.find_text(last, "ready") > 0 end)
+	support.libc.kill(tonumber(using.text_from_row(last.rows[1])), support.libc.SIGKILL)
 	world.run(function() return last.ending end)
 	support.eq(last.ending.is, "unclear")
-	support.eq(#using.find(last, "ready"), 1)
+	support.eq(#using.find_text(last, "ready"), 1)
 	support.eq(world.ask(function(told) return own.type_text({ text = "a" }, told) end).is, "failed")
 	-- Another one has begun, with nothing in it.
 	support.eq(#world.value(one.terminals.list), 0)

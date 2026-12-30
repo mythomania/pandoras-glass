@@ -24,7 +24,7 @@ local words = require("pdog.words")
 --:   shows = String,
 --:   kind = arranging.Kind,
 --:   gone = String,
---:   data = way.Way,
+--:   data = way.Viewer,
 --:   leaves_out = List(String),
 --:   parent = Optional(Parent),
 --: }
@@ -53,7 +53,7 @@ end
 
 -- left_out: properties that get no line. last: a label and a text for one more line, or nil.
 local function write(kind, written, row, left_out, last)
-	--: is(kind, arranging.Kind); is(written, Optional(arranging.Written)); is(row, Json); is(left_out, Set(String)); is(last, Optional(List(String)))
+	--: is(kind, arranging.Kind); is(written, Optional(arranging.PropertyFormatter)); is(row, Json); is(left_out, Set(String)); is(last, Optional(List(String)))
 	--: returns(Optional(String))
 	if type(row) ~= "table" or row.is ~= "object" then return nil end
 	local named, names, is_time = {}, {}, {} --: is(named, Map(String, OneOf(String, Number))); is(names, List(String)); is(is_time, Set(String))
@@ -100,10 +100,10 @@ return function(of)
 	for _, name in ipairs(of.leaves_out) do left_out[name] = true end
 	if parent then left_out[parent.property] = true end
 	local function open(around, told)
-		--: is(around, way.Around); is(told, Function({ Optional(way.View) }, {}))
+		--: is(around, way.ViewerContext); is(told, Function({ Optional(way.View) }, {}))
 		--: returns()
-		local reach, at = around.reach, around.at()
-		local list_at, key = thing.place_of(at)
+		local reach, at = around.resource_client, around.get_address()
+		local list_at, key = thing.split_entry_address(at)
 		if not list_at or not key then return told(nil) end
 		-- text: what the window shows, or is to show next. read: what it was last given.
 		local text, read, is_gone, is_closed = EMPTY, EMPTY, false, false --: is(text, String); is(read, String)
@@ -111,11 +111,11 @@ return function(of)
 		local function show()
 			--: returns()
 			local view = shown
-			if view and text ~= read then view.looked() end
+			if view and text ~= read then view.check_for_changes() end
 		end
 		-- Whether it's a row. What can be done with it is another thing from time to time (a paused program can't be paused), so the window's thing gets the row's functions.
 		-- The row that the parent's property names, once it was found: its key, and itself as a thing. now: the row that is shown.
-		local parent_key, parent_thing, now = nil, nil, nil --: is(parent_key, Optional(String)); is(parent_thing, Optional(thing.Thing)); is(now, Optional(Json))
+		local parent_key, parent_thing, now = nil, nil, nil --: is(parent_key, Optional(String)); is(parent_thing, Optional(thing.Resource)); is(now, Optional(Json))
 		local take = function(_) return false end --: is(take, Function({ Json }, { Boolean }))
 		local function find_parent(row)
 			--: is(row, Json)
@@ -126,11 +126,11 @@ return function(of)
 			if not named or named == "" then return end
 			-- Without a hash, as the list's rows are (pdog.ways.list): the row as it is when it's opened.
 			local parent_at = list_at .. "/list/" .. percent.key(named)
-			reach.find(parent_at, function(found)
+			reach.find_resource(parent_at, function(found)
 				if is_closed or parent_key ~= named or found.is ~= "done" then return end
 				local one = thing.read(around.types, of.shows, found.value.value)
 				if not one then return end
-				one.at, one.seen = parent_at, parent_at
+				one.address, one.versioned_address = parent_at, parent_at
 				parent_thing = one
 				local shown_row = now
 				if shown_row ~= nil and take(shown_row) then show() end
@@ -146,19 +146,19 @@ return function(of)
 			if not new or type(row) ~= "table" or row.is ~= "object" then return false end
 			local can = {} --: is(can, Set(String))
 			for _, one in ipairs(values.is_list(row.fields.can) and values.items(row.fields.can) or {}) do if type(one) == "string" then can[one] = true end end
-			text, is_gone, around.thing.can = new, false, can
+			text, is_gone, around.resource.can = new, false, can
 			return true
 		end
 		local function miss()
 			--: returns()
 			local none = {} --: is(none, Set(String))
-			text, is_gone, around.thing.can = EMPTY, true, none
+			text, is_gone, around.resource.can = EMPTY, true, none
 		end
 		-- The row as the list has it now.
 		local function look(done)
 			--: is(done, Function({}, {}))
 			--: returns()
-			reach.find(at, function(found)
+			reach.find_resource(at, function(found)
 				if is_closed then return end
 				local row = found.is == "done" and found.value.value or nil
 				if row == nil or not take(row) then miss() end
@@ -168,7 +168,7 @@ return function(of)
 		local following = reach.follow(list_at, "follow_changes", function(event)
 			if is_closed then return end
 			if event.is == "started" then
-				if event.can_have_missed_some and shown then look(show) end
+				if event.can_have_missed_events and shown then look(show) end
 				return
 			end
 			if event.is ~= "heard" then return end
@@ -185,37 +185,37 @@ return function(of)
 		end)
 		look(function()
 			if is_gone then
-				following.stop()
-				around.refuse("Can't open “" .. around.thing.name .. "”: " .. of.gone .. ".")
+				following.cancel()
+				around.refuse("Can't open “" .. around.resource.name .. "”: " .. of.gone .. ".")
 				return told(nil)
 			end
 			local function hear_text(hear)
-				--: is(hear, results.Told(String))
+				--: is(hear, results.ResultCallback(String))
 				--: returns()
 				read = text
-				hear(results.done(text))
+				hear(results.success(text))
 			end
-			local saved = around.saved --: is(saved, Optional(json.Json))
+			local saved = around.saved_state --: is(saved, Optional(json.Json))
 			if saved == nil then saved = { is = "object", fields = { as = "tree" } } end
 			local function part_of(one)
-				--: is(one, thing.Thing)
-				--: returns(thing.Thing)
-				return { at = one.at, seen = one.seen, type = one.type, name = one.name .. ".json", value = {}, can = {} }
+				--: is(one, thing.Resource)
+				--: returns(thing.Resource)
+				return { address = one.address, versioned_address = one.versioned_address, type_name = one.type_name, name = one.name .. ".json", value = {}, can = {} }
 			end
-			local derived = { is_draft = false, is_derived = true, timers = around.timers, tried_background = around.tried_background, click = around.click, drag_of = around.drag_of, refuse = around.refuse, clock = around.clock, opens = around.opens, link_to = around.link_to, frame = around.frame, applied = nil, thing = part_of(around.thing), part = part_of(around.part), saved = saved, reach = around.reach, types = around.types, person = around.person, kept = around.kept, now_ms = around.now_ms,
-				log = around.log, say = around.say, begins = function(hear) hear(results.done(text:sub(1, way.BEGINS))) end, read = hear_text, read_again = hear_text,
-				replace = function(_, hear) hear(results.failed("Properties can't be edited.")) end, note = around.note, label = around.label, key = around.key, sign = around.sign, at = around.at, follow = around.follow, add = around.add, put_in_trash = around.put_in_trash, seen = around.seen, small = around.small, small_again = around.small_again,
-				did = around.did, keep = around.keep, copy = around.copy, copied = around.copied, edited = around.edited, run = around.run } --: is(derived, way.Around)
+			local derived = { is_draft = false, is_derived = true, timers = around.timers, tried_background = around.tried_background, click = around.click, drag_of = around.drag_of, refuse = around.refuse, clock = around.clock, opens = around.opens, link_to = around.link_to, frame = around.frame, applied = nil, resource = part_of(around.resource), viewed_part = part_of(around.viewed_part), saved_state = saved, resource_client = around.resource_client, types = around.types, person = around.person, kept = around.kept, now_ms = around.now_ms,
+				log = around.log, show_message = around.show_message, begins = function(hear) hear(results.success(text:sub(1, way.BEGINS))) end, read = hear_text, read_again = hear_text,
+				replace = function(_, hear) hear(results.failed("Properties can't be edited.")) end, note = around.note, label = around.label, key = around.key, sign = around.sign, get_address = around.get_address, follow = around.follow, add = around.add, put_in_trash = around.put_in_trash, get_theme = around.get_theme, small = around.small, small_again = around.small_again,
+				did = around.did, on_state_changed = around.on_state_changed, copy = around.copy, copied = around.copied, edited = around.edited, run = around.run } --: is(derived, way.ViewerContext)
 			of.data.open(derived, function(view)
 				if not view then
-					following.stop()
+					following.cancel()
 					return told(nil)
 				end
 				local close, reload, actions, label = view.close, view.reload, view.actions, view.label
 				if parent then
 					view.actions = function()
 						local all, by = actions(), parent_thing
-						if by then all[#all + 1] = { id = "open_parent", needs = {}, run = function(_, context)
+						if by then all[#all + 1] = { id = "open_parent", required_parameters = {}, run = function(_, context)
 							around.run("open", { by })
 							context.finish()
 						end } end
@@ -224,7 +224,7 @@ return function(of)
 					view.label = function(id) return id == "open_parent" and parent.opens or label and label(id) or nil end
 				end
 				local said = of.gone:sub(1, 1):upper() .. of.gone:sub(2)
-				view.says = function() return is_gone and said or nil end
+				view.get_status_message = function() return is_gone and said or nil end
 				view.reload = function(done)
 					look(function()
 						if reload then reload(done) else done(nil) end
@@ -232,7 +232,7 @@ return function(of)
 				end
 				view.close = function(done)
 					is_closed = true
-					following.stop()
+					following.cancel()
 					close(done)
 				end
 				shown = view
@@ -241,6 +241,6 @@ return function(of)
 			end)
 		end)
 	end
-	local own = { id = of.id, shows = of.shows, open = open } --: is(own, way.Way)
+	local own = { id = of.id, supported_type_name = of.shows, open = open } --: is(own, way.Viewer)
 	return own
 end

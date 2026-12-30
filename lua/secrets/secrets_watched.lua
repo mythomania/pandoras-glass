@@ -8,15 +8,15 @@ local watching = require("watching")
 --: NewSecret = { name = String, notes = List(Note) }
 --: Secret_find_notes = { does = "secrets.Secret.find_notes", on = secrets.Secret, result = Optional(results.Result(List(Note))) }
 --: Secret_read_secret = { does = "secrets.Secret.read_secret", on = secrets.Secret, result = Optional(results.Result(KeptSecret)) }
---: Secret_replace_secret = { does = "secrets.Secret.replace_secret", on = secrets.Secret, given = KeptSecret, result = Optional(results.Result(results.Nothing)) }
---: Secret_remove = { does = "secrets.Secret.remove", on = secrets.Secret, result = Optional(results.Result(results.Nothing)) }
+--: Secret_replace_secret = { does = "secrets.Secret.replace_secret", on = secrets.Secret, given = KeptSecret, result = Optional(results.Result(results.NoValue)) }
+--: Secret_remove = { does = "secrets.Secret.remove", on = secrets.Secret, result = Optional(results.Result(results.NoValue)) }
 --: OpenSecrets_list = { does = "secrets.OpenSecrets.list", on = secrets.OpenSecrets, result = Optional(results.Result(List(secrets.Secret))) }
 --: OpenSecrets_add = { does = "secrets.OpenSecrets.add", on = secrets.OpenSecrets, given = NewSecret, result = Optional(results.Result(secrets.Secret)) }
---: OpenSecrets_lock = { does = "secrets.OpenSecrets.lock", on = secrets.OpenSecrets, result = Optional(results.Result(results.Nothing)) }
+--: OpenSecrets_lock = { does = "secrets.OpenSecrets.lock", on = secrets.OpenSecrets, result = Optional(results.Result(results.NoValue)) }
 --: NeedsPassword_go_on = { does = "secrets.NeedsPassword.go_on", on = secrets.NeedsPassword, given = KeptSecret, result = Optional(results.Result(secrets.Opening)) }
 --: Secrets_open = { does = "secrets.Secrets.open", on = secrets.Secrets, result = Optional(results.Result(secrets.Opening)) }
 --: Call = OneOf(Secret_find_notes, Secret_read_secret, Secret_replace_secret, Secret_remove, OpenSecrets_list, OpenSecrets_add, OpenSecrets_lock, NeedsPassword_go_on, Secrets_open)
---: Watcher = { began = watching.Began(Call), keeps_content = Optional(Function({ "Note.content" }, { Boolean })) }
+--: Watcher = { began = watching.CallStartedCallback(Call), keeps_content = Optional(Function({ "Note.content" }, { Boolean })) }
 --: Visitor = { Secret = Optional(Function({ secrets.Secret }, {})), OpenSecrets = Optional(Function({ secrets.OpenSecrets }, {})), NeedsPassword = Optional(Function({ secrets.NeedsPassword }, {})), Secrets = Optional(Function({ secrets.Secrets }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
@@ -36,14 +36,14 @@ end
 
 function kinds.KeptSecret(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(secrets.KeptSecret, KeptSecret))
+	--: returns(watching.ValueWrapper(secrets.KeptSecret, KeptSecret))
 	local function note(value)
 		--: is(value, secrets.KeptSecret)
 		--: returns(KeptSecret)
 		local own = {  } --: is(own, KeptSecret)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.KeptSecret(_)
 	--: is(_, KeptSecret)
@@ -53,14 +53,14 @@ end
 
 function kinds.Note(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(secrets.Note, Note))
+	--: returns(watching.ValueWrapper(secrets.Note, Note))
 	local function note(value)
 		--: is(value, secrets.Note)
 		--: returns(Note)
-		local own = { name = value.name, content = watching.content(keeps(watcher, "Note.content")).note(value.content) } --: is(own, Note)
+		local own = { name = value.name, content = watching.content(keeps(watcher, "Note.content")).create_observed_value(value.content) } --: is(own, Note)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.Note(value)
 	--: is(value, Note)
@@ -70,7 +70,7 @@ end
 
 function kinds.Secret(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(secrets.Secret, secrets.Secret))
+	--: returns(watching.ValueWrapper(secrets.Secret, secrets.Secret))
 	local function unwrap(value)
 		--: is(value, secrets.Secret)
 		--: returns(secrets.Secret)
@@ -87,22 +87,22 @@ function kinds.Secret(watcher)
 		local function on() return kept[1] or value end
 		local wrapped = {
 			name = value.name,
-			find_notes = watching.called(own_find_notes, watching.list(kinds.Note(watcher)), watcher.began, function(result)
+			find_notes = watching.wrap_async_function(own_find_notes, watching.list(kinds.Note(watcher)), watcher.began, function(result)
 				local call = { does = "secrets.Secret.find_notes", on = on(), result = result } --: is(call, Secret_find_notes)
 				return call
 			end),
-			read_secret = watching.called(own_read_secret, kinds.KeptSecret(watcher), watcher.began, function(result)
+			read_secret = watching.wrap_async_function(own_read_secret, kinds.KeptSecret(watcher), watcher.began, function(result)
 				local call = { does = "secrets.Secret.read_secret", on = on(), result = result } --: is(call, Secret_read_secret)
 				return call
 			end),
 			replace_secret = function(given, told)
-			local given_noted = kinds.KeptSecret(watcher).note(given)
-			return watching.called(function(own_told) return own_replace_secret(kinds.KeptSecret(watcher).unwrap(given), own_told) end, watching.nothing, watcher.began, function(result)
+			local given_noted = kinds.KeptSecret(watcher).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_replace_secret(kinds.KeptSecret(watcher).unwrap(given), own_told) end, watching.no_value, watcher.began, function(result)
 				local call = { does = "secrets.Secret.replace_secret", on = on(), given = given_noted, result = result } --: is(call, Secret_replace_secret)
 				return call
 			end)(told)
 		end,
-			remove = watching.called(own_remove, watching.nothing, watcher.began, function(result)
+			remove = watching.wrap_async_function(own_remove, watching.no_value, watcher.began, function(result)
 				local call = { does = "secrets.Secret.remove", on = on(), result = result } --: is(call, Secret_remove)
 				return call
 			end),
@@ -111,7 +111,7 @@ function kinds.Secret(watcher)
 		Secret_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Secret(value)
 	--: is(value, secrets.Secret)
@@ -128,14 +128,14 @@ end
 
 function kinds.NewSecret(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(secrets.NewSecret, NewSecret))
+	--: returns(watching.ValueWrapper(secrets.NewSecret, NewSecret))
 	local function note(value)
 		--: is(value, secrets.NewSecret)
 		--: returns(NewSecret)
-		local own = { name = value.name, notes = watching.list(kinds.Note(watcher)).note(value.notes) } --: is(own, NewSecret)
+		local own = { name = value.name, notes = watching.list(kinds.Note(watcher)).create_observed_value(value.notes) } --: is(own, NewSecret)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.NewSecret(value)
 	--: is(value, NewSecret)
@@ -145,7 +145,7 @@ end
 
 function kinds.OpenSecrets(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(secrets.OpenSecrets, secrets.OpenSecrets))
+	--: returns(watching.ValueWrapper(secrets.OpenSecrets, secrets.OpenSecrets))
 	local function unwrap(value)
 		--: is(value, secrets.OpenSecrets)
 		--: returns(secrets.OpenSecrets)
@@ -160,18 +160,18 @@ function kinds.OpenSecrets(watcher)
 		local kept = {} --: is(kept, List(secrets.OpenSecrets))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			list = watching.called(own_list, watching.list(kinds.Secret(watcher)), watcher.began, function(result)
+			list = watching.wrap_async_function(own_list, watching.list(kinds.Secret(watcher)), watcher.began, function(result)
 				local call = { does = "secrets.OpenSecrets.list", on = on(), result = result } --: is(call, OpenSecrets_list)
 				return call
 			end),
 			add = function(given, told)
-			local given_noted = kinds.NewSecret(watcher).note(given)
-			return watching.called(function(own_told) return own_add(kinds.NewSecret(watcher).unwrap(given), own_told) end, kinds.Secret(watcher), watcher.began, function(result)
+			local given_noted = kinds.NewSecret(watcher).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_add(kinds.NewSecret(watcher).unwrap(given), own_told) end, kinds.Secret(watcher), watcher.began, function(result)
 				local call = { does = "secrets.OpenSecrets.add", on = on(), given = given_noted, result = result } --: is(call, OpenSecrets_add)
 				return call
 			end)(told)
 		end,
-			lock = own_lock and watching.called(own_lock, watching.nothing, watcher.began, function(result)
+			lock = own_lock and watching.wrap_async_function(own_lock, watching.no_value, watcher.began, function(result)
 				local call = { does = "secrets.OpenSecrets.lock", on = on(), result = result } --: is(call, OpenSecrets_lock)
 				return call
 			end) or nil,
@@ -180,7 +180,7 @@ function kinds.OpenSecrets(watcher)
 		OpenSecrets_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.OpenSecrets(_)
 	--: is(_, secrets.OpenSecrets)
@@ -197,7 +197,7 @@ end
 
 function kinds.AreOpen(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(secrets.AreOpen, secrets.AreOpen))
+	--: returns(watching.ValueWrapper(secrets.AreOpen, secrets.AreOpen))
 	local function unwrap(value)
 		--: is(value, secrets.AreOpen)
 		--: returns(secrets.AreOpen)
@@ -211,7 +211,7 @@ function kinds.AreOpen(watcher)
 			secrets = kinds.OpenSecrets(watcher).wrap(value.secrets),
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.AreOpen(value)
 	--: is(value, secrets.AreOpen)
@@ -227,7 +227,7 @@ end
 
 function kinds.NeedsPassword(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(secrets.NeedsPassword, secrets.NeedsPassword))
+	--: returns(watching.ValueWrapper(secrets.NeedsPassword, secrets.NeedsPassword))
 	local function unwrap(value)
 		--: is(value, secrets.NeedsPassword)
 		--: returns(secrets.NeedsPassword)
@@ -243,8 +243,8 @@ function kinds.NeedsPassword(watcher)
 			is = "needs password",
 			is_first = value.is_first,
 			go_on = function(given, told)
-			local given_noted = kinds.KeptSecret(watcher).note(given)
-			return watching.called(function(own_told) return own_go_on(kinds.KeptSecret(watcher).unwrap(given), own_told) end, kinds.Opening(watcher), watcher.began, function(result)
+			local given_noted = kinds.KeptSecret(watcher).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_go_on(kinds.KeptSecret(watcher).unwrap(given), own_told) end, kinds.Opening(watcher), watcher.began, function(result)
 				local call = { does = "secrets.NeedsPassword.go_on", on = on(), given = given_noted, result = result } --: is(call, NeedsPassword_go_on)
 				return call
 			end)(told)
@@ -254,7 +254,7 @@ function kinds.NeedsPassword(watcher)
 		NeedsPassword_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.NeedsPassword(value)
 	--: is(value, secrets.NeedsPassword)
@@ -271,7 +271,7 @@ end
 
 function kinds.Opening(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(secrets.Opening, secrets.Opening))
+	--: returns(watching.ValueWrapper(secrets.Opening, secrets.Opening))
 	local function unwrap(value)
 		--: is(value, secrets.Opening)
 		--: returns(secrets.Opening)
@@ -284,7 +284,7 @@ function kinds.Opening(watcher)
 		if value.is == "open" then return kinds.AreOpen(watcher).wrap(value)
 		else return kinds.NeedsPassword(watcher).wrap(value) end
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Opening(value)
 	--: is(value, secrets.Opening)
@@ -302,7 +302,7 @@ end
 
 function kinds.Secrets(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(secrets.Secrets, secrets.Secrets))
+	--: returns(watching.ValueWrapper(secrets.Secrets, secrets.Secrets))
 	local function unwrap(value)
 		--: is(value, secrets.Secrets)
 		--: returns(secrets.Secrets)
@@ -315,7 +315,7 @@ function kinds.Secrets(watcher)
 		local kept = {} --: is(kept, List(secrets.Secrets))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			open = watching.called(own_open, kinds.Opening(watcher), watcher.began, function(result)
+			open = watching.wrap_async_function(own_open, kinds.Opening(watcher), watcher.began, function(result)
 				local call = { does = "secrets.Secrets.open", on = on(), result = result } --: is(call, Secrets_open)
 				return call
 			end),
@@ -324,7 +324,7 @@ function kinds.Secrets(watcher)
 		Secrets_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Secrets(_)
 	--: is(_, secrets.Secrets)

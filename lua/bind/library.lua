@@ -209,7 +209,7 @@ end
 
 return function(entry, read, platform_name)
 	--: is(entry, Entry); is(read, Function({ String }, { Optional(String) })); is(platform_name, String)
-	local platform = platforms.find(platform_name)
+	local platform = platforms.get(platform_name)
 	local defines, directories = {}, {}
 	--: is(defines, Map(String, String)); is(directories, List(String))
 	for name, value in pairs(platform.defines) do

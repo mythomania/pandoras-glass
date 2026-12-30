@@ -20,7 +20,7 @@ return function(o)
 	local own = machine({ c = o.c, memory = o.memory, facts = "" })
 	local function power()
 		--: returns(power_supply.PowerSupply)
-		local tools = { now_ms = o.now_ms, wake = o.socket.wake } --: is(tools, results.Tools)
+		local tools = { now_ms = o.now_ms, schedule = o.socket.schedule } --: is(tools, results.EventLoop)
 		-- Without descriptions, as events have none.
 		local supply = supplies(tools, { devices = own.devices, look = own.look }, netlink({ c = o.c, memory = o.memory, socket = o.socket, read = function() return nil end }).events)
 		return kernel_supply.supply(tools, supply.look, supply.listen)

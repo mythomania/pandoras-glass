@@ -79,8 +79,8 @@ local way = require("pdog.way")
 --:   text = String,
 --:   cut = List(Ends),
 --:   made = List(Ends),
---:   forgotten = List(connection_keeper.Remembered),
---:   remembered = List(connection_keeper.Remembered),
+--:   forgotten = List(connection_keeper.SavedConnection),
+--:   remembered = List(connection_keeper.SavedConnection),
 --: }
 --: Options = {
 --:   icon = Function({ icon_files.Names, Function({ Optional(paints.Image) }, {}) }, {}),
@@ -176,7 +176,7 @@ local function read_identity(value)
 	local gives, kind, application = f and f.gives, f and f.kind, f and f.application
 	if not f or type(gives) ~= "boolean" or type(kind) ~= "string" or type(application) ~= "string" then return nil end
 	local about, file, icon, said = f.about, f.program_file, f.icon_name, f.said
-	local identity = { gives = gives, kind = kind, application = application, about = type(about) == "string" and about or nil, program_file = type(file) == "string" and file or nil, icon_name = type(icon) == "string" and icon or nil, said = type(said) == "string" and said or nil } --: is(identity, connection_keeper.Identity)
+	local identity = { is_source = gives, endpoint_type = kind, application = application, stream_description = type(about) == "string" and about or nil, program_file = type(file) == "string" and file or nil, icon_name = type(icon) == "string" and icon or nil, last_stream_description = type(said) == "string" and said or nil } --: is(identity, connection_keeper.Identity)
 	return identity
 end
 
@@ -191,19 +191,19 @@ end
 local function write_identity(one)
 	--: is(one, connection_keeper.Identity)
 	--: returns(Json)
-	local fields = { gives = one.gives, kind = one.kind, application = one.application } --: is(fields, Map(String, Json))
-	fields.about, fields.program_file, fields.icon_name, fields.said = one.about, one.program_file, one.icon_name, one.said
+	local fields = { gives = one.is_source, kind = one.endpoint_type, application = one.application } --: is(fields, Map(String, Json))
+	fields.about, fields.program_file, fields.icon_name, fields.said = one.stream_description, one.program_file, one.icon_name, one.last_stream_description
 	local out = { is = "object", fields = fields } --: is(out, Json)
 	return out
 end
 
 local function read_kept(value)
 	--: is(value, Optional(Json))
-	--: returns(Optional(connection_keeper.Remembered))
+	--: returns(Optional(connection_keeper.SavedConnection))
 	local f = type(value) == "table" and value.is == "object" and value.fields or nil
 	local from, to = f and read_identity(f.from), f and read_identity(f.to)
 	if not from or not to then return nil end
-	local kept = { from = from, to = to } --: is(kept, connection_keeper.Remembered)
+	local kept = { source = from, destination = to } --: is(kept, connection_keeper.SavedConnection)
 	return kept
 end
 
@@ -234,7 +234,7 @@ local function read_graph(value, kept)
 	for _, one in ipairs(values.is_list(remembered) and values.items(remembered) or {}) do
 		local f = type(one) == "table" and one.is == "object" and one.fields or nil
 		local from, to = f and read_identity(f.from), f and read_identity(f.to)
-		if f and from and to then graph.remembered[#graph.remembered + 1] = { from = from, to = to, from_keys = read_keys(f.from_keys), to_keys = read_keys(f.to_keys) } end
+		if f and from and to then graph.remembered[#graph.remembered + 1] = { source = from, destination = to, from_keys = read_keys(f.from_keys), to_keys = read_keys(f.to_keys) } end
 	end
 	return graph
 end
@@ -242,23 +242,23 @@ end
 return function(o, of)
 	--: is(o, Options); is(of, Optional(Of))
 	local function open(around, told)
-		--: is(around, way.Around)
+		--: is(around, way.ViewerContext)
 		--: is(told, Function({ Optional(way.View) }, {}))
 		--: returns()
-		local reach, at, kept, noted = around.reach, around.part.at, around.kept, changes.new()
+		local reach, at, kept, noted = around.resource_client, around.viewed_part.address, around.kept, changes.new()
 		-- The key of the thing that is chosen once it's first shown, for a row.
 		local first = nil --: is(first, Optional(String))
 		if of then
-			first = of.thing_key(around.at())
+			first = of.thing_key(around.get_address())
 			if not first then return told(nil) end
 			at = of.at
 		end
 		-- Where the keeper's graph is: the address of a thing's field (web.carried).
 		local graph_at = at .. "/graph"
-		local saved = around.saved
+		local saved = around.saved_state
 		local shows_everything = type(saved) == "table" and saved.is == "object" and saved.fields.shows_everything == true
 		local graph, trouble, is_closed, is_told = nil, nil, false, false --: is(graph, Optional(sound_connections.Graph)); is(trouble, Optional(String))
-		local laid = sound_connections.lay({ things = {}, lines = {}, kept = {} }, {}, {})
+		local laid = sound_connections.layout_graph({ things = {}, lines = {}, kept = {} }, {}, {})
 		local order = {} --: is(order, List(String))
 		local places = {} --: is(places, Map(String, Number))
 		local plane, choice = kept:plane("sounds"), kept:choice("sounds")
@@ -270,7 +270,7 @@ return function(o, of)
 		if first then keeps[first] = true end
 		-- peaks: as they were told last, by the key of what gives. levels: as they are drawn, falling. drawn_ms: when levels were made. seen_ms: when it was last drawn.
 		local peaks, levels, drawn_ms, seen_ms = {}, {}, nil, nil --: is(peaks, Map(String, Number)); is(levels, Map(String, Number)); is(drawn_ms, Optional(Number)); is(seen_ms, Optional(Number))
-		local followed, following_levels, is_ticking, frames = "", nil, false, 0 --: is(following_levels, Optional(results.Running))
+		local followed, following_levels, is_ticking, frames = "", nil, false, 0 --: is(following_levels, Optional(results.Operation))
 		local rules = nil --: is(rules, Optional(Rules))
 		-- flows: by the key of a line, how far its stripes have moved, in units of the plane. flowed_ms: when they last moved.
 		local flows, flowed_ms = {}, nil --: is(flows, Map(String, Number)); is(flowed_ms, Optional(Number))
@@ -280,7 +280,7 @@ return function(o, of)
 		local lay_again = function() end
 
 		local function changed()
-			noted:wrote("")
+			noted:record_change("")
 		end
 		local function name_of(key)
 			--: is(key, String)
@@ -292,13 +292,13 @@ return function(o, of)
 		local function chosen_lines()
 			--: returns(List(Line))
 			local out = {} --: is(out, List(Line))
-			for _, line in ipairs(laid.lines) do if choice:has(line.key) then out[#out + 1] = line end end
+			for _, line in ipairs(laid.lines) do if choice:is_key_selected(line.key) then out[#out + 1] = line end end
 			return out
 		end
 
 		local function stop_levels()
 			local now = following_levels
-			if now then now.stop() end
+			if now then now.cancel() end
 			following_levels, followed, peaks = nil, "", {}
 		end
 		-- Follows how loud the givers that are shown are, if those are others than before.
@@ -316,7 +316,7 @@ return function(o, of)
 			if #keys == 0 then return end
 			followed = sign
 			local given = { is = "object", fields = { keys = { is = "list", items = keys } } } --: is(given, Json)
-			following_levels = reach.follow(reach.way_of(graph_at, "levels", given), "follow", function(event)
+			following_levels = reach.follow(reach.create_call_address(graph_at, "levels", given), "follow", function(event)
 				if is_closed or event.is ~= "heard" or followed ~= sign then return end
 				local heard = json.read_any(event.value)
 				local all = type(heard) == "table" and heard.is == "object" and heard.fields.levels or nil
@@ -338,7 +338,7 @@ return function(o, of)
 			lay_again()
 			if is_ticking then return end
 			is_ticking = true
-			around.timers:after(moves and FRAME or IDLE_MS, tick)
+			around.timers:schedule_after(moves and FRAME or IDLE_MS, tick)
 		end
 		tick = function()
 			is_ticking = false
@@ -349,7 +349,7 @@ return function(o, of)
 			changed()
 			-- If nothing draws it now, this ends the following a little later.
 			is_ticking = true
-			around.timers:after(IDLE_MS, tick)
+			around.timers:schedule_after(IDLE_MS, tick)
 		end
 		-- How loud each tile is now: what it gives, falling; one that only takes shows the loudest of what comes in over busy lines.
 		local function levels_now()
@@ -381,7 +381,7 @@ return function(o, of)
 			graph, trouble = new, nil
 			local before = {} --: is(before, Map(String, Number))
 			for i, tile in ipairs(laid.tiles) do before[tile.key] = i end
-			laid = sound_connections.lay(sound_connections.shown(sound_connections.called(sound_connections.with_absent(new), o.called), shows_everything, keeps), before, windows)
+			laid = sound_connections.layout_graph(sound_connections.filter_visible_graph(sound_connections.replace_program_names(sound_connections.with_absent(new), o.called), shows_everything, keeps), before, windows)
 			order, places = {}, {}
 			for _, tile in ipairs(laid.tiles) do order[#order + 1] = tile.key end
 			for _, line in ipairs(laid.lines) do order[#order + 1] = line.key end
@@ -436,20 +436,20 @@ return function(o, of)
 				local chosen = first
 				if chosen and not is_told then
 					local now, why = nil, "no longer there" --: is(now, Optional(sound_connections.Graph))
-					if result.is == "done" then now = read_graph(result.value.value, nil) else why = results.why(result):gsub("%.$", "") end
+					if result.is == "done" then now = read_graph(result.value.value, nil) else why = results.error_message_from_result(result):gsub("%.$", "") end
 					local is_there = false
 					for _, one in ipairs(now and now.things or {}) do is_there = is_there or one.key == chosen end
 					if not now or not is_there then
 						is_told = true
 						local shown = view
 						if shown then shown.close(function() end) end
-						around.refuse("Can't open “" .. around.thing.name .. "”: " .. why .. ".")
+						around.refuse("Can't open “" .. around.resource.name .. "”: " .. why .. ".")
 						return told(nil)
 					end
 					took(now)
 					local tile = laid.of_thing[chosen]
 					if tile then
-						choice:only({ tile })
+						choice:select_only({ tile })
 						choice:activate(tile)
 					end
 					-- It is done: there is a graph.
@@ -459,8 +459,8 @@ return function(o, of)
 					look_kept(result.value.value)
 					return
 				else
-					graph, trouble = nil, results.why(result)
-					laid = sound_connections.lay({ things = {}, lines = {}, kept = {} }, {}, {})
+					graph, trouble = nil, results.error_message_from_result(result)
+					laid = sound_connections.layout_graph({ things = {}, lines = {}, kept = {} }, {}, {})
 					order, places = {}, {}
 					stop_levels()
 					changed()
@@ -482,7 +482,7 @@ return function(o, of)
 			--: returns()
 			reach.call((name == "connect" or name == "disconnect") and graph_at or at, name, given, function(result)
 				if result.is == "done" then return told_(nil, result.value.value) end
-				told_((results.why(result):gsub("%.$", "")), nil)
+				told_((results.error_message_from_result(result):gsub("%.$", "")), nil)
 			end)
 		end
 		-- Does a step (is_forth) or undoes it, one call after the other, and looks again. told_(why, how many calls were done before the one that failed), or
@@ -503,10 +503,10 @@ return function(o, of)
 			end
 			-- name: "forget" or "add".
 			local function keep(kept, name)
-				--: is(kept, connection_keeper.Remembered); is(name, String)
+				--: is(kept, connection_keeper.SavedConnection); is(name, String)
 				--: returns()
 				calls[#calls + 1] = function(go)
-					ask(name, { is = "object", fields = { from = write_identity(kept.from), to = write_identity(kept.to) } }, function(why)
+					ask(name, { is = "object", fields = { from = write_identity(kept.source), to = write_identity(kept.destination) } }, function(why)
 						go(why and ("Can't %s the connection: %s."):format(name == "forget" and "forget" or "remember", why) or nil)
 					end)
 				end
@@ -554,7 +554,7 @@ return function(o, of)
 			--: returns()
 			run(step, true, true, function(why, count)
 				if is_closed then return end
-				if why then around.say(why) end
+				if why then around.show_message(why) end
 				if count > 0 then
 					around.did({ text = step.text, back = function(done) run(step, false, false, function(trouble) done(trouble) end) end, forth = function(done) run(step, true, false, function(trouble) done(trouble) end) end })
 				end
@@ -592,7 +592,7 @@ return function(o, of)
 			for _, line in ipairs(laid.lines) do
 				local x0, y0, x1, y1 = ends_of(line)
 				if x0 and y0 and x1 and y1 then
-					local far, along = sound_connections.near(sound_connections.curve(x0, y0, x1, y1, POINTS), x, y)
+					local far, along = sound_connections.distance_to_polyline(sound_connections.curve(x0, y0, x1, y1, POINTS), x, y)
 					if far <= best_far then best, best_far, best_along = line, far, along end
 				end
 			end
@@ -613,7 +613,7 @@ return function(o, of)
 			return sound_connections.can_connect(stays, tile)
 		end
 		local function point(at_)
-			--: is(at_, planes.At)
+			--: is(at_, planes.PlanePointerEvent)
 			--: returns()
 			local now = held
 			if not now or now.by_keys then return end
@@ -634,14 +634,14 @@ return function(o, of)
 			if not gives or not takes_ then return end
 			local key = "line\n" .. giver.key .. "\n" .. taker.key
 			carry_out({ text = ("connect “%s” to “%s”"):format(name_of(gives), name_of(takes_)), cut = {}, made = { pair_of(gives, takes_) }, forgotten = {}, remembered = {} }, function()
-				choice:only({ key })
+				choice:select_only({ key })
 				choice:activate(key)
 			end)
 		end
 		local function go_to(key)
 			--: is(key, String)
 			--: returns()
-			choice:only({ key })
+			choice:select_only({ key })
 			choice:activate(key)
 			local line, tile = laid.line_by_key[key], laid.by_key[key]
 			local x0, y0, x1, y1 = nil, nil, nil, nil --: is(x0, Optional(Number)); is(y0, Optional(Number)); is(x1, Optional(Number)); is(y1, Optional(Number))
@@ -785,7 +785,7 @@ return function(o, of)
 			changed()
 			return true
 		end
-		local hand = { key = press_key, begin = function(at_)
+		local hand = { key = press_key, on_pointer_down = function(at_)
 			if at_.button ~= "left" then return end
 			uses_keys = false
 			local tile = tile_at(at_.x, at_.y)
@@ -798,14 +798,14 @@ return function(o, of)
 				return changed()
 			end
 			if at_.ctrl then choice:toggle(key) else
-				choice:only({ key })
+				choice:select_only({ key })
 				choice:activate(key)
 			end
 			held = { is = tile and "tile" or "line", key = key, is_from = along < END, x = at_.x, y = at_.y, now_x = at_.x, now_y = at_.y, is_moved = false, over = nil, by_keys = false }
 			-- The middle of a line holds neither end.
 			if line and along >= END and along <= 1 - END then held = nil end
 			changed()
-		end, move = point, done = function(at_)
+		end, move = point, on_pointer_up = function(at_)
 			point(at_)
 			local now = held
 			held = nil
@@ -837,7 +837,7 @@ return function(o, of)
 			held = nil
 			if was then changed() end
 			return was
-		end, cursor = function() return nil end } --: is(hand, planes.Hand)
+		end, cursor = function() return nil end } --: is(hand, planes.PlaneTool)
 
 		local source = { count = function()
 			noted:read("")
@@ -848,23 +848,23 @@ return function(o, of)
 			local tile = laid.by_key[key]
 			return tile and tile.title or key
 		end } --: is(source, controls.Source)
-		local list = lists.new({ name = "Sound connections", source = source, asked = kept:asking():of(source), choice = choice, open = function() end })
+		local list = lists.new({ name = "Sound connections", source = source, source_queries = kept:get_item_queries():create_queries_for_source(source), choice = choice, open = function() end })
 
 		local function rules_now()
 			--: returns(looks.Sheet, seens.Document)
-			local document, known = around.seen("sound_connections", around.thing).document, rules
+			local document, known = around.get_theme("sound_connections", around.resource).document, rules
 			if known and known.of == document then return known.sheet, document end
 			local ink, accent = looks.color("sound-ink", document.ink), looks.color("sound-accent", document.accent)
 			local sheet = looks.sheet({
-				sound_small = { of = "mark", size = 0.75, color = looks.color("sound-pale", document.pale), before = (ICON + 2 * INSET) / 12 - 0.55, after = 0.5, when = { { state = ABSENT, solid = PALE }, { state = DIM, solid = 0.35 } } },
-				sound_tile = { of = "mark", round = 8 / 14, size = 0.875, color = ink, before = (ICON + 2 * INSET) / 14, after = 0.5, top = 0.45, when = { { state = ABSENT, solid = PALE }, { state = DIM, solid = 0.35 }, { state = TARGET, line = accent, ring = accent }, { chosen = true, line = accent }, { state = KEYS, line = accent, ring = accent } } },
-				sound_head = { of = "mark", size = 0.8125, color = looks.color("sound-pale", document.pale) },
+				sound_small = { element_kind = "mark", size = 0.75, color = looks.color("sound-pale", document.pale), padding_inline_start_rem = (ICON + 2 * INSET) / 12 - 0.55, padding_inline_end_rem = 0.5, conditional_styles = { { state = ABSENT, solid = PALE }, { state = DIM, solid = 0.35 } } },
+				sound_tile = { element_kind = "mark", corner_radius_rem = 8 / 14, size = 0.875, color = ink, padding_inline_start_rem = (ICON + 2 * INSET) / 14, padding_inline_end_rem = 0.5, top = 0.45, conditional_styles = { { state = ABSENT, solid = PALE }, { state = DIM, solid = 0.35 }, { state = TARGET, line = accent, ring = accent }, { is_selected_or_checked = true, line = accent }, { state = KEYS, line = accent, ring = accent } } },
+				sound_head = { element_kind = "mark", size = 0.8125, color = looks.color("sound-pale", document.pale) },
 				-- What the keys do while connecting, in the row of the heads.
-				sound_hint = { of = "mark", size = 0.8125, color = ink, align = "center" },
+				sound_hint = { element_kind = "mark", size = 0.8125, color = ink, align = "center" },
 				-- What the keys are on is shown at the tile or line, so the plane itself has no ring.
-				sound_plane = { of = "plane", when = { { active = true, ring = looks.NONE } } },
-				sound_program = { of = "mark", size = 0.8125, color = ink, before = (SMALL_ICON * 2) / 13 },
-				sound_place = { of = "mark", round = 8 / 14, size = 0.875, color = ink, before = INSET / 14, after = 0.5, top = 0.3, when = { { state = ABSENT, solid = PALE }, { state = DIM, solid = 0.35 }, { state = TARGET, line = accent, ring = accent }, { chosen = true, line = accent }, { state = KEYS, line = accent, ring = accent } } },
+				sound_plane = { element_kind = "plane", conditional_styles = { { active = true, ring = looks.NONE } } },
+				sound_program = { element_kind = "mark", size = 0.8125, color = ink, padding_inline_start_rem = (SMALL_ICON * 2) / 13 },
+				sound_place = { element_kind = "mark", corner_radius_rem = 8 / 14, size = 0.875, color = ink, padding_inline_start_rem = INSET / 14, padding_inline_end_rem = 0.5, top = 0.3, conditional_styles = { { state = ABSENT, solid = PALE }, { state = DIM, solid = 0.35 }, { state = TARGET, line = accent, ring = accent }, { is_selected_or_checked = true, line = accent }, { state = KEYS, line = accent, ring = accent } } },
 			})
 			rules = { of = document, sheet = sheet }
 			return sheet, document
@@ -875,7 +875,7 @@ return function(o, of)
 			local scale = w / max(1, laid.w)
 			local now, moves = levels_now()
 			local chosen = {} --: is(chosen, Set(String))
-			for key in pairs(choice:all()) do chosen[key] = true end
+			for key in pairs(choice:get_selected_keys()) do chosen[key] = true end
 			local path, holding = sound_connections.on_path(laid, chosen), held
 			if holding and not holding.is_moved then holding = nil end
 			local time = around.now_ms()
@@ -965,12 +965,12 @@ return function(o, of)
 				if share > 0 then list_:round_rect(left, top, room * share * scale, METER * scale, METER / 2 * scale, thin(document.accent, faint), 0, nil) end
 			end
 			saw(moves)
-		end } --: is(over, planes.Over)
+		end } --: is(over, planes.PlaneOverlay)
 
 		local function action(id, run)
 			--: is(id, String); is(run, Function({}, {}))
 			--: returns(invoking.Action)
-			return { id = id, needs = {}, run = function(_, context)
+			return { id = id, required_parameters = {}, run = function(_, context)
 				run()
 				context.finish()
 			end }
@@ -983,7 +983,7 @@ return function(o, of)
 			local to = line and laid.by_key[line.to]
 			local out = { hears = {}, heard_by = {} } --: is(out, sound_connections.Others)
 			if not line or not to or to.thing.kind ~= "program" then return out end
-			local others = sound_connections.others(laid, line)
+			local others = sound_connections.find_other_connections(laid, line)
 			for _, one in ipairs(others.hears) do
 				local from = laid.by_key[one.from]
 				if from and from.thing.kind == "device" then out.hears[#out.hears + 1] = one end
@@ -1007,28 +1007,28 @@ return function(o, of)
 			noted:read("")
 			local sheet, document = rules_now()
 			if plane.hand ~= hand then
-				plane:use(hand)
+				plane:set_tool(hand)
 				plane:fit("whole")
 			end
 			local why = trouble
 			if why then
-				return { title = "Sound connections", look = document.sheet, top = {}, main = { kind = "text", key = "trouble", text = "Can't show sound connections: " .. (why:gsub("%.$", "")) .. "." } }
+				return { title = "Sound connections", style_sheet = document.sheet, top = {}, main = { kind = "text", key = "trouble", text = "Can't show sound connections: " .. (why:gsub("%.$", "")) .. "." } }
 			end
 			local chosen = {} --: is(chosen, Set(String))
-			for key in pairs(choice:all()) do chosen[key] = true end
+			for key in pairs(choice:get_selected_keys()) do chosen[key] = true end
 			local path, holding = sound_connections.on_path(laid, chosen), held
 			if holding and not holding.is_moved then holding = nil end
-			local marks = {} --: is(marks, List(planes.Mark))
+			local marks = {} --: is(marks, List(planes.PlaneMark))
 			local edge, high = sound_connections.EDGE, sound_connections.HEAD
 			local aimed = holding and holding.by_keys and holding.over
 			if holding and aimed then
 				-- In place of the heads, so that nothing moves when it comes and goes.
-				marks[1] = { key = "connecting", look = sheet.sound_hint, x = edge, y = edge, w = laid.w - 2 * edge, h = high, text = ("Connect “%s” to “%s”: Enter. Cancel: Escape."):format(name_of(holding.key), name_of(aimed)) }
+				marks[1] = { key = "connecting", style_rule = sheet.sound_hint, x = edge, y = edge, w = laid.w - 2 * edge, h = high, text = ("Connect “%s” to “%s”: Enter. Cancel: Escape."):format(name_of(holding.key), name_of(aimed)) }
 			else
-				marks[1] = { key = "from", look = sheet.sound_head, x = edge, y = edge, w = sound_connections.WIDE, h = high, text = "Audio from" }
-				marks[2] = { key = "to", look = sheet.sound_head, x = edge + sound_connections.WIDE + sound_connections.BETWEEN, y = edge, w = sound_connections.WIDE, h = high, text = "Audio to" }
+				marks[1] = { key = "from", style_rule = sheet.sound_head, x = edge, y = edge, w = sound_connections.WIDE, h = high, text = "Audio from" }
+				marks[2] = { key = "to", style_rule = sheet.sound_head, x = edge + sound_connections.WIDE + sound_connections.BETWEEN, y = edge, w = sound_connections.WIDE, h = high, text = "Audio to" }
 			end
-			for _, group in ipairs(laid.groups) do marks[#marks + 1] = { key = group.key, look = sheet.sound_program, x = group.x, y = group.y, w = group.w, h = sound_connections.NAMED, text = group.title } end
+			for _, group in ipairs(laid.groups) do marks[#marks + 1] = { key = group.key, style_rule = sheet.sound_program, x = group.x, y = group.y, w = group.w, h = sound_connections.NAMED, text = group.title } end
 			for _, tile in ipairs(laid.tiles) do
 				local states = {} --: is(states, List(String))
 				if path and not path[tile.key] then states[#states + 1] = DIM end
@@ -1036,19 +1036,19 @@ return function(o, of)
 				if holding and takes(tile, holding) and tile.key ~= holding.key then states[#states + 1] = TARGET end
 				if uses_keys and (holding and holding.by_keys and holding.over == tile.key or not (holding and holding.by_keys) and choice:is_active(tile.key)) then states[#states + 1] = KEYS end
 				if tile.thing.is_busy then states[#states + 1] = BUSY end
-				marks[#marks + 1] = { key = tile.key, look = tile.group and sheet.sound_place or sheet.sound_tile, states = states, x = tile.x, y = tile.y, w = tile.w, h = tile.h, text = tile.title }
+				marks[#marks + 1] = { key = tile.key, style_rule = tile.group and sheet.sound_place or sheet.sound_tile, states = states, x = tile.x, y = tile.y, w = tile.w, h = tile.h, text = tile.title }
 				local small = tile.small
-				if small then marks[#marks + 1] = { key = tile.key .. "\nsmall", look = sheet.sound_small, states = states, x = tile.x, y = tile.y + SMALL_AT, w = tile.w, h = tile.h - SMALL_AT - INSET, text = small } end
+				if small then marks[#marks + 1] = { key = tile.key .. "\nsmall", style_rule = sheet.sound_small, states = states, x = tile.x, y = tile.y + SMALL_AT, w = tile.w, h = tile.h - SMALL_AT - INSET, text = small } end
 			end
 			over.version = over.version + 1
-			local top = {} --: is(top, List(things.Thing))
+			local top = {} --: is(top, List(things.PageElement))
 			if graph and #laid.tiles == 0 then top[1] = { kind = "text", key = "none", text = shows_everything and "No audio devices or apps" or "Nothing is playing or recording" } end
-			return { title = "Sound connections", look = document.sheet, top = top, main = { kind = "plane", key = "sounds", look = sheet.sound_plane, label = "Sound connections", w = laid.w, h = laid.h, plane = plane, over = over, marks = marks, list = list } }
+			return { title = "Sound connections", style_sheet = document.sheet, top = top, main = { kind = "plane", key = "sounds", style_rule = sheet.sound_plane, label = "Sound connections", w = laid.w, h = laid.h, plane = plane, overlay = over, marks = marks, list = list } }
 		end, size = function(w, h)
 			return max(320, min(w or laid.w, laid.w)), max(160, min(h or laid.h, laid.h))
 		end, zoom = function(by)
-			if by then plane:by(by) else plane:be_original() end
-		end, out = function()
+			if by then plane:zoom_by(by) else plane:be_original() end
+		end, serialize_state = function()
 			return { is = "object", fields = { shows_everything = shows_everything } }
 		end, actions = function()
 			noted:read("")
@@ -1067,7 +1067,7 @@ return function(o, of)
 				shows_everything = not shows_everything
 				local now = graph
 				if now then took(now) end
-				around.keep()
+				around.on_state_changed()
 			end)
 			return out
 		end, label = function(id)
@@ -1083,7 +1083,7 @@ return function(o, of)
 			local first = other and other[1]
 			if other and #other == 1 and first then return ("Disconnect “%s” from “%s”"):format(name_of(first.from), name_of(first.to)) end
 			return nil
-		end, looked = look, reload = function(done)
+		end, check_for_changes = look, reload = function(done)
 			look()
 			done(nil)
 		end, close = function(done)
@@ -1093,20 +1093,20 @@ return function(o, of)
 		end } --: is(own, way.View)
 		view = own
 		local function hear(event)
-			--: is(event, carried.Followed)
+			--: is(event, carried.EncodedSubscriptionEvent)
 			--: returns()
 			if is_closed then return end
-			if event.is == "heard" then look() elseif event.is == "started" and event.can_have_missed_some then look() else return end
+			if event.is == "heard" then look() elseif event.is == "started" and event.can_have_missed_events then look() else return end
 		end
 		local following, following_kept = reach.follow(graph_at, "follow", hear), reach.follow(at, "follow", hear)
 		local close = own.close
 		own.close = function(done)
-			following.stop()
-			following_kept.stop()
+			following.cancel()
+			following_kept.cancel()
 			close(done)
 		end
 		look()
 	end
-	local own = { id = of and of.id or "sound_connections", shows = of and of.shows or "sounds.connection_keeper.Keeper", open = open } --: is(own, way.Way)
+	local own = { id = of and of.id or "sound_connections", supported_type_name = of and of.shows or "sounds.connection_keeper.Keeper", open = open } --: is(own, way.Viewer)
 	return own
 end

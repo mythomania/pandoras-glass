@@ -81,7 +81,7 @@ return function(workshop, memory)
 		for i, image in ipairs(step.images) do inputs[i] = input(image) end
 		return { inputs = inputs, arguments = function(names)
 			local list = #names > 0 and read(names, step.frame, step.mixing) or join(empty(step.frame), { command.set("colorspace", step.mixing == "light" and "RGB" or "sRGB") })
-			return join(list, { command.fx(("channel(%s,%s,%s,0,%s)"):format(formula_text.written(step.red, own), formula_text.written(step.green, own), formula_text.written(step.blue, own), formula_text.written(step.opacity, own))) })
+			return join(list, { command.fx(("channel(%s,%s,%s,0,%s)"):format(formula_text.text_from_formula(step.red, own), formula_text.text_from_formula(step.green, own), formula_text.text_from_formula(step.blue, own), formula_text.text_from_formula(step.opacity, own))) })
 		end }
 	end
 
@@ -145,7 +145,7 @@ return function(workshop, memory)
 			local list = work.arguments(bench.names)
 			bench.run(command.call(join(list, { command.colorspace("sRGB"), command.depth("16"), command.endian("LSB"), command.raw("rgba:-") })), nil, function(output)
 				local image = images.of_text(memory, step.frame, output)
-				bench.tell(image and results.done(image) or results.failed("ImageMagick made something of another size"))
+				bench.tell(image and results.success(image) or results.failed("ImageMagick made something of another size"))
 			end)
 		end, told)
 	end }

@@ -35,7 +35,7 @@ M.FORMATS = {
 	{ id = "film", check = function(begins) return recognizing.film(begins) ~= nil end },
 	{ id = "png", check = cards.is_png },
 	{ id = "character_card", check = cards.begins_json },
-	{ id = "sillytavern_chat", check = function(begins) return chats.begins(begins, MOST_BYTES) end },
+	{ id = "sillytavern_chat", check = function(begins) return chats.matches_first_bytes(begins, MOST_BYTES) end },
 } --: is(M.FORMATS, List(Format))
 
 local by_id = {} --: is(by_id, Map(String, Format))
@@ -84,15 +84,15 @@ function M.found_by(others)
 	--: is(others, file_finding.ReadProperties)
 	--: returns(file_finding.ReadProperties)
 	local function read(file, name, told)
-		--: is(file, files.File); is(name, Optional(String)); is(told, results.Told(Optional(List(property.Property))))
+		--: is(file, files.File); is(name, Optional(String)); is(told, results.ResultCallback(Optional(List(property.Property))))
 		if not name or not ENDINGS[(name:match("%.([^.]+)$") or ""):lower()] then return others.read(file, name, told) end
 		return file.read_part({ from_byte = 0, count_bytes = MOST_BYTES }, function(part)
 			-- Without them, the file can still be found by its name.
-			if part.is == "failed" then return told(results.done(nil)) end
+			if part.is == "failed" then return told(results.success(nil)) end
 			if part.is ~= "done" then return told(part) end
 			local out = {} --: is(out, List(property.Property))
 			for _, id in ipairs(INSIDE) do if M.is(part.value, id) then out[#out + 1] = M.contains(id) end end
-			told(results.done(#out > 0 and out or nil))
+			told(results.success(#out > 0 and out or nil))
 		end)
 	end
 	--: is(read, file_finding.ReadPropertiesOf)

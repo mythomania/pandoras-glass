@@ -36,51 +36,51 @@ local M = {}
 --: Alike = { is = "alike", similarity = Number }
 --: Quality = OneOf(Exact, AtMost, Alike)
 --: PictureToSave = { image = images.Image, format = PictureFormat, quality = Quality, about = films.About, exif = Optional(results.Content(String)), icc_profile = Optional(results.Content(String)) }
---: PictureSaver = { name = String, formats = List(PictureFormat), save = results.ReadOnly(Function({ PictureToSave, results.Told(results.WithLosses(results.Content(String))) }, { results.Running })) }
---: NewFile = { begin_writing = Function({ files.Coming, results.Told(files.Writing) }, { results.Running }) }
+--: PictureSaver = { name = String, formats = List(PictureFormat), save = results.ReadOnly(Function({ PictureToSave, results.ResultCallback(results.WithDataLosses(results.Content(String))) }, { results.Operation })) }
+--: NewFile = { begin_writing = Function({ files.ExpectedContentSize, results.ResultCallback(files.Writing) }, { results.Operation }) }
 
 -- most_sounds, has_...: what a file of this format can have. picture_bits, sample_bits: for each color and each sample; exact is only as exact as that. 0: it has none, or no whole number of them
 --: FilmFormat = { name = String, ending = String, has_picture = Boolean, has_opacity = Boolean, most_sounds = Number, has_subtitles = Boolean, has_chapters = Boolean, has_cover = Boolean, can_be_exact = Boolean, can_be_smaller = Boolean, picture_bits = Number, sample_bits = Number }
 --: BitsPerSecond = { is = "bits per second", pictures = Number, each_sound = Number }
 --: FilmQuality = OneOf(Exact, AtMost, BitsPerSecond, Alike)
 --: FilmToSave = { film = films.Film, to = NewFile, format = FilmFormat, quality = FilmQuality, pictures_per_second = Optional(Number), samples_per_second = Optional(Number), channels = Optional(Number) }
---: FilmSaver = { name = String, formats = List(FilmFormat), save = Function({ FilmToSave, results.Told(results.WithLosses(files.File)) }, { results.Running }) }
+--: FilmSaver = { name = String, formats = List(FilmFormat), save = Function({ FilmToSave, results.ResultCallback(results.WithDataLosses(files.File)) }, { results.Operation }) }
 --: FileToCut = { file = files.File, to = NewFile, from_seconds = Number, to_seconds = Number }
 --: Cut = { file = files.File, from_seconds = Number, to_seconds = Number }
 --: FilesToJoin = { files = List(files.File), to = NewFile }
---: FilmCutter = { name = String, formats = List(String), cut = Function({ FileToCut, results.Told(results.WithLosses(Cut)) }, { results.Running }), join = Function({ FilesToJoin, results.Told(results.WithLosses(files.File)) }, { results.Running }) }
+--: FilmCutter = { name = String, formats = List(String), cut = Function({ FileToCut, results.ResultCallback(results.WithDataLosses(Cut)) }, { results.Operation }), join = Function({ FilesToJoin, results.ResultCallback(results.WithDataLosses(files.File)) }, { results.Operation }) }
 
 -- For impls: what the format can't keep of an image. kept: names in `about`, and "EXIF" and "ICC profile" for these.
 function M.losses_of(how, kept)
 	--: is(how, PictureToSave)
 	--: is(kept, Set(String))
-	--: returns(List(results.Loss))
+	--: returns(List(results.DataLoss))
 	local image = how.image
 	local losses, count, values = {}, image.frame.width_px * image.frame.height_px, image.values
-	--: is(losses, List(results.Loss))
+	--: is(losses, List(results.DataLoss))
 	local is_clear, is_fine = false, false
 	for i = 0, count - 1 do
 		if values:get(i * 4 + 3) < 65535 then is_clear = true end
 		for channel = 0, 3 do if values:get(i * 4 + channel) % 257 ~= 0 then is_fine = true end end
 	end
-	if is_clear and not how.format.has_opacity then losses[#losses + 1] = { what = "what could be seen through it", why = how.format.name .. " has no opacity. There's black behind it now" } end
-	if is_fine and how.quality.is == "exact" and how.format.bits < 16 then losses[#losses + 1] = { what = "steps of its colors that are finer than " .. how.format.bits .. " bits", why = how.format.name .. " has no more" } end
-	if how.exif and not kept["EXIF"] then losses[#losses + 1] = { what = "its EXIF", why = "it can't be written into " .. how.format.name .. " here" } end
-	if how.icc_profile and not kept["ICC profile"] then losses[#losses + 1] = { what = "its ICC profile", why = "it can't be written into " .. how.format.name .. " here. The colors are what they were, as numbers of sRGB" } end
-	for name in pairs(how.about) do if not kept[name] then losses[#losses + 1] = { what = name, why = "it can't be written into " .. how.format.name } end end
+	if is_clear and not how.format.has_opacity then losses[#losses + 1] = { lost_item_description = "what could be seen through it", reason = how.format.name .. " has no opacity. There's black behind it now" } end
+	if is_fine and how.quality.is == "exact" and how.format.bits < 16 then losses[#losses + 1] = { lost_item_description = "steps of its colors that are finer than " .. how.format.bits .. " bits", reason = how.format.name .. " has no more" } end
+	if how.exif and not kept["EXIF"] then losses[#losses + 1] = { lost_item_description = "its EXIF", reason = "it can't be written into " .. how.format.name .. " here" } end
+	if how.icc_profile and not kept["ICC profile"] then losses[#losses + 1] = { lost_item_description = "its ICC profile", reason = "it can't be written into " .. how.format.name .. " here. The colors are what they were, as numbers of sRGB" } end
+	for name in pairs(how.about) do if not kept[name] then losses[#losses + 1] = { lost_item_description = name, reason = "it can't be written into " .. how.format.name } end end
 	return losses
 end
 
 -- For impls: what the format can't keep of a film. Whether something could be seen through its pictures is only known once they're painted.
 function M.losses_of_film(how)
 	--: is(how, FilmToSave)
-	--: returns(List(results.Loss))
+	--: returns(List(results.DataLoss))
 	local losses, format, film = {}, how.format, how.film
-	--: is(losses, List(results.Loss))
+	--: is(losses, List(results.DataLoss))
 	local function lose(what, why)
 		--: is(what, String); is(why, Optional(String))
 		--: returns()
-		losses[#losses + 1] = { what = what, why = why or format.name .. " can't have that" }
+		losses[#losses + 1] = { lost_item_description = what, reason = why or format.name .. " can't have that" }
 	end
 	if film.picture and not format.has_picture then lose("the pictures") end
 	if #film.sounds > format.most_sounds then lose(format.most_sounds == 0 and "the sound" or "all sounds but the first", format.most_sounds == 1 and format.name .. " has only one" or nil) end
@@ -112,20 +112,20 @@ end
 -- halving. judge(content): how alike it is.
 function M.search(quality, encode, judge, told)
 	--: is(quality, OneOf(AtMost, Alike))
-	--: is(encode, Function({ Number, results.Told(String) }, { results.Running }))
-	--: is(judge, Function({ String, results.Told(Number) }, { results.Running }))
-	--: is(told, results.Told(String))
-	--: returns(results.Running)
-	local steps, low, high, best = results.steps(), 1, 100, nil
+	--: is(encode, Function({ Number, results.ResultCallback(String) }, { results.Operation }))
+	--: is(judge, Function({ String, results.ResultCallback(Number) }, { results.Operation }))
+	--: is(told, results.ResultCallback(String))
+	--: returns(results.Operation)
+	local steps, low, high, best = results.create_operation_sequence(), 1, 100, nil
 	--: is(best, Optional(String))
 	local function go_on()
 		--: returns()
 		if steps.is_stopped() then return told({ is = "stopped" }) end
 		if low > high then
-			return told(best and results.done(best) or results.failed(quality.is == "at most" and "it can't be made as small as this" or "this format can't be as alike as this"))
+			return told(best and results.success(best) or results.failed(quality.is == "at most" and "it can't be made as small as this" or "this format can't be as alike as this"))
 		end
 		local percent = math.floor((low + high) / 2)
-		steps.now(encode(percent, function(encoded)
+		steps.set_current_operation(encode(percent, function(encoded)
 			if encoded.is ~= "done" then return told(encoded) end
 			local content = encoded.value
 			if quality.is == "at most" then
@@ -134,7 +134,7 @@ function M.search(quality, encode, judge, told)
 			end
 			if steps.is_stopped() then return told({ is = "stopped" }) end
 			local least = quality.similarity
-			steps.now(judge(content, function(judged)
+			steps.set_current_operation(judge(content, function(judged)
 				if judged.is ~= "done" then return told(judged) end
 				if judged.value >= least then best, high = content, percent - 1 else low = percent + 1 end
 				go_on()
@@ -142,7 +142,7 @@ function M.search(quality, encode, judge, told)
 		end))
 	end
 	go_on()
-	return steps.running
+	return steps.operation
 end
 
 return M

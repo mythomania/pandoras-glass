@@ -674,14 +674,14 @@ end
 function M.list_events(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, List_events_takes)
-	--: is(done, Function({ Optional(List_events_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(List_events_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	local v1 = arguments.cursor
 	if v1 ~= nil then own.cursor = M.write_text(v1) end
-	return connection.call("list_events", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("list_events", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_List_events_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -689,7 +689,7 @@ end
 function M.list_folders(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, List_folders_takes)
-	--: is(done, Function({ Optional(List_folders_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(List_folders_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
@@ -702,7 +702,7 @@ function M.list_folders(connection, arguments, done, hearing)
 	if v3 ~= nil then own.limit = M.write_number(v3) end
 	local v4 = arguments.order_by
 	if v4 ~= nil then own.order_by = M.write_text(v4) end
-	return connection.call("list_folders", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("list_folders", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_List_folders_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -710,13 +710,13 @@ end
 function M.add_folder(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Add_folder_takes)
-	--: is(done, Function({ Optional(Folder), services.Outcome }, {}))
+	--: is(done, Function({ Optional(Folder), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.body = M.write_Add_folder_body(arguments.body)
-	return connection.call("add_folder", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("add_folder", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_Folder(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -724,7 +724,7 @@ end
 function M.list_notes(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, List_notes_takes)
-	--: is(done, Function({ Optional(List_notes_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(List_notes_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
@@ -741,7 +741,7 @@ function M.list_notes(connection, arguments, done, hearing)
 	if v5 ~= nil then own.include_deleted = M.write_text(v5) end
 	local v6 = arguments.include_conflicts
 	if v6 ~= nil then own.include_conflicts = M.write_text(v6) end
-	return connection.call("list_notes", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("list_notes", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_List_notes_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -749,13 +749,13 @@ end
 function M.add_note(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Add_note_takes)
-	--: is(done, Function({ Optional(Note), services.Outcome }, {}))
+	--: is(done, Function({ Optional(Note), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.body = M.write_NoteChange(arguments.body)
-	return connection.call("add_note", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("add_note", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_Note(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -764,13 +764,13 @@ end
 function M.remove_note(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Remove_note_takes)
-	--: is(done, Function({ Optional(Json), services.Outcome }, {}))
+	--: is(done, Function({ Optional(Json), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.id = M.write_text(arguments.id)
-	return connection.call("remove_note", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("remove_note", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_any(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -778,7 +778,7 @@ end
 function M.get_note(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Get_note_takes)
-	--: is(done, Function({ Optional(Note), services.Outcome }, {}))
+	--: is(done, Function({ Optional(Note), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
@@ -786,7 +786,7 @@ function M.get_note(connection, arguments, done, hearing)
 	own.id = M.write_text(arguments.id)
 	local v2 = arguments.fields
 	if v2 ~= nil then own.fields = M.write_text(v2) end
-	return connection.call("get_note", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("get_note", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_Note(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -794,14 +794,14 @@ end
 function M.change_note(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Change_note_takes)
-	--: is(done, Function({ Optional(Note), services.Outcome }, {}))
+	--: is(done, Function({ Optional(Note), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.id = M.write_text(arguments.id)
 	own.body = M.write_NoteChange(arguments.body)
-	return connection.call("change_note", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("change_note", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_Note(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -809,7 +809,7 @@ end
 function M.list_tags_of_note(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, List_tags_of_note_takes)
-	--: is(done, Function({ Optional(List_tags_of_note_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(List_tags_of_note_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
@@ -823,7 +823,7 @@ function M.list_tags_of_note(connection, arguments, done, hearing)
 	if v4 ~= nil then own.limit = M.write_number(v4) end
 	local v5 = arguments.order_by
 	if v5 ~= nil then own.order_by = M.write_text(v5) end
-	return connection.call("list_tags_of_note", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("list_tags_of_note", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_List_tags_of_note_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -831,7 +831,7 @@ end
 function M.list_resources(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, List_resources_takes)
-	--: is(done, Function({ Optional(List_resources_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(List_resources_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
@@ -844,7 +844,7 @@ function M.list_resources(connection, arguments, done, hearing)
 	if v3 ~= nil then own.limit = M.write_number(v3) end
 	local v4 = arguments.order_by
 	if v4 ~= nil then own.order_by = M.write_text(v4) end
-	return connection.call("list_resources", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("list_resources", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_List_resources_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -852,13 +852,13 @@ end
 function M.add_resource(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Add_resource_takes)
-	--: is(done, Function({ Optional(Resource), services.Outcome }, {}))
+	--: is(done, Function({ Optional(Resource), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.body = M.write_Add_resource_body(arguments.body)
-	return connection.call("add_resource", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("add_resource", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_Resource(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -866,13 +866,13 @@ end
 function M.get_file_of_resource(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Get_file_of_resource_takes)
-	--: is(done, Function({ Optional(String), services.Outcome }, {}))
+	--: is(done, Function({ Optional(String), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.id = M.write_text(arguments.id)
-	return connection.call("get_file_of_resource", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("get_file_of_resource", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_text(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -880,7 +880,7 @@ end
 function M.list_tags(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, List_tags_takes)
-	--: is(done, Function({ Optional(List_tags_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(List_tags_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
@@ -893,7 +893,7 @@ function M.list_tags(connection, arguments, done, hearing)
 	if v3 ~= nil then own.limit = M.write_number(v3) end
 	local v4 = arguments.order_by
 	if v4 ~= nil then own.order_by = M.write_text(v4) end
-	return connection.call("list_tags", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("list_tags", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_List_tags_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -901,13 +901,13 @@ end
 function M.add_tag(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Add_tag_takes)
-	--: is(done, Function({ Optional(Tag), services.Outcome }, {}))
+	--: is(done, Function({ Optional(Tag), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.body = M.write_Add_tag_body(arguments.body)
-	return connection.call("add_tag", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("add_tag", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_Tag(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -915,7 +915,7 @@ end
 function M.list_notes_with_tag(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, List_notes_with_tag_takes)
-	--: is(done, Function({ Optional(List_notes_with_tag_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(List_notes_with_tag_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
@@ -929,7 +929,7 @@ function M.list_notes_with_tag(connection, arguments, done, hearing)
 	if v4 ~= nil then own.limit = M.write_number(v4) end
 	local v5 = arguments.order_by
 	if v5 ~= nil then own.order_by = M.write_text(v5) end
-	return connection.call("list_notes_with_tag", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("list_notes_with_tag", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_List_notes_with_tag_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -937,14 +937,14 @@ end
 function M.put_tag_on_note(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Put_tag_on_note_takes)
-	--: is(done, Function({ Optional(Json), services.Outcome }, {}))
+	--: is(done, Function({ Optional(Json), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.id = M.write_text(arguments.id)
 	own.body = M.write_Put_tag_on_note_body(arguments.body)
-	return connection.call("put_tag_on_note", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("put_tag_on_note", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_any(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -952,14 +952,14 @@ end
 function M.take_tag_off_note(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Take_tag_off_note_takes)
-	--: is(done, Function({ Optional(Json), services.Outcome }, {}))
+	--: is(done, Function({ Optional(Json), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.id = M.write_text(arguments.id)
 	own.note_id = M.write_text(arguments.note_id)
-	return connection.call("take_tag_off_note", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("take_tag_off_note", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_any(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end

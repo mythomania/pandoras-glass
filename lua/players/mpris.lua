@@ -15,15 +15,15 @@ local values = require("dbus.values")
 local wire = require("dbus.wire")
 
 local PREFIX, PATH = "org.mpris.MediaPlayer2.", "/org/mpris/MediaPlayer2"
-local OPTIONS = { within = bus_outcomes.WITHIN_MS, no_start = true }
---: is(OPTIONS, services.Options)
+local OPTIONS = { timeout_ms = bus_outcomes.WITHIN_MS, no_start = true }
+--: is(OPTIONS, services.CallOptions)
 local PHASES = { Playing = "playing", Paused = "paused", Stopped = "stopped" }
 --: is(PHASES, Map(String, players.Phase))
 -- In what times are counted.
 local PER_SECOND = 1e6
 
 local function seconds(whole)
-	--: is(whole, Optional(wire.Whole))
+	--: is(whole, Optional(wire.Integer64))
 	--: returns(Optional(Number))
 	local number = whole and tonumber(whole)
 	return number and number / PER_SECOND or nil
@@ -37,32 +37,32 @@ local function playing_of(all)
 	local function text(key)
 		--: is(key, String)
 		--: returns(Optional(String))
-		local value = values.get(about, key)
+		local value = values.find_value(about, key)
 		local own = value and values.as_text(value)
 		return own ~= "" and own or nil
 	end
-	local several = values.get(about, "xesam:artist")
+	local several = values.find_value(about, "xesam:artist")
 	for _, one in ipairs(several and values.as_items(several) or {}) do
 		local own = values.as_text(one)
 		if own and own ~= "" then artists[#artists + 1] = own end
 	end
-	local length = values.get(about, "mpris:length")
+	local length = values.find_value(about, "mpris:length")
 	return { is_now = PHASES[all.PlaybackStatus or ""] or "stopped", title = text("xesam:title"), artist_names = artists, album = text("xesam:album"), address = text("xesam:url"),
 		length_seconds = seconds(length and values.as_whole(length)), at_seconds = seconds(all.Position), volume = all.Volume }
 end
 
 return function(tools, bus)
-	--: is(tools, results.Tools)
+	--: is(tools, results.EventLoop)
 	--: is(bus, services.Bus)
 	local function player_of(object, name, can)
-		--: is(object, services.Object)
+		--: is(object, services.ObjectProxy)
 		--: is(name, String)
 		--: is(can, player_made.Properties)
 		--: returns(players.Player)
 		local function find(told)
-			--: is(told, results.Told(players.Playing))
-			--: returns(results.Running)
-			local steps = results.steps()
+			--: is(told, results.ResultCallback(players.Playing))
+			--: returns(results.Operation)
+			local steps = results.create_operation_sequence()
 			local stopping = { stop = function() end }
 			-- All at once: `follow` tells them, and that is the first thing it does.
 			bus_outcomes.ask(steps, false, function(done)
@@ -72,59 +72,59 @@ return function(tools, bus)
 				end)
 				stopping.stop = own.stop
 				return own.stop
-			end, told, function(all) told(results.done(playing_of(all))) end)
-			return steps.running
+			end, told, function(all) told(results.success(playing_of(all))) end)
+			return steps.operation
 		end
 		local function simple(call)
-			--: is(call, Function({ services.Object, services.Options, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}) }, { Function({}, {}) }))
-			--: returns(Function({ results.Told(results.Nothing) }, { results.Running }))
+			--: is(call, Function({ services.ObjectProxy, services.CallOptions, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}) }, { Function({}, {}) }))
+			--: returns(Function({ results.ResultCallback(results.NoValue) }, { results.Operation }))
 			return function(told) return bus_outcomes.tell_done(function(done) return call(object, OPTIONS, done) end, told) end
 		end
 		local function jump_to(at_seconds, told)
 			--: is(at_seconds, Number)
-			--: is(told, results.Told(results.Nothing))
-			--: returns(results.Running)
-			local steps = results.steps()
+			--: is(told, results.ResultCallback(results.NoValue))
+			--: returns(results.Operation)
+			local steps = results.create_operation_sequence()
 			bus_outcomes.ask(steps, false, function(done) return player_made.read.Metadata(object, OPTIONS, done) end, told, function(about)
-				local track, length = values.get(about, "mpris:trackid"), values.get(about, "mpris:length")
+				local track, length = values.find_value(about, "mpris:trackid"), values.find_value(about, "mpris:length")
 				local path, long = track and values.as_text(track), seconds(length and values.as_whole(length))
 				if not path then return told(results.failed("nothing is playing")) end
 				-- A player ignores what is beyond the end, and says nothing.
 				if at_seconds < 0 or long and at_seconds > long then return told(results.failed("it isn't that long")) end
-				bus_outcomes.ask(steps, true, function(done) return player_made.call.SetPosition(object, path, math.floor(at_seconds * PER_SECOND), OPTIONS, done) end, told, function() told(results.nothing) end)
+				bus_outcomes.ask(steps, true, function(done) return player_made.call.SetPosition(object, path, math.floor(at_seconds * PER_SECOND), OPTIONS, done) end, told, function() told(results.success_without_value) end)
 			end)
-			return steps.running
+			return steps.operation
 		end
 		local function change_volume(volume, told)
 			--: is(volume, Number)
-			--: is(told, results.Told(results.Nothing))
-			--: returns(results.Running)
-			if volume < 0 or volume > 1 then return results.later(tools, told, results.failed("a volume is from 0 to 1")) end
+			--: is(told, results.ResultCallback(results.NoValue))
+			--: returns(results.Operation)
+			if volume < 0 or volume > 1 then return results.deliver_later(tools, told, results.failed("a volume is from 0 to 1")) end
 			return bus_outcomes.tell_done(function(done) return player_made.write.Volume(object, volume, OPTIONS, done) end, told)
 		end
 		local function play(told)
-			--: is(told, results.Told(results.Nothing))
-			--: returns(results.Running)
-			local steps = results.steps()
+			--: is(told, results.ResultCallback(results.NoValue))
+			--: returns(results.Operation)
+			local steps = results.create_operation_sequence()
 			-- Play does nothing then, and says nothing.
 			bus_outcomes.ask(steps, false, function(done) return player_made.read.CanPlay(object, OPTIONS, done) end, told, function(can_play)
 				if not can_play then return told(results.failed("there is nothing to play")) end
-				bus_outcomes.ask(steps, true, function(done) return player_made.call.Play(object, OPTIONS, done) end, told, function() told(results.nothing) end)
+				bus_outcomes.ask(steps, true, function(done) return player_made.call.Play(object, OPTIONS, done) end, told, function() told(results.success_without_value) end)
 			end)
-			return steps.running
+			return steps.operation
 		end
 		local function follow(follower)
 			--: is(follower, results.Follower(players.Playing))
-			--: returns(results.Running)
+			--: returns(results.Operation)
 			local steady, is_first = results.steady(follower), true
 			local own = player_made.follow(object, OPTIONS, function(all, problem)
 				if not all then return steady.interrupted(problem and problem.text or "it no longer exists") end
-				steady.started({ can_have_missed_some = not is_first })
+				steady.started({ can_have_missed_events = not is_first })
 				is_first = false
-				steady.heard(playing_of(all))
+				steady.on_event(playing_of(all))
 			end)
-			local stop_jumps = player_made.hear.Seeked(object, function(signal) if signal then own.again() end end)
-			return { stop = function()
+			local stop_jumps = player_made.hear.Seeked(object, function(signal) if signal then own.refresh() end end)
+			return { cancel = function()
 				own.stop()
 				stop_jumps()
 			end }
@@ -134,9 +134,9 @@ return function(tools, bus)
 	end
 
 	return { list = function(told)
-		--: is(told, results.Told(List(players.Player)))
-		local steps, is_over = results.steps(), false
-		steps.now({ stop = function()
+		--: is(told, results.ResultCallback(List(players.Player)))
+		local steps, is_over = results.create_operation_sequence(), false
+		steps.set_current_operation({ cancel = function()
 			if is_over then return end
 			is_over = true
 			told({ is = "stopped" })
@@ -145,17 +145,17 @@ return function(tools, bus)
 			if is_over then return end
 			if not names then
 				is_over = true
-				return told(bus_outcomes.trouble(problem, false))
+				return told(bus_outcomes.error_result_from_problem(problem, false))
 			end
 			local found, all = {}, {}
-			--: is(found, List(services.Object)); is(all, List(players.Player))
-			for _, one in ipairs(names) do if one.is_there and one.name:sub(1, #PREFIX) == PREFIX then found[#found + 1] = bus.service(one.name).object(PATH) end end
+			--: is(found, List(services.ObjectProxy)); is(all, List(players.Player))
+			for _, one in ipairs(names) do if one.has_owner and one.name:sub(1, #PREFIX) == PREFIX then found[#found + 1] = bus.service(one.name).object(PATH) end end
 			local function next_one()
 				--: returns()
 				local object = table.remove(found, 1)
 				if not object then
 					is_over = true
-					return told(results.done(all))
+					return told(results.success(all))
 				end
 				-- One that has gone meanwhile, or hangs, isn't there for the others.
 				mpris.read.Identity(object, OPTIONS, function(name)
@@ -173,6 +173,6 @@ return function(tools, bus)
 			end
 			next_one()
 		end)
-		return steps.running
+		return steps.operation
 	end }
 end

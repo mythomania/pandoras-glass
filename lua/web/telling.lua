@@ -53,7 +53,7 @@ function Connection:gone()
 	for i = #all, 1, -1 do if all[i] == self then table.remove(all, i) end end
 	local followed, waited = self.followed, self.waited
 	self.followed, self.waited = {}, {}
-	for _, running in pairs(followed) do running.stop() end
+	for _, running in pairs(followed) do running.cancel() end
 	for _, leave in pairs(waited) do leave() end
 end
 
@@ -90,16 +90,16 @@ local function follow(self, id, at, name)
 	if self.followed[id] or count >= MOST_FOLLOWED then return values.wrong("another one to follow") end
 	local begins = ',"id":' .. json.number(id)
 	-- Something may be told before there is a Running.
-	local running = { stop = function() end } --: is(running, results.Running)
+	local running = { cancel = function() end } --: is(running, results.Operation)
 	self.followed[id] = running
 	local begun = self.calls:follow(at, name, function(heard)
-		--: is(heard, carried.Followed)
+		--: is(heard, carried.EncodedSubscriptionEvent)
 		if self.is_over or not self.followed[id] then return end
-		if heard.is == "started" then say(self, '{"is":"started"' .. begins .. ',"can_have_missed_some":' .. (heard.can_have_missed_some and "true" or "false") .. "}")
-		elseif heard.is == "interrupted" then say(self, '{"is":"interrupted"' .. begins .. ',"why":' .. json.any_text(heard.why) .. "}")
+		if heard.is == "started" then say(self, '{"is":"started"' .. begins .. ',"can_have_missed_some":' .. (heard.can_have_missed_events and "true" or "false") .. "}")
+		elseif heard.is == "interrupted" then say(self, '{"is":"interrupted"' .. begins .. ',"why":' .. json.any_text(heard.error_message) .. "}")
 		else say(self, '{"is":"heard"' .. begins .. ',"value":' .. heard.value .. "}") end
 	end)
-	if self.followed[id] == running then self.followed[id] = begun else begun.stop() end
+	if self.followed[id] == running then self.followed[id] = begun else begun.cancel() end
 end
 
 local function wait(self, key)
@@ -115,9 +115,9 @@ local function wait(self, key)
 	end, progress = function(progress)
 		--: is(progress, results.Progress)
 		local now, total = self.telling.now_ms(), progress.total
-		if now - said_at < PROGRESS_MS and progress.done ~= total then return end
+		if now - said_at < PROGRESS_MS and progress.completed_count ~= total then return end
 		said_at = now
-		say(self, '{"is":"progress"' .. begins .. ',"done":' .. json.number(progress.done) .. (total and ',"total":' .. json.number(total) or "") .. ',"unit":' .. json.text(progress.unit) .. "}")
+		say(self, '{"is":"progress"' .. begins .. ',"done":' .. json.number(progress.completed_count) .. (total and ',"total":' .. json.number(total) or "") .. ',"unit":' .. json.text(progress.unit) .. "}")
 	end } --: is(waiting, calls_module.Waiting)
 	local leave = self.calls:wait(key, waiting)
 	if not is_ready then self.waited[key] = leave end
@@ -137,7 +137,7 @@ local function deal(self, message)
 		local id = values.number(f.id)
 		local running = self.followed[id]
 		self.followed[id] = nil
-		if running then running.stop() end
+		if running then running.cancel() end
 	elseif is ~= "here" then values.wrong("something that a page says") end
 end
 
@@ -148,7 +148,7 @@ function Telling:connect(device, wire)
 	local calls = self.calls(device)
 	if not calls then return nil end
 	local now, followed, waited = self.now_ms(), {}, {}
-	--: is(followed, Map(Number, results.Running))
+	--: is(followed, Map(Number, results.Operation))
 	--: is(waited, Map(String, Function({}, {})))
 	local one = setmetatable({ telling = self, device = device, wire = wire, calls = calls, followed = followed, waited = waited, heard_at = now, said_at = now, is_over = false }, Connection)
 	self.all[#self.all + 1] = one

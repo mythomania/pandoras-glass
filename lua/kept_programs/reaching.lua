@@ -21,9 +21,9 @@ local fields_of, items_of, text_of, number_of = schema.fields, schema.items, sch
 local GONE = "what kept the program has ended, and with it the program"
 
 return function(tools, reach)
-	--: is(tools, results.Tools); is(reach, streams.Reach)
+	--: is(tools, results.EventLoop); is(reach, streams.Connector)
 	local last, is_ready, way = 0, false, nil
-	--: is(is_ready, Boolean); is(way, Optional(lasting.LastingWay))
+	--: is(is_ready, Boolean); is(way, Optional(lasting.ReconnectingMessageStream))
 	local requests = {}
 	--: is(requests, Map(Number, ProgramRequest))
 
@@ -39,12 +39,12 @@ return function(tools, reach)
 	end
 	local function ask(request)
 		--: is(request, ProgramRequest)
-		--: returns(results.Running)
+		--: returns(results.Operation)
 		last = last + 1
 		local id = last
 		requests[id] = request
 		if is_ready then send(id, request) elseif way then way.open_way() end
-		return { stop = function()
+		return { cancel = function()
 			if not requests[id] or not request.has_many_answers then return end
 			requests[id] = nil
 			last = last + 1
@@ -52,7 +52,7 @@ return function(tools, reach)
 		end }
 	end
 
-	way = lasting(tools, reach, { needs_way = function() return next(requests) ~= nil end, way_broke = function(why)
+	way = lasting(tools, reach, { is_connection_needed = function() return next(requests) ~= nil end, on_connection_failed = function(why)
 		is_ready = false
 		local all = {}
 		--: is(all, List(ProgramRequest))
@@ -61,14 +61,14 @@ return function(tools, reach)
 			local broke = one.request_broke
 			if broke then broke(why) end
 		end
-	end, heard_framed = function(message)
+	end, on_framed_message = function(message)
 		local answer, body = wire.read(message)
 		if not answer then error("what keeps the programs said something that isn't understood", 0) end
 		local id = number_of(answer.id)
 		if not id then
 			if is_ready or answer.is ~= "hello" then return end
 			is_ready = true
-			if way then way.way_is_good() end
+			if way then way.reset_retry_delay() end
 			local ids = {}
 			--: is(ids, List(Number))
 			for one in pairs(requests) do ids[#ids + 1] = one end
@@ -87,17 +87,17 @@ return function(tools, reach)
 
 	local function trouble(answer)
 		--: is(answer, Fields)
-		--: returns(results.Trouble)
+		--: returns(results.ErrorResult)
 		local why = text_of(answer.why) or ""
-		if answer.is == "not now" then return { is = "not now", why = why } end
+		if answer.is == "not now" then return { is = "not now", error_message = why } end
 		return results.failed(why)
 	end
 	-- One that is answered once, with nothing.
 	local function change(told, put)
-		--: is(told, results.Told(results.Nothing))
+		--: is(told, results.ResultCallback(results.NoValue))
 		--: is(put, Function({}, { Fields, String }))
-		--: returns(results.Running)
-		return ask({ put_request = put, has_many_answers = false, take_answer = function(answer) if answer.is == "done" then told(results.nothing) else told(trouble(answer)) end end })
+		--: returns(results.Operation)
+		return ask({ put_request = put, has_many_answers = false, take_answer = function(answer) if answer.is == "done" then told(results.success_without_value) else told(trouble(answer)) end end })
 	end
 
 	local function made(about)
@@ -106,41 +106,41 @@ return function(tools, reach)
 		local id = text_of(about.program_id) or ""
 		return { kept_id = id, program_kind = text_of(about.kind) or "", program_note = text_of(about.note) or "", runs_in_directory = text_of(about.directory) or "", most_kept_bytes = number_of(about.most_kept_bytes) or 0, follow_happenings = function(after, follower)
 			local heard, was_up_to_now, running, own = after, false, nil, results.steady(follower)
-			--: is(running, Optional(results.Running))
+			--: is(running, Optional(results.Operation))
 			local function finish(happening)
 				--: is(happening, kept_programs.ProgramHappening)
 				--: returns()
-				if running then running.stop() end
-				own.heard(happening)
+				if running then running.cancel() end
+				own.on_event(happening)
 			end
 			running = ask({ put_request = function() return { does = "follow", program_id = id, after = heard }, "" end, has_many_answers = true, request_broke = own.interrupted, take_answer = function(answer, body)
 				-- Nothing can be missed: it goes on after the last message.
-				own.started({ can_have_missed_some = false })
+				own.started({ can_have_missed_events = false })
 				local kind = answer.is
 				if kind == "message" then
 					local number = number_of(answer.number) or heard + 1
 					heard = number
-					own.heard({ is = "message", message_number = number, stands_from = number_of(answer.from) or number, written_by = answer.by == "us" and "us" or "program", message_text = body, told_at_unix_seconds = number_of(answer.at) or 0 })
+					own.on_event({ is = "message", message_number = number, stands_from = number_of(answer.from) or number, written_by = answer.by == "us" and "us" or "program", message_text = body, told_at_unix_seconds = number_of(answer.at) or 0 })
 				elseif kind == "up to now" then
-					if not was_up_to_now then own.heard({ is = "up to now", last_by_us = number_of(answer.last_by_us) or 0, lost_messages = number_of(answer.lost) or 0, is_ended_by_then = answer.has_ended == true }) end
+					if not was_up_to_now then own.on_event({ is = "up to now", last_by_us = number_of(answer.last_by_us) or 0, lost_messages = number_of(answer.lost) or 0, is_ended_by_then = answer.has_ended == true }) end
 					was_up_to_now = true
-				elseif kind == "full" then own.heard({ is = "full", has_to_wait = answer.is_full == true, kept_until = number_of(answer.last) or 0 })
-				elseif kind == "ended" then finish({ is = "ended", exit_status = number_of(answer.exit_code), ended_by_signal = number_of(answer.signal), end_reason = text_of(answer.why), last_said = text_of(answer.said) or "", was_asked = answer.was_asked == true })
+				elseif kind == "full" then own.on_event({ is = "full", has_to_wait = answer.is_full == true, kept_until = number_of(answer.last) or 0 })
+				elseif kind == "ended" then finish({ is = "ended", exit_status = number_of(answer.exit_code), ended_by_signal = number_of(answer.signal), end_reason = text_of(answer.why), stderr_tail = text_of(answer.said) or "", was_asked = answer.was_asked == true })
 				elseif kind == "lost track" then finish({ is = "lost track" })
-				elseif kind == "failed" then finish({ is = "ended", end_reason = GONE, last_said = "", was_asked = false }) end
+				elseif kind == "failed" then finish({ is = "ended", end_reason = GONE, stderr_tail = "", was_asked = false }) end
 			end })
 			return running
 		end, write_message = function(writing, told)
 			return ask({ put_request = function() return { does = "write", program_id = id, after = writing.heard_number, tag = writing.writing_tag }, writing.written_text end, has_many_answers = false, take_answer = function(answer)
 				local number = number_of(answer.number)
-				if answer.is == "done" and number then told(kept_programs.written(number))
+				if answer.is == "done" and number then told(kept_programs.create_written_result(number))
 				elseif answer.is == "others wrote" then told(kept_programs.others_wrote())
 				else told(trouble(answer)) end
 			end })
 		end, shorten_messages = function(shortening, told)
 			return ask({ has_many_answers = false, take_answer = function(answer)
 				local fullness = { is = "full", has_to_wait = answer.is_full == true, kept_until = number_of(answer.last) or 0 } --: is(fullness, kept_programs.Fullness)
-				if answer.is == "done" then told(results.done(fullness)) else told(trouble(answer)) end
+				if answer.is == "done" then told(results.success(fullness)) else told(trouble(answer)) end
 			end, put_request = function()
 				local numbers, text = {}, shortening.stand_in_text
 				--: is(numbers, List(Json))
@@ -167,15 +167,15 @@ return function(tools, reach)
 			local all = {}
 			--: is(all, List(KeptProgram))
 			for _, one in ipairs(items_of(answer.programs) or {}) do all[#all + 1] = made(fields_of(one) or {}) end
-			own.started({ can_have_missed_some = false })
-			own.heard(all)
+			own.started({ can_have_missed_events = false })
+			own.on_event(all)
 		end })
 	end, start_program = function(new, told)
 		return ask({ put_request = function()
 			return { does = "start", program = { is = "object", fields = { program_id = new.kept_id, kind = new.program_kind, note = new.program_note, path = new.program_path, words = texts(new.program_words), directory = new.runs_in_directory, variables = texts(new.program_variables), framing = new.message_framing, is_kept = new.lives_on } } }, ""
 		end, has_many_answers = false, take_answer = function(answer)
 			local about = fields_of(answer.program)
-			if answer.is == "done" and about then told(results.done(made(about))) else told(trouble(answer)) end
+			if answer.is == "done" and about then told(results.success(made(about))) else told(trouble(answer)) end
 		end })
 	end } --: is(programs, kept_programs.KeptPrograms)
 	return programs, function()

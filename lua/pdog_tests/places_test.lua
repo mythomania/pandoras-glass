@@ -31,7 +31,7 @@ local function town() return assert(map.read(TOWN)) end
 
 -- Places
 local PLACES, FIND = {}, {}
-function PLACES.places_in_a_map(world) return map.places({ tools = world.tools, map = town() }) end
+function PLACES.places_in_a_map(world) return map.create_geocoder({ tools = world.tools, map = town() }) end
 function PLACES.places_by_nominatim(world)
 	local site = made_up_site(world, function(request)
 		local house = '{"place_id":1,"lat":"%s","lon":"%s","category":"amenity","type":"cafe","importance":0.1,"name":"%s","display_name":"%s, South Street, Smalltown","boundingbox":[]}'
@@ -62,7 +62,7 @@ end
 
 -- Ways
 local WAYS, GO = {}, {}
-function WAYS.ways_in_a_map(world) return function(by) return map.ways({ tools = world.tools, map = town(), by = by }) end end
+function WAYS.ways_in_a_map(world) return function(by) return map.create_route_planner({ tools = world.tools, map = town(), by = by }) end end
 local function roads(way)
 	local all = {}
 	for i, one in ipairs(way.steps) do all[i] = one.road end

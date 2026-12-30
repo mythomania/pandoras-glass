@@ -7,10 +7,10 @@ local support = ... or error("lua/pdog_tests/run.lua runs this", 0)
 local eq = support.eq
 local T = {}
 
-local EXACT = { ignores_space = false } --: is(EXACT, difference.How)
+local EXACT = { ignores_space = false } --: is(EXACT, difference.DifferenceOptions)
 local function compared(before, after, how)
-	local work = difference.new(pieces.of(before), pieces.of(after), how or EXACT)
-	while not work:step(50) do end
+	local work = difference.new(pieces.from_text(before), pieces.from_text(after), how or EXACT)
+	while not work:run_next_step(50) do end
 	return work.regions
 end
 
@@ -23,9 +23,9 @@ local function check(before, after, regions)
 		assert(i == 1 or one.from_before > at_before or one.from_after > at_after, "they don't touch")
 		local same = before:sub(at_before + 1, one.from_before)
 		eq(same, after:sub(at_after + 1, one.from_after))
-		out[#out + 1], out[#out + 2] = same, after:sub(one.from_after + 1, one.to_after)
+		out[#out + 1], out[#out + 2] = same, after:sub(one.from_after + 1, one.after_end_byte)
 		assert(one.from_before == 0 or before:sub(one.from_before, one.from_before) == "\n", "whole lines")
-		at_before, at_after = one.to_before, one.to_after
+		at_before, at_after = one.before_end_byte, one.after_end_byte
 	end
 	out[#out + 1] = before:sub(at_before + 1)
 	eq(table.concat(out), after)
@@ -34,7 +34,7 @@ end
 local function shown(before, after, how)
 	local out = {}
 	for _, one in ipairs(compared(before, after, how)) do
-		out[#out + 1] = ("%s>%s"):format(before:sub(one.from_before + 1, one.to_before), (after:sub(one.from_after + 1, one.to_after)))
+		out[#out + 1] = ("%s>%s"):format(before:sub(one.from_before + 1, one.before_end_byte), (after:sub(one.from_after + 1, one.after_end_byte)))
 	end
 	return (table.concat(out, "|"):gsub("\n", ";"))
 end
@@ -73,18 +73,18 @@ end
 function T.edits_move_what_is_known()
 	for _ = 1, 60 do
 		local before = some_lines(30, 12)
-		local after, regions = pieces.of(before), {}
+		local after, regions = pieces.from_text(before), {}
 		for _ = 1, 25 do
 			local length = pieces.length(after)
 			local from = random(length + 1)
 			local to = math.min(length, from + random(8))
 			local text = ({ "", "x", "3\n", "\n", "1\n2\n", "4" })[random(6) + 1] or ""
 			after = pieces.replaced(after, from, to, text)
-			regions = difference.replaced(regions, pieces.of(before), after, from, to, #text, EXACT)
-			check(before, pieces.whole(after), regions)
+			regions = difference.replaced(regions, pieces.from_text(before), after, from, to, #text, EXACT)
+			check(before, pieces.get_text(after), regions)
 		end
 		-- Back to what it was, nothing is left.
-		regions = difference.replaced(regions, pieces.of(before), pieces.of(before), 0, pieces.length(after), #before, EXACT)
+		regions = difference.replaced(regions, pieces.from_text(before), pieces.from_text(before), 0, pieces.length(after), #before, EXACT)
 		eq(#regions, 0)
 	end
 end

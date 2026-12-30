@@ -369,7 +369,7 @@ end
 function M.getAppDetails(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, GetAppDetails_takes)
-	--: is(done, Function({ Optional(Map(String, GetAppDetails_gives_value)), services.Outcome }, {}))
+	--: is(done, Function({ Optional(Map(String, GetAppDetails_gives_value)), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
@@ -379,7 +379,7 @@ function M.getAppDetails(connection, arguments, done, hearing)
 	if v2 ~= nil then own.l = M.write_text(v2) end
 	local v3 = arguments.cc
 	if v3 ~= nil then own.cc = M.write_text(v3) end
-	return connection.call("getAppDetails", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("getAppDetails", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_Map_of_GetAppDetails_gives_value(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -387,7 +387,7 @@ end
 function M.searchStore(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, SearchStore_takes)
-	--: is(done, Function({ Optional(SearchStore_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(SearchStore_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
@@ -397,7 +397,7 @@ function M.searchStore(connection, arguments, done, hearing)
 	if v2 ~= nil then own.l = M.write_text(v2) end
 	local v3 = arguments.cc
 	if v3 ~= nil then own.cc = M.write_text(v3) end
-	return connection.call("searchStore", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("searchStore", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_SearchStore_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end

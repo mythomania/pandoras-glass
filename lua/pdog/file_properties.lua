@@ -19,7 +19,7 @@ local M = {}
 
 --: Parts = {
 --:   pictures = file_finding.ReadProperties,
---:   executables = programs.Reading,
+--:   executables = programs.ExecutableMetadataReader,
 --:   memory = memories.Memory,
 --: }
 

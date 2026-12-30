@@ -23,15 +23,15 @@ local playing_watched = require("media.playing_watched")
 
 --: Place = OneOf("About", "File.read", "File.read_part", "File.replace", "Font.content", "Image.values", "Line.text", "OpenedPicture.exif", "OpenedPicture.icc_profile", "Samples.values", "Svg.content", "Text.text", "TextHas.text", "TextIs.text", "UnreadText.read", "Writing.write")
 --: OpenedPicture = { picture = pictures_watched.Picture, icc_profile = Optional(watching.Content), exif = Optional(watching.Content), about = Optional(films_watched.About), close = Function({  }, {  }) }
---: OpenedFilm = { film = films_watched.Film, list_problems = Function({ results.Told(results.Part(opening.Problem)) }, { results.Running }), start_player = Optional(Function({  }, { playing.Player })), close = Function({  }, {  }) }
+--: OpenedFilm = { film = films_watched.Film, list_problems = Function({ results.ResultCallback(results.ListPage(opening.Problem)) }, { results.Operation }), start_player = Optional(Function({  }, { playing.Player })), close = Function({  }, {  }) }
 --: OpenedPicture_close = { does = "opening.OpenedPicture.close", on = OpenedPicture }
---: PictureOpener_open = { does = "opening.PictureOpener.open", on = opening.PictureOpener, given = file.File, result = Optional(results.Result(watching.SeenWithLosses(OpenedPicture))) }
---: OpenedFilm_list_problems = { does = "opening.OpenedFilm.list_problems", on = OpenedFilm, part = Number, result = Optional(results.Result(watching.SomeOf(opening.Problem))) }
---: OpenedFilm_start_player = { does = "opening.OpenedFilm.start_player", on = OpenedFilm, answer = Optional(watching.Answer(playing.Player)) }
+--: PictureOpener_open = { does = "opening.PictureOpener.open", on = opening.PictureOpener, given = file.File, result = Optional(results.Result(watching.ObservedWithDataLosses(OpenedPicture))) }
+--: OpenedFilm_list_problems = { does = "opening.OpenedFilm.list_problems", on = OpenedFilm, part = Number, result = Optional(results.Result(watching.ObservedListPage(opening.Problem))) }
+--: OpenedFilm_start_player = { does = "opening.OpenedFilm.start_player", on = OpenedFilm, answer = Optional(watching.ReturnValue(playing.Player)) }
 --: OpenedFilm_close = { does = "opening.OpenedFilm.close", on = OpenedFilm }
---: FilmOpener_open = { does = "opening.FilmOpener.open", on = opening.FilmOpener, given = file.File, result = Optional(results.Result(watching.SeenWithLosses(OpenedFilm))) }
+--: FilmOpener_open = { does = "opening.FilmOpener.open", on = opening.FilmOpener, given = file.File, result = Optional(results.Result(watching.ObservedWithDataLosses(OpenedFilm))) }
 --: Call = OneOf(OpenedPicture_close, PictureOpener_open, OpenedFilm_list_problems, OpenedFilm_start_player, OpenedFilm_close, FilmOpener_open, property_watched.Call, file_watched.Writing_write, file_watched.Writing_finish, file_watched.Writing_give_up, file_watched.File_read, file_watched.File_read_part, file_watched.File_replace, file_watched.File_replace_in_pieces, file_watched.File_set_is_program, file_watched.File_set_changed_at, file_watched.File_delete_everywhere, file_watched.File_list_properties, file_watched.File_set_property, file_watched.File_add_another_property, file_watched.File_remove_property, pictures_watched.Call, sounds_watched.Call, films_watched.GivenTexts_read, playing_watched.Player_look, playing_watched.Player_play, playing_watched.Player_pause, playing_watched.Player_go_to, playing_watched.Player_drag_to, playing_watched.Player_step, playing_watched.Player_set_speed, playing_watched.Player_set_volume, playing_watched.Player_choose_sound, playing_watched.Player_choose_subtitles, playing_watched.Player_close)
---: Watcher = { began = watching.Began(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
+--: Watcher = { began = watching.CallStartedCallback(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
 --: Visitor = { OpenedPicture = Optional(Function({ OpenedPicture }, {})), PictureOpener = Optional(Function({ opening.PictureOpener }, {})), OpenedFilm = Optional(Function({ OpenedFilm }, {})), FilmOpener = Optional(Function({ opening.FilmOpener }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), Writing = Optional(Function({ file.Writing }, {})), File = Optional(Function({ file.File }, {})), PictureSource = Optional(Function({ pictures.PictureSource }, {})), SoundSource = Optional(Function({ sounds.SoundSource }, {})), GivenTexts = Optional(Function({ films.GivenTexts }, {})), Player = Optional(Function({ playing.Player }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
@@ -80,7 +80,7 @@ local function walk_file_File(value, visitor)
 end
 local function kind_file_File(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(file.File, file.File))
+	--: returns(watching.ValueWrapper(file.File, file.File))
 	return file_watched.kinds.File(file_watcher(watcher))
 end
 
@@ -120,7 +120,7 @@ local function walk_pictures_Picture(value, visitor)
 end
 local function kind_pictures_Picture(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(pictures.Picture, pictures_watched.Picture))
+	--: returns(watching.ValueWrapper(pictures.Picture, pictures_watched.Picture))
 	return pictures_watched.kinds.Picture(pictures_watcher(watcher))
 end
 
@@ -147,7 +147,7 @@ local function films_visitor(visitor)
 end
 local function kind_films_About(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(films.About, films_watched.About))
+	--: returns(watching.ValueWrapper(films.About, films_watched.About))
 	return films_watched.kinds.About(films_watcher(watcher))
 end
 local function walk_films_Film(value, visitor)
@@ -158,7 +158,7 @@ local function walk_films_Film(value, visitor)
 end
 local function kind_films_Film(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(films.Film, films_watched.Film))
+	--: returns(watching.ValueWrapper(films.Film, films_watched.Film))
 	return films_watched.kinds.Film(films_watcher(watcher))
 end
 
@@ -180,17 +180,17 @@ local function walk_playing_Player(value, visitor)
 end
 local function kind_playing_Player(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(playing.Player, playing.Player))
+	--: returns(watching.ValueWrapper(playing.Player, playing.Player))
 	return playing_watched.kinds.Player(playing_watcher(watcher))
 end
 
 function kinds.OpenedPicture(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(opening.OpenedPicture, OpenedPicture))
+	--: returns(watching.ValueWrapper(opening.OpenedPicture, OpenedPicture))
 	local function note(value)
 		--: is(value, opening.OpenedPicture)
 		--: returns(OpenedPicture)
-		local own = { picture = kind_pictures_Picture(watcher).note(value.picture), icc_profile = watching.optional(watching.content(keeps(watcher, "OpenedPicture.icc_profile"))).note(value.icc_profile), exif = watching.optional(watching.content(keeps(watcher, "OpenedPicture.exif"))).note(value.exif), about = watching.optional(kind_films_About(watcher)).note(value.about), close = value.close } --: is(own, OpenedPicture)
+		local own = { picture = kind_pictures_Picture(watcher).create_observed_value(value.picture), icc_profile = watching.optional(watching.content(keeps(watcher, "OpenedPicture.icc_profile"))).create_observed_value(value.icc_profile), exif = watching.optional(watching.content(keeps(watcher, "OpenedPicture.exif"))).create_observed_value(value.exif), about = watching.optional(kind_films_About(watcher)).create_observed_value(value.about), close = value.close } --: is(own, OpenedPicture)
 		if keeps(watcher, "About") and keeps(watcher, "Font.content") and keeps(watcher, "OpenedPicture.exif") and keeps(watcher, "OpenedPicture.icc_profile") and keeps(watcher, "Svg.content") and keeps(watcher, "Text.text") then OpenedPicture_whole[own] = value end
 		return own
 	end
@@ -220,7 +220,7 @@ function kinds.OpenedPicture(watcher)
 		OpenedPicture_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
 end
 function texts.OpenedPicture(value)
 	--: is(value, OpenedPicture)
@@ -238,7 +238,7 @@ end
 
 function kinds.PictureOpener(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(opening.PictureOpener, opening.PictureOpener))
+	--: returns(watching.ValueWrapper(opening.PictureOpener, opening.PictureOpener))
 	local function unwrap(value)
 		--: is(value, opening.PictureOpener)
 		--: returns(opening.PictureOpener)
@@ -252,8 +252,8 @@ function kinds.PictureOpener(watcher)
 		local function on() return kept[1] or value end
 		local wrapped = {
 			open = function(given, told)
-			local given_noted = kind_file_File(watcher).note(given)
-			return watching.called(function(own_told) return own_open(kind_file_File(watcher).unwrap(given), own_told) end, watching.with_losses(kinds.OpenedPicture(watcher)), watcher.began, function(result)
+			local given_noted = kind_file_File(watcher).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_open(kind_file_File(watcher).unwrap(given), own_told) end, watching.with_losses(kinds.OpenedPicture(watcher)), watcher.began, function(result)
 				local call = { does = "opening.PictureOpener.open", on = on(), given = given_noted, result = result } --: is(call, PictureOpener_open)
 				return call
 			end)(told)
@@ -263,7 +263,7 @@ function kinds.PictureOpener(watcher)
 		PictureOpener_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.PictureOpener(_)
 	--: is(_, opening.PictureOpener)
@@ -280,8 +280,8 @@ end
 
 function kinds.Problem(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(opening.Problem, opening.Problem))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(opening.Problem, opening.Problem))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Problem(value)
 	--: is(value, opening.Problem)
@@ -291,11 +291,11 @@ end
 
 function kinds.OpenedFilm(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(opening.OpenedFilm, OpenedFilm))
+	--: returns(watching.ValueWrapper(opening.OpenedFilm, OpenedFilm))
 	local function note(value)
 		--: is(value, opening.OpenedFilm)
 		--: returns(OpenedFilm)
-		local own = { film = kind_films_Film(watcher).note(value.film), list_problems = value.list_problems, start_player = value.start_player, close = value.close } --: is(own, OpenedFilm)
+		local own = { film = kind_films_Film(watcher).create_observed_value(value.film), list_problems = value.list_problems, start_player = value.start_player, close = value.close } --: is(own, OpenedFilm)
 		if keeps(watcher, "About") and keeps(watcher, "Font.content") and keeps(watcher, "Line.text") and keeps(watcher, "Svg.content") and keeps(watcher, "Text.text") then OpenedFilm_whole[own] = value end
 		return own
 	end
@@ -314,12 +314,12 @@ function kinds.OpenedFilm(watcher)
 		local function on() return note(kept[1] or value) end
 		local wrapped = {
 			film = kind_films_Film(watcher).wrap(value.film),
-			list_problems = watching.listed(own_list_problems, kinds.Problem(watcher), watcher.began, function(part, result)
+			list_problems = watching.wrap_list_function(own_list_problems, kinds.Problem(watcher), watcher.began, function(part, result)
 				local call = { does = "opening.OpenedFilm.list_problems", on = on(), part = part, result = result } --: is(call, OpenedFilm_list_problems)
 				return call
 			end, 1),
 			start_player = own_start_player and function()
-			return watching.answered(function() return own_start_player() end, kind_playing_Player(watcher), watcher.began, function(answer)
+			return watching.wrap_sync_function(function() return own_start_player() end, kind_playing_Player(watcher), watcher.began, function(answer)
 				local call = { does = "opening.OpenedFilm.start_player", on = on(), answer = answer } --: is(call, OpenedFilm_start_player)
 				return call
 			end)()
@@ -334,7 +334,7 @@ function kinds.OpenedFilm(watcher)
 		OpenedFilm_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
 end
 function texts.OpenedFilm(value)
 	--: is(value, OpenedFilm)
@@ -352,7 +352,7 @@ end
 
 function kinds.FilmOpener(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(opening.FilmOpener, opening.FilmOpener))
+	--: returns(watching.ValueWrapper(opening.FilmOpener, opening.FilmOpener))
 	local function unwrap(value)
 		--: is(value, opening.FilmOpener)
 		--: returns(opening.FilmOpener)
@@ -366,8 +366,8 @@ function kinds.FilmOpener(watcher)
 		local function on() return kept[1] or value end
 		local wrapped = {
 			open = function(given, told)
-			local given_noted = kind_file_File(watcher).note(given)
-			return watching.called(function(own_told) return own_open(kind_file_File(watcher).unwrap(given), own_told) end, watching.with_losses(kinds.OpenedFilm(watcher)), watcher.began, function(result)
+			local given_noted = kind_file_File(watcher).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_open(kind_file_File(watcher).unwrap(given), own_told) end, watching.with_losses(kinds.OpenedFilm(watcher)), watcher.began, function(result)
 				local call = { does = "opening.FilmOpener.open", on = on(), given = given_noted, result = result } --: is(call, FilmOpener_open)
 				return call
 			end)(told)
@@ -377,7 +377,7 @@ function kinds.FilmOpener(watcher)
 		FilmOpener_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.FilmOpener(_)
 	--: is(_, opening.FilmOpener)

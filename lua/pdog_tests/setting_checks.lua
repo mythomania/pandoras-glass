@@ -4,9 +4,9 @@
 --   keeps_after_reset: whether what is in effect stays until the next start; more: how many places there are below the one with `before` }
 local settings = require("settings.setting")
 
-local function find(world, own, name) return world.value(function(told) return settings.find(own.settings, name or own.name, told) end) end
+local function find(world, own, name) return world.value(function(told) return settings.get_setting(own.settings, name or own.name, told) end) end
 local CHECKS = {}
-local function same(eq, a, b) eq(a and settings.same(a, b), true, "not the same") end
+local function same(eq, a, b) eq(a and settings.is_same_value(a, b), true, "not the same") end
 
 function CHECKS.changing_and_going_back(world, own, eq)
 	local setting = find(world, own)
@@ -48,7 +48,7 @@ function CHECKS.what_counts_more(world, own, eq)
 end
 
 function CHECKS.what_is_not_there(world, own, eq)
-	eq(world.ask(function(told) return settings.find(own.settings, "nothing.like.this", told) end).is, "failed")
+	eq(world.ask(function(told) return settings.get_setting(own.settings, "nothing.like.this", told) end).is, "failed")
 	local setting = find(world, own)
 	setting.find_state(function() end).stop()
 end

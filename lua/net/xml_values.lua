@@ -65,12 +65,12 @@ function M.write(value, type_, names, name, space)
 	local own = heart(type_, names)
 	if type(value) ~= "table" or value.is == "null" then
 		local said = word(value)
-		if said ~= "" then xml.say(element, said) end
+		if said ~= "" then xml.append_text(element, said) end
 		return element
 	end
 	if value.is == "list" then
-		local of = own.is == "list" and own.of or types.anything("")
-		for _, item in ipairs(value.items) do xml.add(element, M.write(item, of, names, "member", space)) end
+		local of = own.is == "list" and own.element_type or types.anything("")
+		for _, item in ipairs(value.items) do xml.append_element(element, M.write(item, of, names, "member", space)) end
 		return element
 	end
 	local fields, is_known = value.fields, {}
@@ -84,26 +84,26 @@ function M.write(value, type_, names, name, space)
 			if item ~= nil then
 				if marks and marks.is_attribute then element.attributes[marks.space and "{" .. marks.space .. "}" .. called or called] = word(item)
 				elseif type(item) == "table" and item.is == "list" then
-					local kind = heart(field.type, names)
-					local of = kind.is == "list" and kind.of or types.anything("")
+					local kind = heart(field.data_type, names)
+					local of = kind.is == "list" and kind.element_type or types.anything("")
 					local into = element
 					if not marks or not marks.is_flat then
 						into = xml.element(called, inner_space)
-						xml.add(element, into)
+						xml.append_element(element, into)
 					end
 					for _, one in ipairs(item.items) do
-						xml.add(into, M.write(one, of, names, marks and marks.is_flat and called or marks and marks.item or "member", inner_space))
+						xml.append_element(into, M.write(one, of, names, marks and marks.is_flat and called or marks and marks.item or "member", inner_space))
 					end
-				elseif called == "" then xml.say(element, word(item))
-				else xml.add(element, M.write(item, field.type, names, called, inner_space)) end
+				elseif called == "" then xml.append_text(element, word(item))
+				else xml.append_element(element, M.write(item, field.data_type, names, called, inner_space)) end
 			end
 		end
 	end
 	for key, item in pairs(fields) do
 		if not is_known[key] then
-			if key == "" then xml.say(element, word(item))
+			if key == "" then xml.append_text(element, word(item))
 			elseif key:sub(1, 1) == "@" then element.attributes[key:sub(2)] = word(item)
-			else xml.add(element, M.write(item, types.anything(""), names, key, space)) end
+			else xml.append_element(element, M.write(item, types.anything(""), names, key, space)) end
 		end
 	end
 	return element
@@ -156,7 +156,7 @@ function M.read(element, type_, names)
 	if own.is == "list" then
 		local items = {}
 		--: is(items, List(Json))
-		for _, one in ipairs(xml.children(element)) do items[#items + 1] = M.read(one, own.of, names) end
+		for _, one in ipairs(xml.children(element)) do items[#items + 1] = M.read(one, own.element_type, names) end
 		return { is = "list", items = items }
 	end
 	if own.is ~= "record" then
@@ -167,7 +167,7 @@ function M.read(element, type_, names)
 	--: is(fields, Map(String, Json)); is(is_taken, Set(String))
 	for _, field in ipairs(own.fields) do
 		local marks, called = field.xml, name_of(field)
-		local kind = heart(field.type, names)
+		local kind = heart(field.data_type, names)
 		local list = types.as_list(kind)
 		if marks and marks.is_attribute then
 			local said = element.attributes[marks.space and "{" .. marks.space .. "}" .. called or called]
@@ -180,20 +180,20 @@ function M.read(element, type_, names)
 				local items = {}
 				--: is(items, List(Json))
 				if marks and marks.is_flat then
-					for _, one in ipairs(found) do items[#items + 1] = M.read(one, list.of, names) end
+					for _, one in ipairs(found) do items[#items + 1] = M.read(one, list.element_type, names) end
 				else
 					for _, around in ipairs(found) do
-						for _, one in ipairs(xml.children(around)) do items[#items + 1] = M.read(one, list.of, names) end
+						for _, one in ipairs(xml.children(around)) do items[#items + 1] = M.read(one, list.element_type, names) end
 					end
 				end
 				if #found > 0 then fields[field.name] = { is = "list", items = items } end
-			elseif found[1] then fields[field.name] = M.read(found[1], field.type, names) end
+			elseif found[1] then fields[field.name] = M.read(found[1], field.data_type, names) end
 		end
 	end
 	-- What the description doesn't have isn't lost.
 	local rest = xml.element(element.name, element.space)
 	for _, one in ipairs(xml.children(element)) do
-		if not is_taken[one.name] then xml.add(rest, one) end
+		if not is_taken[one.name] then xml.append_element(rest, one) end
 	end
 	local free = M.free(rest)
 	for key, value in pairs(schema.fields(free) or fields) do

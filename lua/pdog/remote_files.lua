@@ -11,7 +11,7 @@ local results = require("results")
 --: What = { folder = folders.Folder, name = String, told_by = String }
 --: Put = { name = String }
 --: ToCopy = { folder = folders.Folder, name = String, told_by = String, to = folders.Folder, to_name = String }
---: Copied = { losses = List(results.Loss) }
---: RemoteFiles = { put_in_trash = Function({ What, results.Told(Put) }, { results.Running }), copy = Function({ ToCopy, results.Told(Copied) }, { results.Running }) }
+--: Copied = { losses = List(results.DataLoss) }
+--: RemoteFiles = { put_in_trash = Function({ What, results.ResultCallback(Put) }, { results.Operation }), copy = Function({ ToCopy, results.ResultCallback(Copied) }, { results.Operation }) }
 
 return {}

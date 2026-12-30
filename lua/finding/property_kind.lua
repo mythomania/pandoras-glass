@@ -38,7 +38,7 @@ local property = require("finding.property")
 
 local M = {}
 
---: Kind = {
+--: PropertyType = {
 --:   is = OneOf("text", "number", "yes or no", "date", "one of", "thing"),
 --:   choices = List(String),
 --:   is_list = Boolean,
@@ -65,8 +65,8 @@ end
 
 local function kind_of(is, choices, is_list)
 	--: is(is, String); is(choices, List(String)); is(is_list, Boolean)
-	--: returns(Optional(Kind))
-	local own = nil --: is(own, Optional(Kind))
+	--: returns(Optional(PropertyType))
+	local own = nil --: is(own, Optional(PropertyType))
 	if is == "text" then own = { is = "text", choices = choices, is_list = is_list }
 	elseif is == "number" then own = { is = "number", choices = choices, is_list = is_list }
 	elseif is == "yes or no" then own = { is = "yes or no", choices = choices, is_list = is_list }
@@ -106,7 +106,7 @@ end
 
 local function read(text, may_be_list)
 	--: is(text, String); is(may_be_list, Boolean)
-	--: returns(Optional(Kind), Optional(String))
+	--: returns(Optional(PropertyType), Optional(String))
 	text = trimmed(text)
 	local inner = text:match("^List%s*%((.*)%)$")
 	if inner then
@@ -128,12 +128,12 @@ end
 
 function M.read(text)
 	--: is(text, String)
-	--: returns(Optional(Kind), Optional(String))
+	--: returns(Optional(PropertyType), Optional(String))
 	return read(text, true)
 end
 
 function M.write(kind)
-	--: is(kind, Kind)
+	--: is(kind, PropertyType)
 	--: returns(String)
 	local own = "String"
 	for name, is in pairs(NAMES) do if is == kind.is then own = name end end
@@ -148,7 +148,7 @@ end
 local ONE = { text = "Text", number = "Number", ["yes or no"] = "Yes or no", date = "Date", thing = "Item" } --: is(ONE, Map(String, String))
 local MANY = { text = "texts", number = "numbers", ["yes or no"] = "yes or no", date = "dates", thing = "items" } --: is(MANY, Map(String, String))
 function M.label(kind)
-	--: is(kind, Kind)
+	--: is(kind, PropertyType)
 	--: returns(String)
 	if kind.is == "one of" then return (kind.is_list and "Several of: " or "One of: ") .. table.concat(kind.choices, ", ") end
 	return kind.is_list and "List of " .. (MANY[kind.is] or "") or ONE[kind.is] or ""
@@ -181,7 +181,7 @@ local function time_text(unix_seconds)
 end
 
 local function one_value(kind, name, typed)
-	--: is(kind, Kind); is(name, String); is(typed, String)
+	--: is(kind, PropertyType); is(name, String); is(typed, String)
 	--: returns(Optional(Property), Optional(String))
 	local own = nil --: is(own, Optional(Property))
 	if typed == "" then return nil, "it has no value" end
@@ -192,7 +192,7 @@ local function one_value(kind, name, typed)
 	elseif kind.is == "yes or no" then
 		local word = fold(typed)
 		if not YES[word] and not NO[word] then return nil, "“" .. typed .. "” is neither yes nor no" end
-		own = { is = "yes or no", name = name, is_so = YES[word] == true }
+		own = { is = "yes or no", name = name, is_true = YES[word] == true }
 	elseif kind.is == "date" then
 		local at = date_of(typed)
 		if not at then return nil, "“" .. typed .. "” isn't a date such as 2026-12-27" end
@@ -205,7 +205,7 @@ local function one_value(kind, name, typed)
 end
 
 function M.value(kind, name, typed)
-	--: is(kind, Kind); is(name, String); is(typed, String)
+	--: is(kind, PropertyType); is(name, String); is(typed, String)
 	--: returns(Optional(List(Property)), Optional(String))
 	local out = {} --: is(out, List(Property))
 	if not kind.is_list then
@@ -232,25 +232,25 @@ function M.to_text(one)
 	if one.is == "text" then return one.text
 	elseif one.is == "number" then return number_text(one.number)
 	elseif one.is == "time" then return time_text(one.unix_seconds)
-	else return one.is_so and "yes" or "no" end
+	else return one.is_true and "yes" or "no" end
 end
 
-function M.said(one)
+function M.format_value(one)
 	--: is(one, Property)
 	--: returns(String)
-	if one.is == "yes or no" then return one.is_so and "Yes" or "No" end
+	if one.is == "yes or no" then return one.is_true and "Yes" or "No" end
 	return M.to_text(one)
 end
 
 function M.from_text(kind, name, text)
-	--: is(kind, Kind); is(name, String); is(text, String)
+	--: is(kind, PropertyType); is(name, String); is(text, String)
 	--: returns(List(Property))
 	local as_it_is = { { is = "text", name = name, text = text } } --: is(as_it_is, List(Property))
 	return M.value(kind, name, text) or as_it_is
 end
 
 -- What a text can be written as besides a text, each as a list, as one value is a list of one.
-local WRITTEN = { { is = "number", choices = {}, is_list = true }, { is = "date", choices = {}, is_list = true }, { is = "yes or no", choices = {}, is_list = true } } --: is(WRITTEN, List(Kind))
+local WRITTEN = { { is = "number", choices = {}, is_list = true }, { is = "date", choices = {}, is_list = true }, { is = "yes or no", choices = {}, is_list = true } } --: is(WRITTEN, List(PropertyType))
 function M.readings(properties)
 	--: is(properties, List(Property))
 	--: returns(List(Property))
@@ -274,7 +274,7 @@ function M.sorts(all)
 	--: returns(Optional(OneOf(String, Number)))
 	local first, texts = all[1], {} --: is(texts, List(String))
 	if not first then return nil end
-	if first.is == "number" then return first.number elseif first.is == "time" then return first.unix_seconds elseif first.is == "yes or no" then return first.is_so and 1 or 0 end
+	if first.is == "number" then return first.number elseif first.is == "time" then return first.unix_seconds elseif first.is == "yes or no" then return first.is_true and 1 or 0 end
 	for i, one in ipairs(all) do texts[i] = fold(M.to_text(one)) end
 	return table.concat(texts, ", ")
 end
@@ -318,15 +318,15 @@ function M.numbers(name, bounds)
 	--: is(name, String); is(bounds, Bounds)
 	--: returns(List(property.Condition))
 	local above, below = bounds.above, bounds.below
-	local out = { { is = "number from to", name = name, from = bounds.from or above, to = bounds.to or below } } --: is(out, List(property.Condition))
-	if above then out[#out + 1] = { is = "not", condition = { is = "number from to", name = name, from = above, to = above } } end
-	if below then out[#out + 1] = { is = "not", condition = { is = "number from to", name = name, from = below, to = below } } end
+	local out = { { is = "number from to", name = name, min_number = bounds.from or above, max_number = bounds.to or below } } --: is(out, List(property.Condition))
+	if above then out[#out + 1] = { is = "not", condition = { is = "number from to", name = name, min_number = above, max_number = above } } end
+	if below then out[#out + 1] = { is = "not", condition = { is = "number from to", name = name, min_number = below, max_number = below } } end
 	return out
 end
 
 -- A span of time ends with the first second after it, which "time from before" doesn't have in it: so the end of a span is its `before`, and what is beyond a span
 -- begins there.
-function M.times(name, bounds)
+function M.time_conditions_from_bounds(name, bounds)
 	--: is(name, String); is(bounds, Bounds)
 	--: returns(List(property.Condition))
 	local out = { { is = "time from before", name = name, from_unix_seconds = bounds.from or bounds.above, before_unix_seconds = bounds.to or bounds.below } } --: is(out, List(property.Condition))
@@ -341,7 +341,7 @@ local function number_of(text)
 end
 
 function M.conditions(kind, name, wanted)
-	--: is(kind, Kind); is(name, String); is(wanted, String)
+	--: is(kind, PropertyType); is(name, String); is(wanted, String)
 	--: returns(Optional(List(property.Condition)))
 	local out = {} --: is(out, List(property.Condition))
 	if kind.is == "number" then
@@ -349,11 +349,11 @@ function M.conditions(kind, name, wanted)
 		return bounds and M.numbers(name, bounds) or nil
 	elseif kind.is == "date" then
 		local bounds = M.compared(wanted, M.span)
-		return bounds and M.times(name, bounds) or nil
+		return bounds and M.time_conditions_from_bounds(name, bounds) or nil
 	elseif kind.is == "yes or no" then
 		local word = fold(wanted)
 		if not YES[word] and not NO[word] then return nil end
-		out[1] = { is = "is so", name = name, is_so = YES[word] == true }
+		out[1] = { is = "is so", name = name, is_true = YES[word] == true }
 	elseif kind.is == "one of" then out[1] = { is = "text is", name = name, text = wanted }
 	else out[1] = { is = "text has", name = name, text = wanted } end
 	return out

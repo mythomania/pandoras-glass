@@ -15,9 +15,9 @@ local M = {}
 
 --: Hear = Function({}, {})
 --: Follow = Function({ String, Optional(String), Hear, Optional(Hear) }, { Function({}, {}) })
---: Options = { reach = reaching.Reach, path_of = Function({ String }, { Optional(String) }), at_path = Optional(Function({ String }, { String })), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}) }
+--: Options = { resource_client = reaching.ResourceClient, path_from_address = Function({ String }, { Optional(String) }), at_path = Optional(Function({ String }, { String })), now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}) }
 -- by_name: the listeners; ANY: those for all names. names: the changes that haven't been reported yet. count: the number of listeners.
---: Folder = { by_name = Map(String, Map(Number, Hear)), names = Set(String), is_due = Boolean, is_begun = Boolean, waiting = Map(Number, Hear), count = Number, running = Optional(results.Running) }
+--: Folder = { by_name = Map(String, Map(Number, Hear)), names = Set(String), is_due = Boolean, is_begun = Boolean, waiting = Map(Number, Hear), count = Number, running = Optional(results.Operation) }
 
 -- Programs often write a file in several steps.
 local GATHER_MS = 120
@@ -38,14 +38,14 @@ function M.new(o)
 	end
 	local function follow(folder_at, name, hear, began)
 		--: is(folder_at, String); is(name, Optional(String)); is(hear, Hear); is(began, Optional(Hear))
-		local path, at_path = o.path_of(folder_at), o.at_path
+		local path, at_path = o.path_from_address(folder_at), o.at_path
 		local key, wanted = path or folder_at, name or ANY
 		local known = folders[key]
 		local folder, is_new = known or add(key), known == nil
 		last = last + 1
 		local mine, by_number = last, folder.by_name[wanted] or {} --: is(by_number, Map(Number, Hear))
 		folder.by_name[wanted], by_number[mine], folder.count = by_number, hear, folder.count + 1
-		if began and folder.is_begun then o.wake(began, o.now_ms()) elseif began then folder.waiting[mine] = began end
+		if began and folder.is_begun then o.schedule(began, o.now_ms()) elseif began then folder.waiting[mine] = began end
 		local function tell()
 			folder.is_due = false
 			local names, all = folder.names, {}
@@ -70,15 +70,15 @@ function M.new(o)
 			folder.names[one] = true
 			if folder.is_due then return end
 			folder.is_due = true
-			o.wake(tell, o.now_ms() + GATHER_MS)
+			o.schedule(tell, o.now_ms() + GATHER_MS)
 		end
 		if is_new then
-			folder.running = o.reach.follow(path and at_path and at_path(path) or folder_at, "follow_changes", function(heard)
+			folder.running = o.resource_client.follow(path and at_path and at_path(path) or folder_at, "follow_changes", function(heard)
 				if heard.is == "started" then
 					local waiting = folder.waiting
 					folder.is_begun, folder.waiting = true, {}
 					for _, each in pairs(waiting) do each() end
-					if heard.can_have_missed_some then changed(ANY) end
+					if heard.can_have_missed_events then changed(ANY) end
 				elseif heard.is == "interrupted" then
 					folder.is_begun = false
 					changed(ANY)
@@ -95,7 +95,7 @@ function M.new(o)
 			if next(by_number) == nil then folder.by_name[wanted] = nil end
 			if folder.count > 0 then return end
 			local running = folder.running
-			if running then running.stop() end
+			if running then running.cancel() end
 			folders[key] = nil
 		end
 	end

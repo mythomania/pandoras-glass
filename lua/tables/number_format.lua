@@ -232,7 +232,7 @@ local function date_part(letters, moment, has_half_days)
 		if count >= 5 then return name:sub(1, 1) elseif count == 4 then return name elseif count == 3 then return name:sub(1, 3) end
 	end
 	if first == "d" and count >= 3 then
-		local name = DAYS[(tables.days_of(number(1, 4), number(6, 7), number(9, 10)) + 4) % 7 + 1] or ""
+		local name = DAYS[(tables.unix_days_from_date(number(1, 4), number(6, 7), number(9, 10)) + 4) % 7 + 1] or ""
 		return count == 3 and name:sub(1, 3) or name
 	end
 	local value = first == "m" and number(6, 7) or first == "d" and number(9, 10) or first == "h" and number(12, 13) or first == "i" and number(15, 16) or number(18, 19)

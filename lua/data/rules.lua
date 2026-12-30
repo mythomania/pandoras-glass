@@ -16,7 +16,7 @@ local M = {}
 
 --: local Doc = language.Doc
 --: local Entry = language.Entry
---: local Inside = language.Inside
+--: local Inside = language.ContainerContent
 --: local Type = types.Type
 --: Found = { at = Number, why = String, entry = Optional(Entry), type = Optional(Type) }
 --: Rules = { within = Function({ Doc, Inside, Optional(Type) }, { Optional(Type) }), child = Function({ Inside, Optional(Type), Optional(String) }, { Optional(Type), Optional(String) }), missing = Function({ Doc, Entry, Optional(Type) }, { Optional(String) }), said = Function({ Doc, Inside, Optional(Type), Entry }, { Optional(Type), Optional(String), Optional(String) }), top = Function({}, { Optional(Type) }), mistakes = Function({ Doc, Function({}, {}) }, { List(Found) }) }
@@ -33,7 +33,7 @@ function M.new(spoken, description)
 		--: returns(Optional(Type))
 		if not type_ or inside.at == language.WHOLE then return type_ end
 		local by_name = nil --: is(by_name, Optional(Map(String, Entry)))
-		return descriptions.within(type_, names, inside.kind, function(name)
+		return descriptions.find_container_type(type_, names, inside.node_type, function(name)
 			if inside.count > MANY then return nil end
 			local all = by_name or {} --: is(all, Map(String, Entry))
 			if not by_name then
@@ -42,7 +42,7 @@ function M.new(spoken, description)
 			end
 			local one = all[name]
 			if not one or language.holds_others(one) then return nil end
-			return { kind = one.kind, said = (spoken.typed_of(now, one)) }
+			return { kind = one.node_type, said = (spoken.typed_of(now, one)) }
 		end)
 	end
 	local function child(inside, within, name)
@@ -56,8 +56,8 @@ function M.new(spoken, description)
 	local function missing(now, one, type_)
 		--: is(now, Doc); is(one, Entry); is(type_, Optional(Type))
 		--: returns(Optional(String))
-		if one.kind ~= "record" or one.count > MANY or not type_ then return nil end
-		local inside = now.inside(one.value_from, one.key)
+		if one.node_type ~= "record" or one.count > MANY or not type_ then return nil end
+		local inside = now.get_container_content(one.value_from, one.key)
 		local within = within_of(now, inside, type_)
 		if not within or within.is ~= "record" then return nil end
 		local there = {} --: is(there, Set(String))
@@ -72,12 +72,12 @@ function M.new(spoken, description)
 		--: is(now, Doc); is(inside, Inside); is(within, Optional(Type)); is(one, Entry)
 		--: returns(Optional(Type), Optional(String), Optional(String))
 		local why, name = nil, one.name --: is(why, Optional(String))
-		if not within or one.kind == "comment" then return nil, nil, nil end
+		if not within or one.node_type == "comment" then return nil, nil, nil end
 		local own_type, about = child(inside, within, name)
 		-- "$schema" and YAML's "<<" are about the file itself.
 		if name ~= "$schema" and name ~= "<<" then
-			if not own_type then why = not one.why and "Unknown key." or nil
-			elseif one.kind ~= "mistake" and one.kind ~= "same" then why = descriptions.wrong(own_type, one.kind, language.holds_others(one) and "" or (spoken.typed_of(now, one))) or missing(now, one, own_type) end
+			if not own_type then why = not one.error_message and "Unknown key." or nil
+			elseif one.node_type ~= "mistake" and one.node_type ~= "same" then why = descriptions.wrong(own_type, one.node_type, language.holds_others(one) and "" or (spoken.typed_of(now, one))) or missing(now, one, own_type) end
 		end
 		return own_type, about, why
 	end
@@ -85,7 +85,7 @@ function M.new(spoken, description)
 		--: is(now, Doc); is(inside, Inside); is(within, Optional(Type)); is(one, Entry)
 		--: returns(Optional(Type), Optional(String), Optional(String))
 		local own_type, about, why = judged(now, inside, within, one)
-		return own_type, about, why and one.why and why .. " " .. one.why or why or one.why
+		return own_type, about, why and one.error_message and why .. " " .. one.error_message or why or one.error_message
 	end
 	-- What only the description finds wrong, in all that is in one.
 	local function look(now, inside, given, out, pause)
@@ -96,28 +96,28 @@ function M.new(spoken, description)
 		for i = 1, inside.size do
 			pause()
 			local one = inside.item(i)
-			if not one or one.kind == "comment" then continue end
+			if not one or one.node_type == "comment" then continue end
 			local own_type, _, why = judged(now, inside, within, one)
 			if why then out[#out + 1] = { at = one.value_from, why = why, entry = one, type = own_type } end
 			local is_top = inside.at == language.WHOLE and inside.count == 1 and language.holds_others(one)
-			if language.holds_others(one) and one.count > 0 then look(now, now.inside(one.value_from, one.key), is_top and within or own_type, out, pause) end
+			if language.holds_others(one) and one.count > 0 then look(now, now.get_container_content(one.value_from, one.key), is_top and within or own_type, out, pause) end
 		end
 	end
-	return { within = within_of, child = child, missing = missing, said = said, top = function() return description and descriptions.plain(description.type, names) or nil end, mistakes = function(doc, pause)
+	return { within = within_of, child = child, missing = missing, said = said, top = function() return description and descriptions.plain(description.data_type, names) or nil end, mistakes = function(doc, pause)
 		--: is(doc, Doc); is(pause, Function({}, {}))
 		local both, further, i = {}, {}, 1 --: is(both, List(Found)); is(further, List(Found))
 		if description then
 			local anew = doc.apart
 			local apart = anew and anew() or doc
-			look(apart, apart.inside(language.WHOLE, ""), description.type, further, pause)
+			look(apart, apart.get_container_content(language.WHOLE, ""), description.data_type, further, pause)
 		end
 		for _, one in ipairs(doc.mistakes(pause)) do
 			local other = further[i]
-			while other and other.at < one.at do
+			while other and other.at < one.byte_offset do
 				both[#both + 1], i = other, i + 1
 				other = further[i]
 			end
-			both[#both + 1] = { at = one.at, why = one.why, entry = nil, type = nil }
+			both[#both + 1] = { at = one.byte_offset, why = one.error_message, entry = nil, type = nil }
 			pause()
 		end
 		for k = i, #further do

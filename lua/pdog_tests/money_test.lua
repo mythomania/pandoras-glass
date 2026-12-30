@@ -77,11 +77,11 @@ function tests.amounts()
 	eq(amounts.write(amounts.read("KWD", "1.5")), "1.500 KWD")
 	for _, text in ipairs({ "", "1,5", "1.2.3", "a", "1e5", "12345678901234567" }) do eq(amounts.read("EUR", text), nil, text) end
 	-- Ten times a dime is a dollar.
-	local sum = amounts.of("USD", 0, 2)
+	local sum = amounts.create("USD", 0, 2)
 	for _ = 1, 10 do sum = amounts.add(sum, amounts.read("USD", "0.1")) end
 	eq(amounts.is_same(sum, amounts.read("USD", "1")), true)
 	eq(amounts.add(sum, amounts.read("EUR", "1")), nil)
-	eq(amounts.is_same(amounts.of("EUR", 1000, 3), amounts.of("EUR", 100, 2)), true)
+	eq(amounts.is_same(amounts.create("EUR", 1000, 3), amounts.create("EUR", 100, 2)), true)
 end
 
 function tests.odd_statements()

@@ -13,11 +13,11 @@ local way = require("pdog.way")
 
 local M = {}
 
---: Told = Function({ String, way.Small }, {})
---: Options = { small_at = Function({ String, Function({ way.Small }, {}) }, { Function({}, {}) }), small = Function({ String, String, String, Function({ Optional(way.Small) }, {}) }, {}), most_bytes = Function({}, { Number }), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}) }
---: Held = { over = Function({ selections.Given, Told }, {}), leave = Function({}, {}), of = Function({ selections.Given }, { selections.Given }) }
+--: Told = Function({ String, way.Thumbnail }, {})
+--: Options = { small_at = Function({ String, Function({ way.Thumbnail }, {}) }, { Function({}, {}) }), small = Function({ String, String, String, Function({ Optional(way.Thumbnail) }, {}) }, {}), most_bytes = Function({}, { Number }), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}) }
+--: Held = { over = Function({ selections.DataOffer, Told }, {}), leave = Function({}, {}), of = Function({ selections.DataOffer }, { selections.DataOffer }) }
 -- read: what has come completely, by type.
---: Now = { given = selections.Given, read = Map(String, String), stop = Optional(Function({}, {})), is_gone = Boolean }
+--: Now = { given = selections.DataOffer, read = Map(String, String), stop = Optional(Function({}, {})), is_gone = Boolean }
 
 local REST_MS, KEPT_MS = 200, 2000
 
@@ -62,7 +62,7 @@ function M.new(o)
 						if bytes == "" then return ask() end
 						-- As it will be called, and what is taken on the drop is the PNG.
 						local as = is_photo and own.given.types["image/png"] and "image/png" or mime
-						local shown = naming.of_bytes(name or mime:match(';name="([^"]+)"'), nil, as:find("^image/") and as or nil) or "Image" .. naming.ending(as)
+						local shown = naming.of_bytes(name or mime:match(';name="([^"]+)"'), nil, as:find("^image/") and as or nil) or "Image" .. naming.file_extension_from_media_type(as)
 						o.small(shown, bytes:sub(1, way.BEGINS), bytes, function(small) if small and not own.is_gone then told(shown, small) end end)
 					end)
 				end
@@ -104,7 +104,7 @@ function M.new(o)
 		local own = now
 		if not own or own.given ~= given or next(own.read) == nil then return given end
 		local there = own.read
-		return { keys = given.keys, can_move = given.can_move, shows = given.shows, types = given.types, take = given.take, done = given.done, read_part = nil, read = function(mime, fn)
+		return { keys = given.keys, can_move = given.can_move, set_drop_effect = given.set_drop_effect, types = given.types, accept_type = given.accept_type, finish_reading = given.finish_reading, read_part = nil, read = function(mime, fn)
 			local bytes = there[mime]
 			if bytes then return o.wake(function() fn(bytes) end, o.now_ms()) end
 			given.read(mime, fn)

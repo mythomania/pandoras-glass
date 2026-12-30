@@ -20,39 +20,39 @@ local results = require("results")
 local M = {}
 
 --: local Json = json.Json
---: Found = { at = String, type = String, value = Json, holds = carried.Holds }
---: Got = { value = Json, holds = carried.Holds }
---: Reach = { find = Function({ String, results.Told(Found) }, { results.Running }), call = Function({ String, String, Optional(Json), results.Told(Got) }, { results.Running }), follow = Function({ String, String, Function({ carried.Followed }, {}) }, { results.Running }), way_of = Function({ String, String, Optional(Json) }, { String }), way_beside = Function({ String, String }, { String }), types = described.Types }
+--: Found = { address = String, type_name = String, value = Json, sensitivity = carried.Sensitivity }
+--: Got = { value = Json, sensitivity = carried.Sensitivity }
+--: ResourceClient = { find_resource = Function({ String, results.ResultCallback(Found) }, { results.Operation }), call = Function({ String, String, Optional(Json), results.ResultCallback(Got) }, { results.Operation }), follow = Function({ String, String, Function({ carried.EncodedSubscriptionEvent }, {}) }, { results.Operation }), create_call_address = Function({ String, String, Optional(Json) }, { String }), create_sibling_address = Function({ String, String }, { String }), types = described.Types }
 
 local WRONG = "Invalid response."
 
-function M.here(reached, types)
+function M.create_local_client(reached, types)
 	--: is(reached, reaching.Reached)
 	--: is(types, described.Types)
-	--: returns(Reach)
-	return { types = types, way_of = function(at, name, given) return reached:way_of(at, name, given) end,
-		way_beside = function(at, key) return reached:way_beside(at, key) end,
-		find = function(at, told)
-			return reached:find(at, function(found)
+	--: returns(ResourceClient)
+	return { types = types, create_call_address = function(at, name, given) return reached:create_call_address(at, name, given) end,
+		create_sibling_address = function(at, key) return reached:create_sibling_address(at, key) end,
+		find_resource = function(at, told)
+			return reached:reload_entry(at, function(found)
 				if found.is ~= "done" then return told(found) end
 				local entry = found.value
 				local value = json.read_any(entry.text)
 				if value == nil then return told(results.failed(WRONG)) end
-				local there = { at = entry.at, type = entry.type, value = value, holds = entry.holds } --: is(there, Found)
-				told(results.done(there))
+				local there = { address = entry.address, type_name = entry.type_name, value = value, sensitivity = entry.sensitivity } --: is(there, Found)
+				told(results.success(there))
 			end)
 		end,
 		call = function(at, name, given, told)
 			return reached:call(at, name, given, function(result)
 				if result.is == "bytes" then
-					local got = { value = result.bytes, holds = result.holds } --: is(got, Got)
-					return told(results.done(got))
+					local got = { value = result.bytes, sensitivity = result.sensitivity } --: is(got, Got)
+					return told(results.success(got))
 				end
 				if result.is ~= "done" then return told(result) end
 				local value = json.read_any(result.value)
 				if value == nil then return told(results.failed(WRONG)) end
-				local got = { value = value, holds = result.holds } --: is(got, Got)
-				told(results.done(got))
+				local got = { value = value, sensitivity = result.sensitivity } --: is(got, Got)
+				told(results.success(got))
 			end)
 		end,
 		follow = function(at, name, hear) return reached:follow(at, name, hear) end }

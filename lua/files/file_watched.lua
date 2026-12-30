@@ -6,22 +6,22 @@ local property = require("finding.property")
 local property_watched = require("finding.property_watched")
 
 --: Place = OneOf("File.read", "File.read_part", "File.replace", "Text.text", "TextHas.text", "TextIs.text", "UnreadText.read", "Writing.write")
---: Writing_write = { does = "file.Writing.write", on = file.Writing, given = watching.Content, result = Optional(results.Result(results.Nothing)) }
+--: Writing_write = { does = "file.Writing.write", on = file.Writing, given = watching.Content, result = Optional(results.Result(results.NoValue)) }
 --: Writing_finish = { does = "file.Writing.finish", on = file.Writing, result = Optional(results.Result(file.File)) }
---: Writing_give_up = { does = "file.Writing.give_up", on = file.Writing, result = Optional(results.Result(results.Nothing)) }
+--: Writing_give_up = { does = "file.Writing.give_up", on = file.Writing, result = Optional(results.Result(results.NoValue)) }
 --: File_read = { does = "file.File.read", on = file.File, result = Optional(results.Result(watching.Content)) }
 --: File_read_part = { does = "file.File.read_part", on = file.File, given = file.Range, result = Optional(results.Result(watching.Content)) }
 --: File_replace = { does = "file.File.replace", on = file.File, given = watching.Content, result = Optional(results.Result(file.File)) }
---: File_replace_in_pieces = { does = "file.File.replace_in_pieces", on = file.File, given = file.Coming, result = Optional(results.Result(file.Writing)) }
+--: File_replace_in_pieces = { does = "file.File.replace_in_pieces", on = file.File, given = file.ExpectedContentSize, result = Optional(results.Result(file.Writing)) }
 --: File_set_is_program = { does = "file.File.set_is_program", on = file.File, given = Boolean, result = Optional(results.Result(file.File)) }
 --: File_set_changed_at = { does = "file.File.set_changed_at", on = file.File, given = Number, result = Optional(results.Result(file.File)) }
---: File_delete_everywhere = { does = "file.File.delete_everywhere", on = file.File, result = Optional(results.Result(results.Nothing)) }
+--: File_delete_everywhere = { does = "file.File.delete_everywhere", on = file.File, result = Optional(results.Result(results.NoValue)) }
 --: File_list_properties = { does = "file.File.list_properties", on = file.File, result = Optional(results.Result(List(property_watched.Property))) }
---: File_set_property = { does = "file.File.set_property", on = file.File, given = property_watched.Property, result = Optional(results.Result(results.Nothing)) }
---: File_add_another_property = { does = "file.File.add_another_property", on = file.File, given = property_watched.Property, result = Optional(results.Result(results.Nothing)) }
---: File_remove_property = { does = "file.File.remove_property", on = file.File, given = property_watched.Property, result = Optional(results.Result(results.Nothing)) }
+--: File_set_property = { does = "file.File.set_property", on = file.File, given = property_watched.Property, result = Optional(results.Result(results.NoValue)) }
+--: File_add_another_property = { does = "file.File.add_another_property", on = file.File, given = property_watched.Property, result = Optional(results.Result(results.NoValue)) }
+--: File_remove_property = { does = "file.File.remove_property", on = file.File, given = property_watched.Property, result = Optional(results.Result(results.NoValue)) }
 --: Call = OneOf(Writing_write, Writing_finish, Writing_give_up, File_read, File_read_part, File_replace, File_replace_in_pieces, File_set_is_program, File_set_changed_at, File_delete_everywhere, File_list_properties, File_set_property, File_add_another_property, File_remove_property, property_watched.Call)
---: Watcher = { began = watching.Began(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
+--: Watcher = { began = watching.CallStartedCallback(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
 --: Visitor = { Writing = Optional(Function({ file.Writing }, {})), File = Optional(Function({ file.File }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
@@ -49,25 +49,25 @@ local function property_visitor(visitor)
 end
 local function kind_property_Property(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(property.Property, property_watched.Property))
+	--: returns(watching.ValueWrapper(property.Property, property_watched.Property))
 	return property_watched.kinds.Property(property_watcher(watcher))
 end
 
 function kinds.Coming(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(file.Coming, file.Coming))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(file.ExpectedContentSize, file.ExpectedContentSize))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Coming(value)
-	--: is(value, file.Coming)
+	--: is(value, file.ExpectedContentSize)
 	--: returns(String)
 	return watching.fields("Coming", watching.field("size_bytes", watching.optional_text(watching.number_text)(value.size_bytes)))
 end
 
 function kinds.Range(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(file.Range, file.Range))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(file.Range, file.Range))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Range(value)
 	--: is(value, file.Range)
@@ -77,7 +77,7 @@ end
 
 function kinds.Writing(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(file.Writing, file.Writing))
+	--: returns(watching.ValueWrapper(file.Writing, file.Writing))
 	local function unwrap(value)
 		--: is(value, file.Writing)
 		--: returns(file.Writing)
@@ -88,22 +88,22 @@ function kinds.Writing(watcher)
 		--: returns(file.Writing)
 		local own_write = value.write
 		local own_finish = value.finish
-		local own_give_up = value.give_up
+		local own_give_up = value.cancel
 		local kept = {} --: is(kept, List(file.Writing))
 		local function on() return kept[1] or value end
 		local wrapped = {
 			write = function(given, told)
-			local given_noted = watching.content(keeps(watcher, "Writing.write")).note(given)
-			return watching.called(function(own_told) return own_write(watching.content(keeps(watcher, "Writing.write")).unwrap(given), own_told) end, watching.nothing, watcher.began, function(result)
+			local given_noted = watching.content(keeps(watcher, "Writing.write")).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_write(watching.content(keeps(watcher, "Writing.write")).unwrap(given), own_told) end, watching.no_value, watcher.began, function(result)
 				local call = { does = "file.Writing.write", on = on(), given = given_noted, result = result } --: is(call, Writing_write)
 				return call
 			end)(told)
 		end,
-			finish = watching.called(own_finish, kinds.File(watcher), watcher.began, function(result)
+			finish = watching.wrap_async_function(own_finish, kinds.File(watcher), watcher.began, function(result)
 				local call = { does = "file.Writing.finish", on = on(), result = result } --: is(call, Writing_finish)
 				return call
 			end),
-			give_up = watching.called(own_give_up, watching.nothing, watcher.began, function(result)
+			cancel = watching.wrap_async_function(own_give_up, watching.no_value, watcher.began, function(result)
 				local call = { does = "file.Writing.give_up", on = on(), result = result } --: is(call, Writing_give_up)
 				return call
 			end),
@@ -112,7 +112,7 @@ function kinds.Writing(watcher)
 		Writing_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Writing(_)
 	--: is(_, file.Writing)
@@ -129,7 +129,7 @@ end
 
 function kinds.File(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(file.File, file.File))
+	--: returns(watching.ValueWrapper(file.File, file.File))
 	local function unwrap(value)
 		--: is(value, file.File)
 		--: returns(file.File)
@@ -158,72 +158,72 @@ function kinds.File(watcher)
 			version = value.version,
 			is_program = value.is_program,
 			unpacks_before_bytes = value.unpacks_before_bytes,
-			loses_if_changed = value.loses_if_changed,
-			read = watching.called(own_read, watching.content(keeps(watcher, "File.read")), watcher.began, function(result)
+			data_losses_on_change = value.data_losses_on_change,
+			read = watching.wrap_async_function(own_read, watching.content(keeps(watcher, "File.read")), watcher.began, function(result)
 				local call = { does = "file.File.read", on = on(), result = result } --: is(call, File_read)
 				return call
 			end),
 			read_part = function(given, told)
-			local given_noted = kinds.Range(watcher).note(given)
-			return watching.called(function(own_told) return own_read_part(kinds.Range(watcher).unwrap(given), own_told) end, watching.content(keeps(watcher, "File.read_part")), watcher.began, function(result)
+			local given_noted = kinds.Range(watcher).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_read_part(kinds.Range(watcher).unwrap(given), own_told) end, watching.content(keeps(watcher, "File.read_part")), watcher.began, function(result)
 				local call = { does = "file.File.read_part", on = on(), given = given_noted, result = result } --: is(call, File_read_part)
 				return call
 			end)(told)
 		end,
 			replace = own_replace and function(given, told)
-			local given_noted = watching.content(keeps(watcher, "File.replace")).note(given)
-			return watching.called(function(own_told) return own_replace(watching.content(keeps(watcher, "File.replace")).unwrap(given), own_told) end, kinds.File(watcher), watcher.began, function(result)
+			local given_noted = watching.content(keeps(watcher, "File.replace")).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_replace(watching.content(keeps(watcher, "File.replace")).unwrap(given), own_told) end, kinds.File(watcher), watcher.began, function(result)
 				local call = { does = "file.File.replace", on = on(), given = given_noted, result = result } --: is(call, File_replace)
 				return call
 			end)(told)
 		end or nil,
 			replace_in_pieces = own_replace_in_pieces and function(given, told)
-			local given_noted = kinds.Coming(watcher).note(given)
-			return watching.called(function(own_told) return own_replace_in_pieces(kinds.Coming(watcher).unwrap(given), own_told) end, kinds.Writing(watcher), watcher.began, function(result)
+			local given_noted = kinds.Coming(watcher).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_replace_in_pieces(kinds.Coming(watcher).unwrap(given), own_told) end, kinds.Writing(watcher), watcher.began, function(result)
 				local call = { does = "file.File.replace_in_pieces", on = on(), given = given_noted, result = result } --: is(call, File_replace_in_pieces)
 				return call
 			end)(told)
 		end or nil,
 			is_size_needed_first = value.is_size_needed_first,
 			set_is_program = own_set_is_program and function(given, told)
-			local given_noted = watching.boolean.note(given)
-			return watching.called(function(own_told) return own_set_is_program(watching.boolean.unwrap(given), own_told) end, kinds.File(watcher), watcher.began, function(result)
+			local given_noted = watching.boolean.create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_set_is_program(watching.boolean.unwrap(given), own_told) end, kinds.File(watcher), watcher.began, function(result)
 				local call = { does = "file.File.set_is_program", on = on(), given = given_noted, result = result } --: is(call, File_set_is_program)
 				return call
 			end)(told)
 		end or nil,
 			set_changed_at = own_set_changed_at and function(given, told)
-			local given_noted = watching.number.note(given)
-			return watching.called(function(own_told) return own_set_changed_at(watching.number.unwrap(given), own_told) end, kinds.File(watcher), watcher.began, function(result)
+			local given_noted = watching.number.create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_set_changed_at(watching.number.unwrap(given), own_told) end, kinds.File(watcher), watcher.began, function(result)
 				local call = { does = "file.File.set_changed_at", on = on(), given = given_noted, result = result } --: is(call, File_set_changed_at)
 				return call
 			end)(told)
 		end or nil,
-			delete_everywhere = own_delete_everywhere and watching.called(own_delete_everywhere, watching.nothing, watcher.began, function(result)
+			delete_everywhere = own_delete_everywhere and watching.wrap_async_function(own_delete_everywhere, watching.no_value, watcher.began, function(result)
 				local call = { does = "file.File.delete_everywhere", on = on(), result = result } --: is(call, File_delete_everywhere)
 				return call
 			end) or nil,
-			list_properties = own_list_properties and watching.called(own_list_properties, watching.list(kind_property_Property(watcher)), watcher.began, function(result)
+			list_properties = own_list_properties and watching.wrap_async_function(own_list_properties, watching.list(kind_property_Property(watcher)), watcher.began, function(result)
 				local call = { does = "file.File.list_properties", on = on(), result = result } --: is(call, File_list_properties)
 				return call
 			end) or nil,
 			set_property = own_set_property and function(given, told)
-			local given_noted = kind_property_Property(watcher).note(given)
-			return watching.called(function(own_told) return own_set_property(kind_property_Property(watcher).unwrap(given), own_told) end, watching.nothing, watcher.began, function(result)
+			local given_noted = kind_property_Property(watcher).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_set_property(kind_property_Property(watcher).unwrap(given), own_told) end, watching.no_value, watcher.began, function(result)
 				local call = { does = "file.File.set_property", on = on(), given = given_noted, result = result } --: is(call, File_set_property)
 				return call
 			end)(told)
 		end or nil,
 			add_another_property = own_add_another_property and function(given, told)
-			local given_noted = kind_property_Property(watcher).note(given)
-			return watching.called(function(own_told) return own_add_another_property(kind_property_Property(watcher).unwrap(given), own_told) end, watching.nothing, watcher.began, function(result)
+			local given_noted = kind_property_Property(watcher).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_add_another_property(kind_property_Property(watcher).unwrap(given), own_told) end, watching.no_value, watcher.began, function(result)
 				local call = { does = "file.File.add_another_property", on = on(), given = given_noted, result = result } --: is(call, File_add_another_property)
 				return call
 			end)(told)
 		end or nil,
 			remove_property = own_remove_property and function(given, told)
-			local given_noted = kind_property_Property(watcher).note(given)
-			return watching.called(function(own_told) return own_remove_property(kind_property_Property(watcher).unwrap(given), own_told) end, watching.nothing, watcher.began, function(result)
+			local given_noted = kind_property_Property(watcher).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_remove_property(kind_property_Property(watcher).unwrap(given), own_told) end, watching.no_value, watcher.began, function(result)
 				local call = { does = "file.File.remove_property", on = on(), given = given_noted, result = result } --: is(call, File_remove_property)
 				return call
 			end)(told)
@@ -233,12 +233,12 @@ function kinds.File(watcher)
 		File_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.File(value)
 	--: is(value, file.File)
 	--: returns(String)
-	return watching.fields("File", watching.field("size_bytes", watching.optional_text(watching.number_text)(value.size_bytes)) .. watching.field("changed_at_unix_seconds", watching.optional_text(watching.number_text)(value.changed_at_unix_seconds)) .. watching.field("version", watching.optional_text(watching.quoted)(value.version)) .. watching.field("is_program", watching.optional_text(watching.boolean_text)(value.is_program)) .. watching.field("unpacks_before_bytes", watching.optional_text(watching.number_text)(value.unpacks_before_bytes)) .. watching.field("loses_if_changed", watching.list_text(watching.loss_text)(value.loses_if_changed)) .. watching.field("is_size_needed_first", watching.optional_text(watching.boolean_text)(value.is_size_needed_first)))
+	return watching.fields("File", watching.field("size_bytes", watching.optional_text(watching.number_text)(value.size_bytes)) .. watching.field("changed_at_unix_seconds", watching.optional_text(watching.number_text)(value.changed_at_unix_seconds)) .. watching.field("version", watching.optional_text(watching.quoted)(value.version)) .. watching.field("is_program", watching.optional_text(watching.boolean_text)(value.is_program)) .. watching.field("unpacks_before_bytes", watching.optional_text(watching.number_text)(value.unpacks_before_bytes)) .. watching.field("loses_if_changed", watching.list_text(watching.loss_text)(value.data_losses_on_change)) .. watching.field("is_size_needed_first", watching.optional_text(watching.boolean_text)(value.is_size_needed_first)))
 end
 function walks.File(value, visitor)
 	--: is(value, file.File)

@@ -25,23 +25,23 @@ local parts = require("files.formats.zip_parts")
 local results = require("results")
 local unpacked = require("files.unpacked")
 
---: local Running = results.Running
---: Tools = { now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), unix_time = Function({}, { Number }), memory = memories.Memory }
---: extends(Tools, results.Tools)
---: extends(Tools, gzip_packer.Tools)
---: Options = { tools = Tools, libarchive = Optional(libarchives.Libarchive) }
---: Format = { id = String, ending = String, label = String }
+--: local Running = results.Operation
+--: ArchiveWriterDependencies = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), unix_time = Function({}, { Number }), memory = memories.Memory }
+--: extends(ArchiveWriterDependencies, results.EventLoop)
+--: extends(ArchiveWriterDependencies, gzip_packer.Tools)
+--: Options = { dependencies = ArchiveWriterDependencies, libarchive = Optional(libarchives.Libarchive) }
+--: Format = { id = String, archive_extension = String, label = String }
 -- size_bytes: of a file. leads_to: of a link. seconds: when it was last changed, or nil for now.
 --: Head = { is = OneOf("file", "folder", "link"), path = String, seconds = Optional(Number), size_bytes = Optional(Number), is_program = Optional(Boolean), leads_to = Optional(String) }
---: Writer = { add = Function({ Head, results.Told(String) }, { Running }), piece = Function({ String, results.Told(String) }, { Running }), end_file = Function({ results.Told(String) }, { Running }), finish = Function({ results.Told(String) }, { Running }), close = Function({}, {}) }
+--: Writer = { add = Function({ Head, results.ResultCallback(String) }, { Running }), piece = Function({ String, results.ResultCallback(String) }, { Running }), end_file = Function({ results.ResultCallback(String) }, { Running }), finish = Function({ results.ResultCallback(String) }, { Running }), close = Function({}, {}) }
 -- What a format makes of the items, before anything packs all of it. Each returns the bytes, or nil and why not.
 --: Raw = { add = Function({ Head }, { Optional(String), Optional(String) }), piece = Function({ String }, { String }), end_file = Function({}, { String }), finish = Function({}, { String }) }
 --: Item = { path = String, entry = folders.Entry }
---: Packing = { formats = Function({}, { List(Format) }), writer = Function({ String }, { Optional(Writer) }), write = Function({ Writer, List(Item), Optional(Number), Function({ String, results.Told(results.Nothing) }, { Running }), results.Told(List(results.Loss)) }, { Running }) }
+--: Packing = { formats = Function({}, { List(Format) }), writer = Function({ String }, { Optional(Writer) }), write = Function({ Writer, List(Item), Optional(Number), Function({ String, results.ResultCallback(results.NoValue) }, { Running }), results.ResultCallback(List(results.DataLoss)) }, { Running }) }
 
 return function(o)
 	--: is(o, Options)
-	local tools, libarchive = o.tools, o.libarchive
+	local tools, libarchive = o.dependencies, o.libarchive
 	local deflate, crc32 = deflates(tools.memory), inflates(tools.memory).crc32
 
 	local function tar()
@@ -89,18 +89,18 @@ return function(o)
 			if head.is ~= "file" then
 				-- As it is: a folder has nothing, and a link has where it leads.
 				local content = head.is == "link" and head.leads_to or ""
-				local stored = { path = path, made_by = parts.UNIX, needs = parts.PLAIN, flags = flags, method = parts.STORED, when = when, crc = crc32(0, content) % 2 ^ 32, packed_bytes = #content, size = #content, extra = extra, comment = "", inner = 0, outer = outer, at = 0, next_at = 0 } --: is(stored, parts.Entry)
+				local stored = { path = path, version_made_by = parts.UNIX, version_needed_to_extract = parts.PLAIN, flags = flags, method = parts.STORED, last_mod_time_and_date = when, crc = crc32(0, content) % 2 ^ 32, packed_bytes = #content, size = #content, extra_field = extra, comment = "", internal_file_attributes = 0, outer = outer, local_header_offset = 0, next_at = 0 } --: is(stored, parts.Entry)
 				count = count + 1
-				listed[#listed + 1] = parts.listed(stored, path, from)
+				listed[#listed + 1] = parts.encode_central_directory_header(stored, path, from)
 				return put(parts.ENTRY .. two(parts.PLAIN) .. two(flags) .. two(parts.STORED) .. when .. four(stored.crc) .. four(#content) .. four(#content) .. two(#path) .. two(#extra) .. path .. extra .. content), nil
 			end
 			-- Its sizes are only known at the end, and are behind it (4.3.9). They have 8 bytes if the head has the field for them.
 			is_long = (head.size_bytes or parts.ALL_ONES) > parts.ROOM_64
 			local long = is_long and "\1\0" .. two(16) .. ("\0"):rep(16) or ""
 			local ones = is_long and four(parts.ALL_ONES) or four(0)
-			local new = { path = path, made_by = parts.UNIX, needs = is_long and parts.NEEDS_64 or parts.PLAIN, flags = parts.HAS_SIZES_AFTER + flags, method = parts.DEFLATED, when = when, crc = 0, packed_bytes = 0, size = 0, extra = extra, comment = "", inner = 0, outer = outer, at = 0, next_at = 0 } --: is(new, parts.Entry)
+			local new = { path = path, version_made_by = parts.UNIX, version_needed_to_extract = is_long and parts.NEEDS_64 or parts.PLAIN, flags = parts.HAS_SIZES_AFTER + flags, method = parts.DEFLATED, last_mod_time_and_date = when, crc = 0, packed_bytes = 0, size = 0, extra_field = extra, comment = "", internal_file_attributes = 0, outer = outer, local_header_offset = 0, next_at = 0 } --: is(new, parts.Entry)
 			entry = new
-			return put(parts.ENTRY .. two(new.needs) .. two(new.flags) .. two(parts.DEFLATED) .. when .. four(0) .. ones .. ones .. two(#path) .. two(#long + #extra) .. path .. long .. extra), nil
+			return put(parts.ENTRY .. two(new.version_needed_to_extract) .. two(new.flags) .. two(parts.DEFLATED) .. when .. four(0) .. ones .. ones .. two(#path) .. two(#long + #extra) .. path .. long .. extra), nil
 		end, piece = function(text)
 			local now = assert(entry)
 			local packed = deflate.pack(text, false)
@@ -111,9 +111,9 @@ return function(o)
 			local last = deflate.pack("", true)
 			now.packed_bytes = now.packed_bytes + #last
 			count = count + 1
-			listed[#listed + 1] = parts.listed(now, now.path, from)
+			listed[#listed + 1] = parts.encode_central_directory_header(now, now.path, from)
 			return put(last .. parts.AFTER .. four(now.crc) .. (is_long and eight(now.packed_bytes) .. eight(now.size) or four(now.packed_bytes) .. four(now.size)))
-		end, finish = function() return parts.ending(count, table.concat(listed), at, two(0)) end } --: is(out, Raw)
+		end, finish = function() return parts.encode_central_directory_end(count, table.concat(listed), at, two(0)) end } --: is(out, Raw)
 		return out
 	end
 
@@ -122,44 +122,44 @@ return function(o)
 		--: is(raw, Raw); is(is_slow, Boolean); is(packer, Optional(one_content.Packer))
 		--: returns(Writer)
 		local function through(text, told)
-			--: is(text, Optional(String)); is(told, results.Told(String))
+			--: is(text, Optional(String)); is(told, results.ResultCallback(String))
 			--: returns(Running)
-			if not text or not packer or text == "" then return results.later(tools, told, results.done(text or "")) end
+			if not text or not packer or text == "" then return results.deliver_later(tools, told, results.success(text or "")) end
 			return packer.piece(text, told)
 		end
 		local out = { add = function(head, told)
 			local text, why = raw.add(head)
-			if not text then return results.later(tools, told, results.failed(why or "")) end
+			if not text then return results.deliver_later(tools, told, results.failed(why or "")) end
 			return through(text, told)
 		end, piece = function(text, told)
 			if not is_slow then return through(raw.piece(text), told) end
-			local own, made = results.steps(), {} --: is(made, List(String))
-			tools.wake(function()
+			local own, made = results.create_operation_sequence(), {} --: is(made, List(String))
+			tools.schedule(function()
 				unpacked.slowly(tools, own, text, function(slice)
 					made[#made + 1] = raw.piece(slice)
 					return nil
 				end, function()
 					if own.is_stopped() then return told({ is = "stopped" }) end
-					own.now(through(table.concat(made), told))
+					own.set_current_operation(through(table.concat(made), told))
 				end)
 			end, tools.now_ms())
-			return own.running
+			return own.operation
 		end, end_file = function(told) return through(raw.end_file(), told) end, finish = function(told)
-			if not packer then return results.later(tools, told, results.done(raw.finish())) end
-			local own = results.steps()
-			own.now(packer.piece(raw.finish(), function(last)
+			if not packer then return results.deliver_later(tools, told, results.success(raw.finish())) end
+			local own = results.create_operation_sequence()
+			own.set_current_operation(packer.piece(raw.finish(), function(last)
 				if last.is ~= "done" then return told(last) end
-				own.now(packer.finish(function(ended)
+				own.set_current_operation(packer.finish(function(ended)
 					if ended.is ~= "done" then return told(ended) end
-					told(results.done(last.value .. ended.value))
+					told(results.success(last.value .. ended.value))
 				end))
 			end))
-			return own.running
+			return own.operation
 		end, close = function() if packer then packer.close() end end } --: is(out, Writer)
 		return out
 	end
 
-	local own_formats = { { id = "zip", ending = ".zip", label = "ZIP" }, { id = "tar.gz", ending = ".tar.gz", label = "tar.gz" } } --: is(own_formats, List(Format))
+	local own_formats = { { id = "zip", archive_extension = ".zip", label = "ZIP" }, { id = "tar.gz", archive_extension = ".tar.gz", label = "tar.gz" } } --: is(own_formats, List(Format))
 	-- Whether libarchive was asked, and whether it packed: the system can have the library's name without anything that loads.
 	local is_asked, is_loaded = false, false
 	local function formats()
@@ -171,7 +171,7 @@ return function(o)
 				trial.close()
 				if packed.is ~= "done" or is_loaded then return end
 				is_loaded = true
-				own_formats[#own_formats + 1] = { id = "tar.zst", ending = ".tar.zst", label = "tar.zst" }
+				own_formats[#own_formats + 1] = { id = "tar.zst", archive_extension = ".tar.zst", label = "tar.zst" }
 			end)
 		end
 		return own_formats
@@ -188,25 +188,25 @@ return function(o)
 
 	local function write(to, items, total, take, told)
 		--: is(to, Writer); is(items, List(Item)); is(total, Optional(Number))
-		--: is(take, Function({ String, results.Told(results.Nothing) }, { Running })); is(told, results.Told(List(results.Loss)))
+		--: is(take, Function({ String, results.ResultCallback(results.NoValue) }, { Running })); is(told, results.ResultCallback(List(results.DataLoss)))
 		--: returns(Running)
-		local steps, losses, before = results.steps_with_progress(), {}, 0 --: is(losses, List(results.Loss))
+		local steps, losses, before = results.steps_with_progress(), {}, 0 --: is(losses, List(results.DataLoss))
 		-- The next one is the last.
 		local waiting = {} --: is(waiting, List(Item))
 		for i = #items, 1, -1 do waiting[#waiting + 1] = items[i] end
 		local function fail(trouble)
-			--: is(trouble, results.Trouble)
+			--: is(trouble, results.ErrorResult)
 			--: returns()
 			to.close()
 			told(trouble)
 		end
 		local function put(get, next_)
-			--: is(get, Function({ results.Told(String) }, { Running })); is(next_, Function({}, {}))
+			--: is(get, Function({ results.ResultCallback(String) }, { Running })); is(next_, Function({}, {}))
 			--: returns()
-			steps.now(get(function(got)
+			steps.set_current_operation(get(function(got)
 				if got.is ~= "done" then return fail(got) end
 				if got.value == "" then return next_() end
-				steps.now(take(got.value, function(taken)
+				steps.set_current_operation(take(got.value, function(taken)
 					if taken.is ~= "done" then return fail(taken) end
 					next_()
 				end))
@@ -216,10 +216,10 @@ return function(o)
 			--: returns()
 			if steps.is_stopped() then return fail({ is = "stopped" }) end
 			local item = table.remove(waiting)
-			if not item then return put(to.finish, function() told(results.done(losses)) end) end
+			if not item then return put(to.finish, function() told(results.success(losses)) end) end
 			local entry, path = item.entry, item.path
 			if entry.is == "folder" then
-				return steps.now(results.list_all(entry.list, function(listed)
+				return steps.set_current_operation(results.list_all(entry.list, function(listed)
 					--: is(listed, results.Result(List(folders.Entry)))
 					if listed.is ~= "done" then return fail(listed) end
 					local all = listed.value
@@ -228,22 +228,22 @@ return function(o)
 					put(function(got) return to.add({ is = "folder", path = path, seconds = entry.changed_at_unix_seconds }, got) end, go_on)
 				end))
 			end
-			if entry.is == "link" then return put(function(got) return to.add({ is = "link", path = path, leads_to = entry.leads_to }, got) end, go_on) end
+			if entry.is == "link" then return put(function(got) return to.add({ is = "link", path = path, leads_to = entry.link_target }, got) end, go_on) end
 			if entry.is ~= "file" then
-				losses[#losses + 1] = { what = "a special file", content = path, why = "only files, folders and links can be in an archive" }
-				return tools.wake(go_on, tools.now_ms())
+				losses[#losses + 1] = { lost_item_description = "a special file", content = path, reason = "only files, folders and links can be in an archive" }
+				return tools.schedule(go_on, tools.now_ms())
 			end
 			local file = entry.file
 			put(function(got) return to.add({ is = "file", path = path, seconds = file.changed_at_unix_seconds, size_bytes = file.size_bytes, is_program = file.is_program }, got) end, function()
 				local read = 0
 				local reading = files.read_in_pieces(file, files.PIECE, function(piece, taken)
-					local own = results.steps()
-					own.now(to.piece(piece, function(got)
+					local own = results.create_operation_sequence()
+					own.set_current_operation(to.piece(piece, function(got)
 						if got.is ~= "done" then return taken(got) end
-						if got.value == "" then return taken(results.nothing) end
-						own.now(take(got.value, taken))
+						if got.value == "" then return taken(results.success_without_value) end
+						own.set_current_operation(take(got.value, taken))
 					end))
-					return own.running
+					return own.operation
 				end, function(result)
 					if result.is ~= "done" then return fail(result) end
 					before = before + read
@@ -251,14 +251,14 @@ return function(o)
 				end)
 				local follow = reading.follow_progress
 				if follow then follow(function(progress)
-					read = progress.done
-					steps.tell_progress({ done = before + read, total = total, unit = "bytes" })
+					read = progress.completed_count
+					steps.report_progress({ completed_count = before + read, total = total, unit = "bytes" })
 				end) end
-				steps.now(reading)
+				steps.set_current_operation(reading)
 			end)
 		end
-		tools.wake(go_on, tools.now_ms())
-		return steps.running
+		tools.schedule(go_on, tools.now_ms())
+		return steps.operation
 	end
 
 	local out = { formats = formats, writer = writer, write = write } --: is(out, Packing)

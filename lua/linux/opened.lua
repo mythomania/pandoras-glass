@@ -5,7 +5,7 @@ local on_disk = require("files.on_disk")
 local descriptors = weak_map() --: is(descriptors, Map(on_disk.File, libc.Descriptor))
 local M = {}
 
-function M.note(file, descriptor)
+function M.register_descriptor(file, descriptor)
 	--: is(file, on_disk.File)
 	--: is(descriptor, libc.Descriptor)
 	--: returns()

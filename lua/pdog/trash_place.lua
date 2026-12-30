@@ -23,16 +23,16 @@ local M = {}
 
 M.PLACE, M.TITLE = "trash", "Trash"
 
---: local Thing = thing.Thing
+--: local Thing = thing.Resource
 -- The window that asked.
 --: From = {
---:   say = Function({ String }, {}),
---:   did = doing.Done,
+--:   show_message = Function({ String }, {}),
+--:   on_action_finished = doing.Done,
 --: }
 --: extends(From, deleting.From)
 --: Options = {
 --:   trash = trashes.Trash,
---:   reach = reaching.Reach,
+--:   reach = reaching.ResourceClient,
 --:   kind = Function({ String }, { Optional(String) }),
 --:   make_folders = Function({ String }, { Optional(String) }),
 --:   find = Function({ String, String, Function({ Optional(Thing), String }, {}) }, {}),
@@ -67,7 +67,7 @@ function M.new(o)
 	local function is_item(path)
 		--: is(path, Optional(String))
 		--: returns(Boolean)
-		return path ~= nil and trash.noted ~= nil and trash.is_in(path) and path:match("/files/[^/]+$") ~= nil
+		return path ~= nil and trash.noted ~= nil and trash.is_in_trash(path) and path:match("/files/[^/]+$") ~= nil
 	end
 
 	local function put_back(things, from)
@@ -76,10 +76,10 @@ function M.new(o)
 		local noted_of = trash.noted
 		local places, taken = {}, {} --: is(places, List({ thing = Thing, folder = String, name = String })); is(taken, List(String))
 		for i, one in ipairs(things) do
-			local path = disk.path_of(one.at)
+			local path = disk.path_from_address(one.address)
 			local noted = path and noted_of and noted_of(path)
 			local folder, name = split(noted and noted.origin or "")
-			if not noted or not folder or not name then return from.say("Can't put back “" .. one.name .. "”: its original location isn't known.") end
+			if not noted or not folder or not name then return from.show_message("Can't put back “" .. one.name .. "”: its original location isn't known.") end
 			places[i] = { thing = one, folder = folder, name = name }
 			if o.kind(noted.origin) then taken[#taken + 1] = noted.origin end
 		end
@@ -87,17 +87,17 @@ function M.new(o)
 			local all = {} --: is(all, List(doing.BackPlace))
 			for i, place in ipairs(places) do
 				local why = o.make_folders(place.folder)
-				if why then return from.say("Can't put back “" .. place.name .. "”: " .. why) end
-				all[i] = { thing = place.thing, folder_at = disk.folder_at(o.reach, place.folder), name = place.name }
+				if why then return from.show_message("Can't put back “" .. place.name .. "”: " .. why) end
+				all[i] = { thing = place.thing, folder_at = disk.folder_address_from_path(o.reach, place.folder), name = place.name }
 			end
-			o.put_back(all, function(change, why) from.did(change, why) end)
+			o.put_back(all, function(change, why) from.on_action_finished(change, why) end)
 		end
 		local first = taken[1]
 		if not first then return go() end
 		local folder, name = split(first)
 		local _, in_folder = split(folder or "")
 		o.confirm({ question = #taken == 1 and "“" .. (name or first) .. "” already exists in “" .. (in_folder or folder or "/") .. "”" or #taken .. " items already exist in their original locations",
-			about = (#taken == 1 and o.shown(first) .. "\nKeep both puts the item back under a name with a number.\nReplace moves the one that is there to the trash first." or "Keep both puts these items back under names with a number.\nReplace moves those that are there to the trash first."),
+			description = (#taken == 1 and o.shown(first) .. "\nKeep both puts the item back under a name with a number.\nReplace moves the one that is there to the trash first." or "Keep both puts these items back under names with a number.\nReplace moves those that are there to the trash first."),
 			yes = "Keep both", run = go, other = { text = "Replace", is_destructive = true, run = function()
 				-- What is there goes to the trash, as a step of its own that Undo takes back, and then each item has its name free.
 				local there = {} --: is(there, List(Thing))
@@ -107,12 +107,12 @@ function M.new(o)
 					local path = taken[i]
 					if not path then
 						return o.remove(there, function(change, why)
-							from.did(change, why)
+							from.on_action_finished(change, why)
 							if change then go() end
 						end)
 					end
-					o.find(disk.at_of(o.reach, path), path:match("([^/]+)/*$") or path, function(one, why)
-						if not one then return from.say(why) end
+					o.find(disk.entry_address_from_path(o.reach, path), path:match("([^/]+)/*$") or path, function(one, why)
+						if not one then return from.show_message(why) end
 						there[#there + 1] = one
 						find(i + 1)
 					end)
@@ -122,26 +122,26 @@ function M.new(o)
 	end
 
 	return { at = M.PLACE, is_in = function(one)
-		local path = disk.path_of(one.at)
-		return path ~= nil and trash.is_in(path)
-	end, holds = function(one) return is_item(disk.path_of(one.at)) end, put_back = put_back, empty = function(from)
+		local path = disk.path_from_address(one.address)
+		return path ~= nil and trash.is_in_trash(path)
+	end, holds = function(one) return is_item(disk.path_from_address(one.address)) end, put_back = put_back, empty = function(from)
 		local list = trash.list
-		if not list then return from.say("Can't empty the trash here.") end
+		if not list then return from.show_message("Can't empty the trash here.") end
 		list(function(all)
 			local items = {} --: is(items, List(deleting.Item))
 			for i, one in ipairs(all) do items[i] = { path = one.path, told_by = nil, through = nil } end
-			if #items == 0 then return from.say("The trash is empty.") end
+			if #items == 0 then return from.show_message("The trash is empty.") end
 			o.delete(items, from, { question = "Empty trash?", yes = "Empty trash", first = #items == 1 and "The 1 item in the trash is deleted permanently." or "All " .. #items .. " items in the trash are deleted permanently." })
 		end)
 	end, take = function(things, from)
 		local others = {} --: is(others, List(Thing))
 		for _, one in ipairs(things) do
-			local path = disk.path_of(one.at)
-			if not path or not trash.is_in(path) then others[#others + 1] = one end
+			local path = disk.path_from_address(one.address)
+			if not path or not trash.is_in_trash(path) then others[#others + 1] = one end
 		end
-		if #others > 0 then o.remove(others, function(change, why) from.did(change, why) end) end
+		if #others > 0 then o.remove(others, function(change, why) from.on_action_finished(change, why) end) end
 	end, above = function(at)
-		if is_item(disk.path_of(at)) then return M.PLACE, M.TITLE end
+		if is_item(disk.path_from_address(at)) then return M.PLACE, M.TITLE end
 		return nil, ""
 	end }
 end

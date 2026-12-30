@@ -12,9 +12,9 @@ local linux_files = require("linux.files")
 local NAME = "libarchive.so.13"
 
 return function(opts, getenv)
-	--: is(opts, libraries.Options); is(getenv, Function({ String }, { Optional(String) }))
-	local start = nil --: is(start, Optional(Function({ libraries.What }, { Optional(libraries.Library), Optional(String) })))
-	return libarchives({ now_ms = opts.now_ms, wake = opts.socket.wake }, function()
+	--: is(opts, libraries.LibraryStarterOptions); is(getenv, Function({ String }, { Optional(String) }))
+	local start = nil --: is(start, Optional(Function({ libraries.LibraryDescription }, { Optional(libraries.Library), Optional(String) })))
+	return libarchives({ now_ms = opts.now_ms, schedule = opts.socket.schedule }, function()
 		local files = linux_files(opts.c, opts.memory)
 		local root, path = files.realpath(opts.root) or opts.root, NAME
 		for directory in (getenv("LD_LIBRARY_PATH") or ""):gmatch("[^:]+") do
@@ -23,7 +23,7 @@ return function(opts, getenv)
 		end
 		local begin = start or libraries.libraries({ c = opts.c, memory = opts.memory, architecture = opts.architecture, root = root, socket = opts.socket, now_ms = opts.now_ms, log = opts.log })
 		start = begin
-		local what = { how = "archives", name = NAME, version = "", path = path, directories = {}, library = path, may = libraries.nothing(), more = {} } --: is(what, libraries.What)
+		local what = { adapter_name = "archives", name = NAME, version = "", path = path, directories = {}, library = path, permissions = libraries.no_permissions(), adapter_options = {} } --: is(what, libraries.LibraryDescription)
 		return begin(what)
 	end)
 end

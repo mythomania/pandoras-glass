@@ -18,11 +18,11 @@ local searching = require("ui.search")
 local selections = require("window.selections")
 local thing = require("pdog.thing")
 
---: Specimen = { element = Method({ String, Boolean }, { elements.Element }), bar = bars.Bar, searched = Optional(searching.Searched), is_still = Optional(Boolean), set_text = Method({ String }, {}), set = Method({ Map(String, Number), Map(String, Number) }, {}), trouble = Method({}, { Optional(String) }), show = Method({ faces.Face, List(font_views.Section) }, {}), close = Method({}, {}) }
---: extends(Specimen, font_way.Shown)
+--: Specimen = { element = Method({ String, Boolean }, { elements.Element }), bar = bars.Bar, searched = Optional(searching.Searched), has_fixed_size = Optional(Boolean), set_text = Method({ String }, {}), set = Method({ Map(String, Number), Map(String, Number) }, {}), get_error_message = Method({}, { Optional(String) }), show = Method({ faces.Face, List(font_views.Section) }, {}), close = Method({}, {}) }
+--: extends(Specimen, font_way.FontPreview)
 --: ToShow = { address = String, names = Function({ List(Number), Function({ List(String) }, {}) }, {}), copy = Function({ String }, {}), set_axis = Function({ String, Number }, {}) }
 --: NewSpecimen = Function({ ToShow }, { Specimen })
---: Options = { fonts = Function({ Function({ font_views.FontViews }, {}) }, {}), file_of = Function({ thing.Thing }, { files.File }), address_of = Function({ thing.Thing }, { String }), specimen = NewSpecimen, picture_of = Function({ String, Number, Number }, { paints.Image }), ink = Function({}, { Number }) }
+--: Options = { fonts = Function({ Function({ font_views.FontViews }, {}) }, {}), file_of = Function({ thing.Resource }, { files.File }), address_of = Function({ thing.Resource }, { String }), specimen = NewSpecimen, picture_of = Function({ String, Number, Number }, { paints.Image }), ink = Function({}, { Number }) }
 
 -- Of the side of a preview, that the letters fill at most.
 local FILLED = 0.7
@@ -33,16 +33,16 @@ return function(o)
 	local opener = { open = function(around, hears, told)
 		o.fonts(function(there)
 			--: is(there, font_views.FontViews)
-			local file, is_closed = o.file_of(around.part), false
+			local file, is_closed = o.file_of(around.viewed_part), false
 			there.describe({ file = file, index = 1 }, function(result)
-				--: is(result, results.Result(font_views.Described))
-				if result.is ~= "done" then return told(nil, results.why(result)) end
+				--: is(result, results.Result(font_views.FontDescription))
+				if result.is ~= "done" then return told(nil, results.error_message_from_result(result)) end
 				local first = result.value
-				local shown = o.specimen({ address = o.address_of(around.part), names = function(codes, hear)
+				local shown = o.specimen({ address = o.address_of(around.viewed_part), names = function(codes, hear)
 					there.names({ codes = codes }, function(named) if named.is == "done" and not is_closed then hear(named.value.names) else hear({}) end end)
 				end, copy = function(text)
 					around.copy(selections.text(text))
-					around.say("Copied.")
+					around.show_message("Copied.")
 				end, set_axis = hears.set_axis })
 				told({ faces = first.faces, names = function(hear) hear(first.names) end, face = function(index, hear)
 					if index ~= 1 then return hear(nil, ONLY_FIRST) end
@@ -51,16 +51,16 @@ return function(o)
 					if not worked then return hear(nil, face_or_why) end
 					shown:show(face_or_why, first.sections)
 					hear(face_or_why, nil)
-				end, shown = shown, close = function()
+				end, font_preview = shown, close = function()
 					is_closed = true
 					shown:close()
 				end }, nil)
 			end)
 		end)
-	end, small = function(side, told, of)
+	end, create_thumbnail = function(side, told, of)
 		o.fonts(function(there)
 			--: is(there, font_views.FontViews)
-			there.letters(o.file_of(of.part), function(result)
+			there.letters(o.file_of(of.viewed_part), function(result)
 				--: is(result, results.Result(font_views.Letters))
 				if result.is ~= "done" then return told(nil) end
 				local own = result.value

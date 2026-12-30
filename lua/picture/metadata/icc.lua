@@ -14,7 +14,7 @@ local MOST_TAGS, ENGLISH = 200, "en"
 function M.name(s)
 	--: is(s, String)
 	--: returns(Optional(String))
-	local number, part = bytes.number, bytes.part
+	local number, part = bytes.number, bytes.read_byte_range
 	local worked, name = pcall(function()
 		for i = 0, math.min(MOST_TAGS, number(s, 129, 4, false)) - 1 do
 			local at = 133 + i * 12
@@ -57,7 +57,7 @@ function M.chunk(profile)
 		local part = profile:sub(at, at + 65534)
 		parts[#parts + 1] = (at + 65535 > #profile and "\1" or "\0") .. bytes.write(#part, 2, true) .. bytes.write(65535 - #part, 2, true) .. part
 	end
-	return { kind = "iCCP", data = "ICC profile\0\0\120\1" .. table.concat(parts) .. bytes.write(b, 2, false) .. bytes.write(a, 2, false) }
+	return { chunk_type = "iCCP", data = "ICC profile\0\0\120\1" .. table.concat(parts) .. bytes.write(b, 2, false) .. bytes.write(a, 2, false) }
 end
 
 return M

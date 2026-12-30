@@ -30,7 +30,7 @@ local TICKED = { checkbox = true, radio = true, hidden = true, image = true }
 local SCRIPTS = { [""] = true, module = true, ["text/javascript"] = true, ["application/javascript"] = true, ["text/ecmascript"] = true, ["application/ecmascript"] = true }
 --: is(SCRIPTS, Set(String))
 
-function M.of(page, sheets, options)
+function M.find(page, sheets, options)
 	--: is(page, tree.Page); is(sheets, styles.Sheets); is(options, Options)
 	--: returns(Report)
 	local found, order, pointed_order, wanted, has_scripts = {}, {}, {}, {}, false
@@ -85,7 +85,7 @@ function M.of(page, sheets, options)
 		if element.kind == "svg" then
 			if name == "svg" then add("<svg>", "", here(element), element, false) end
 		elseif element.kind == "math" then
-			if name == "math" then for _, one in ipairs(formulas.outside(element)) do add(one.what, "", here(one.element), one.element, false) end end
+			if name == "math" then for _, one in ipairs(formulas.find_unsupported_features(element)) do add(one.what, "", here(one.element), one.element, false) end end
 		else
 			local special = SPECIAL[name]
 			if name == "script" then
@@ -114,12 +114,12 @@ function M.of(page, sheets, options)
 
 	local elements = { page.root }
 	--: is(elements, List(Element))
-	for _, element in ipairs(tree.all(page.root)) do elements[#elements + 1] = element end
+	for _, element in ipairs(tree.list_elements_by_name(page.root)) do elements[#elements + 1] = element end
 	local widths = { options.setting.w }
 	--: is(widths, List(Number))
 	if options.is_any_width then
 		-- One of each stretch between two widths that the page names.
-		local all = styles.widths(sheets, options.setting)
+		local all = styles.list_width_breakpoints(sheets, options.setting)
 		if #all > 0 then
 			widths = { math.max(1, (all[1] or 1) - 1) }
 			for i, one in ipairs(all) do
@@ -137,7 +137,7 @@ function M.of(page, sheets, options)
 	--: is(families, Set(String))
 	for _, w in ipairs(widths) do
 		for _, is_dark in ipairs(looks) do
-			local styling = styles.at(sheets, { w = w, h = options.setting.h, screen_w = math.max(w, options.setting.screen_w), screen_h = options.setting.screen_h, density = options.setting.density, is_dark = is_dark, text_px = options.setting.text_px, zero = options.setting.zero })
+			local styling = styles.create_styling(sheets, { w = w, h = options.setting.h, screen_w = math.max(w, options.setting.screen_w), screen_h = options.setting.screen_h, density = options.setting.density, is_dark = is_dark, text_px = options.setting.text_px, zero = options.setting.zero })
 			local hidden = {}
 			--: is(hidden, Set(Element))
 			for _, element in ipairs(elements) do
@@ -194,7 +194,7 @@ function M.of(page, sheets, options)
 	return { items = sorted(order), pointed = sorted(pointed_order), wanted = wanted, has_scripts = has_scripts }
 end
 
-function M.said(report)
+function M.summarize(report)
 	--: is(report, Report)
 	--: returns(Optional(String))
 	if #report.items == 0 then return nil end

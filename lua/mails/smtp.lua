@@ -10,8 +10,8 @@ local results = require("results")
 local schema = require("net.schema")
 local services = require("net.service")
 
---: Tools = { now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), unix_time = Function({}, { Number }), random = Function({ Number }, { String }) }
---: extends(Tools, results.Tools)
+--: Tools = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), unix_time = Function({}, { Number }), random = Function({ Number }, { String }) }
+--: extends(Tools, results.EventLoop)
 --: Options = { tools = Tools, connection = services.Connection, from = mails.Person }
 
 return function(options)
@@ -19,7 +19,7 @@ return function(options)
 	local tools, connection, from = options.tools, options.connection, options.from
 	return { send_mail = function(mail, told)
 		--: is(mail, mails.NewMail)
-		--: is(told, results.Told(mails.SentMail))
+		--: is(told, results.ResultCallback(mails.SentMail))
 		local by_address, addresses = {}, {}
 		--: is(by_address, Map(String, mails.Person)); is(addresses, List(json.Json))
 		for _, list in ipairs({ mail.recipients, mail.copy_recipients, mail.hidden_recipients }) do
@@ -28,19 +28,19 @@ return function(options)
 				by_address[one.address] = one
 			end
 		end
-		if #addresses == 0 then return results.later(tools, told, results.failed("it has no recipients")) end
+		if #addresses == 0 then return results.deliver_later(tools, told, results.failed("it has no recipients")) end
 		local now, id = tools.unix_time(), message.new_id(from, hash.hex(tools.random(16)))
 		local bytes = message.write(mail, from, { unix_time = now, message_id = id })
-		return connection.call("send", { from = from.address, to = { is = "list", items = addresses }, message = bytes }, { part = nil, progress = nil, ended = function(outcome)
-			--: is(outcome, services.Outcome)
-			if outcome.is ~= "answer" then return told(outcomes.trouble(outcome, true)) end
+		return connection.call("send", { from = from.address, to = { is = "list", items = addresses }, message = bytes }, { on_partial_result = nil, progress = nil, on_ended = function(outcome)
+			--: is(outcome, services.CallOutcome)
+			if outcome.is ~= "answer" then return told(outcomes.error_result_from_outcome(outcome, true)) end
 			local fields, not_sent_to = schema.fields(outcome.value), {}
-			--: is(not_sent_to, List(mails.Unreached))
+			--: is(not_sent_to, List(mails.FailedRecipient))
 			for address, why in pairs(fields and schema.fields(fields.not_for) or {}) do
-				not_sent_to[#not_sent_to + 1] = { person = by_address[address] or { name = "", address = address }, why = schema.text(why) or "" }
+				not_sent_to[#not_sent_to + 1] = { person = by_address[address] or { name = "", address = address }, error_message = schema.text(why) or "" }
 			end
 			local sent = { not_sent_to = not_sent_to, reference = message.reference(mail, id), sent_at_unix_seconds = now } --: is(sent, mails.SentMail)
-			told(results.done(sent))
+			told(results.success(sent))
 		end })
 	end }
 end

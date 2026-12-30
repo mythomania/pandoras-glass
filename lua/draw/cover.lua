@@ -296,7 +296,7 @@ function Cover:outline(contours, by, x0, y0, x1, y1)
 	--: returns(MaskRows)
 	local w, h = max(0, x1 - x0), max(0, y1 - y0)
 	local shape = area.shape(self.memory, contours, area.every)
-	local at = shape.at
+	local at = shape.point_data
 	for o = 0, at:size() - 3, 3 do
 		local x, y = at:get(o), at:get(o + 1)
 		at:set(o, by.a * x + by.c * y + by.e - x0)

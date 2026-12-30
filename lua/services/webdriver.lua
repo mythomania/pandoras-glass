@@ -234,13 +234,13 @@ end
 function M.newSession(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, NewSession_takes)
-	--: is(done, Function({ Optional(NewSession_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(NewSession_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.body = M.write_NewSession_body(arguments.body)
-	return connection.call("newSession", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("newSession", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_NewSession_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -248,13 +248,13 @@ end
 function M.deleteSession(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, DeleteSession_takes)
-	--: is(done, Function({ Optional(Json), services.Outcome }, {}))
+	--: is(done, Function({ Optional(Json), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.session = M.write_text(arguments.session)
-	return connection.call("deleteSession", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("deleteSession", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_any(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -262,14 +262,14 @@ end
 function M.executeScript(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, ExecuteScript_takes)
-	--: is(done, Function({ Optional(ExecuteScript_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(ExecuteScript_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.session = M.write_text(arguments.session)
 	own.body = M.write_ExecuteScript_body(arguments.body)
-	return connection.call("executeScript", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("executeScript", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_ExecuteScript_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -277,13 +277,13 @@ end
 function M.getPageSource(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, GetPageSource_takes)
-	--: is(done, Function({ Optional(GetPageSource_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(GetPageSource_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.session = M.write_text(arguments.session)
-	return connection.call("getPageSource", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("getPageSource", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_GetPageSource_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -291,13 +291,13 @@ end
 function M.getCurrentUrl(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, GetCurrentUrl_takes)
-	--: is(done, Function({ Optional(GetCurrentUrl_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(GetCurrentUrl_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.session = M.write_text(arguments.session)
-	return connection.call("getCurrentUrl", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("getCurrentUrl", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_GetCurrentUrl_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -305,14 +305,14 @@ end
 function M.navigateTo(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, NavigateTo_takes)
-	--: is(done, Function({ Optional(Json), services.Outcome }, {}))
+	--: is(done, Function({ Optional(Json), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.session = M.write_text(arguments.session)
 	own.body = M.write_NavigateTo_body(arguments.body)
-	return connection.call("navigateTo", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("navigateTo", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_any(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end

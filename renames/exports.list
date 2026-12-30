@@ -170,7 +170,7 @@ lua/font/features.lua:28 shown list_selectable_features
 lua/font/letters.lua:83 small create_thumbnail
 lua/font/samples.lua:46 has has_code_point
 lua/font/samples.lua:97 of get_sample_text
-lua/formatting/listed_places.lua:3 places positions
+lua/formatting/listed_places.lua:3 places gap_positions
 lua/formatting/pieces.lua:37 steps indentation
 lua/formatting/pieces.lua:45 parts line_break_groups
 lua/formatting/places.lua:13 listed get_allowed_gaps

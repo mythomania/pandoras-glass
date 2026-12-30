@@ -6,18 +6,18 @@
 --   packed(values) -> a String; unpacked(it) -> the values, or it fails
 --
 --: None = { kind = "none" }
---: Whole = { kind = "whole", high = Number, low = Number }
+--: Int64 = { kind = "whole", high_32_bits = Number, low_32_bits = Number }
 --   An integer that a Number can't hold: high * 2^32 + low; high is below 0 for a negative one
 --: Items = { kind = "items", items = List(Value) }
 --: Fields = { kind = "fields", fields = Map(String, Value) }
 --   A struct, or a map whose keys are texts
 --: Thing = { kind = "thing", id = Number, type = String }
 --   Something that stays in the other process, as a number that only means something there, and never the same one twice
---: Hearer = { kind = "hearer", id = Number }
+--: CallbackReference = { kind = "hearer", id = Number }
 --   A function of the program, which the library calls
 --: File = { kind = "file", index = Number }
 --   Only on its way in: one of the open files that came with the message
---: Value = OneOf(String, Number, Boolean, None, Whole, Items, Fields, Thing, Hearer, File)
+--: Value = OneOf(String, Number, Boolean, None, Int64, Items, Fields, Thing, CallbackReference, File)
 --   A String has any bytes: a text in UTF-8, or data
 --: Message = { word = String, id = Number, name = String, values = List(Value) }
 local values = {}
@@ -59,7 +59,7 @@ local function put(out, value)
 		out[#out + 1] = "0"
 	elseif value.kind == "whole" then
 		out[#out + 1] = "w"
-		put_text(out, ("%d:%d"):format(value.high, value.low))
+		put_text(out, ("%d:%d"):format(value.high_32_bits, value.low_32_bits))
 	elseif value.kind == "items" then
 		out[#out + 1] = "l" .. length(#value.items)
 		for _, one in ipairs(value.items) do put(out, one) end
@@ -140,7 +140,7 @@ function Reader:value(depth)
 		return values.NONE
 	elseif tag == "w" then
 		local high, low = self:text():match("^(%-?%d+):(%d+)$")
-		return { kind = "whole", high = tonumber(high or "") or nonsense(), low = tonumber(low or "") or nonsense() }
+		return { kind = "whole", high_32_bits = tonumber(high or "") or nonsense(), low_32_bits = tonumber(low or "") or nonsense() }
 	elseif tag == "l" then
 		local items = {}
 		--: is(items, List(Value))

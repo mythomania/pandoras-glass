@@ -17,9 +17,9 @@ local streams = require("net.streams")
 
 local M = {}
 
---: Tools = { now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), decoder = Function({}, { http.Decoder }) }
---: extends(Tools, results.Tools)
---: extends(Tools, http.Tools)
+--: Tools = { now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), decoder = Function({}, { http.Decoder }) }
+--: extends(Tools, results.EventLoop)
+--: extends(Tools, http.HttpClientDependencies)
 --: Topic = { path = String, name = String, token = Optional(String) }
 
 local PRIORITIES = { low = 2, normal = 3, critical = 5 }
@@ -56,50 +56,50 @@ end
 -- next(the answer's object)
 local function send(tools, reach, topic, steps, method, target, body, fail, next_)
 	--: is(tools, Tools)
-	--: is(reach, streams.Reach)
+	--: is(reach, streams.Connector)
 	--: is(topic, Topic)
-	--: is(steps, results.Steps)
+	--: is(steps, results.OperationSequence)
 	--: is(method, String)
 	--: is(target, String)
 	--: is(body, String)
-	--: is(fail, Function({ results.Trouble }, {}))
+	--: is(fail, Function({ results.ErrorResult }, {}))
 	--: is(next_, Function({ schema.Fields }, {}))
 	--: returns()
 	local status, pieces, is_over = 0, {}, false
 	--: is(pieces, List(String))
 	local stop = http.ask(tools, reach, { method = method, target = target, headers = headers_of(topic), body = body, silent_ms = nil }, { head = function(head) status = head.status end,
-		body = function(piece) pieces[#pieces + 1] = piece end, sent = nil, ended = function(ending)
+		body = function(piece) pieces[#pieces + 1] = piece end, on_upload_progress = nil, on_ended = function(ending)
 			if is_over then return end
 			is_over = true
-			if ending.is == "unreachable" then return fail({ is = "not now", why = ending.why, again_in_ms = nil }) end
-			if ending.is ~= "whole" then return fail({ is = "unclear", why = ending.why }) end
+			if ending.is == "unreachable" then return fail({ is = "not now", error_message = ending.error_message, again_in_ms = nil }) end
+			if ending.is ~= "whole" then return fail({ is = "unclear", error_message = ending.error_message }) end
 			local text = table.concat(pieces)
-			if status == 429 or status == 503 then return fail({ is = "not now", why = why_not(status, text), again_in_ms = nil }) end
+			if status == 429 or status == 503 then return fail({ is = "not now", error_message = why_not(status, text), again_in_ms = nil }) end
 			if status ~= 200 then return fail(results.failed(why_not(status, text))) end
 			next_(schema.fields((json.read(text))) or {})
 		end })
-	steps.now({ stop = function()
+	steps.set_current_operation({ cancel = function()
 		if is_over then return end
 		is_over = true
 		stop()
-		fail({ is = "unclear", why = "it was stopped on the way" })
+		fail({ is = "unclear", error_message = "it was stopped on the way" })
 	end })
 end
 
 function M.notifier(tools, reach, topic)
 	--: is(tools, Tools)
-	--: is(reach, streams.Reach)
+	--: is(reach, streams.Connector)
 	--: is(topic, Topic)
 	--: returns(notifiers.Notifier)
 	return { find_abilities = function(told)
-		--: is(told, results.Told(notifiers.Abilities))
+		--: is(told, results.ResultCallback(notifiers.Abilities))
 		local own = { has_answers = false, says_what_became_of_it = false } --: is(own, notifiers.Abilities)
-		return results.later(tools, told, results.done(own))
-	end, show = function(notification, told)
+		return results.deliver_later(tools, told, results.success(own))
+	end, show_notification = function(notification, told)
 		--: is(notification, notifiers.Notification)
-		--: is(told, results.Told(notifiers.Reaction))
-		if #notification.text > MOST_TEXT then return results.later(tools, told, results.failed(("the text is longer than %d bytes"):format(MOST_TEXT))) end
-		local steps = results.steps()
+		--: is(told, results.ResultCallback(notifiers.Reaction))
+		if #notification.text > MOST_TEXT then return results.deliver_later(tools, told, results.failed(("the text is longer than %d bytes"):format(MOST_TEXT))) end
+		local steps = results.create_operation_sequence()
 		-- There is no message without a text, but there is one without a title.
 		local is_short = notification.text == ""
 		local fields = { topic = topic.name, message = is_short and notification.title or notification.text, priority = PRIORITIES[notification.urgency] or 3 }
@@ -107,20 +107,20 @@ function M.notifier(tools, reach, topic)
 		if not is_short then fields.title = notification.title end
 		send(tools, reach, topic, steps, "POST", topic.path .. "/", json.write({ is = "object", fields = fields }), told, function(answer)
 			local id = schema.text(answer.id) or ""
-			local reaction = { is = "handed on", take_back = function(done)
-				local own = results.steps()
-				send(tools, reach, topic, own, "DELETE", target_of(topic, "/" .. http.escape(id)), "", done, function() done(results.nothing) end)
-				return own.running
+			local reaction = { is = "handed on", withdraw_notification = function(done)
+				local own = results.create_operation_sequence()
+				send(tools, reach, topic, own, "DELETE", target_of(topic, "/" .. http.escape(id)), "", done, function() done(results.success_without_value) end)
+				return own.operation
 			end } --: is(reaction, notifiers.HandedOn)
 			told({ is = "done", value = reaction })
 		end)
-		return steps.running
+		return steps.operation
 	end }
 end
 
 function M.notices(tools, reach, topic)
 	--: is(tools, Tools)
-	--: is(reach, streams.Reach)
+	--: is(reach, streams.Connector)
 	--: is(topic, Topic)
 	--: returns(notices.Notices)
 	-- By which one the server knows it.
@@ -141,7 +141,7 @@ function M.notices(tools, reach, topic)
 			if not event or not id then return end
 			if event == "open" then
 				-- It gives what was sent since `last`, if it still has that.
-				steady.started({ can_have_missed_some = has_been and last == nil })
+				steady.started({ can_have_missed_events = has_been and last == nil })
 				has_been = true
 				return
 			end
@@ -152,27 +152,27 @@ function M.notices(tools, reach, topic)
 			if event ~= "message" then
 				if not before then return end
 				known[which] = nil
-				if event == "message_delete" then return steady.heard({ is = "taken back", notice = before }) end
-				return steady.heard({ is = "seen elsewhere", notice = before })
+				if event == "message_delete" then return steady.on_event({ is = "taken back", notice = before }) end
+				return steady.on_event({ is = "seen elsewhere", notice = before })
 			end
 			local priority = schema.number(fields.priority) or 3
 			local title, message = schema.text(fields.title), schema.text(fields.message) or ""
 			local notice = { sender_name = topic.name, title = title or message, text = title and message or "", urgency = priority < 3 and "low" or priority > 4 and "critical" or "normal", answers = {},
 				sent_at_unix_seconds = schema.number(fields.time) or tools.unix_time(), choose = nil, dismiss = function(told)
-					local steps = results.steps()
-					send(tools, reach, topic, steps, "PUT", target_of(topic, "/" .. http.escape(which) .. "/clear"), "", told, function() told(results.nothing) end)
-					return steps.running
+					local steps = results.create_operation_sequence()
+					send(tools, reach, topic, steps, "PUT", target_of(topic, "/" .. http.escape(which) .. "/clear"), "", told, function() told(results.success_without_value) end)
+					return steps.operation
 				end, is_same_as = function(other) return ids[other] == which end }
 			--: is(notice, notices.Notice)
 			ids[notice], known[which] = which, notice
-			if before then steady.heard({ is = "changed", notice = notice }) else steady.heard({ is = "came", notice = notice }) end
+			if before then steady.on_event({ is = "changed", notice = notice }) else steady.on_event({ is = "came", notice = notice }) end
 		end
 		local again = function() end
 		again = function()
 			if is_stopped then return end
 			local status, rest = 0, ""
 			local own_stop = http.ask(tools, reach, { method = "GET", target = target_of(topic, "/json" .. (last and "?since=" .. http.escape(last) or "")), headers = headers_of(topic), body = "", silent_ms = SILENT_MS }, {
-				head = function(head) status = head.status end, sent = nil, body = function(piece)
+				head = function(head) status = head.status end, on_upload_progress = nil, body = function(piece)
 					rest = rest .. piece
 					if status ~= 200 then return end
 					while not is_stopped do
@@ -181,17 +181,17 @@ function M.notices(tools, reach, topic)
 						rest = after
 						heard(line)
 					end
-				end, ended = function(ending)
+				end, on_ended = function(ending)
 					if is_stopped then return end
-					steady.interrupted(status ~= 200 and status ~= 0 and why_not(status, rest) or ending.why)
-					tools.wake(again, tools.now_ms() + AGAIN_MS)
+					steady.interrupted(status ~= 200 and status ~= 0 and why_not(status, rest) or ending.error_message)
+					tools.schedule(again, tools.now_ms() + AGAIN_MS)
 				end })
 			stop = function() own_stop() end
 		end
-		tools.wake(again, tools.now_ms())
-		return { stop = function()
+		tools.schedule(again, tools.now_ms())
+		return { cancel = function()
 			is_stopped = true
-			tools.wake(again, nil)
+			tools.schedule(again, nil)
 			stop()
 		end }
 	end }

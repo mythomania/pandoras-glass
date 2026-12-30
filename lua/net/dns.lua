@@ -45,7 +45,7 @@ function M.is_public(address)
 	return true
 end
 
-function M.question(id, host, is_six)
+function M.create_query(id, host, is_six)
 	--: is(id, Number)
 	--: is(host, String)
 	--: is(is_six, Boolean)
@@ -84,7 +84,7 @@ local function after_name(message, at)
 	end
 end
 
-function M.answer(message, id)
+function M.parse_response(message, id)
 	--: is(message, String)
 	--: is(id, Number)
 	--: returns(Optional(List(String)), Optional(String))

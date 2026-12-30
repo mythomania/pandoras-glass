@@ -24,16 +24,16 @@ local sin, cos, tan, sqrt, max, min, pi = math.sin, math.cos, math.tan, math.sqr
 
 -- A camera of the file: where one can stand.
 -- half: of an orthographic camera, half of the height that it shows; 0 for one with perspective.
---: Standing = { name = String, field = Number, pose = List(Number), half = Number }
---: View = { target = List(Number), yaw = Number, pitch = Number, distance = Number, field = Number, pose = Optional(List(Number)), half = Optional(Number) }
+--: FileCamera = { name = String, field = Number, pose = List(Number), orthographic_half_height = Number }
+--: View = { target = List(Number), yaw = Number, pitch = Number, distance = Number, field = Number, pose = Optional(List(Number)), orthographic_half_height = Optional(Number) }
 -- to_screen: from the scene to Vulkan's clip space (y down), with the depth turned around: 1 at the nearest that is drawn, toward 0 far away.
 -- A 32-bit float then tells distances apart by about a ten-millionth of themselves at every distance, and no far end cuts anything off. eye: where the viewer is.
 -- light: where the light comes from in the scene (x, y, z, of length 1), how strong it is, and how strong the light
 -- from around is from above and from below; without it, the drawer's own.
---: Projection = { to_screen = List(Number), eye = List(Number), light = Optional(List(Number)), smooth = Optional(Number) }
+--: Projection = { to_screen = List(Number), eye_position = List(Number), light = Optional(List(Number)), smooth = Optional(Number) }
 -- How a model is seen when it opens: the light as a Projection has it, the free camera's angle of view (nil: the usual
 -- one), and whether it's seen from the first camera of its file if it has one.
---: How = { light = List(Number), field = Optional(Number), file_camera = Boolean, smooth = Optional(Number) }
+--: InitialViewOptions = { light = List(Number), field = Optional(Number), file_camera = Boolean, smooth = Optional(Number) }
 
 -- The steepest that the viewer looks down or up: at the poles left and right have no meaning.
 local STEEPEST = pi / 2 - 0.01
@@ -97,12 +97,12 @@ function M.frame(least, most, field, front)
 	--: returns(View)
 	local middle, radius = sphere(least, most)
 	local angle = field and max(0.01, min(pi - 0.01, field)) or FIELD
-	return { target = { middle.x, middle.y, middle.z }, yaw = 0.5 + (front or 0), pitch = 0.35, distance = radius / sin(angle / 2) / FILLS, field = angle, pose = nil, half = nil }
+	return { target = { middle.x, middle.y, middle.z }, yaw = 0.5 + (front or 0), pitch = 0.35, distance = radius / sin(angle / 2) / FILLS, field = angle, pose = nil, orthographic_half_height = nil }
 end
 
 -- pose: the matrix of the camera's node, to the scene. Its axes are brought to length 1; a node that is scaled to
 -- nothing gives the opening view.
-function M.stand(pose, field, least, most, half)
+function M.view_from_camera(pose, field, least, most, half)
 	--: is(pose, List(Number)); is(field, Number); is(half, Optional(Number))
 	--: is(least, List(Number)); is(most, List(Number))
 	--: returns(View)
@@ -124,14 +124,14 @@ function M.stand(pose, field, least, most, half)
 	if not (distance > 0) then distance = 1 end
 	local target = add(eye, -distance, back)
 	return { target = { target.x, target.y, target.z }, yaw = math.atan2(back.x, back.z), pitch = math.asin(max(-1, min(1, back.y))), distance = distance,
-		field = max(0.01, min(pi - 0.01, field)), pose = own, half = half and half > 0 and half < math.huge and half or nil }
+		field = max(0.01, min(pi - 0.01, field)), pose = own, orthographic_half_height = half and half > 0 and half < math.huge and half or nil }
 end
 
-function M.turn(view, by_yaw, by_pitch)
+function M.orbit_view(view, by_yaw, by_pitch)
 	--: is(view, View); is(by_yaw, Number); is(by_pitch, Number)
 	--: returns(View)
 	return { target = view.target, yaw = (view.yaw + by_yaw) % (2 * pi), pitch = max(-STEEPEST, min(STEEPEST, view.pitch + by_pitch)),
-		distance = view.distance, field = view.field, pose = nil, half = view.half }
+		distance = view.distance, field = view.field, pose = nil, orthographic_half_height = view.orthographic_half_height }
 end
 
 local function moved(view, target, distance, half)
@@ -146,22 +146,22 @@ local function moved(view, target, distance, half)
 		for _, one in ipairs({ eye.x, eye.y, eye.z, 1 }) do new[#new + 1] = one end
 		pose = new
 	end
-	return { target = { target.x, target.y, target.z }, yaw = view.yaw, pitch = view.pitch, distance = distance, field = view.field, pose = pose, half = half }
+	return { target = { target.x, target.y, target.z }, yaw = view.yaw, pitch = view.pitch, distance = distance, field = view.field, pose = pose, orthographic_half_height = half }
 end
 
 function M.move(view, right, up)
 	--: is(view, View); is(right, Number); is(up, Number)
 	--: returns(View)
 	local across, above = axes(view)
-	local size = 2 * (view.half or view.distance * tan(view.field / 2))
-	return moved(view, add(add(point(view.target, 1), size * right, across), size * up, above), view.distance, view.half)
+	local size = 2 * (view.orthographic_half_height or view.distance * tan(view.field / 2))
+	return moved(view, add(add(point(view.target, 1), size * right, across), size * up, above), view.distance, view.orthographic_half_height)
 end
 
 function M.fly(view, right, up, forward)
 	--: is(view, View); is(right, Number); is(up, Number); is(forward, Number)
 	--: returns(View)
 	local across, _, back = axes(view)
-	return moved(view, add(add(add(point(view.target, 1), right, across), up, { x = 0, y = 1, z = 0 }), -forward, back), view.distance, view.half)
+	return moved(view, add(add(add(point(view.target, 1), right, across), up, { x = 0, y = 1, z = 0 }), -forward, back), view.distance, view.orthographic_half_height)
 end
 
 function M.zoom(view, by, x, y)
@@ -169,7 +169,7 @@ function M.zoom(view, by, x, y)
 	--: returns(View)
 	if not (by > 0) then return view end
 	local across, above = axes(view)
-	local flat = view.half
+	local flat = view.orthographic_half_height
 	local half = flat or view.distance * tan(view.field / 2)
 	-- What is under the pointer in the target's plane stays under it.
 	local keeps = 1 - 1 / by
@@ -188,7 +188,7 @@ function M.project(view, w, h, least, most)
 	local far = (away + radius) * 1.01
 	local near = max((away - radius) * 0.99, far * NEAREST)
 	local ex, ey, ez = -dot(across, eye), -dot(above, eye), -dot(back, eye)
-	local flat = view.half
+	local flat = view.orthographic_half_height
 	if flat then
 		-- The viewer may stand inside the box: nothing is cut away before it.
 		local first = away - radius * 1.01
@@ -198,7 +198,7 @@ function M.project(view, w, h, least, most)
 			sx * across.y, sy * above.y, -sz * back.y, 0,
 			sx * across.z, sy * above.z, -sz * back.z, 0,
 			sx * ex, sy * ey, 1 - sz * (ez + first), 1,
-		}, eye = { eye.x, eye.y, eye.z } }
+		}, eye_position = { eye.x, eye.y, eye.z } }
 	end
 	local f = 1 / tan(view.field / 2)
 	local fx, fy = f * h / w, -f
@@ -209,7 +209,7 @@ function M.project(view, w, h, least, most)
 		fx * across.z, fy * above.z, 0, -back.z,
 		-- The depth is near / distance, with the far end at infinity: nothing is subtracted, so 32 bits lose nothing.
 		fx * ex, fy * ey, near, -ez,
-	}, eye = { eye.x, eye.y, eye.z } }
+	}, eye_position = { eye.x, eye.y, eye.z } }
 end
 
 return M

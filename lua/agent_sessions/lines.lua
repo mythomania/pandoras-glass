@@ -13,7 +13,7 @@ local results = require("results")
 
 local M = {}
 
---: local Running = results.Running
+--: local Running = results.Operation
 --: Source = { folder = folders.Folder, name = String }
 --: Line = { text = String, from_byte = Number }
 --: Lines = { lines = List(Line), more = Optional(Number) }
@@ -23,12 +23,12 @@ local PIECE = 262144
 local TRIES = 5
 
 local function find(steps, source, told, next_)
-	--: is(steps, results.Steps)
+	--: is(steps, results.OperationSequence)
 	--: is(source, Source)
-	--: is(told, results.Told(T))
+	--: is(told, results.ResultCallback(T))
 	--: is(next_, Function({ folders.PlacedFile, Number }, {}))
 	--: returns()
-	steps.now(folders.find(source.folder, source.name, function(result)
+	steps.set_current_operation(folders.get_entry(source.folder, source.name, function(result)
 		if result.is ~= "done" then return told(result) end
 		local entry = result.value
 		if entry.is ~= "file" then return told(results.failed(source.name .. " isn't a file")) end
@@ -38,10 +38,10 @@ end
 
 -- range(size) -> from which byte and how many. next(bytes, from, size)
 local function read(steps, source, range, told, next_)
-	--: is(steps, results.Steps)
+	--: is(steps, results.OperationSequence)
 	--: is(source, Source)
 	--: is(range, Function({ Number }, { Number, Number }))
-	--: is(told, results.Told(T))
+	--: is(told, results.ResultCallback(T))
 	--: is(next_, Function({ String, Number, Number }, {}))
 	--: returns()
 	local function try(left)
@@ -50,7 +50,7 @@ local function read(steps, source, range, told, next_)
 		find(steps, source, told, function(entry, size)
 			local from, count = range(size)
 			if count <= 0 then return next_("", from, size) end
-			steps.now(entry.file.read_part({ from_byte = from, count_bytes = count }, function(result)
+			steps.set_current_operation(entry.file.read_part({ from_byte = from, count_bytes = count }, function(result)
 				if result.is == "done" then return next_(result.value, from, size) end
 				if left <= 1 or result.is == "stopped" then return told(result) end
 				try(left - 1)
@@ -75,12 +75,12 @@ local function cut(text, from_byte)
 	end
 end
 
-function M.before(source, end_byte, told)
+function M.read_lines_before(source, end_byte, told)
 	--: is(source, Source)
 	--: is(end_byte, Optional(Number))
-	--: is(told, results.Told(Lines))
+	--: is(told, results.ResultCallback(Lines))
 	--: returns(Running)
-	local steps, kept = results.steps(), ""
+	local steps, kept = results.create_operation_sequence(), ""
 	local function go(stop)
 		--: is(stop, Optional(Number))
 		--: returns()
@@ -102,44 +102,44 @@ function M.before(source, end_byte, told)
 			local more = nil --: is(more, Optional(Number))
 			if from > 0 then more = from + start - 1 end
 			local lines = { lines = reverse, more = more } --: is(lines, Lines)
-			told(results.done(lines))
+			told(results.success(lines))
 		end)
 	end
 	go(end_byte)
-	return steps.running
+	return steps.operation
 end
 
 function M.beginning(source, count_bytes, told)
 	--: is(source, Source)
 	--: is(count_bytes, Number)
-	--: is(told, results.Told(List(Line)))
+	--: is(told, results.ResultCallback(List(Line)))
 	--: returns(Running)
-	local steps = results.steps()
+	local steps = results.create_operation_sequence()
 	read(steps, source, function(size) return 0, math.min(size, count_bytes) end, told, function(bytes)
 		local found = cut(bytes, 0)
-		told(results.done(found))
+		told(results.success(found))
 	end)
-	return steps.running
+	return steps.operation
 end
 
-function M.each(source, take, told)
+function M.for_each_line_reversed(source, take, told)
 	--: is(source, Source)
 	--: is(take, Function({ String }, {}))
-	--: is(told, results.Told(results.Nothing))
+	--: is(told, results.ResultCallback(results.NoValue))
 	--: returns(Running)
-	local steps = results.steps()
+	local steps = results.create_operation_sequence()
 	local function go(end_byte)
 		--: is(end_byte, Optional(Number))
 		--: returns()
-		steps.now(M.before(source, end_byte, function(result)
+		steps.set_current_operation(M.read_lines_before(source, end_byte, function(result)
 			if result.is ~= "done" then return told(result) end
 			for _, line in ipairs(result.value.lines) do take(line.text) end
 			local more = result.value.more
-			if more then go(more) else told(results.nothing) end
+			if more then go(more) else told(results.success_without_value) end
 		end))
 	end
 	go(nil)
-	return steps.running
+	return steps.operation
 end
 
 function M.follow(folder_changes, source, follower)
@@ -147,17 +147,17 @@ function M.follow(folder_changes, source, follower)
 	--: is(source, Source)
 	--: is(follower, results.Follower(Line))
 	--: returns(Running)
-	local steps, own, is_over, at, piece, is_looking, is_wanted, is_another = results.steps(), results.steady(follower), false, nil, PIECE, false, false, false
+	local steps, own, is_over, at, piece, is_looking, is_wanted, is_another = results.create_operation_sequence(), results.steady(follower), false, nil, PIECE, false, false, false
 	--: is(at, Optional(Number))
 	local look
 	local function trouble(result)
-		--: is(result, results.Result(results.Nothing))
+		--: is(result, results.Result(results.NoValue))
 		is_looking = false
 		if is_over or result.is == "done" then return end
 		-- The next change looks again.
-		own.interrupted(results.why(result))
+		own.interrupted(results.error_message_from_result(result))
 	end
-	--: is(trouble, results.Told(results.Nothing))
+	--: is(trouble, results.ResultCallback(results.NoValue))
 	function look()
 		--: returns()
 		if is_over then return end
@@ -180,9 +180,9 @@ function M.follow(folder_changes, source, follower)
 			local found, rest = cut(bytes, from)
 			local is_first = not at
 			at = from + rest - 1
-			own.started({ can_have_missed_some = is_another })
+			own.started({ can_have_missed_events = is_another })
 			is_another = false
-			for _, line in ipairs(is_first and {} or found) do if not is_over then own.heard(line) end end
+			for _, line in ipairs(is_first and {} or found) do if not is_over then own.on_event(line) end end
 			-- A line that is longer than what was read.
 			piece = rest == 1 and #bytes >= piece and piece * 2 or PIECE
 			is_looking = false
@@ -192,13 +192,13 @@ function M.follow(folder_changes, source, follower)
 			end
 		end)
 	end
-	local changes = folder_changes({ started = function() look() end, interrupted = function(why) if not is_over then own.interrupted(why) end end, heard = function(name)
+	local changes = folder_changes({ started = function() look() end, interrupted = function(why) if not is_over then own.interrupted(why) end end, on_event = function(name)
 		if name == source.name then look() end
 	end })
-	return { stop = function()
+	return { cancel = function()
 		is_over = true
-		changes.stop()
-		steps.running.stop()
+		changes.cancel()
+		steps.operation.cancel()
 	end }
 end
 

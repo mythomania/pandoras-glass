@@ -27,8 +27,8 @@ local SLICE, HEAD = 10, 2 ^ 16
 -- As other new files (files.disk_work): read by everybody, written by the user.
 local RIGHTS = 420
 
---: FileConvertingTools = { image_files = on_disk.Files, memory = memories.Memory, now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), unix_time = Function({}, { Number }), open_to_convert = Function({ sources.From, pictures.Opened }, { pictures.Request }) }
---: extends(FileConvertingTools, packings.Tools)
+--: FileConvertingTools = { image_files = on_disk.Files, memory = memories.Memory, now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), unix_time = Function({}, { Number }), open_to_convert = Function({ sources.MediaSource, pictures.ImageOpenedCallback }, { pictures.Request }) }
+--: extends(FileConvertingTools, packings.ArchiveWriterDependencies)
 -- taken_names: in this folder, with those of the copies that are planned. closed_why: nothing can be written there
 --: CopyPlace = { taken_names = Set(String), closed_why = Optional(String) }
 -- is_subfolder: it's below a folder that was given
@@ -54,7 +54,7 @@ function M.new(o, cropping, png_chunk)
 		local real = disk.realpath(at)
 		local status = real and disk.status(real)
 		if not status then return nil, "No longer exists or can't be read.", 0 end
-		if status.kind ~= "file" then return nil, "Not a file.", 0 end
+		if status.file_type ~= "file" then return nil, "Not a file.", 0 end
 		local file, why = disk.open(at)
 		if not file then return nil, because("Can't be read", why), 0 end
 		local first, trouble = file:read(HEAD)
@@ -78,7 +78,7 @@ function M.new(o, cropping, png_chunk)
 			if block.kind == "exif" then
 				local worked, way = pcall(function()
 					local tiff = tiffs.open(block.bytes, false)
-					local tag = tiffs.find(tiff, "Image", tiffs.ORIENTATION)
+					local tag = tiffs.find_tag(tiff, "Image", tiffs.ORIENTATION)
 					return tag and tiffs.numbers(tiff, tag)[1] or 1
 				end)
 				if worked and way > 4 and way <= 8 then return height, width end
@@ -92,7 +92,7 @@ function M.new(o, cropping, png_chunk)
 		--: is(what, converting.PickedForConverting); is(hearing, converting.LookingResults)
 		--: returns()
 		local how, places = what.copy_format, {} --: is(places, Map(String, CopyPlace))
-		local ending = picture_formats.ending(false, how.format) or how.format
+		local ending = picture_formats.find_file_extension(false, how.format) or how.format
 		-- Folders are gone through in the order in which they're found, with what is in the current one.
 		local folders, next_folder, listed, next_listed = {}, 1, {}, 1 --: is(folders, List(FolderToLookIn)); is(listed, List(path.Entry))
 		local current = nil --: is(current, Optional(FolderToLookIn))
@@ -114,7 +114,7 @@ function M.new(o, cropping, png_chunk)
 		local function look_at(folder, name, is_given, is_counted)
 			--: is(folder, String); is(name, String); is(is_given, Boolean); is(is_counted, Boolean)
 			--: returns()
-			local at, kind = path.join(folder, name), kinds.of(name)
+			local at, kind = path.join(folder, name), kinds.category_id_from_file_name(name)
 			local first, why, size = nil, nil, 0 --: is(first, Optional(String)); is(why, Optional(String)); is(size, Number)
 			-- By its name where that says it, as very many files can be there. SVG and others begin like texts.
 			if kind == "image" or kind == "other" then first, why, size = begins(at) end
@@ -158,15 +158,15 @@ function M.new(o, cropping, png_chunk)
 				next_listed = next_listed + 1
 				local at = path.join(folder.looked_in_path, entry.name)
 				if entry.name:sub(1, 1) == "." then return true end
-				if entry.kind == "dir" then folders[#folders + 1] = { looked_in_path = at, is_subfolder = true }
+				if entry.file_type == "dir" then folders[#folders + 1] = { looked_in_path = at, is_subfolder = true }
 				-- What a link leads to can be a folder, which could lead back here.
-				elseif entry.kind ~= "link" or disk.kind(at) == "file" then look_at(folder.looked_in_path, entry.name, false, folder.is_subfolder and not what.has_subfolders) end
+				elseif entry.file_type ~= "link" or disk.find_file_type(at) == "file" then look_at(folder.looked_in_path, entry.name, false, folder.is_subfolder and not what.has_subfolders) end
 				return true
 			end
 			local given = what.picked_paths[next_path]
 			if given then
 				next_path = next_path + 1
-				if disk.kind(given) == "dir" then folders[#folders + 1] = { looked_in_path = given, is_subfolder = false } else look_at(path.dirname(given), given:match("([^/]*)$") or "", true, false) end
+				if disk.find_file_type(given) == "dir" then folders[#folders + 1] = { looked_in_path = given, is_subfolder = false } else look_at(path.dirname(given), given:match("([^/]*)$") or "", true, false) end
 				return true
 			end
 			current = folders[next_folder]
@@ -198,9 +198,9 @@ function M.new(o, cropping, png_chunk)
 				end
 			until o.now_ms() > last
 			if below_count > was then hearing.in_subfolders(below_count, below_folders) end
-			o.wake(go_on, 0)
+			o.schedule(go_on, 0)
 		end
-		o.wake(go_on, 0)
+		o.schedule(go_on, 0)
 	end
 
 	-- The conversion that is being done.
@@ -241,7 +241,7 @@ function M.new(o, cropping, png_chunk)
 	end
 
 	local function convert(found, how, part, told)
-		--: is(found, converting.ImageToConvert); is(how, picture_formats.How); is(part, String); is(told, Function({ converting.ConvertedCopy }, {}))
+		--: is(found, converting.ImageToConvert); is(how, picture_formats.ImageFormatOptions); is(part, String); is(told, Function({ converting.ConvertedCopy }, {}))
 		--: returns()
 		local own = { is_given_up = false, opening_request = nil, opened_picture = nil } --: is(own, CurrentConversion)
 		doing = own
@@ -272,14 +272,14 @@ function M.new(o, cropping, png_chunk)
 			end
 			if not picture then return fail(because("Can't be read", reason), false) end
 			own.opened_picture = picture
-			local wanted = { picture = picture, bytes = bytes, jpeg = cropping.look(bytes), part = { x = 0, y = 0, width = picture.width, height = picture.height }, is_png = how.format == "png", is_jpeg = how.format == "jpeg", format = how.format,
-				quality = { step = how.step, most_bytes = how.most_bytes, number = how.number }, is_bare = false, over = nil, part_dimensions = how.wanted_dimensions } --: is(wanted, crop_files.Wanted)
+			local wanted = { picture = picture, bytes = bytes, jpeg = cropping.parse_jpeg(bytes), crop_rectangle = { x = 0, y = 0, width = picture.width, height = picture.height }, is_png = how.format == "png", is_jpeg = how.format == "jpeg", format = how.format,
+				quality = { quality_preset = how.quality_preset, most_bytes = how.most_bytes, number = how.number }, should_remove_hidden_data = false, render_overlay = nil, part_dimensions = how.wanted_dimensions } --: is(wanted, crop_files.Wanted)
 			cropping.crop(wanted, function(new, reason_)
 				if own.is_given_up then return end
 				if not new then return fail(because("Can't be converted", reason_), false) end
 				local name, unwritten, is_place = write(found, part, new.bytes)
 				if not name then return fail(unwritten, is_place) end
-				local lost, problem = new.lost, picture.problem
+				local lost, problem = new.data_loss_message, picture.problem
 				if problem then lost = problem:sub(1, 1):upper() .. problem:sub(2) .. "." .. (lost and "\n" .. lost or "") end
 				finish({ written_name = name, copy_byte_count = #new.bytes, copy_lacks = lost, failed_why = nil, is_folder_closed = false })
 			end)

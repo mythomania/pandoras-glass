@@ -24,7 +24,7 @@ end
 
 local tools
 local function given(image)
-	return { is = "given", source = { width_px = image.frame.width_px, height_px = image.frame.height_px, seconds = nil, read = function(_, told) return results.later(tools, told, results.done(image)) end } }
+	return { is = "given", source = { width_px = image.frame.width_px, height_px = image.frame.height_px, seconds = nil, read = function(_, told) return results.deliver_later(tools, told, results.success(image)) end } }
 end
 
 local function paint(world, painter, picture, options)
@@ -289,7 +289,7 @@ function CHECKS.noise(world, painter)
 	assert(images.difference(one, other).mean > 0.05, "another seed gives the same")
 	-- A part of it is the same as that part.
 	local part = paint(world, painter, noisy(1), { frame = frame(1010, 10, 40, 40) })
-	support.eq(images.difference(part, images.cut(memory, one, part.frame)).largest, 0)
+	support.eq(images.difference(part, images.crop_image(memory, one, part.frame)).largest, 0)
 	local sum, squares, beside, below, wide, far, n = 0, 0, 0, 0, 200, 0, 200 * 150
 	local function at(x, y) return one.values:get((y * wide + x) * 4) / 65535 - 0.4 end
 	for y = 0, 149 do

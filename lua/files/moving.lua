@@ -7,7 +7,7 @@ local on_disk = require("files.on_disk")
 local paths = require("path")
 local results = require("results")
 
---: Options = { at = Function({ String }, { folder.Folder }), files = on_disk.Files }
+--: Options = { get_folder = Function({ String }, { folder.Folder }), files = on_disk.Files }
 
 local function name_of(path)
 	--: is(path, String)
@@ -22,11 +22,11 @@ local function moving(o)
 		--: is(from, String); is(to, String); is(seen, Optional(String))
 		--: is(told, Function({ Optional(String) }, {}))
 		--: returns()
-		folder.find_seen(o.at(paths.dirname(from)), name_of(from), seen, function(found)
-			if found.is ~= "done" then return told(results.why(found)) end
-			local one, place = found.value, { folder = o.at(paths.dirname(to)), name = name_of(to) } --: is(place, folder.NewPlace)
-			if one.is == "file" and one.move_to then one.move_to(place, function(moved) told(moved.is ~= "done" and results.why(moved) or nil) end)
-			elseif one.is == "folder" and one.move_to then one.move_to(place, function(moved) told(moved.is ~= "done" and results.why(moved) or nil) end)
+		folder.find_seen(o.get_folder(paths.dirname(from)), name_of(from), seen, function(found)
+			if found.is ~= "done" then return told(results.error_message_from_result(found)) end
+			local one, place = found.value, { folder = o.get_folder(paths.dirname(to)), name = name_of(to) } --: is(place, folder.EntryDestination)
+			if one.is == "file" and one.move_to then one.move_to(place, function(moved) told(moved.is ~= "done" and results.error_message_from_result(moved) or nil) end)
+			elseif one.is == "folder" and one.move_to then one.move_to(place, function(moved) told(moved.is ~= "done" and results.error_message_from_result(moved) or nil) end)
 			else
 				local ok, why = o.files.rename_to_free(from, to)
 				told(not ok and (why or "it can't be moved") or nil)

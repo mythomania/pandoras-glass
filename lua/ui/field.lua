@@ -54,42 +54,42 @@ local M = {}
 
 -- LONG: replacements of more bytes than this are compared line by line. MANY: how many lines are compared per step. MOST_PARTS: with more differences than this, it's a single replacement.
 local LONG, MANY, MOST_PARTS = 4096, 100000, 10000
-local EXACT = { ignores_space = false } --: is(EXACT, difference.How)
+local EXACT = { ignores_space = false } --: is(EXACT, difference.DifferenceOptions)
 
 -- A snapshot of a text. It shares its pieces with the text where possible, so comparing them is fast. Opaque for users of this module.
---: local Version = pieces.Pieces
+--: local Version = pieces.PieceTree
 
 -- The saved state, as in text.edit.
---: Saved = { content = pieces.Pieces, anchor = Number, caret = Number, affinity = String, done = List(edits.Edit), undone = List(edits.Edit) }
+--: SavedFieldState = { content = pieces.PieceTree, anchor = Number, caret = Number, affinity = String, undo_stack = List(edits.Edit), redo_stack = List(edits.Edit) }
 -- changed(text): called after each change, but not for the initial text. text() -> the text, which is slow for long ones.
---: Options = { text = Optional(String), content = Optional(Version), password = Optional(Boolean), multiline = Optional(Boolean), can_change = Optional(Boolean), now_ms = Function({}, { Number }), changed = Optional(Function({ Function({}, { String }) }, {})) }
+--: Options = { text = Optional(String), content = Optional(Version), password = Optional(Boolean), multiline = Optional(Boolean), can_change = Optional(Boolean), now_ms = Function({}, { Number }), on_text_changed = Optional(Function({ Function({}, { String }) }, {})) }
 
 -- line: the marker for line comments. around: the markers for block comments (as in writing.languages). blocks: as in text.line_edits. indent: one level of indentation if the text has none yet; a tab by default.
---: Code = { line = Optional(String), around = Optional(List(String)), indent = Optional(String), blocks = Optional(line_edits.Blocks) }
+--: Code = { line = Optional(String), block_comment_markers = Optional(List(String)), indent = Optional(String), blocks = Optional(line_edits.Blocks) }
 
 -- How ui.typing shows a field.
---: Worn = { style = layouts.Wanted, editor = editors.Editor }
+--: Worn = { style = layouts.TextStyle, editor = editors.Editor }
 -- text: what was between these bytes when somebody saw it.
---: Place = { from_byte = Number, to_byte = Number, text = String }
---: Spot = { place = Place, line = Number }
+--: QuotedTextRange = { from_byte = Number, to_byte = Number, text = String }
+--: Spot = { text_range = QuotedTextRange, line = Number }
 
 -- As writing.outlines' read for the text as it is now. A field where it's nil has no list of what it defines.
---: Outline = Function({ Function({ List(colorers.Mark) }, {}) }, { Optional(Function({}, {})) })
+--: Outline = Function({ Function({ List(colorers.HighlightedRange) }, {}) }, { Optional(Function({}, {})) })
 local Field = {}
 Field.__index = Field
 
 function M.new(o, saved, beside)
 	--: is(beside, Optional(Field))
 	--: is(o, Options)
-	--: is(saved, Optional(Saved))
+	--: is(saved, Optional(SavedFieldState))
 	--: returns(Field)
 	local before = nil
-	--: is(before, Optional(edits.Saved))
+	--: is(before, Optional(edits.SavedTextState))
 	if saved then
-		before = { content = saved.content, anchor = saved.anchor, caret = saved.caret, affinity = saved.affinity, done = saved.done, undone = saved.undone }
+		before = { content = saved.content, anchor = saved.anchor, caret = saved.caret, affinity = saved.affinity, undo_stack = saved.undo_stack, redo_stack = saved.redo_stack }
 	end
 	local other = beside
-	local on = other and other.on:twin() or edits.new({ text = o.text, content = o.content, password = o.password, multiline = o.multiline, can_change = o.can_change, now_ms = o.now_ms, saved = before })
+	local on = other and other.edited_text:twin() or edits.new({ text = o.text, content = o.content, password = o.password, multiline = o.multiline, can_change = o.can_change, now_ms = o.now_ms, saved_state = before })
 	local together = other and other.together or {} --: is(together, List(Field))
 	local coloring = nil
 	--: is(coloring, Optional(colorings.Coloring))
@@ -109,16 +109,16 @@ function M.new(o, saved, beside)
 	local outline = nil
 	--: is(outline, Optional(Outline))
 	local tokens = nil --: is(tokens, Optional(editors.Tokens))
-	local new = setmetatable({ on = on, together = together, outline = outline, help = help, tokens = tokens, comparison = comparison, marks = marks, stop_marking = stop_marking, code = code, folding = folding, stamp = 0, coloring = coloring, unfollow = unfollow, color_stamp = 0, changes = changes.new(), changed = o.changed, before = on.content,
-		asks = false, sought = false, worn = worn, finds = finds, opens = opens, begins = begins }, Field)
+	local new = setmetatable({ edited_text = on, together = together, outline = outline, help = help, tokens = tokens, comparison = comparison, marks = marks, stop_marking = stop_marking, code = code, folding = folding, stamp = 0, coloring = coloring, unfollow = unfollow, color_stamp = 0, changes = changes.new(), changed = o.on_text_changed, before = on.content,
+		is_focus_requested = false, sought = false, worn = worn, finds = finds, try_begin_editing = opens, initial_scroll_position = begins }, Field)
 	together = new.together
 	if other and #together == 0 then together[1] = other end
 	if other then together[#together + 1] = new end
 	return new
 end
 
-function Field:leave()
-	self.on:leave()
+function Field:detach()
+	self.edited_text:detach()
 	for i, one in ipairs(self.together) do if one == self then table.remove(self.together, i) break end end
 	local alone = {} --: is(alone, List(Field))
 	self.together = alone
@@ -126,22 +126,22 @@ end
 
 -- nil for a password, which must never be exposed.
 function Field:out()
-	--: returns(Optional(Saved))
-	local saved = self.on:out()
-	return saved and { content = saved.content, anchor = saved.anchor, caret = saved.caret, affinity = saved.affinity, done = saved.done, undone = saved.undone } or nil
+	--: returns(Optional(SavedFieldState))
+	local saved = self.edited_text:create_saved_state()
+	return saved and { content = saved.content, anchor = saved.anchor, caret = saved.caret, affinity = saved.affinity, undo_stack = saved.undo_stack, redo_stack = saved.redo_stack } or nil
 end
 
 function Field:top()
 	--: returns(Optional(long.Top))
-	local parts = self.worn and self.worn.editor.parts
+	local parts = self.worn and self.worn.editor.virtualized_layout
 	if parts then return parts:top() end
-	return self.begins
+	return self.initial_scroll_position
 end
 
-function Field:text() return self.on:text() end
+function Field:text() return self.edited_text:text() end
 -- In bytes.
-function Field:size() return self.on.content.bytes end
-function Field:has_lines() return self.on.multiline end
+function Field:size() return self.edited_text.content.bytes end
+function Field:has_lines() return self.edited_text.multiline end
 
 local function is_middle(text, at)
 	--: is(text, String)
@@ -154,9 +154,9 @@ end
 function Field:select(anchor, caret)
 	--: is(anchor, Number); is(caret, Number)
 	--: returns(Boolean)
-	local on = self.on
-	for _, at in ipairs({ anchor, caret }) do if at < 0 or at > on:length() or at % 1 ~= 0 or is_middle(on:between(at, at + 1), 0) then return false end end
-	self.on:select(anchor, caret)
+	local on = self.edited_text
+	for _, at in ipairs({ anchor, caret }) do if at < 0 or at > on:length() or at % 1 ~= 0 or is_middle(on:get_text_range(at, at + 1), 0) then return false end end
+	self.edited_text:select(anchor, caret)
 	return true
 end
 
@@ -169,18 +169,18 @@ end
 
 function Field:selection()
 	--: returns(Number, Number)
-	return self.on.anchor, self.on.caret
+	return self.edited_text.anchor, self.edited_text.caret
 end
 
 -- What differs within a long part: whoever has changed two lines far from each other hasn't changed all between them, which would be kept for undoing and written down. nil: it's no less.
 local function by_lines(from, old, new)
 	--: is(from, Number); is(old, String); is(new, String)
-	--: returns(Optional(List(edits.Part)))
-	local work = difference.new(pieces.of(old), pieces.of(new), EXACT)
-	while not work:step(MANY) do end
+	--: returns(Optional(List(edits.TextReplacement)))
+	local work = difference.new(pieces.from_text(old), pieces.from_text(new), EXACT)
+	while not work:run_next_step(MANY) do end
 	if #work.regions > MOST_PARTS then return nil end
-	local out = {} --: is(out, List(edits.Part))
-	for i, one in ipairs(work.regions) do out[i] = { pos = from + one.from_before, removed = old:sub(one.from_before + 1, one.to_before), inserted = new:sub(one.from_after + 1, one.to_after) } end
+	local out = {} --: is(out, List(edits.TextReplacement))
+	for i, one in ipairs(work.regions) do out[i] = { pos = from + one.from_before, removed = old:sub(one.from_before + 1, one.before_end_byte), inserted = new:sub(one.from_after + 1, one.after_end_byte) } end
 	return out
 end
 
@@ -188,10 +188,10 @@ end
 function Field:lift(cut)
 	--: is(cut, Boolean)
 	--: returns(Optional(String))
-	local on = self.on
+	local on = self.edited_text
 	local text = on:selected_text()
 	if text and cut and on.can_change then
-		on:put({ "" }, "delete")
+		on:replace_selections({ "" }, "delete")
 		self:touched()
 	end
 	return text
@@ -200,18 +200,18 @@ end
 function Field:replace_with(text)
 	--: is(text, String)
 	--: returns()
-	self:become(pieces.of(text))
+	self:become(pieces.from_text(text))
 end
 
 function Field:become(version)
 	--: is(version, Version)
 	--: returns()
-	local on = self.on
-	local from, to, other_to = pieces.changed(on.content, version)
+	local on = self.edited_text
+	local from, to, other_to = pieces.get_changed_range(on.content, version)
 	if from == to and from == other_to then return end
-	local removed, inserted = on:between(from, to), pieces.between(version, from, other_to)
+	local removed, inserted = on:get_text_range(from, to), pieces.get_text_range(version, from, other_to)
 	local parts = #removed > LONG and #inserted > LONG and by_lines(from, removed, inserted) or { { pos = from, removed = removed, inserted = inserted } }
-	--: is(parts, List(edits.Part))
+	--: is(parts, List(edits.TextReplacement))
 	local function moved(at)
 		--: is(at, Number)
 		--: returns(Number)
@@ -232,34 +232,34 @@ function Field:can_step(is_forth)
 	--: is(is_forth, Boolean)
 	--: returns(Boolean)
 	self.changes:read("")
-	return #(is_forth and self.on.undone or self.on.done) > 0
+	return #(is_forth and self.edited_text.redo_stack or self.edited_text.undo_stack) > 0
 end
 
-function Field:step(is_forth)
+function Field:undo_or_redo(is_forth)
 	--: is(is_forth, Boolean)
 	--: returns(Boolean)
-	local before = is_forth and #self.on.undone or #self.on.done
-	if is_forth then self.on:redo() else self.on:undo() end
+	local before = is_forth and #self.edited_text.redo_stack or #self.edited_text.undo_stack
+	if is_forth then self.edited_text:redo() else self.edited_text:undo() end
 	self:touched()
-	return (is_forth and #self.on.undone or #self.on.done) < before
+	return (is_forth and #self.edited_text.redo_stack or #self.edited_text.undo_stack) < before
 end
 
 function Field:adopt(o)
 	--: is(o, Options)
 	--: returns()
-	self.changed = o.changed
+	self.changed = o.on_text_changed
 	if o.can_change ~= nil then self:let_change(o.can_change) end
 end
 
 function Field:can_change()
 	self.changes:read("")
-	return self.on.can_change
+	return self.edited_text.can_change
 end
 
 function Field:let_change(so)
 	--: is(so, Boolean)
 	--: returns()
-	local on, help, worn = self.on, self.help, self.worn
+	local on, help, worn = self.edited_text, self.help, self.worn
 	if on.can_change == so then return end
 	if not so then
 		if help then help:close_popup() end
@@ -268,26 +268,26 @@ function Field:let_change(so)
 	on:let_change(so)
 	if so and help then help:edits() end
 	-- While it was read, no caret was seen, and scrolling didn't move it.
-	local parts = worn and worn.editor.parts
-	if so and parts and #parts.seen.pars > 0 then
-		local at = parts:top().at
-		if on.caret < at or not parts:is_seen(on.caret) then on:select(at, at) end
+	local parts = worn and worn.editor.virtualized_layout
+	if so and parts and #parts.viewport_layout.pars > 0 then
+		local at = parts:top().line_start_byte
+		if on.caret < at or not parts:is_laid_out(on.caret) then on:select(at, at) end
 	end
 	-- Not `touched`, which would scroll to the caret.
 	self:recolored()
 end
 
 function Field:compare(base, how, colored)
-	--: is(base, Optional(Version)); is(how, Optional(difference.How)); is(colored, Optional(colorers.Colored))
+	--: is(base, Optional(Version)); is(how, Optional(difference.DifferenceOptions)); is(colored, Optional(colorers.HighlightingSession))
 	--: returns()
 	local before = self.comparison
 	if before then before:close() end
-	local new = base and comparisons.new(self.on, base, how or { ignores_space = false }, function() self:touched() end) or nil
+	local new = base and comparisons.new(self.edited_text, base, how or { ignores_space = false }, function() self:touched() end) or nil
 	self.comparison = new
 	if new and colored then
 		new.coloring = colorings.new(colored, function()
 			self.color_stamp = self.color_stamp + 1
-			self.changes:wrote("")
+			self.changes:record_change("")
 		end)
 	end
 	self:touched()
@@ -300,7 +300,7 @@ function Field:mark_changes(base, later)
 	if stop then stop() end
 	self.stop_marking = nil
 	if base then
-		self.stop_marking = comparisons.slowly(self.on, base, EXACT, function() end, later, function(own)
+		self.stop_marking = comparisons.slowly(self.edited_text, base, EXACT, function() end, later, function(own)
 			local old = self.marks
 			if old then old:close() end
 			self.marks, self.stop_marking = own, nil
@@ -309,8 +309,8 @@ function Field:mark_changes(base, later)
 			local function look()
 				if self.marks == own and own.is_rough and not self.stop_marking then self:mark_changes(base, later) end
 			end
-			local unfollow = self.on:follow(function() if own.is_rough and not self.stop_marking then later(look) end end)
-			own.closed = unfollow
+			local unfollow = self.edited_text:follow(function() if own.is_rough and not self.stop_marking then later(look) end end)
+			own.on_closed = unfollow
 			if own.is_rough then later(look) end
 		end)
 	elseif before then
@@ -323,14 +323,14 @@ end
 function M.version(text)
 	--: is(text, String)
 	--: returns(Version)
-	return pieces.of(text)
+	return pieces.from_text(text)
 end
 function M.text_within(version, most)
 	--: is(version, Version); is(most, Number)
 	--: returns(Optional(String))
-	return version.bytes <= most and pieces.whole(version) or nil
+	return version.bytes <= most and pieces.get_text(version) or nil
 end
-M.text_of, M.is_same, M.sharing = pieces.whole, pieces.is_equal, pieces.sharing
+M.get_version_text, M.is_same, M.sharing = pieces.get_text, pieces.is_equal, pieces.sharing
 function Field:outlines_by(read)
 	--: is(read, Outline)
 	--: returns()
@@ -339,19 +339,19 @@ end
 
 function Field:version()
 	--: returns(Version)
-	return self.on.content
+	return self.edited_text.content
 end
 function Field:is_at(version)
 	--: is(version, Version)
 	--: returns(Boolean)
-	return pieces.is_equal(self.on.content, version)
+	return pieces.is_equal(self.edited_text.content, version)
 end
 
 function Field:share(version)
 	--: is(version, Version)
 	--: returns()
-	local shared = pieces.sharing(self.on.content, version)
-	self.on:hold(shared)
+	local shared = pieces.sharing(self.edited_text.content, version)
+	self.edited_text:set_content(shared)
 	self.before = shared
 	for _, one in ipairs(self.together) do one.before = shared end
 	self:know(version)
@@ -360,34 +360,34 @@ end
 function Field:know(version)
 	--: is(version, Version)
 	--: returns()
-	self.on:know(version)
+	self.edited_text:know(version)
 end
 
 function Field:go_to_change()
 	local comparison = self.comparison
 	local first = comparison and comparison.regions[1]
 	if not first then return end
-	self.on:select(first.from_after, first.from_after)
+	self.edited_text:select(first.from_after, first.from_after)
 	self:touched()
 end
 
-function Field:spots(marks, most)
-	--: is(marks, List(colorers.Mark)); is(most, Number)
+function Field:list_mark_locations(marks, most)
+	--: is(marks, List(colorers.HighlightedRange)); is(most, Number)
 	--: returns(List(Spot))
-	local content, out = self.on.content, {} --: is(out, List(Spot))
+	local content, out = self.edited_text.content, {} --: is(out, List(Spot))
 	for i, one in ipairs(marks) do
-		local text = pieces.between(content, one.from_byte, math.min(one.to_byte, one.from_byte + most)):gsub("%s+$", "")
-		local place = { from_byte = one.from_byte, to_byte = one.from_byte + #text, text = text } --: is(place, Place)
-		out[i] = { place = place, line = (pieces.before(content, one.from_byte, pieces.lines)[1] or 0) + 1 }
+		local text = pieces.get_text_range(content, one.from_byte, math.min(one.to_byte, one.from_byte + most)):gsub("%s+$", "")
+		local place = { from_byte = one.from_byte, to_byte = one.from_byte + #text, text = text } --: is(place, QuotedTextRange)
+		out[i] = { text_range = place, line = (pieces.measure_before(content, one.from_byte, pieces.lines)[1] or 0) + 1 }
 	end
 	return out
 end
 
 function Field:show_place(place)
-	--: is(place, Place)
+	--: is(place, QuotedTextRange)
 	--: returns()
-	local on, from, to = self.on, place.from_byte, place.to_byte
-	if pieces.between(on.content, from, to) ~= place.text then
+	local on, from, to = self.edited_text, place.from_byte, place.to_byte
+	if pieces.get_text_range(on.content, from, to) ~= place.text then
 		local text = on:text()
 		local after, before = text:find(place.text, math.min(from, #text) + 1, true), nil --: is(before, Optional(Number))
 		local at = text:find(place.text, 1, true)
@@ -411,7 +411,7 @@ function Field:write_as(code)
 	self.code = code
 	local folding = self.folding
 	if code and not folding then
-		self.folding = foldings.new(self.on, function() self:touched() end)
+		self.folding = foldings.new(self.edited_text, function() self:touched() end)
 	elseif folding and not code then
 		folding:close()
 		self.folding = nil
@@ -422,10 +422,10 @@ end
 function Field:replace(from, to, text)
 	--: is(from, Number); is(to, Number); is(text, String)
 	--: returns(Boolean)
-	local on = self.on
+	local on = self.edited_text
 	if not on.can_change or from < 0 or to < from or to > on:length() then return false end
 	local after = { anchor = from + #text, caret = from + #text } --: is(after, edits.Selection)
-	on:change({ { pos = from, removed = on:between(from, to), inserted = text } }, "completion", { after })
+	on:change({ { pos = from, removed = on:get_text_range(from, to), inserted = text } }, "completion", { after })
 	self:touched()
 	return true
 end
@@ -436,11 +436,11 @@ function Field:mark_tokens(read)
 	local content, known = nil, {} --: is(content, Optional(Version)); is(known, List(editors.Token))
 	local tokens = nil --: is(tokens, Optional(editors.Tokens))
 	if read then
-		tokens = { between = function(from, to)
-			local now = self.on.content
-			if now ~= content then content, known = now, read(self.on:text()) end
+		tokens = { list_tokens_in_range = function(from, to)
+			local now = self.edited_text.content
+			if now ~= content then content, known = now, read(self.edited_text:text()) end
 			local out = {} --: is(out, List(editors.Token))
-			for _, one in ipairs(known) do if one.from <= to and one.to >= from then out[#out + 1] = one end end
+			for _, one in ipairs(known) do if one.start_byte <= to and one.end_byte >= from then out[#out + 1] = one end end
 			return out
 		end }
 	end
@@ -461,26 +461,26 @@ local function touched(self)
 	--: is(self, Field)
 	--: returns()
 	self.stamp = self.stamp + 1
-	self.changes:wrote("")
+	self.changes:record_change("")
 	local help = self.help
 	if help then help:touched() end
-	local content, changed = self.on.content, self.changed
+	local content, changed = self.edited_text.content, self.changed
 	if content ~= self.before then
 		local is_other = not pieces.is_equal(content, self.before)
 		self.before = content
-		if is_other and changed then changed(function() return self.on:text() end) end
+		if is_other and changed then changed(function() return self.edited_text:text() end) end
 	end
 end
 
 function Field:touched()
 	touched(self)
 	local others = {} --: is(others, List(Field))
-	for _, one in ipairs(self.together) do if one ~= self and one.on.content ~= one.before then others[#others + 1] = one end end
+	for _, one in ipairs(self.together) do if one ~= self and one.edited_text.content ~= one.before then others[#others + 1] = one end end
 	for _, one in ipairs(others) do touched(one) end
 end
 
 function Field:color(colored)
-	--: is(colored, Optional(colorers.Colored))
+	--: is(colored, Optional(colorers.HighlightingSession))
 	--: returns()
 	local before = self.coloring
 	if before then before:close() end
@@ -489,12 +489,12 @@ function Field:color(colored)
 	self.coloring, self.unfollow = nil, nil
 	local function told()
 		self.color_stamp = self.color_stamp + 1
-		self.changes:wrote("")
+		self.changes:record_change("")
 	end
 	if colored then
 		local own = colorings.new(colored, told)
 		self.coloring = own
-		self.unfollow = self.on:follow(function(from, to, text) own:replaced(from, to, text) end)
+		self.unfollow = self.edited_text:follow(function(from, to, text) own:replaced(from, to, text) end)
 	end
 	told()
 end
@@ -507,16 +507,16 @@ end
 -- What is around its letters is drawn again, without scrolling to the caret.
 function Field:recolored()
 	self.color_stamp = self.color_stamp + 1
-	self.changes:wrote("")
+	self.changes:record_change("")
 end
 
-function Field:shown()
+function Field:get_edit_revision()
 	self.changes:read("")
 	return self.stamp
 end
 
 function Field:ask()
-	self.asks = true
+	self.is_focus_requested = true
 	self:touched()
 end
 

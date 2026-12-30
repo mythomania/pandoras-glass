@@ -13,15 +13,15 @@ local running = require("repositories.running")
 
 local M = {}
 
---: Options = { tools = results.Tools, program = commands.Program, place = places.Place, dictionary = places.Place, words = List(String) }
+--: Options = { tools = results.EventLoop, program = commands.Program, place = places.Place, dictionary = places.Place, words = List(String) }
 
 local hunspell = made.itself
 
 function M.helper(options)
 	--: is(options, Options)
-	--: returns(helpers.Helper)
+	--: returns(helpers.LanguageAssistant)
 	local tools = options.tools
-	local runner = running.new({ tools = tools, program = options.program, place = options.place, environment = {}, is_busy = function() return false end })
+	local runner = running.new({ event_loop = tools, program = options.program, working_directory = options.place, environment = {}, is_busy_message = function() return false end })
 	local known = {}
 	--: is(known, Set(String))
 	for _, word in ipairs(options.words) do known[word] = true end
@@ -32,11 +32,11 @@ function M.helper(options)
 		--: returns(helpers.OpenText)
 		local is_old = false
 		local function list_problems(told)
-			--: is(told, results.Told(List(helpers.Problem)))
-			--: returns(results.Running)
-			if is_old then return results.later(tools, told, results.failed("this text was changed or closed since")) end
+			--: is(told, results.ResultCallback(List(helpers.Problem)))
+			--: returns(results.Operation)
+			if is_old then return results.deliver_later(tools, told, results.failed("this text was changed or closed since")) end
 			return running.queued(runner, function(steps, done)
-				--: is(steps, results.Steps); is(done, results.Told(List(helpers.Problem)))
+				--: is(steps, results.OperationSequence); is(done, results.ResultCallback(List(helpers.Problem)))
 				local starts, lines, at = {}, {}, 1
 				--: is(starts, List(Number)); is(lines, List(String))
 				while true do
@@ -48,7 +48,7 @@ function M.helper(options)
 					at = ends + 1
 				end
 				local call = hunspell.call({ hunspell.a(), hunspell.i("utf-8"), hunspell.raw("-d"), hunspell.path(options.dictionary) })
-				running.ask(runner, steps, call, { is_change = false, input = table.concat(lines, "\n") .. "\n", environment = { "LC_ALL=C.UTF-8" } }, done, function(output)
+				running.ask(runner, steps, call, { has_side_effects = false, input = table.concat(lines, "\n") .. "\n", environment = { "LC_ALL=C.UTF-8" } }, done, function(output)
 					local all, line_number = {}, 1
 					--: is(all, List(helpers.Problem))
 					local rest = output:match("^@[^\n]*\n(.*)$")
@@ -68,31 +68,31 @@ function M.helper(options)
 									local text = one:match("^%s*(.-)$") or ""
 									fixes[#fixes + 1] = { title = text, changes = { { name = new.name, from_byte = from_byte, to_byte = to_byte, text = text } } }
 								end
-								all[#all + 1] = { from_byte = from_byte, to_byte = to_byte, kind = "mistake", message = word .. " isn't in the dictionary", list_fixes = function(heard) return results.later(tools, heard, results.done(fixes)) end }
+								all[#all + 1] = { from_byte = from_byte, to_byte = to_byte, diagnostic_severity = "mistake", message = word .. " isn't in the dictionary", list_fixes = function(heard) return results.deliver_later(tools, heard, results.success(fixes)) end }
 							end
 						end
 					end
-					done(results.done(all))
+					done(results.success(all))
 				end)
 			end, told)
 		end
 		return { name = new.name, content = new.content, list_problems = list_problems, change = function(content, told)
 			local again = open_text
-			if is_old or not again then return results.later(tools, told, results.failed("this text was changed or closed since")) end
+			if is_old or not again then return results.deliver_later(tools, told, results.failed("this text was changed or closed since")) end
 			is_old = true
-			return results.later(tools, told, results.done(again({ name = new.name, content = content })))
+			return results.deliver_later(tools, told, results.success(again({ name = new.name, content = content })))
 		end, close = function(told)
 			is_old = true
-			return results.later(tools, told, results.nothing)
+			return results.deliver_later(tools, told, results.success_without_value)
 		end, edit = nil, complete = nil, find_definitions = nil, find_uses = nil, explain = nil, rename = nil }
 	end
 	return { open = function(new, told)
 		local go = open_text
-		if not go then return results.later(tools, told, results.failed("it's closed")) end
-		return results.later(tools, told, results.done(go(new)))
+		if not go then return results.deliver_later(tools, told, results.failed("it's closed")) end
+		return results.deliver_later(tools, told, results.success(go(new)))
 	end, close = function(told)
 		open_text = nil
-		return results.later(tools, told, results.nothing)
+		return results.deliver_later(tools, told, results.success_without_value)
 	end }
 end
 

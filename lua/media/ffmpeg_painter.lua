@@ -158,8 +158,8 @@ return function(workshop, memory)
 			least = function(a, b) return ("min(%s,%s)"):format(a, b) end, greatest = function(a, b) return ("max(%s,%s)"):format(a, b) end, power = function(a, b) return ("pow(%s,%s)"):format(a, b) end,
 			sine = function(a) return ("sin(%s)"):format(a) end, if_less = function(a, b, c, d) return ("if(lt(%s,%s),%s,%s)"):format(a, b, c, d) end } --: is(own, formula_text.Language)
 		local text = table.concat(heads) .. (#list > 1 and ("hstack=inputs=%d,"):format(#list) or "") .. "format=gbrap16le," .. geq(function(channel)
-			if channel == "opacity" then return stored(formula_text.written(step.opacity, own), "sRGB") end
-			return stored(formula_text.written(channel == "red" and step.red or channel == "green" and step.green or step.blue, own), step.mixing)
+			if channel == "opacity" then return stored(formula_text.text_from_formula(step.opacity, own), "sRGB") end
+			return stored(formula_text.text_from_formula(channel == "red" and step.red or channel == "green" and step.green or step.blue, own), step.mixing)
 		end) .. (",crop=%d:%d:0:0:exact=1"):format(frame.width_px, frame.height_px)
 		return { inputs = inputs, sizes = sizes, filters = function() return text end }
 	end
@@ -225,7 +225,7 @@ return function(workshop, memory)
 
 	return { name = "FFmpeg", most_off = MOST_OFF, why_not = why_not, paint = function(step, told)
 		local refused = why_not(step)
-		if refused then return results.later(workshop.tools, told, results.failed(refused)) end
+		if refused then return results.deliver_later(workshop.tools, told, results.failed(refused)) end
 		local work = work_of(step)
 		return workshops.work(workshop, work.inputs, function(bench)
 			local list = { command.hide_banner(), command.loglevel("error") } --: is(list, Arguments)
@@ -235,7 +235,7 @@ return function(workshop, memory)
 			for _, one in ipairs({ command.filter_complex(work.filters(bench.names)), command.frames("1", "v"), command.f("rawvideo"), command.pix_fmt("rgba64le", nil), command.raw("pipe:1") }) do list[#list + 1] = one end
 			bench.run(command.call(list), nil, function(output)
 				local image = images.of_text(memory, step.frame, output)
-				bench.tell(image and results.done(image) or results.failed("FFmpeg made something of another size"))
+				bench.tell(image and results.success(image) or results.failed("FFmpeg made something of another size"))
 			end)
 		end, told)
 	end }

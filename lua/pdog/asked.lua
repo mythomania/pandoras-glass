@@ -24,7 +24,7 @@ local taking = require("loose.taking")
 --: Action = { id = String, args = String, ticket = Optional(String) }
 --: Asked = { paths = List(String), action = Optional(Action), given = Optional(String), token = Optional(String) }
 --: Options = { files = on_disk.Files, directory = String, unix_time = Function({}, { Number }), random = Function({ Number }, { String }) }
---: Tools = { written = Function({ String }, { Optional(String) }), kind = Function({ String }, { Optional(String) }) }
+--: Tools = { path_from_native_path = Function({ String }, { Optional(String) }), find_file_type = Function({ String }, { Optional(String) }) }
 --: Asking = { put_action = Function({ String, String, Optional(String), String }, { Optional(Boolean), Optional(String), Optional(String) }), put_given = Function({ String, Optional(String) }, { Optional(Boolean), Optional(String) }), put = Function({ List(String), Optional(String) }, { Optional(Boolean), Optional(String) }), take = Function({ Optional(String) }, { List(Asked) }), has_ticket = Function({ String }, { Boolean }) }
 
 local M = {}
@@ -67,9 +67,9 @@ function M.files_in(args, tools)
 	local paths, problems = {}, {}
 	--: is(paths, List(String)); is(problems, List(String))
 	for _, one in ipairs(args) do
-		local path, is_address = tools.written(one), one:find("^%a[%w+.-]*:") ~= nil
+		local path, is_address = tools.path_from_native_path(one), one:find("^%a[%w+.-]*:") ~= nil
 		if one:find("^[Ff][Ii][Ll][Ee]:") then path = taking.addresses("file" .. one:sub(5))[1] end
-		if path and tools.kind(path) then paths[#paths + 1] = path
+		if path and tools.find_file_type(path) then paths[#paths + 1] = path
 		elseif is_address and not one:find("^%a:[\\/]") and not one:find("^[Ff][Ii][Ll][Ee]:/") then problems[#problems + 1] = "Can't open " .. one .. ": only files on this computer can be opened."
 		else problems[#problems + 1] = "Can't open " .. one .. ": it doesn't exist." end
 	end

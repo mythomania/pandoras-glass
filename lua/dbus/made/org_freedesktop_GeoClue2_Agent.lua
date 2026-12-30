@@ -17,13 +17,13 @@ local call = {}
 local read = {}
 
 function call.AuthorizeApp(object, desktop_id, req_accuracy_level, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(desktop_id, String)
 	--: is(req_accuracy_level, Number)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(AuthorizeAppAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "AuthorizeApp", signature = "su", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "AuthorizeApp", signature = "su", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(desktop_id)
@@ -37,11 +37,11 @@ function call.AuthorizeApp(object, desktop_id, req_accuracy_level, options, done
 end
 
 function read.MaxAccuracyLevel(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "MaxAccuracyLevel", "u", calls.reading.u, options, done)
+	return calls.read(object, NAME, "MaxAccuracyLevel", "u", calls.readers.u, options, done)
 end
 
 local ROWS = {
@@ -72,13 +72,13 @@ end
 
 -- All of its properties, now and whenever some change (dbus.live).
 local function follow(object, options, tell)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
-	--: returns(live.Live)
+	--: returns(live.MirrorSubscription)
 	local none = {}
 	--: is(none, Properties)
-	return live.kept(object, NAME, options, none, read_onto, tell)
+	return live.mirror_typed_properties(object, NAME, options, none, read_onto, tell)
 end
 
 return { call = call, read = read, NAME = NAME, follow = follow }

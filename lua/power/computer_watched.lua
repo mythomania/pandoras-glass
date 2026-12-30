@@ -3,15 +3,15 @@ local computer = require("power.computer")
 local results = require("results")
 local watching = require("watching")
 
---: Hold_let_go = { does = "computer.Hold.let_go", on = computer.Hold, result = Optional(results.Result(results.Nothing)) }
---: Computer_turn_off = { does = "computer.Computer.turn_off", on = computer.Computer, result = Optional(results.Result(results.Nothing)) }
---: Computer_restart = { does = "computer.Computer.restart", on = computer.Computer, result = Optional(results.Result(results.Nothing)) }
---: Computer_sleep = { does = "computer.Computer.sleep", on = computer.Computer, result = Optional(results.Result(results.Nothing)) }
---: Computer_hibernate = { does = "computer.Computer.hibernate", on = computer.Computer, result = Optional(results.Result(results.Nothing)) }
+--: Hold_let_go = { does = "computer.Hold.let_go", on = computer.Hold, result = Optional(results.Result(results.NoValue)) }
+--: Computer_turn_off = { does = "computer.Computer.turn_off", on = computer.Computer, result = Optional(results.Result(results.NoValue)) }
+--: Computer_restart = { does = "computer.Computer.restart", on = computer.Computer, result = Optional(results.Result(results.NoValue)) }
+--: Computer_sleep = { does = "computer.Computer.sleep", on = computer.Computer, result = Optional(results.Result(results.NoValue)) }
+--: Computer_hibernate = { does = "computer.Computer.hibernate", on = computer.Computer, result = Optional(results.Result(results.NoValue)) }
 --: Computer_keep_awake = { does = "computer.Computer.keep_awake", on = computer.Computer, given = String, result = Optional(results.Result(computer.Hold)) }
---: Computer_follow = { does = "computer.Computer.follow", on = computer.Computer, heard = Optional(watching.Heard(computer.Happening)) }
+--: Computer_follow = { does = "computer.Computer.follow", on = computer.Computer, heard = Optional(watching.SubscriptionEvent(computer.Happening)) }
 --: Call = OneOf(Hold_let_go, Computer_turn_off, Computer_restart, Computer_sleep, Computer_hibernate, Computer_keep_awake, Computer_follow)
---: Watcher = { began = watching.Began(Call) }
+--: Watcher = { began = watching.CallStartedCallback(Call) }
 --: Visitor = { Hold = Optional(Function({ computer.Hold }, {})), Computer = Optional(Function({ computer.Computer }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
@@ -21,7 +21,7 @@ local Computer_originals = weak_map() --: is(Computer_originals, Map(computer.Co
 
 function kinds.Hold(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(computer.Hold, computer.Hold))
+	--: returns(watching.ValueWrapper(computer.Hold, computer.Hold))
 	local function unwrap(value)
 		--: is(value, computer.Hold)
 		--: returns(computer.Hold)
@@ -34,7 +34,7 @@ function kinds.Hold(watcher)
 		local kept = {} --: is(kept, List(computer.Hold))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			let_go = watching.called(own_let_go, watching.nothing, watcher.began, function(result)
+			let_go = watching.wrap_async_function(own_let_go, watching.no_value, watcher.began, function(result)
 				local call = { does = "computer.Hold.let_go", on = on(), result = result } --: is(call, Hold_let_go)
 				return call
 			end),
@@ -43,7 +43,7 @@ function kinds.Hold(watcher)
 		Hold_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Hold(_)
 	--: is(_, computer.Hold)
@@ -60,8 +60,8 @@ end
 
 function kinds.Happening(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(computer.Happening, computer.Happening))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(computer.Happening, computer.Happening))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Happening(value)
 	--: is(value, computer.Happening)
@@ -71,7 +71,7 @@ end
 
 function kinds.Computer(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(computer.Computer, computer.Computer))
+	--: returns(watching.ValueWrapper(computer.Computer, computer.Computer))
 	local function unwrap(value)
 		--: is(value, computer.Computer)
 		--: returns(computer.Computer)
@@ -89,30 +89,30 @@ function kinds.Computer(watcher)
 		local kept = {} --: is(kept, List(computer.Computer))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			turn_off = watching.called(own_turn_off, watching.nothing, watcher.began, function(result)
+			turn_off = watching.wrap_async_function(own_turn_off, watching.no_value, watcher.began, function(result)
 				local call = { does = "computer.Computer.turn_off", on = on(), result = result } --: is(call, Computer_turn_off)
 				return call
 			end),
-			restart = watching.called(own_restart, watching.nothing, watcher.began, function(result)
+			restart = watching.wrap_async_function(own_restart, watching.no_value, watcher.began, function(result)
 				local call = { does = "computer.Computer.restart", on = on(), result = result } --: is(call, Computer_restart)
 				return call
 			end),
-			sleep = own_sleep and watching.called(own_sleep, watching.nothing, watcher.began, function(result)
+			sleep = own_sleep and watching.wrap_async_function(own_sleep, watching.no_value, watcher.began, function(result)
 				local call = { does = "computer.Computer.sleep", on = on(), result = result } --: is(call, Computer_sleep)
 				return call
 			end) or nil,
-			hibernate = own_hibernate and watching.called(own_hibernate, watching.nothing, watcher.began, function(result)
+			hibernate = own_hibernate and watching.wrap_async_function(own_hibernate, watching.no_value, watcher.began, function(result)
 				local call = { does = "computer.Computer.hibernate", on = on(), result = result } --: is(call, Computer_hibernate)
 				return call
 			end) or nil,
 			keep_awake = own_keep_awake and function(given, told)
-			local given_noted = watching.text.note(given)
-			return watching.called(function(own_told) return own_keep_awake(watching.text.unwrap(given), own_told) end, kinds.Hold(watcher), watcher.began, function(result)
+			local given_noted = watching.text.create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_keep_awake(watching.text.unwrap(given), own_told) end, kinds.Hold(watcher), watcher.began, function(result)
 				local call = { does = "computer.Computer.keep_awake", on = on(), given = given_noted, result = result } --: is(call, Computer_keep_awake)
 				return call
 			end)(told)
 		end or nil,
-			follow = own_follow and watching.followed(own_follow, kinds.Happening(watcher), watcher.began, function(heard)
+			follow = own_follow and watching.observe_subscription(own_follow, kinds.Happening(watcher), watcher.began, function(heard)
 				local call = { does = "computer.Computer.follow", on = on(), heard = heard } --: is(call, Computer_follow)
 				return call
 			end) or nil,
@@ -121,7 +121,7 @@ function kinds.Computer(watcher)
 		Computer_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Computer(_)
 	--: is(_, computer.Computer)

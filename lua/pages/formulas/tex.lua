@@ -120,7 +120,7 @@ local function token(name, text, attributes)
 	--: is(name, String); is(text, String); is(attributes, Optional(Map(String, String)))
 	--: returns(Element)
 	local element = new(name, attributes)
-	trees.add(element, trees.text(text))
+	trees.append_child(element, trees.text(text))
 	return element
 end
 
@@ -128,7 +128,7 @@ local function around(name, attributes, nodes)
 	--: is(name, String); is(attributes, Optional(Map(String, String))); is(nodes, List(Element))
 	--: returns(Element)
 	local element = new(name, attributes)
-	for _, one in ipairs(nodes) do trees.add(element, one) end
+	for _, one in ipairs(nodes) do trees.append_child(element, one) end
 	return element
 end
 
@@ -350,9 +350,9 @@ local function scripted(p, state, atom)
 	local is_around = limits == "always" or limits == "movable" and (wanted ~= nil or state.style == 0)
 	local name = is_around and (sub and sup and "munderover" or sub and "munder" or "mover") or sub and sup and "msubsup" or sub and "msub" or "msup"
 	local node = new(name)
-	trees.add(node, atom.node)
-	if sub then trees.add(node, sub) end
-	if sup then trees.add(node, sup) end
+	trees.append_child(node, atom.node)
+	if sub then trees.append_child(node, sub) end
+	if sup then trees.append_child(node, sup) end
 	return new_atom(atom.class, node, atom.core, nil)
 end
 
@@ -388,7 +388,7 @@ local function character(p, state, text)
 	if is_letter(cp) then
 		return sign(p, state, cp >= 0x391 and cp <= 0x3A9 and "upright" or "letter", text)
 	end
-	local infix, prefix, postfix = operators.known(text, "infix"), operators.known(text, "prefix"), operators.known(text, "postfix")
+	local infix, prefix, postfix = operators.find_properties(text, "infix"), operators.find_properties(text, "prefix"), operators.find_properties(text, "postfix")
 	if prefix and prefix.is_large then return sign(p, state, prefix.has_movable_limits and "op" or "integral", text) end
 	if infix then return sign(p, state, infix.left == 5 and "rel" or infix.left > 0 and "bin" or infix.right > 0 and "punct" or "ord", text) end
 	if prefix and prefix.is_stretchy then return sign(p, state, "open", text) end
@@ -500,9 +500,9 @@ local function table_until(p, how, close)
 			end
 			local atoms = atoms_until(p, how.state, close)
 			local cell = new("mtd", (column.style ~= "" or is_lined) and { style = column.style .. (is_lined and (column.style ~= "" and "; " or "") .. "border-top: 0.05em solid" or "") } or nil)
-			for _, one in ipairs(spaced(p, how.state, atoms, column.class)) do trees.add(cell, one) end
+			for _, one in ipairs(spaced(p, how.state, atoms, column.class)) do trees.append_child(cell, one) end
 			is_any = is_any or #atoms > 0
-			trees.add(line, cell)
+			trees.append_child(line, cell)
 			if not next_is(p, "&") then break end
 			is_any = true
 		end
@@ -512,11 +512,11 @@ local function table_until(p, how, close)
 			raw_option(p)
 		end
 		-- After the last \\ there is no row.
-		if is_any or is_more then trees.add(element, line)
+		if is_any or is_more then trees.append_child(element, line)
 		elseif is_lined then
 			local last = element.nodes[#element.nodes]
 			if last and last.is == "element" then
-				for _, cell in ipairs(trees.all(last, "mtd")) do
+				for _, cell in ipairs(trees.list_elements_by_name(last, "mtd")) do
 					if cell.parent == last then
 						local style = cell.attributes.style
 						cell.attributes.style = (style and style .. "; " or "") .. "border-bottom: 0.05em solid"
@@ -651,7 +651,7 @@ local function fence(p, what)
 	--: is(p, Parser); is(what, String)
 	--: returns(String)
 	local one, after = peek(p)
-	local text = one and (FENCES[one] or (operators.known(one, "prefix") or operators.known(one, "postfix")) and one)
+	local text = one and (FENCES[one] or (operators.find_properties(one, "prefix") or operators.find_properties(one, "postfix")) and one)
 	if not text then
 		fail(p, what .. (one and " " .. one or " without a delimiter"))
 		return ""
@@ -1032,8 +1032,8 @@ end
 local function said(p, root)
 	--: is(p, Parser); is(root, Element)
 	--: returns()
-	for _, one in ipairs(trees.all(root, "mo")) do
-		local wanted, text, parent = p.wanted[one], trees.words(one), one.parent
+	for _, one in ipairs(trees.list_elements_by_name(root, "mo")) do
+		local wanted, text, parent = p.wanted[one], trees.get_text_content(one), one.parent
 		if wanted and parent then
 			local count = #parent.nodes
 			local form = count > 1 and (one.index == 1 and "prefix" or one.index == count and "postfix") or "infix"
@@ -1049,7 +1049,7 @@ local function said(p, root)
 			if wanted.left ~= own.left then attributes.lspace = wanted.left == 0 and "0" or em(wanted.left / 18) end
 			if wanted.right ~= own.right then attributes.rspace = wanted.right == 0 and "0" or em(wanted.right / 18) end
 			if wanted.is_stretchy ~= own.is_stretchy then attributes.stretchy = tostring(wanted.is_stretchy) end
-			if wanted.is_stretchy and not own.is_symmetric and not operators.is_across(utf8.decode(text)[1] or 0) then attributes.symmetric = "true" end
+			if wanted.is_stretchy and not own.is_symmetric and not operators.is_horizontally_stretchy(utf8.decode(text)[1] or 0) then attributes.symmetric = "true" end
 			local has_limits = parent.name == "munder" or parent.name == "mover" or parent.name == "munderover"
 			if wanted.is_movable ~= own.has_movable_limits and (has_limits or wanted.is_movable) then attributes.movablelimits = tostring(wanted.is_movable) end
 		end

@@ -19,14 +19,14 @@ local M = {}
 --:   data_folders = List(String),
 --:   list = Function({ String }, { Optional(List(String)) }),
 --:   read_file = Function({ String }, { Optional(String) }),
---:   kind = Function({ String }, { Optional(String) }),
+--:   find_file_type = Function({ String }, { Optional(String) }),
 --: }
 --: Names = {
 --:   icon = Optional(String),
 --:   ids = List(String),
 --: }
 --: Icons = {
---:   find = Function({ Names }, { Optional(String) }),
+--:   find_icon_path = Function({ Names }, { Optional(String) }),
 --:   entry_name = Function({ List(String) }, { Optional(String) }),
 --: }
 
@@ -79,27 +79,27 @@ function M.new(o)
 	local function file_of(name)
 		--: is(name, String)
 		--: returns(Optional(String))
-		if name:sub(1, 1) == "/" then return o.kind(name) == "file" and name or nil end
+		if name:sub(1, 1) == "/" then return o.find_file_type(name) == "file" and name or nil end
 		if name == "" or name:find("/", 1, true) then return nil end
 		for _, folder in ipairs(o.data_folders) do
 			local theme = folder .. "/icons/hicolor"
 			for _, size in ipairs(sizes_in(theme)) do
 				for _, ending in ipairs(ENDINGS) do
 					local path = theme .. "/" .. size .. "/apps/" .. name .. ending
-					if o.kind(path) == "file" then return path end
+					if o.find_file_type(path) == "file" then return path end
 				end
 			end
 		end
 		for _, folder in ipairs(o.data_folders) do
 			for _, ending in ipairs(ENDINGS) do
 				local path = folder .. "/pixmaps/" .. name .. ending
-				if o.kind(path) == "file" then return path end
+				if o.find_file_type(path) == "file" then return path end
 			end
 		end
 		return nil
 	end
 
-	local own = { find = function(names)
+	local own = { find_icon_path = function(names)
 		local sign = (names.icon or "") .. "\n" .. table.concat(names.ids, "\n")
 		local known = found[sign]
 		if known then return known ~= "" and known or nil end

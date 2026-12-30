@@ -10,7 +10,7 @@ local insides = require("files.inside")
 local opener = require("pdog.opener")
 local results = require("results")
 
---: Options = { place = Function({ String, results.Told(folders.Folder) }, { results.Running }), at = Function({ String }, { folders.Folder }), kind = Function({ String }, { Optional(String) }), home = String, tools = results.Tools, formats = List(insides.Format) }
+--: Options = { place = Function({ String, results.ResultCallback(folders.Folder) }, { results.Operation }), at = Function({ String }, { folders.Folder }), kind = Function({ String }, { Optional(String) }), home = String, tools = results.EventLoop, formats = List(insides.Format) }
 --: Kept = { told_by = String, folder = folders.Folder }
 
 local KEPT = 8
@@ -22,7 +22,7 @@ local function read_only(file)
 	--: is(file, files.File)
 	--: returns(files.File)
 	local own = { is_same_as = file.is_same_as, size_bytes = file.size_bytes, changed_at_unix_seconds = file.changed_at_unix_seconds, version = file.version, is_program = file.is_program, unpacks_before_bytes = file.unpacks_before_bytes,
-		loses_if_changed = file.loses_if_changed, read = file.read, read_part = file.read_part, list_properties = file.list_properties } --: is(own, files.File)
+		data_losses_on_change = file.data_losses_on_change, read = file.read, read_part = file.read_part, list_properties = file.list_properties } --: is(own, files.File)
 	return own
 end
 
@@ -50,16 +50,16 @@ local function opening(o)
 
 	-- The folder in a file, through contents that are only packed, such as the gzip around a tar.
 	local function look(steps, file, name, depth, fail, next_)
-		--: is(steps, results.Steps); is(file, files.File); is(name, String); is(depth, Number)
-		--: is(fail, Function({ results.Trouble }, {})); is(next_, Function({ folders.Folder }, {}))
+		--: is(steps, results.OperationSequence); is(file, files.File); is(name, String); is(depth, Number)
+		--: is(fail, Function({ results.ErrorResult }, {})); is(next_, Function({ folders.Folder }, {}))
 		--: returns()
-		steps.now(insides.find_formats(o.formats, file, function(found)
-			if found.is == "failed" then return fail(results.failed("Can't open “" .. name .. "”: " .. found.why)) end
+		steps.set_current_operation(insides.find_formats(o.formats, file, function(found)
+			if found.is == "failed" then return fail(results.failed("Can't open “" .. name .. "”: " .. found.error_message)) end
 			if found.is ~= "done" then return fail(found) end
 			local format = found.value[1]
 			if not format then return fail(results.failed("Can't open “" .. name .. (depth > 0 and "”: it contains no supported archive." or "”: not a supported archive."))) end
-			steps.now(format.look_inside(read_only(file), function(looked)
-				if looked.is ~= "done" then return fail(results.failed("Can't open “" .. name .. "” (" .. format.name .. "): " .. results.why(looked))) end
+			steps.set_current_operation(format.look_inside(read_only(file), function(looked)
+				if looked.is ~= "done" then return fail(results.failed("Can't open “" .. name .. "” (" .. format.name .. "): " .. results.error_message_from_result(looked))) end
 				local inside = looked.value
 				if inside.is == "folder" then return next_(inside.folder) end
 				if inside.is ~= "one content" then return fail(results.failed("Can't open “" .. name .. "”: it contains no folders.")) end
@@ -71,8 +71,8 @@ local function opening(o)
 
 	-- The file at a path inside a folder of an archive.
 	local function find_file(steps, folder, path, fail, next_)
-		--: is(steps, results.Steps); is(folder, folders.Folder); is(path, String)
-		--: is(fail, Function({ results.Trouble }, {})); is(next_, Function({ files.File }, {}))
+		--: is(steps, results.OperationSequence); is(folder, folders.Folder); is(path, String)
+		--: is(fail, Function({ results.ErrorResult }, {})); is(next_, Function({ files.File }, {}))
 		--: returns()
 		local names = {} --: is(names, List(String))
 		for name in path:gmatch("[^/]+") do names[#names + 1] = name end
@@ -81,7 +81,7 @@ local function opening(o)
 			--: returns()
 			local name = names[i]
 			if not name then return fail(results.failed("“" .. path .. "” isn't a file.")) end
-			steps.now(folders.find(from, name, function(found)
+			steps.set_current_operation(folders.get_entry(from, name, function(found)
 				if found.is ~= "done" then return fail(found) end
 				local entry = found.value
 				if entry.is == "folder" then return go_on(entry, i + 1) end
@@ -94,27 +94,27 @@ local function opening(o)
 
 	return { open_folder = function(where, told)
 		local path, why = path_of(where.path)
-		if not path then return results.later(o.tools, told, results.failed(why or "")) end
+		if not path then return results.deliver_later(o.tools, told, results.failed(why or "")) end
 		local kind = o.kind(path)
-		if not kind then return results.later(o.tools, told, results.failed(path .. " doesn't exist.")) end
-		if kind ~= "dir" then return results.later(o.tools, told, results.failed("“" .. path .. "” isn't a folder.")) end
-		return results.later(o.tools, told, results.done(o.at(path)))
+		if not kind then return results.deliver_later(o.tools, told, results.failed(path .. " doesn't exist.")) end
+		if kind ~= "dir" then return results.deliver_later(o.tools, told, results.failed("“" .. path .. "” isn't a folder.")) end
+		return results.deliver_later(o.tools, told, results.success(o.at(path)))
 	end, open_place = function(where, told) return o.place(where.address, told) end, open_inside = function(where, told)
 		local path, why = path_of(where.path)
 		local parent, name = (path or ""):match("^(.*)/([^/]+)$")
-		if not path or not parent or not name then return results.later(o.tools, told, results.failed(why or "“" .. where.path .. "” isn't a file.")) end
-		local steps = results.steps()
-		steps.now(folders.find(o.at(parent == "" and "/" or parent), name, function(found)
+		if not path or not parent or not name then return results.deliver_later(o.tools, told, results.failed(why or "“" .. where.path .. "” isn't a file.")) end
+		local steps = results.create_operation_sequence()
+		steps.set_current_operation(folders.get_entry(o.at(parent == "" and "/" or parent), name, function(found)
 			if found.is ~= "done" then return told(found) end
 			local entry = found.value
 			if entry.is ~= "file" then return told(results.failed("“" .. path .. "” isn't a file.")) end
-			local told_by = entry.told_by
+			local told_by = entry.entity_tag
 			-- at: how many of `within` the folder is in. key: of that one.
 			local function go_on(folder, at, key)
 				--: is(folder, folders.Folder); is(at, Number); is(key, String)
 				--: returns()
 				local inner = where.within[at + 1]
-				if not inner then return told(results.done(folder)) end
+				if not inner then return told(results.success(folder)) end
 				local own = key .. "\0" .. inner
 				local known = kept[own]
 				if known and known.told_by == told_by and told_by ~= "" then return go_on(known.folder, at + 1, own) end
@@ -132,7 +132,7 @@ local function opening(o)
 				go_on(inside, 0, path)
 			end)
 		end))
-		return steps.running
+		return steps.operation
 	end }
 end
 

@@ -487,7 +487,7 @@ return function(memory, dictionary)
 		--: is(text, String); is(emit, Function({ String }, {}))
 		--: returns()
 		self:make_room(#text, emit)
-		self.out:put(self.filled, text)
+		self.out:write_string(self.filled, text)
 		self.filled = self.filled + #text
 	end
 

@@ -58,11 +58,11 @@ end
 local function find_by_prompt(all, list)
 	--: is(all, All); is(list, List(Entry))
 	--: returns()
-	find_by(all, "prompt", entries.text_of(list, "Prompt"))
+	find_by(all, "prompt", entries.find_text(list, "Prompt"))
 	for _, one in ipairs(list) do
 		local inside = one.entries or {} --: is(inside, List(Entry))
-		if one.name:find("^Character %d") then find_by(all, "prompt", entries.text_of(inside, "Prompt")) end
-		if one.name == "Settings" then find_by(all, "model", entries.text_of(inside, "Model")) end
+		if one.name:find("^Character %d") then find_by(all, "prompt", entries.find_text(inside, "Prompt")) end
+		if one.name == "Settings" then find_by(all, "model", entries.find_text(inside, "Model")) end
 	end
 end
 
@@ -87,7 +87,7 @@ local function read_generated(all)
 	for name, text in pairs(all.fields) do fields[name] = text end
 	local comment_tag = nil --: is(comment_tag, Optional(tiffs.Tag))
 	for _, tiff in ipairs(all.tiffs) do
-		local tag = tiffs.find(tiff, "Exif", 37510)
+		local tag = tiffs.find_tag(tiff, "Exif", 37510)
 		local comment = tag and exif_tags.value(tiff, "Exif", tag)
 		if comment and not fields.parameters and comment:find("Steps: %d") then fields.parameters, comment_tag = comment, tag end
 		-- ComfyUI writes texts into any tags of the first list, with their names before them.
@@ -123,7 +123,7 @@ local function read_hidden(all)
 		for name in pairs(fields) do if not taken[name] then names[#names + 1] = name end end
 		table.sort(names)
 		for _, name in ipairs(names) do out[#out + 1] = entries.value(name, fields[name] or "") end
-	else entries.add(out, "Text", hidden.text) end
+	else entries.add_text(out, "Text", hidden.text) end
 	section(all, "Hidden in the pixels", out)
 	find_by_prompt(all, out)
 	says(all, "metadata hidden in the pixels")
@@ -148,7 +148,7 @@ local function exif_value(all, list, number)
 	--: is(all, All); is(list, String); is(number, Number)
 	--: returns(Optional(String))
 	for _, tiff in ipairs(all.tiffs) do
-		local tag = tiffs.find(tiff, list, number)
+		local tag = tiffs.find_tag(tiff, list, number)
 		local value = tag and not all.taken_tags[tag] and exif_tags.value(tiff, list, tag)
 		if value and value ~= "" then return value end
 	end
@@ -158,7 +158,7 @@ local function xmp_value(all, name)
 	--: is(all, All); is(name, String)
 	--: returns(Optional(String))
 	for _, one in ipairs(all.xmps) do
-		local value = xmps.find(one, name)
+		local value = xmps.find_property_text(one, name)
 		if value then return value end
 	end
 	return nil
@@ -183,7 +183,7 @@ local function coordinate(all, ref, number, name)
 	--: is(all, All); is(ref, Number); is(number, Number); is(name, String)
 	--: returns(Optional(Number))
 	for _, tiff in ipairs(all.tiffs) do
-		local tag, side = tiffs.find(tiff, "GPS", number), tiffs.find(tiff, "GPS", ref)
+		local tag, side = tiffs.find_tag(tiff, "GPS", number), tiffs.find_tag(tiff, "GPS", ref)
 		local v = tag and tiffs.numbers(tiff, tag) or {} --: is(v, List(Number))
 		local letter = side and tiffs.text(tiff, side):sub(1, 1):upper() or ""
 		if #v == 3 then return ((v[1] or 0) + (v[2] or 0) / 60 + (v[3] or 0) / 3600) * ((letter == "S" or letter == "W") and -1 or 1) end
@@ -213,7 +213,7 @@ local function read_summary(all)
 		--: is(name, String); is(what, String); is(value, Optional(String))
 		--: returns()
 		if not value or not value:find("%S") then return end
-		entries.add(out, name, value)
+		entries.add_text(out, name, value)
 		says(all, what)
 	end
 	add("Title", "title", xmp_value(all, "dc:title") or iptc_value(all, 5) or exif_value(all, "Image", 40091))
@@ -239,10 +239,10 @@ local function read_summary(all)
 	add("Copyright", "copyright", exif_value(all, "Image", 33432) or xmp_value(all, "dc:rights") or iptc_value(all, 116))
 	add("Software", "software", exif_value(all, "Image", 305) or xmp_value(all, "xmp:CreatorTool"))
 	section(all, "Summary", out)
-	for _, pair in ipairs({ { "description", "Title" }, { "description", "Description" }, { "keywords", "Keywords" }, { "camera", "Camera" }, { "lens", "Lens" }, { "author", "Author" }, { "software", "Software" } }) do find_by(all, pair[1] or "", entries.text_of(out, pair[2] or "")) end
+	for _, pair in ipairs({ { "description", "Title" }, { "description", "Description" }, { "keywords", "Keywords" }, { "camera", "Camera" }, { "lens", "Lens" }, { "author", "Author" }, { "software", "Software" } }) do find_by(all, pair[1] or "", entries.find_text(out, pair[2] or "")) end
 	local clock = exif_tags.clock(xmp_value(all, "exif:DateTimeOriginal") or xmp_value(all, "photoshop:DateCreated") or "")
 	for _, tiff in ipairs(all.tiffs) do
-		local tag = tiffs.find(tiff, "Exif", 36867)
+		local tag = tiffs.find_tag(tiff, "Exif", 36867)
 		clock = tag and exif_tags.clock(tiffs.text(tiff, tag)) or clock
 	end
 	if clock then all.properties[#all.properties + 1] = { is = "time", name = "taken_at", unix_seconds = clock } end
@@ -330,15 +330,15 @@ function M.interpret(found, hidden, size)
 	local problems, file = {}, {} --: is(problems, List(Entry)); is(file, List(Entry))
 	for i, one in ipairs(found.problems) do problems[i] = entries.text(one.what, one.why) end
 	section(all, "Not read", problems)
-	entries.add(file, "Format", found.format)
+	entries.add_text(file, "Format", found.format)
 	local width, height = found.width, found.height
 	if width and height then
-		entries.add(file, "Dimensions", width .. " × " .. height)
+		entries.add_text(file, "Dimensions", width .. " × " .. height)
 		all.properties[#all.properties + 1] = { is = "number", name = "width_px", number = width }
 		all.properties[#all.properties + 1] = { is = "number", name = "height_px", number = height }
 	end
-	if found.bits then entries.add(file, "Bits per color", tostring(found.bits)) end
-	entries.add(file, "Size", kilobytes(size))
+	if found.bits then entries.add_text(file, "Bits per color", tostring(found.bits)) end
+	entries.add_text(file, "Size", kilobytes(size))
 	section(all, "File", file)
 	return { sections = all.sections, contents = all.contents, properties = all.properties }
 end

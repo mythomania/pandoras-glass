@@ -20,7 +20,7 @@ local check = checker(repository, outside.names, files)
 
 local shortened = outside.arguments[1] == "--shorten" and outside.arguments[2]
 local function is_ours(path, source)
-	for _, pattern in ipairs(repository.made) do
+	for _, pattern in ipairs(repository.generated_file_patterns) do
 		if source:find(pattern) then return false end
 	end
 	return not repository.named_by_others[path]

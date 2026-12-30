@@ -108,7 +108,7 @@ end
 function M.what_is_not_laid_out_is_named()
 	local function outside(source, notation)
 		local out = {}
-		for i, one in ipairs(formulas.outside(assert((formulas.read(source, notation))))) do out[i] = one.what end
+		for i, one in ipairs(formulas.find_unsupported_features(assert((formulas.read(source, notation))))) do out[i] = one.what end
 		table.sort(out)
 		return table.concat(out, ", ")
 	end

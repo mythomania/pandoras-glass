@@ -17,7 +17,7 @@ local M = {}
 
 --: Signs = {
 --:   status = Function({ String }, { Optional(states.Status) }),
---:   place = Function({}, { Optional(states.Place) }),
+--:   place = Function({}, { Optional(states.BranchStatus) }),
 --:   is_there = Function({}, { Boolean }),
 --:   look = Function({}, {}),
 --:   stop = Function({}, {}),
@@ -44,14 +44,14 @@ function M.sign(status)
 	return sign
 end
 
-function M.says(place)
-	--: is(place, Optional(states.Place))
+function M.describe_branch_status(place)
+	--: is(place, Optional(states.BranchStatus))
 	--: returns(Optional(String))
 	if not place then return nil end
 	local branch, version = place.branch, place.version
 	local name = branch or version and "No branch, at " .. version
 	if not name then return nil end
-	local ahead, behind, upstream = place.ahead or 0, place.behind or 0, place.upstream
+	local ahead, behind, upstream = place.ahead_count or 0, place.behind_count or 0, place.upstream
 	if not upstream or ahead == 0 and behind == 0 then return name end
 	local far = {} --: is(far, List(String))
 	if ahead > 0 then far[#far + 1] = ("%d ahead"):format(ahead) end

@@ -286,7 +286,7 @@ function CHECKS.loads_what_it_is_handed(world, engine, eq)
 		asked[#asked + 1] = address
 		if address == "slow.png" then return { stop = function() stopped = stopped + 1 end } end
 		local content = ({ ["style.css"] = { "body{background:#0000ff url(../up.svg)}", "text/css" }, ["../up.svg"] = { "<svg xmlns='http://www.w3.org/2000/svg' width='50' height='50'><rect width='50' height='50' fill='#00ff00'/></svg>", "image/svg+xml" } })[address]
-		return results.later(world.tools, told, content and results.done({ content = content[1], media_type = content[2] }) or results.failed("it isn't there"))
+		return results.deliver_later(world.tools, told, content and results.success({ content = content[1], media_type = content[2] }) or results.failed("it isn't there"))
 	end
 	local own = show(world, engine, "<!doctype html><link rel=stylesheet href=style.css><body><img src=missing.png><img src=slow.png>", { load = load })
 	world.run(function() return color(own, 5, 5) == "00ff00" end, function() return table.concat(asked, " ") .. " " .. color(own, 5, 5) end)
@@ -421,7 +421,7 @@ function M.lets_nothing_out_of_a_frame()
 			world.run(function() return got ~= nil end)
 			return got or error(method .. ": " .. why, 2)
 		end
-		local function evaluate(script) return asking.at(ask("Runtime.evaluate", { expression = script, returnByValue = true }), "result", "value") end
+		local function evaluate(script) return asking.find_nested_value(ask("Runtime.evaluate", { expression = script, returnByValue = true }), "result", "value") end
 		session = asking.text(ask("Target.attachToTarget", { targetId = asking.text(ask("Target.createTarget", { url = "about:blank" }), "targetId"), flatten = true }), "sessionId")
 		ask("Emulation.setDeviceMetricsOverride", { width = 600, height = 400, deviceScaleFactor = 1, mobile = false })
 		ask("Page.navigate", { url = "http://127.0.0.1:" .. ours.port .. "/" })

@@ -49,7 +49,7 @@ return function(files)
 	end
 	-- Also what it's made of: a partition of a disk, or what is below an encryption or several disks as one.
 	local function look(name, place)
-		--: is(name, String); is(place, indexed.Place)
+		--: is(name, String); is(place, indexed.StorageProperties)
 		--: returns()
 		local at = "/sys/class/block/" .. name
 		local whole, below = files.realpath(at) or "", files.list(at .. "/slaves") or {}
@@ -87,9 +87,9 @@ return function(files)
 	end
 
 	local function place_of(path, directory, stays)
-		--: is(path, String); is(directory, String); is(stays, Optional(staying.Staying))
+		--: is(path, String); is(directory, String); is(stays, Optional(staying.PermanentDrives))
 		local mount, there = mount_of(path), mount_of(directory)
-		local place = { is_encrypted = nil, is_removable = nil, needs_password = false, disk = nil } --: is(place, indexed.Place)
+		local place = { is_encrypted = nil, is_removable = nil, needs_password = false, disk = nil } --: is(place, indexed.StorageProperties)
 		if not mount or not there then return place end
 		local own = device_of(mount)
 		if mount.path == there.path or own and own == device_of(there) then
@@ -105,9 +105,9 @@ return function(files)
 		end
 		local disk = own and disk_of(own)
 		place.disk = disk
-		if place.is_removable and (is_always_mounted(mount.path) or disk and stays and stays.has(disk)) then place.is_removable = false end
+		if place.is_removable and (is_always_mounted(mount.path) or disk and stays and stays.is_permanent(disk)) then place.is_removable = false end
 		return place
 	end
-	--: is(place_of, indexed.PlaceOf)
+	--: is(place_of, indexed.GetStorageProperties)
 	return place_of
 end

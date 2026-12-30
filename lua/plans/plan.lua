@@ -21,10 +21,10 @@ local results = require("results")
 local M = {}
 
 --: ChangeKind = OneOf("adds", "changes", "replaces", "removes", "runs")
---: Change = { is = ChangeKind, what = String, from = Optional(String), to = Optional(String), waits_for_restart = Boolean }
---: Lost = { what = String, why = String }
---: Plan = { changes = List(Change), losses = List(Lost), unknowns = List(String), download_bytes = Optional(Number), carry_out = results.Idempotent(results.Destructive(Function({ results.Told(results.Nothing) }, { results.Running }))), give_up = Optional(results.Idempotent(Function({ results.Told(results.Nothing) }, { results.Running }))) }
---: Earlier = { name = String, made_at_unix_seconds = Optional(Number), is_current = Boolean, plan_return = Function({ results.Told(Plan) }, { results.Running }) }
+--: Change = { is = ChangeKind, label = String, previous_value = Optional(String), new_value = Optional(String), waits_for_restart = Boolean }
+--: IrreversibleLoss = { lost_item_description = String, reason = String }
+--: Plan = { changes = List(Change), losses = List(IrreversibleLoss), unknowns = List(String), download_bytes = Optional(Number), carry_out = results.Idempotent(results.Destructive(Function({ results.ResultCallback(results.NoValue) }, { results.Operation }))), discard = Optional(results.Idempotent(Function({ results.ResultCallback(results.NoValue) }, { results.Operation }))) }
+--: Snapshot = { name = String, made_at_unix_seconds = Optional(Number), is_current = Boolean, plan_return = Function({ results.ResultCallback(Plan) }, { results.Operation }) }
 
 function M.is_empty(plan)
 	--: is(plan, Plan)
@@ -33,12 +33,12 @@ function M.is_empty(plan)
 end
 
 function M.once(tools, carry_out)
-	--: is(tools, results.Tools)
-	--: is(carry_out, Function({ results.Told(results.Nothing) }, { results.Running }))
-	--: returns(Function({ results.Told(results.Nothing) }, { results.Running }))
+	--: is(tools, results.EventLoop)
+	--: is(carry_out, Function({ results.ResultCallback(results.NoValue) }, { results.Operation }))
+	--: returns(Function({ results.ResultCallback(results.NoValue) }, { results.Operation }))
 	local is_used = false
 	return function(told)
-		if is_used then return results.later(tools, told, results.failed("this plan was carried out already")) end
+		if is_used then return results.deliver_later(tools, told, results.failed("this plan was carried out already")) end
 		is_used = true
 		return carry_out(told)
 	end

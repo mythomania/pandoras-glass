@@ -14,7 +14,7 @@ local text_file = require("kept.text_file")
 local M = {}
 
 --: local Card = card.Card
---: local Running = results.Running
+--: local Running = results.Operation
 --: Kind = OneOf("calendar", "contacts")
 --: Options = { folder = folders.Folder, name = String, kind = Kind, unix_time = Function({}, { Number }) }
 -- before: the lines that are in no block, such as "VERSION:2.0" of a calendar, with what begins and ends it.
@@ -112,10 +112,10 @@ end
 
 -- list and find_one of what is in the text that read tells.
 local function reading(read, kind, make)
-	--: is(read, Function({ results.Told(String) }, { Running })); is(kind, Kind); is(make, Function({ String, String }, { Card }))
+	--: is(read, Function({ results.ResultCallback(String) }, { Running })); is(kind, Kind); is(make, Function({ String, String }, { Card }))
 	--: returns(card.Cards)
 	local function look(told, next_)
-		--: is(told, Function({ results.Trouble }, {})); is(next_, Function({ Map(String, String), List(String) }, {}))
+		--: is(told, Function({ results.ErrorResult }, {})); is(next_, Function({ Map(String, String), List(String) }, {}))
 		--: returns(Running)
 		return read(function(result)
 			if result.is ~= "done" then return told(result) end
@@ -129,30 +129,30 @@ local function reading(read, kind, make)
 			local all = {}
 			--: is(all, List(Card))
 			for i, uid in ipairs(order) do all[i] = make(uid, texts[uid] or "") end
-			told(results.done(all))
+			told(results.success(all))
 		end)
 	end, list_changes = function(known, told)
-		local steps = results.steps()
-		steps.now(look(told, function(texts, order)
+		local steps = results.create_operation_sequence()
+		steps.set_current_operation(look(told, function(texts, order)
 			local all = {}
-			--: is(all, List(changes.Changed(Card)))
+			--: is(all, List(changes.ChangedItem(Card)))
 			for i, uid in ipairs(order) do
 				local text = texts[uid] or ""
-				all[i] = { key = uid, stamp = keys.of_content({ text }), thing = make(uid, text) }
+				all[i] = { key = uid, stamp = keys.of_content({ text }), item = make(uid, text) }
 			end
-			steps.now(changes.of_all(all, known, told))
+			steps.set_current_operation(changes.of_all(all, known, told))
 		end))
-		return steps.running
+		return steps.operation
 	end, find_one = function(key, told)
 		return look(told, function(texts)
 			local text = texts[key]
-			told(results.done(text and make(key, text)))
+			told(results.success(text and make(key, text)))
 		end)
 	end }
 end
 
 function M.only_read(read, kind)
-	--: is(read, Function({ results.Told(String) }, { Running }))
+	--: is(read, Function({ results.ResultCallback(String) }, { Running }))
 	--: is(kind, Kind)
 	--: returns(card.Cards)
 	return reading(read, kind, function(uid, text) return { key = uid, text = text } end)
@@ -168,7 +168,7 @@ function M.of(options)
 		--: is(uid, String)
 		--: is(before, Optional(String))
 		--: is(new, Optional(String))
-		--: is(told, results.Told(String))
+		--: is(told, results.ResultCallback(String))
 		--: returns(Running)
 		return file.change(function(text)
 			local whole = split(text, kind)
@@ -180,13 +180,13 @@ function M.of(options)
 	-- Its zones and its head are those of the whole file, so what it is then is read from that.
 	local function tell(uid, told)
 		--: is(uid, String)
-		--: is(told, results.Told(Card))
-		--: returns(results.Told(String))
+		--: is(told, results.ResultCallback(Card))
+		--: returns(results.ResultCallback(String))
 		return function(result)
 			--: is(result, results.Result(String))
 			if result.is ~= "done" then return told(result) end
 			local whole = split(result.value, kind)
-			told(results.done(make(uid, whole and cards_in(whole, kind)[uid] or "")))
+			told(results.success(make(uid, whole and cards_in(whole, kind)[uid] or "")))
 		end
 	end
 	make = function(uid, text)
@@ -194,32 +194,32 @@ function M.of(options)
 		--: is(text, String)
 		--: returns(Card)
 		return { key = uid, text = text, replace = function(new, told) return change(uid, text, new, tell(uid, told)) end,
-			remove = function(told) return change(uid, text, nil, function(result) if result.is == "done" then told(results.nothing) else told(result) end end) end }
+			remove = function(told) return change(uid, text, nil, function(result) if result.is == "done" then told(results.success_without_value) else told(result) end end) end }
 	end
 
 	local own = reading(file.read, kind, make)
 	local compare = own.list_changes
 	own.list_changes = function(known, told)
-		local steps = results.steps()
-		steps.now(options.folder.find_one(options.name, function(found)
+		local steps = results.create_operation_sequence()
+		steps.set_current_operation(options.folder.find_one(options.name, function(found)
 			if found.is ~= "done" then return told(found) end
 			local placed = found.value
 			local token = placed and placed.is == "file" and changes.stamp(placed.file, options.unix_time()) or ""
 			if token ~= "" and token == known.token then
-				local none = changes.none(false) --: is(none, changes.Changes(Card))
+				local none = changes.none(false) --: is(none, changes.ChangeSet(Card))
 				none.token = token
-				return told(results.done(none))
+				return told(results.success(none))
 			end
-			steps.now(compare(known, function(new)
+			steps.set_current_operation(compare(known, function(new)
 				-- What was written in between comes the next time.
 				if new.is ~= "done" then return told(new) end
 				new.value.token = token
 				told(new)
 			end))
 		end))
-		return steps.running
+		return steps.operation
 	end
-	own.add, own.remove_all = function(new, told) return change(new.uid, nil, new.text, tell(new.uid, told)) end, file.remove
+	own.add_card, own.remove_all = function(new, told) return change(new.uid, nil, new.text, tell(new.uid, told)) end, file.remove
 	return own
 end
 

@@ -10,10 +10,10 @@ local watching = require("watching")
 --: Message = { by = model.Speaker, parts = List(MessagePart) }
 --: Question = { instructions = watching.Content, messages = List(Message), most_tokens = Optional(Number) }
 --: Piece = OneOf(Text, model.End)
---: Model_ask = { does = "model.Model.ask", on = model.Model, given = Question, part = Number, result = Optional(results.Result(watching.SomeOf(Piece))) }
+--: Model_ask = { does = "model.Model.ask", on = model.Model, given = Question, part = Number, result = Optional(results.Result(watching.ObservedListPage(Piece))) }
 --: Models_list_models = { does = "model.Models.list_models", on = model.Models, result = Optional(results.Result(List(model.Model))) }
 --: Call = OneOf(Model_ask, Models_list_models)
---: Watcher = { began = watching.Began(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
+--: Watcher = { began = watching.CallStartedCallback(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
 --: Visitor = { Model = Optional(Function({ model.Model }, {})), Models = Optional(Function({ model.Models }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
@@ -31,14 +31,14 @@ end
 
 function kinds.Text(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(model.Text, Text))
+	--: returns(watching.ValueWrapper(model.Text, Text))
 	local function note(value)
 		--: is(value, model.Text)
 		--: returns(Text)
-		local own = { is = "text", text = watching.content(keeps(watcher, "Text.text")).note(value.text) } --: is(own, Text)
+		local own = { is = "text", text = watching.content(keeps(watcher, "Text.text")).create_observed_value(value.text) } --: is(own, Text)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.Text(value)
 	--: is(value, Text)
@@ -48,14 +48,14 @@ end
 
 function kinds.Picture(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(model.Picture, Picture))
+	--: returns(watching.ValueWrapper(model.Picture, Picture))
 	local function note(value)
 		--: is(value, model.Picture)
 		--: returns(Picture)
-		local own = { is = "picture", content_type = value.content_type, content = watching.content(keeps(watcher, "Picture.content")).note(value.content) } --: is(own, Picture)
+		local own = { is = "picture", content_type = value.content_type, content = watching.content(keeps(watcher, "Picture.content")).create_observed_value(value.content) } --: is(own, Picture)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.Picture(value)
 	--: is(value, Picture)
@@ -65,8 +65,8 @@ end
 
 function kinds.Speaker(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(model.Speaker, model.Speaker))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(model.Speaker, model.Speaker))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Speaker(value)
 	--: is(value, model.Speaker)
@@ -76,14 +76,14 @@ end
 
 function kinds.MessagePart(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(model.MessagePart, MessagePart))
+	--: returns(watching.ValueWrapper(model.MessagePart, MessagePart))
 	local function note(value)
 		--: is(value, model.MessagePart)
 		--: returns(MessagePart)
-		if value.is == "text" then return kinds.Text(watcher).note(value)
-		else return kinds.Picture(watcher).note(value) end
+		if value.is == "text" then return kinds.Text(watcher).create_observed_value(value)
+		else return kinds.Picture(watcher).create_observed_value(value) end
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.MessagePart(value)
 	--: is(value, MessagePart)
@@ -94,14 +94,14 @@ end
 
 function kinds.Message(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(model.Message, Message))
+	--: returns(watching.ValueWrapper(model.Message, Message))
 	local function note(value)
 		--: is(value, model.Message)
 		--: returns(Message)
-		local own = { by = value.by, parts = watching.list(kinds.MessagePart(watcher)).note(value.parts) } --: is(own, Message)
+		local own = { by = value.by, parts = watching.list(kinds.MessagePart(watcher)).create_observed_value(value.parts) } --: is(own, Message)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.Message(value)
 	--: is(value, Message)
@@ -111,14 +111,14 @@ end
 
 function kinds.Question(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(model.Question, Question))
+	--: returns(watching.ValueWrapper(model.Question, Question))
 	local function note(value)
 		--: is(value, model.Question)
 		--: returns(Question)
-		local own = { instructions = watching.content(keeps(watcher, "Question.instructions")).note(value.instructions), messages = watching.list(kinds.Message(watcher)).note(value.messages), most_tokens = value.most_tokens } --: is(own, Question)
+		local own = { instructions = watching.content(keeps(watcher, "Question.instructions")).create_observed_value(value.instructions), messages = watching.list(kinds.Message(watcher)).create_observed_value(value.messages), most_tokens = value.most_tokens } --: is(own, Question)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.Question(value)
 	--: is(value, Question)
@@ -128,8 +128,8 @@ end
 
 function kinds.Why(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(model.Why, model.Why))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(model.Why, model.Why))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Why(value)
 	--: is(value, model.Why)
@@ -139,8 +139,8 @@ end
 
 function kinds.End(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(model.End, model.End))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(model.End, model.End))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.End(value)
 	--: is(value, model.End)
@@ -150,14 +150,14 @@ end
 
 function kinds.Piece(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(model.Piece, Piece))
+	--: returns(watching.ValueWrapper(model.Piece, Piece))
 	local function note(value)
 		--: is(value, model.Piece)
 		--: returns(Piece)
-		if value.is == "text" then return kinds.Text(watcher).note(value)
-		else return kinds.End(watcher).note(value) end
+		if value.is == "text" then return kinds.Text(watcher).create_observed_value(value)
+		else return kinds.End(watcher).create_observed_value(value) end
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.Piece(value)
 	--: is(value, Piece)
@@ -168,7 +168,7 @@ end
 
 function kinds.Model(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(model.Model, model.Model))
+	--: returns(watching.ValueWrapper(model.Model, model.Model))
 	local function unwrap(value)
 		--: is(value, model.Model)
 		--: returns(model.Model)
@@ -183,8 +183,8 @@ function kinds.Model(watcher)
 		local wrapped = {
 			name = value.name,
 			ask = function(given, told)
-			local given_noted = kinds.Question(watcher).note(given)
-			return watching.listed(function(own_told) return own_ask(kinds.Question(watcher).unwrap(given), own_told) end, kinds.Piece(watcher), watcher.began, function(part, result)
+			local given_noted = kinds.Question(watcher).create_observed_value(given)
+			return watching.wrap_list_function(function(own_told) return own_ask(kinds.Question(watcher).unwrap(given), own_told) end, kinds.Piece(watcher), watcher.began, function(part, result)
 				local call = { does = "model.Model.ask", on = on(), given = given_noted, part = part, result = result } --: is(call, Model_ask)
 				return call
 			end, 1)(told)
@@ -194,7 +194,7 @@ function kinds.Model(watcher)
 		Model_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Model(value)
 	--: is(value, model.Model)
@@ -211,7 +211,7 @@ end
 
 function kinds.Models(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(model.Models, model.Models))
+	--: returns(watching.ValueWrapper(model.Models, model.Models))
 	local function unwrap(value)
 		--: is(value, model.Models)
 		--: returns(model.Models)
@@ -224,7 +224,7 @@ function kinds.Models(watcher)
 		local kept = {} --: is(kept, List(model.Models))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			list_models = watching.called(own_list_models, watching.list(kinds.Model(watcher)), watcher.began, function(result)
+			list_models = watching.wrap_async_function(own_list_models, watching.list(kinds.Model(watcher)), watcher.began, function(result)
 				local call = { does = "model.Models.list_models", on = on(), result = result } --: is(call, Models_list_models)
 				return call
 			end),
@@ -233,7 +233,7 @@ function kinds.Models(watcher)
 		Models_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Models(_)
 	--: is(_, model.Models)
@@ -250,8 +250,8 @@ end
 
 function kinds.Answer(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(model.Answer, model.Answer))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(model.Answer, model.Answer))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Answer(value)
 	--: is(value, model.Answer)

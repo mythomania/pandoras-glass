@@ -37,8 +37,8 @@ return function(o)
 	end
 	local confined, confiner = nil, nil --: is(confined, Optional(running.Commands)); is(confiner, Optional(String))
 	local function start_git()
-		--: returns(Optional(git_folder_state.Started))
-		local wall, path = installs.find(installed, "bwrap"), installs.find(installed, "git")
+		--: returns(Optional(git_folder_state.GitRunConfiguration))
+		local wall, path = installs.find_path(installed, "bwrap"), installs.find_path(installed, "git")
 		if not wall or not path then return nil end
 		local kept = wall == confiner and confined or commands(wall)
 		confined, confiner = kept, wall
@@ -48,11 +48,11 @@ return function(o)
 		local reads, home, config = {}, o.sys.getenv("HOME"), o.sys.getenv("XDG_CONFIG_HOME")
 		if not config or config == "" then config = home and home .. "/.config" end
 		for _, one in ipairs({ home and home .. "/.gitconfig", config and config .. "/git" }) do
-			if one and one:sub(1, 1) == "/" and sys.files.kind(one) then reads[#reads + 1] = kept.place(one, "read") end
+			if one and one:sub(1, 1) == "/" and sys.files.find_file_type(one) then reads[#reads + 1] = kept.create_path_capability(one, "read") end
 		end
-		return { program = program, place = function(at) return kept.place(at, "read") end, reads = reads, environment = environment }
+		return { program = program, create_read_capability = function(at) return kept.create_path_capability(at, "read") end, read_capabilities = reads, environment = environment }
 	end
-	local systems = folder_state.first({ git_folder_state.new({ files = sys.files, start = start_git, max_seconds = MAX_SECONDS }) })
+	local systems = folder_state.create_first_matching({ git_folder_state.new({ files = sys.files, start = start_git, max_seconds = MAX_SECONDS }) })
 	local complained = {}
 
 	local out = { follow = function(folder_at, changed)
@@ -83,7 +83,7 @@ return function(o)
 				is_due = false
 				if not is_over and not is_stopped then show(fresh, fresh_all) end
 			end
-			local stop = systems.read(path, { place = function(now)
+			local stop = systems.read(path, { on_branch_status = function(now)
 				place = now
 				if not is_stopped then changed({}, false) end
 			end, items = function(items, all)
@@ -91,8 +91,8 @@ return function(o)
 				-- While it's read again, what was known stays, so that no sign goes and comes back.
 				if not is_first or is_due then return end
 				is_due = true
-				sys.wake(tell, TOLD_MS)
-			end, ended = function(trouble)
+				sys.schedule(tell, TOLD_MS)
+			end, on_ended = function(trouble)
 				is_over, reading = true, nil
 				if is_stopped then return end
 				if trouble then

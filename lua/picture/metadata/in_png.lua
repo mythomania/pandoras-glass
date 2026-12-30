@@ -13,10 +13,10 @@ local tiffs = require("picture.metadata.tiff")
 local M = {}
 
 --: local Chunk = png_file.Chunk
---: Placed = { kind = String, at = Number, size = Number }
+--: Placed = { chunk_type = String, at = Number, size = Number }
 
 M.BEGINS = "\137PNG\r\n\26\n"
-local number, part = bytes.number, bytes.part
+local number, part = bytes.number, bytes.read_byte_range
 local XMP = "XML:com.adobe.xmp"
 -- What a file needs to be seen as before: the pixels, transparency, animation, colors, and how large it is meant to be.
 local COLORS = { gAMA = true, cHRM = true, sRGB = true, iCCP = true, cICP = true, mDCV = true, cLLI = true } --: is(COLORS, Set(String))
@@ -36,7 +36,7 @@ function M.chunks(s, at, failed)
 			failed(why)
 			break
 		end
-		out[#out + 1] = { kind = kind, at = at, size = size }
+		out[#out + 1] = { chunk_type = kind, at = at, size = size }
 		at = at + 12 + size
 		if kind == "IEND" then break end
 	end
@@ -64,7 +64,7 @@ function M.png(inflate)
 		--: returns()
 		local left = founds.MOST_TEXT
 		for _, one in ipairs(all) do
-			local kind = one.kind
+			local kind = one.chunk_type
 			if NEEDED[kind] or COLORS[kind] and kind ~= "iCCP" then continue end
 			local data = part(s, one.at + 8, one.size)
 			local called = data:match("^[\32-\126]+%z")
@@ -74,15 +74,15 @@ function M.png(inflate)
 					left = left - #text
 					if left < 0 then error("there is too much text in this file", 0) end
 					local profile = name:match("^Raw profile type (.+)$")
-					if name == XMP then founds.add(found, "xmp", "XMP", text)
+					if name == XMP then founds.add_block(found, "xmp", "XMP", text)
 					elseif profile then founds.profile(found, profile, text)
-					else founds.add(found, "text", name, text) end
-				elseif kind == "eXIf" then founds.add(found, "exif", "EXIF", (data:gsub("^Exif%z%z", "")))
+					else founds.add_block(found, "text", name, text) end
+				elseif kind == "eXIf" then founds.add_block(found, "exif", "EXIF", (data:gsub("^Exif%z%z", "")))
 				elseif kind == "iCCP" then
 					local packed = data:match("^%Z*%z%z(.*)$")
 					if not packed then error("it isn't written as expected", 0) end
-					founds.add(found, "icc", "Color profile", inflate(packed, founds.MOST_TEXT))
-				else founds.add(found, "other", NAMES[kind] or "Chunk " .. bytes.text(kind), data) end
+					founds.add_block(found, "icc", "Color profile", inflate(packed, founds.MOST_TEXT))
+				else founds.add_block(found, "other", NAMES[kind] or "Chunk " .. bytes.text(kind), data) end
 			end)
 		end
 	end
@@ -90,27 +90,27 @@ function M.png(inflate)
 		--: is(s, String); is(found, founds.Found)
 		found.width, found.height, found.bits, found.is_lossless = number(s, 17, 4, false), number(s, 21, 4, false), number(s, 25, 1, false), true
 		local all, ends = M.chunks(s, 9, function(why) founds.fail(found, "File", why) end)
-		for _, one in ipairs(all) do if one.kind == "acTL" then found.is_animated = true end end
+		for _, one in ipairs(all) do if one.chunk_type == "acTL" then found.is_animated = true end end
 		read_chunks(found, s, all)
 		local last = all[#all]
-		if ends <= #s and last and last.kind == "IEND" then founds.add(found, "other", "Data after the image", s:sub(ends)) end
+		if ends <= #s and last and last.chunk_type == "IEND" then founds.add_block(found, "other", "Data after the image", s:sub(ends)) end
 	end, without = function(s, way, chunk)
 		--: is(s, String); is(way, Number); is(chunk, Function({ String, String }, { String }))
 		local out = { M.BEGINS } --: is(out, List(String))
 		for _, one in ipairs((M.chunks(s, 9, nil))) do
-			if NEEDED[one.kind] or COLORS[one.kind] then out[#out + 1] = part(s, one.at, one.size + 12) end
-			if one.kind == "IHDR" and way ~= 1 then out[#out + 1] = chunk("eXIf", tiffs.orientation(way)) end
+			if NEEDED[one.chunk_type] or COLORS[one.chunk_type] then out[#out + 1] = part(s, one.at, one.size + 12) end
+			if one.chunk_type == "IHDR" and way ~= 1 then out[#out + 1] = chunk("eXIf", tiffs.orientation(way)) end
 		end
 		return table.concat(out)
 	end }
 end
 
-function M.kept(s)
+function M.list_color_and_density_chunks(s)
 	--: is(s, String)
 	--: returns(List(Chunk))
 	local out = {} --: is(out, List(Chunk))
 	for _, one in ipairs((M.chunks(s, 9, function() end))) do
-		if COLORS[one.kind] or one.kind == "pHYs" then out[#out + 1] = { kind = one.kind, data = part(s, one.at + 8, one.size) } end
+		if COLORS[one.chunk_type] or one.chunk_type == "pHYs" then out[#out + 1] = { chunk_type = one.chunk_type, data = part(s, one.at + 8, one.size) } end
 	end
 	return out
 end

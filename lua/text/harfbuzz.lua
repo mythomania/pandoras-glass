@@ -183,7 +183,7 @@ return function(hb, memory)
 		--: returns(Map(String, View))
 		local read = {}
 		for t, one in pairs(tables) do
-			local bytes = is_wanted(t) and one.size > 0 and one:all()
+			local bytes = is_wanted(t) and one.size > 0 and one:read_all_bytes()
 			if bytes and bytes:size() > 0 then read[t] = bytes end
 		end
 		return read
@@ -264,7 +264,7 @@ return function(hb, memory)
 	end
 
 	-- The name table's strings; language is BCP 47, text UTF-8.
-	--: local Name = font_names.Name
+	--: local Name = font_names.NameRecord
 	function Face:names()
 		local entries = hb.hb_ot_name_list_names(self.hb)
 		local out = {}
@@ -456,7 +456,7 @@ return function(hb, memory)
 			if is_simple == nil then
 				-- Joiners and selectors, which few fonts have.
 				local is_control = cp == 0x200c or cp == 0x200d or cp >= 0xfe00 and cp <= 0xfe0f or cp >= 0xe0000 and cp <= 0xe0fff
-				local script_of = scripts_of.of(cp)
+				local script_of = scripts_of.get_script(cp)
 				is_simple = script_of ~= nil and WHOLE_LETTERS[script_of] == true and hb.hb_unicode_combining_class(characters, cp) == 0
 					and (is_control or font:glyph(cp) ~= nil)
 				simple[cp] = is_simple

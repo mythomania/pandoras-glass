@@ -30,7 +30,7 @@ local results = require("results")
 
 local M = {}
 
---: local Running = results.Running
+--: local Running = results.Operation
 --: YesOrNoValue = { is = "yes or no", yes = Boolean }
 --: NumberValue = { is = "number", number = Number }
 --: TextValue = { is = "text", text = results.Content(String) }
@@ -46,13 +46,13 @@ local M = {}
 --: Allowed = OneOf(AllowedYesOrNo, AllowedNumber, AllowedChoice, AllowedText, AllowedTexts, AllowedAnything)
 --: Moment = OneOf("now", "when the program starts again", "after the next login", "after the next start of the computer", "nobody knows")
 --: Changed = { takes_effect = Moment, is_overruled = Boolean }
---: Place = { name = String, value = Optional(Value), change = Optional(results.Idempotent(Function({ Value, results.Told(Changed) }, { Running }))), forget = Optional(results.Idempotent(Function({ results.Told(Changed) }, { Running }))) }
+--: Place = { name = String, value = Optional(Value), change = Optional(results.Idempotent(Function({ Value, results.ResultCallback(Changed) }, { Running }))), forget = Optional(results.Idempotent(Function({ results.ResultCallback(Changed) }, { Running }))) }
 --: State = { in_effect = Optional(Value), default = Optional(Value), places = List(Place), comes_from = Optional(Place), waits_for = Optional(Moment) }
---: Setting = { name = results.Key(String), about = Optional(String), allowed = Allowed, find_state = results.ReadOnly(Function({ results.Told(State) }, { Running })), change = results.Idempotent(Function({ Value, results.Told(Changed) }, { Running })), reset = results.Idempotent(Function({ results.Told(Changed) }, { Running })), follow = Optional(results.ReadOnly(Function({ results.Follower(State) }, { Running }))) }
---: Settings = { list = results.ReadOnly(Function({ results.Told(results.Part(Setting)) }, { Running })) }
---: function Typed(T) return { setting = Setting, find_value = Function({ results.Told(Optional(T)) }, { Running }), change = Function({ T, results.Told(Changed) }, { Running }) } end
+--: Setting = { name = results.Key(String), about = Optional(String), allowed = Allowed, find_state = results.ReadOnly(Function({ results.ResultCallback(State) }, { Running })), change = results.Idempotent(Function({ Value, results.ResultCallback(Changed) }, { Running })), reset = results.Idempotent(Function({ results.ResultCallback(Changed) }, { Running })), follow = Optional(results.ReadOnly(Function({ results.Follower(State) }, { Running }))) }
+--: Settings = { list = results.ReadOnly(Function({ results.ResultCallback(results.ListPage(Setting)) }, { Running })) }
+--: function Typed(T) return { setting = Setting, find_value = Function({ results.ResultCallback(Optional(T)) }, { Running }), change = Function({ T, results.ResultCallback(Changed) }, { Running }) } end
 
-function M.same(a, b)
+function M.is_same_value(a, b)
 	--: is(a, Value)
 	--: is(b, Value)
 	--: returns(Boolean)
@@ -65,12 +65,12 @@ function M.same(a, b)
 	return true
 end
 
-function M.changed(takes_effect, is_overruled)
+function M.create_change_result(takes_effect, is_overruled)
 	--: is(takes_effect, Moment)
 	--: is(is_overruled, Boolean)
-	--: returns(results.Done(Changed))
+	--: returns(results.Success(Changed))
 	local changed = { takes_effect = takes_effect, is_overruled = is_overruled } --: is(changed, Changed)
-	return results.done(changed)
+	return results.success(changed)
 end
 
 local function has(list, text)
@@ -110,15 +110,15 @@ function M.problem_of(value, allowed)
 	return nil
 end
 
-function M.find(list, name, told)
+function M.get_setting(list, name, told)
 	--: is(list, Settings)
 	--: is(name, String)
-	--: is(told, results.Told(Setting))
+	--: is(told, results.ResultCallback(Setting))
 	--: returns(Running)
 	return results.list_all(list.list, function(result)
 		--: is(result, results.Result(List(Setting)))
 		if result.is ~= "done" then return told(result) end
-		for _, one in ipairs(result.value) do if one.name == name then return told(results.done(one)) end end
+		for _, one in ipairs(result.value) do if one.name == name then return told(results.success(one)) end end
 		told(results.failed("there is no such setting: " .. name))
 	end)
 end
@@ -129,15 +129,15 @@ local function typed(setting, read, write)
 	--: is(write, Function({ T }, { Value }))
 	--: returns(Typed(T))
 	return { setting = setting, find_value = function(told)
-		--: is(told, results.Told(Optional(T)))
+		--: is(told, results.ResultCallback(Optional(T)))
 		return setting.find_state(function(result)
 			--: is(result, results.Result(State))
 			if result.is ~= "done" then return told(result) end
 			local state = result.value
 			local from = state.comes_from
 			local value = state.in_effect or from and from.value or state.default
-			if not value then return told(results.done(nil)) end
-			told(results.done(read(value)))
+			if not value then return told(results.success(nil)) end
+			told(results.success(read(value)))
 		end)
 	end, change = function(value, told) return setting.change(write(value), told) end }
 end

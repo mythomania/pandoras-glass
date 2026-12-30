@@ -6,9 +6,9 @@
 local also = require("pdog.ways.also")
 local way = require("pdog.way")
 
---: Options = { text = way.Way, back = String }
+--: Options = { text = way.Viewer, back = String }
 
 return function(inner, o)
-	--: is(inner, way.Way); is(o, Options)
-	return also.new(inner, { others = { also.text(o.text) }, back = o.back })
+	--: is(inner, way.Viewer); is(o, Options)
+	return also.new(inner, { alternative_views = { also.text(o.text) }, return_action_id = o.back })
 end

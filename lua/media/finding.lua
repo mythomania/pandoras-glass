@@ -26,14 +26,14 @@ local M = {}
 --: Silence = { from_seconds = Number, seconds = Number }
 --: SilenceSearch = { source = sounds.SoundSource, quieter_than = Number, at_least_seconds = Number }
 --: Loudness = { integrated_lufs = Optional(Number), largest = Number }
---: SoundFinder = { name = String, most_off_seconds = Number, most_off_decibels = Number, find_silence = results.ReadOnly(Function({ SilenceSearch, results.Told(List(Silence)) }, { results.Running })), measure_loudness = results.ReadOnly(Function({ sounds.SoundSource, results.Told(Loudness) }, { results.Running })) }
+--: SoundFinder = { name = String, most_off_seconds = Number, most_off_decibels = Number, find_silence = results.ReadOnly(Function({ SilenceSearch, results.ResultCallback(List(Silence)) }, { results.Operation })), measure_loudness = results.ReadOnly(Function({ sounds.SoundSource, results.ResultCallback(Loudness) }, { results.Operation })) }
 --: BorderSearch = { image = images.Image, color = Optional(images.Color), tolerance = Number }
 --: Inside = { frame = Optional(images.Frame) }
 --: Pair = { one = images.Image, other = images.Image }
---: PictureFinder = { name = String, most_off = Number, find_inside = results.ReadOnly(Function({ BorderSearch, results.Told(Inside) }, { results.Running })), measure_similarity = results.ReadOnly(Function({ Pair, results.Told(Number) }, { results.Running })) }
+--: PictureFinder = { name = String, most_off = Number, find_inside = results.ReadOnly(Function({ BorderSearch, results.ResultCallback(Inside) }, { results.Operation })), measure_similarity = results.ReadOnly(Function({ Pair, results.ResultCallback(Number) }, { results.Operation })) }
 --: SceneChange = { at_seconds = Number, difference = Number }
 --: SceneSearch = { source = pictures.PictureSource, least = Number, pictures_per_second = Number }
---: SceneFinder = { name = String, most_off = Number, find_scene_changes = results.ReadOnly(Function({ SceneSearch, results.Told(List(SceneChange)) }, { results.Running })) }
+--: SceneFinder = { name = String, most_off = Number, find_scene_changes = results.ReadOnly(Function({ SceneSearch, results.ResultCallback(List(SceneChange)) }, { results.Operation })) }
 
 M.LOUDNESS_RATE = 48000
 
@@ -42,8 +42,8 @@ function M.read_all(source, seconds_at_once, take, told)
 	--: is(source, sounds.SoundSource)
 	--: is(seconds_at_once, Number)
 	--: is(take, Function({ sounds.Samples, Number }, {}))
-	--: is(told, results.Told(results.Nothing))
-	--: returns(results.Running)
+	--: is(told, results.ResultCallback(results.NoValue))
+	--: returns(results.Operation)
 	local steps, at = results.steps_with_progress(), 0
 	local seconds, rate = source.seconds or 0, source.samples_per_second
 	local total = math.floor(seconds * rate + 0.5)
@@ -51,17 +51,17 @@ function M.read_all(source, seconds_at_once, take, told)
 		--: returns()
 		if steps.is_stopped() then return told({ is = "stopped" }) end
 		local count = math.min(total - at, math.max(1, math.floor(seconds_at_once * rate)))
-		steps.now(source.read({ first = at, count = count }, function(result)
+		steps.set_current_operation(source.read({ first = at, count = count }, function(result)
 			if result.is ~= "done" then return told(result) end
 			take(result.value, at)
 			at = at + count
-			steps.tell_progress({ done = at / rate, total = seconds, unit = "seconds" })
-			if at >= total then return told(results.nothing) end
+			steps.report_progress({ completed_count = at / rate, total = seconds, unit = "seconds" })
+			if at >= total then return told(results.success_without_value) end
 			go_on()
 		end))
 	end
 	go_on()
-	return steps.running
+	return steps.operation
 end
 
 -- Why the loudness of this can't be measured, or nil. For finders.

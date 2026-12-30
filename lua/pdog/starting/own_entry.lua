@@ -11,7 +11,7 @@ local switches = require("pdog.switches")
 local AFTER_MS = 2000
 
 return function(files, getenv, home, source_folder, tools, log, changed)
-	--: is(files, on_disk.Files); is(getenv, Function({ String }, { Optional(String) })); is(home, String); is(source_folder, String); is(tools, results.Tools); is(log, Function({ String }, {})); is(changed, Function({}, {}))
+	--: is(files, on_disk.Files); is(getenv, Function({ String }, { Optional(String) })); is(home, String); is(source_folder, String); is(tools, results.EventLoop); is(log, Function({ String }, {})); is(changed, Function({}, {}))
 	--: returns(Optional(switches.ActionSwitch))
 	local source = files.realpath(source_folder) or source_folder
 	-- The Nix package brings its entry (package.nix), and what is in the store is gone some day.
@@ -20,7 +20,7 @@ return function(files, getenv, home, source_folder, tools, log, changed)
 	local entry = own_entries.new(files, (data:sub(1, 1) == "/" and data or home .. "/.local/share") .. "/applications", "pdog", "Pandora's Glass",
 		source .. "/bin/pdog", source .. "/data/built_from_source/pdog.png")
 	if entry.entry_state() == "foreign" then return nil end
-	tools.wake(function()
+	tools.schedule(function()
 		local why = entry.follow_program()
 		if why then log("The entry in the applications menu can't be updated: " .. why) end
 	end, tools.now_ms() + AFTER_MS)

@@ -31,12 +31,12 @@ return function(inflate, chunk)
 	local webp = in_webp(function(found, s, all) png.read_chunks(found, s, all) end)
 	local all = {
 		{ label = "PNG", is = by_name("PNG"), read = png.read, without = function(s, way) return png.without(s, way, chunk) end },
-		{ label = "JPEG", is = by_name("JPEG"), read = in_jpeg.read, without = in_jpeg.without },
+		{ label = "JPEG", is = by_name("JPEG"), read = in_jpeg.read, without = in_jpeg.remove_metadata },
 		{ label = "WebP", is = by_name("WEBP"), read = webp.read, without = webp.without },
-		{ label = "GIF", is = by_name("GIF"), read = in_gif.read, without = in_gif.without },
-		{ label = "TIFF", is = by_name("TIFF"), read = in_tiff.read, without = in_tiff.without },
-		{ label = "HEIC", is = by_name("HEIC"), read = in_heif.read, without = in_heif.without },
-		{ label = "AVIF", is = by_name("AVIF"), read = in_heif.read, without = in_heif.without },
+		{ label = "GIF", is = by_name("GIF"), read = in_gif.read, without = in_gif.remove_metadata },
+		{ label = "TIFF", is = by_name("TIFF"), read = in_tiff.read, without = in_tiff.remove_metadata },
+		{ label = "HEIC", is = by_name("HEIC"), read = in_heif.read, without = in_heif.remove_metadata },
+		{ label = "AVIF", is = by_name("AVIF"), read = in_heif.read, without = in_heif.remove_metadata },
 	} --: is(all, List(Container))
 	return all
 end

@@ -11,6 +11,6 @@ local results = require("results")
 --: What = { file = files.File, text = Optional(results.Content(String)), format = String }
 --: ToChange = { file = files.File, format = String, edits = List(boards.Edit) }
 --: Changed = { content = results.Content(String), unfit = List(boards.Edit) }
---: BoardViews = { change = results.ReadOnly(Function({ ToChange, results.Told(Changed) }, { results.Running })), read = results.ReadOnly(Function({ What, results.Told(results.Content(String)) }, { results.Running })) }
+--: BoardViews = { change = results.ReadOnly(Function({ ToChange, results.ResultCallback(Changed) }, { results.Operation })), read = results.ReadOnly(Function({ What, results.ResultCallback(results.Content(String)) }, { results.Operation })) }
 
 return {}

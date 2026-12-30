@@ -55,7 +55,7 @@ function M.join(was, mine, theirs)
 		if old == "" then return b .. (b:find("\n$") and "" or "\n") .. a end
 		-- What was the last line has got an end only because something came after it.
 		if not old:find("\n$") and a:sub(1, #old + 1) == old .. "\n" and b:sub(1, #old + 1) == old .. "\n" then return b .. (b:find("\n$") and "" or "\n") .. a:sub(#old + 2) end
-		return (join(comparing.pieces(old), comparing.pieces(a), comparing.pieces(b), function() return nil end))
+		return (join(comparing.tokenize(old), comparing.tokenize(a), comparing.tokenize(b), function() return nil end))
 	end)
 end
 

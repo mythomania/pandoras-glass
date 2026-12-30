@@ -29,8 +29,8 @@ local M = {}
 --:   said = String,
 --:   kind = arranging.Kind,
 --:   shows = List(String),
---:   written = arranging.Written,
---:   list = Function({ results.Told(results.Part(T)) }, { results.Running }),
+--:   written = arranging.PropertyFormatter,
+--:   list = Function({ results.ResultCallback(results.ListPage(T)) }, { results.Operation }),
 --:   row_of = Function({ T }, { listing.Row }),
 --:   at_of = Function({ String }, { String }),
 --:   open = Function({ String, String }, {}),
@@ -78,7 +78,7 @@ function M.new(o)
 		end
 		return table.concat(parts, " · ")
 	end
-	return { id = o.id, label = o.label, scope = o.scope, asked = "always", open = function(_)
+	return { id = o.id, label = o.label, scope = o.scope, activation_condition = "always", open = function(_)
 		return { ask = function(words, add, ended)
 			--: is(words, String); is(add, Function({ List(sources.Entry) }, {})); is(ended, Function({ Optional(String) }, {}))
 			local folded = {} --: is(folded, List(String))
@@ -87,11 +87,11 @@ function M.new(o)
 				ended()
 				return nil
 			end
-			local fitting, running, is_stopped = {}, nil, false --: is(fitting, List(Fitting)); is(running, Optional(results.Running))
+			local fitting, running, is_stopped = {}, nil, false --: is(fitting, List(Fitting)); is(running, Optional(results.Operation))
 			local function hear(part)
-				--: is(part, results.Result(results.Part(T)))
+				--: is(part, results.Result(results.ListPage(T)))
 				if is_stopped then return end
-				if part.is ~= "done" then return ended(results.why(part)) end
+				if part.is ~= "done" then return ended(results.error_message_from_result(part)) end
 				for _, one in ipairs(part.value.items) do
 					local row = o.row_of(one)
 					local fit = sources.fit(row.name, folded) or fits_properties(row, folded) and BY_PROPERTIES or nil
@@ -113,18 +113,18 @@ function M.new(o)
 					if not found then break end
 					local row = found.row
 					local at, name = o.at_of(row.key), row.name
-					local item = { key = at, label = name, note = note_of(row), run = function() o.open(at, name) end } --: is(item, palettes.Item)
+					local item = { key = at, label = name, secondary_text = note_of(row), run = function() o.open(at, name) end } --: is(item, palettes.Item)
 					out[i] = { item = item, fit = found.fit, opens = at }
 				end
 				add(out)
 				ended()
 			end
-			--: is(hear, results.Told(results.Part(T)))
+			--: is(hear, results.ResultCallback(results.ListPage(T)))
 			running = o.list(hear)
-			return { stop = function()
+			return { cancel = function()
 				local now = running
 				is_stopped = true
-				if now then now.stop() end
+				if now then now.cancel() end
 			end }
 		end }, nil
 	end }

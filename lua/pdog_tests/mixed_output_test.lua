@@ -13,7 +13,7 @@ local function made(options)
 	local waiting = {}
 	local tools = { now_ms = function() return own.now end, wake = function(f, time) waiting[f] = time end }
 	local lines = { name = "made up", open = function(wanted, told)
-		return results.later(tools, function(result)
+		return results.deliver_later(tools, function(result)
 			if result.is ~= "done" then return told(result) end
 			if not own.can_open then return told({ is = "not now", why = "somebody else has it" }) end
 			own.opened, own.is_open = own.opened + 1, true
@@ -43,8 +43,8 @@ local function made(options)
 				own.is_open, own.play = false, nil
 				follower.interrupted("it was pulled out")
 			end
-			told(results.done(line))
-		end, results.done(true))
+			told(results.success(line))
+		end, results.success(true))
 	end }
 	function own.go(ms)
 		for _ = 1, ms do

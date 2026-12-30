@@ -143,9 +143,9 @@ local function on_aarch64(leaves, size)
 	return list
 end
 
-function passing.pieces(platform_name)
+function passing.create_argument_classifier(platform_name)
 	--: is(platform_name, String)
-	local platform = platforms.find(platform_name)
+	local platform = platforms.get(platform_name)
 	local architecture, is_windows = platform.architecture, platform.system == "windows"
 	local general, floating = 0, 0
 	-- On Windows, each of the first four parameters uses up one register, of either kind.

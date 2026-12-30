@@ -14,7 +14,7 @@ local M = {}
 
 --: Entry = { name = String, source = Optional(String), entries = Optional(List(Entry)) }
 -- What a file says about itself, for a view of data: as JSON, and the keys of what is open in it at first.
---: Shown = { json = String, open = List(String) }
+--: JsonDocumentView = { json = String, open = List(String) }
 
 local INDENT = "  "
 
@@ -83,7 +83,7 @@ function M.value(name, text)
 	return source and M.source(name, source) or M.text(name, text)
 end
 
-function M.text_of(entries, name)
+function M.find_text(entries, name)
 	--: is(entries, List(Entry)); is(name, String)
 	--: returns(Optional(String))
 	for _, one in ipairs(entries) do
@@ -93,7 +93,7 @@ function M.text_of(entries, name)
 	return nil
 end
 
-function M.add(entries, name, value)
+function M.add_text(entries, name, value)
 	--: is(entries, List(Entry)); is(name, String); is(value, Optional(String))
 	--: returns()
 	if value and value ~= "" then entries[#entries + 1] = M.text(name, value) end

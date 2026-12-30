@@ -47,10 +47,10 @@ function IMPLS.from_steam(world)
 	local library = steam({ tools = world.tools, steam = world.folder(own.path), folder_at = function(path) return path ~= "/nowhere" and world.folder(path) or nil end, open_address = function(address, told)
 		asked[#asked + 1] = address
 		local id = address:match("^steam://rungameid/(11)$")
-		if not id then return results.later(world.tools, told, results.nothing) end
-		return reaper.launch({ key = id, path = own.path .. "/reaper", words = { "SteamLaunch", "AppId=" .. id, "--", "game" }, directory = place }, function(started) if started.is == "done" then told(results.nothing) else told(started) end end)
+		if not id then return results.deliver_later(world.tools, told, results.success_without_value) end
+		return reaper.launch({ key = id, path = own.path .. "/reaper", words = { "SteamLaunch", "AppId=" .. id, "--", "game" }, directory = place }, function(started) if started.is == "done" then told(results.success_without_value) else told(started) end end)
 	end, plays = plays, start_ms = 1000, owned = function(told)
-		return results.later(world.tools, told, results.done({ { app_id = "11", about = { title = "x", description = "", tags = {}, played_seconds = 3600 } }, { app_id = "15", about = games.about("Only owned") } }))
+		return results.deliver_later(world.tools, told, results.success({ { app_id = "11", about = { title = "x", description = "", tags = {}, played_seconds = 3600 } }, { app_id = "15", about = games.create_metadata("Only owned") } }))
 	end })
 	return { library = library, title = "Made \"Up\" ä", count = 4, losses = { "/nowhere", "appmanifest_14.acf" }, asked = asked }
 end
@@ -70,7 +70,7 @@ end
 
 function IMPLS.built_in(world)
 	local ended, board
-	local about = games.about("Minesweeper")
+	local about = games.create_metadata("Minesweeper")
 	about.tags = { "puzzle" }
 	return { title = "Minesweeper", count = 1, losses = {}, board = function() return board end, close = function() ended() end, library = built_in({ tools = world.tools, name = "Here", list = { { about = about, start = function(told_ended)
 		ended, board = told_ended, mines.new(9, 9, 10, function(below) return below - 1 end)
@@ -174,7 +174,7 @@ function tests.saves_of_a_game()
 	own.write("saves/slot 1/a.sav", "one")
 	own.write("saves/b.sav", "b")
 	local is_running = false
-	local entry = { about = games.about("x"), saves = world.folder(own.path .. "/saves"), ways = {}, game = { list_plays = function(told) return results.later(world.tools, told, results.done(is_running and { {} } or {})) end } }
+	local entry = { about = games.create_metadata("x"), saves = world.folder(own.path .. "/saves"), ways = {}, game = { list_plays = function(told) return results.deliver_later(world.tools, told, results.success(is_running and { {} } or {})) end } }
 	local backups = world.folder(own.path .. "/backups")
 	local copy = world.value(function(told) return saves.back_up(world.tools, entry, backups, "Monday", told) end)
 	eq(own.read("backups/Monday/slot 1/a.sav"), "one")

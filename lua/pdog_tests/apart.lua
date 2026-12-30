@@ -37,7 +37,7 @@ programs.main("apart.lua", function()
 
 	local get = programs.get
 	local before = get("TESTS_APART")
-	if before and programs.files.kind(before) == "dir" and get("HOME") == before .. "/home" then programs.replace(command) end
+	if before and programs.files.find_file_type(before) == "dir" and get("HOME") == before .. "/home" then programs.replace(command) end
 
 	local folder = programs.fresh()
 	local set = { TESTS_APART = folder, TESTS_OWN_NETWORK = false }

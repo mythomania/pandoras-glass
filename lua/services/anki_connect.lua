@@ -127,13 +127,13 @@ end
 function M.ask(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Ask_takes)
-	--: is(done, Function({ Optional(Ask_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(Ask_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.body = M.write_Ask_body(arguments.body)
-	return connection.call("ask", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("ask", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_Ask_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end

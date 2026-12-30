@@ -33,16 +33,16 @@ local OF_WINDOW = { "session", "place", "w", "h", "preview_grew" } --: is(OF_WIN
 local NOT_KEPT = { steps = true, visits = true, through = true, session = true, place = true, w = true, h = true, preview_grew = true } --: is(NOT_KEPT, Set(String))
 
 --: local Json = json.Json
---: local Own = thing_window.Own
+--: local Own = thing_window.ResourceWindow
 --: Options = {
 --:   types = described.Types,
---:   open = Function({ String, String, Json, presentations.Presentation, Function({ Optional(Own), String }, {}), Own, Optional(thing_window.Wanted) }, {}),
---:   before = Function({ String }, { Optional(Json) }),
---:   took = Function({ String }, {}),
+--:   open = Function({ String, String, Json, presentations.Presentation, Function({ Optional(Own), String }, {}), Own, Optional(thing_window.ViewRequest) }, {}),
+--:   find_saved_state = Function({ String }, { Optional(Json) }),
+--:   on_resource_reopened = Function({ String }, {}),
 --:   quietly = Function({ Own, Boolean }, {}),
 --:   steps_of = stepping.Make,
---:   is_alone = Function({ Own }, { Boolean }),
---:   is_place = Function({ String }, { Boolean }),
+--:   is_only_tab = Function({ Own }, { Boolean }),
+--:   can_be_navigation_container = Function({ String }, { Boolean }),
 --:   parent_of = Function({ String }, { Optional(String), String, String }),
 --:   visits = Optional(Function({ Optional(Json) }, { visits.Visits })),
 --: }
@@ -66,7 +66,7 @@ function M.new(o)
 	local function is_place(own)
 		--: is(own, Own)
 		--: returns(Boolean)
-		return own.is_place() and o.is_place(own.thing.at)
+		return own.is_navigation_container() and o.can_be_navigation_container(own.resource.address)
 	end
 
 	-- What was asked of a window whose next place isn't there yet, by the window's id: it's done there, one after the other.
@@ -92,38 +92,38 @@ function M.new(o)
 		--: returns(Boolean)
 		local into = own.again_here()
 		if not into then return false end
-		local now, state = fields_of(own.out()), {} --: is(state, Map(String, Json))
-		for id, one in pairs(fields_of(o.before(at))) do if not NOT_KEPT[id] then state[id] = one end end
+		local now, state = fields_of(own.serialize_state()), {} --: is(state, Map(String, Json))
+		for id, one in pairs(fields_of(o.find_saved_state(at))) do if not NOT_KEPT[id] then state[id] = one end end
 		if entry then
 			state.view, state.kept = entry.view, entry.kept
 		end
 		for _, id in ipairs(OF_WINDOW) do state[id] = now[id] end
-		if not keeps_size and o.is_alone(own) then
+		if not keeps_size and o.is_only_tab(own) then
 			if not entry then state.w, state.h = nil, nil
 			elseif entry.w ~= nil and entry.h ~= nil then state.w, state.h, state.place = entry.w, entry.h, entry.place or now.place end
 		end
 		state.at = at
-		local left = { at = own.thing.at, name = own.thing.name, view = now.view, kept = now.kept, steps = now.steps, w = now.w, h = now.h, place = now.place } --: is(left, visits.Entry)
+		local left = { address = own.resource.address, name = own.resource.name, view = now.view, kept = now.kept, steps = now.steps, w = now.w, h = now.h, place = now.place } --: is(left, visits.Entry)
 		local make = o.visits
 		local before = own.visits or (make and make(nil) or visits.new(nil))
 		o.quietly(own, true)
 		waiting[own.id] = waiting[own.id] or {}
-		local wanted = nil --: is(wanted, Optional(thing_window.Wanted))
-		if apart then wanted = { view = view, apart = { saved = nil, into = apart == "tab" and own.tab_here() or nil, opened = nil } }
+		local wanted = nil --: is(wanted, Optional(thing_window.ViewRequest))
+		if apart then wanted = { view = view, fallback_target = { saved_state = nil, target_presentation = apart == "tab" and own.tab_here() or nil, opened = nil } }
 		elseif view then wanted = { view = view } end
 		o.open(at, name, { is = "object", fields = state }, into, function(new, why)
 			if not new then
 				o.quietly(own, false)
-				own.say(why)
+				own.show_message(why)
 				return arrived(own, own)
 			end
 			-- It isn't a place and is shown elsewhere: nothing was left here.
-			if apart and not new.is_place() then
+			if apart and not new.is_navigation_container() then
 				o.quietly(own, false)
 				if steps then new.hand(steps) end
 				return arrived(own, own)
 			end
-			o.took(new.thing.at)
+			o.on_resource_reopened(new.resource.address)
 			new.visits = before
 			-- A place has no neighbors to go to.
 			new.hand(not apart and steps or nil)
@@ -144,21 +144,21 @@ function M.new(o)
 		local into = own.again_here()
 		if not into then return end
 		local state = {} --: is(state, Map(String, Json))
-		for id, one in pairs(fields_of(own.out())) do state[id] = one end
+		for id, one in pairs(fields_of(own.serialize_state())) do state[id] = one end
 		-- These stay with the window, and are handed to the new view below.
 		state.visits, state.steps = nil, nil
 		-- What it was doing goes on (way.Around's goes_on), as in a tab that moves to another window.
-		state.at, state.goes_on = own.thing.at, true
+		state.at, state.goes_on = own.resource.address, true
 		local before, steps = own.visits, own.steps
 		o.quietly(own, true)
 		waiting[own.id] = waiting[own.id] or {}
-		o.open(own.thing.at, own.thing.name, { is = "object", fields = state }, into, function(new, why)
+		o.open(own.resource.address, own.resource.name, { is = "object", fields = state }, into, function(new, why)
 			if not new then
 				o.quietly(own, false)
-				own.say(why)
+				own.show_message(why)
 				return arrived(own, own)
 			end
-			o.took(new.thing.at)
+			o.on_resource_reopened(new.resource.address)
 			new.visits = before
 			new.hand(steps)
 			arrived(own, new)
@@ -177,7 +177,7 @@ function M.new(o)
 			in_turn(own, function(now)
 				local to = been.next(is_forth)
 				local steps = to and to.steps
-				if to then go(now, to.at, to.name, to, steps and o.steps_of(steps) or nil, false, function(_, left) been.went(is_forth, left) end) end
+				if to then go(now, to.address, to.name, to, steps and o.steps_of(steps) or nil, false, function(_, left) been.went(is_forth, left) end) end
 			end)
 		end
 	end
@@ -187,7 +187,7 @@ function M.new(o)
 		--: is(own, Own)
 		--: returns(stepping.Known)
 		local through = own.through
-		return { at = own.thing.at, name = through and name_of(through) or own.thing.name }
+		return { at = own.resource.address, name = through and name_of(through) or own.resource.name }
 	end
 	-- find(steps, from, told): asks the place for what is to be shown instead. none: said if there is nothing.
 	local function step(own, none, find)
@@ -200,32 +200,32 @@ function M.new(o)
 			waiting[now.id] = {}
 			find(steps, known_of(now), function(to)
 				if to and go(now, to.at, to.name, nil, steps, false, left_by, nil) then return end
-				if not to then now.say(none) end
+				if not to then now.show_message(none) end
 				arrived(now, now)
 			end)
 		end)
 	end
 
-	return { known = known_of, again = function(own) in_turn(own, again) end, beside = function(own, by)
+	return { get_current_entry = known_of, again = function(own) in_turn(own, again) end, prepare_navigation_to_neighbor = function(own, by)
 		if not own.steps or not own.again_here() then return nil end
 		return function() step(own, by > 0 and "No next item" or "No previous item", function(steps, from, told) steps.step(from, by, told) end) end
-	end, show = function(own, to) step(own, "", function(_, _, told) told(to) end) end, into = function(one, own, is_any, steps, view, as_tab)
+	end, show_neighbor = function(own, to) step(own, "", function(_, _, told) told(to) end) end, navigate_into = function(one, own, is_any, steps, view, as_tab)
 		if not is_place(own) then return false end
 		-- Pressed again while the first press is still being followed: that was meant once.
 		if waiting[own.id] then return true end
 		-- Whether a file or a link is shown as a place is only known once it has a view.
-		local is_folder = thing.part(o.types, one, KIND) ~= nil
+		local is_folder = thing.find_part_of_type(o.types, one, KIND) ~= nil
 		local is_sure = is_any or is_folder
-		return go(own, one.at, one.name, nil, steps, is_folder or not is_any, left_by, view, not is_sure and (as_tab and "tab" or "window") or nil)
-	end, to = function(at, name, own)
-		if not is_place(own) or own.thing.at == at then return nil end
+		return go(own, one.address, one.name, nil, steps, is_folder or not is_any, left_by, view, not is_sure and (as_tab and "tab" or "window") or nil)
+	end, prepare_navigation_to_address = function(at, name, own)
+		if not is_place(own) or own.resource.address == at then return nil end
 		return function() if not waiting[own.id] then go(own, at, name, nil, nil, true, left_by, nil, nil) end end
-	end, back = function(own) return revisit(own, false) end, forward = function(own) return revisit(own, true) end, up = function(own)
+	end, prepare_navigation_back = function(own) return revisit(own, false) end, forward = function(own) return revisit(own, true) end, up = function(own)
 		if not is_place(own) then return nil end
-		if not (parent_of(own.thing.at)) then return nil end
+		if not (parent_of(own.resource.address)) then return nil end
 		return function()
 			in_turn(own, function(now)
-				local at, name, from = parent_of(now.thing.at)
+				local at, name, from = parent_of(now.resource.address)
 				if not at then return end
 				go(now, at, name, nil, nil, true, function(new, left)
 					left_by(new, left)

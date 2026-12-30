@@ -11,9 +11,9 @@ local streams = require("net.streams")
 local terminal = require("terminals.terminal")
 local wire = require("terminals.wire")
 
---: local Nothing = results.Nothing
+--: local Nothing = results.NoValue
 --: local Terminal = terminal.Terminal
---: Options = { terminals = terminal.Terminals, tools = results.Tools, instance = String }
+--: Options = { terminals = terminal.Terminals, event_loop = results.EventLoop, instance = String }
 --: Known = { number = Number, terminal = Terminal }
 
 -- With more waiting to leave, no screen is added (bytes). And so many other happenings are kept for who doesn't read.
@@ -30,8 +30,8 @@ return function(options)
 		--: is(stream, streams.Stream)
 		--: is(ended, Function({}, {}))
 		local running, mores, flushes, order = {}, {}, {}, {}
-		--: is(running, Map(Number, results.Running)); is(flushes, Map(Number, Function({}, {}))); is(order, List(Number))
-		--: is(mores, Map(Number, Function({ results.Told(results.Part(terminal.Line)) }, { results.Running })))
+		--: is(running, Map(Number, results.Operation)); is(flushes, Map(Number, Function({}, {}))); is(order, List(Number))
+		--: is(mores, Map(Number, Function({ results.ResultCallback(results.ListPage(terminal.Line)) }, { results.Operation })))
 		local link = nil --: is(link, Optional(streams.Link))
 		local is_over = false
 
@@ -43,7 +43,7 @@ return function(options)
 		local function answer(id)
 			--: is(id, Number)
 			--: returns(wire.Out)
-			local out = wire.out()
+			local out = wire.create_writer()
 			out:number(id)
 			return out
 		end
@@ -71,7 +71,7 @@ return function(options)
 		-- Tells how something without a value went.
 		local function plain(id)
 			--: is(id, Number)
-			--: returns(results.Told(Nothing))
+			--: returns(results.ResultCallback(Nothing))
 			local function told(result)
 				--: is(result, results.Result(Nothing))
 				running[id] = nil
@@ -79,7 +79,7 @@ return function(options)
 				if result.is == "done" then out:text("done") else wire.put_trouble(out, result) end
 				say(out)
 			end
-			--: is(told, results.Told(Nothing))
+			--: is(told, results.ResultCallback(Nothing))
 			return told
 		end
 		local function refuse(id, why)
@@ -94,8 +94,8 @@ return function(options)
 		local function follow(id, own)
 			--: is(id, Number)
 			--: is(own, Terminal)
-			--: returns(results.Running)
-			local sent, kept, latest = wire.sent(), {}, nil
+			--: returns(results.Operation)
+			local sent, kept, latest = wire.create_sent_state(), {}, nil
 			--: is(kept, List(terminal.Happening)); is(latest, Optional(terminal.Screen))
 			local function tell(one)
 				--: is(one, terminal.Happening)
@@ -106,7 +106,7 @@ return function(options)
 				say(out)
 			end
 			local function flush()
-				if link and link:waiting() > FULL then return end
+				if link and link:get_buffered_byte_count() > FULL then return end
 				local screen, all = latest, kept
 				latest, kept = nil, {}
 				if screen then tell({ is = "seen", screen = screen }) end
@@ -116,14 +116,14 @@ return function(options)
 			return own.follow({ started = function(gap)
 				local out = answer(id)
 				out:text("started")
-				out:flag(gap.can_have_missed_some)
+				out:flag(gap.can_have_missed_events)
 				say(out)
 			end, interrupted = function(why)
 				local out = answer(id)
 				out:text("interrupted")
 				out:text(why)
 				say(out)
-			end, heard = function(one)
+			end, on_event = function(one)
 				if one.is == "seen" then latest = one.screen else
 					if #kept < MOST_KEPT then kept[#kept + 1] = one end
 				end
@@ -133,9 +133,9 @@ return function(options)
 
 		local function lines(id)
 			--: is(id, Number)
-			--: returns(results.Told(results.Part(terminal.Line)))
+			--: returns(results.ResultCallback(results.ListPage(terminal.Line)))
 			local function told(result)
-				--: is(result, results.Result(results.Part(terminal.Line)))
+				--: is(result, results.Result(results.ListPage(terminal.Line)))
 				running[id] = nil
 				local out = answer(id)
 				if result.is ~= "done" then wire.put_trouble(out, result) else
@@ -151,7 +151,7 @@ return function(options)
 				end
 				say(out)
 			end
-			--: is(told, results.Told(results.Part(terminal.Line)))
+			--: is(told, results.ResultCallback(results.ListPage(terminal.Line)))
 			return told
 		end
 
@@ -160,7 +160,7 @@ return function(options)
 			--: is(what, String)
 			--: is(from, wire.From)
 			--: is(own, Terminal)
-			--: returns(results.Running)
+			--: returns(results.Operation)
 			local point, tell_focus, resize, rename, history = own.point, own.tell_focus, own.resize, own.rename, own.history
 			if what == "follow" then return follow(id, own) end
 			if what == "read" then return own.read_screen(function(result)
@@ -168,7 +168,7 @@ return function(options)
 				local out = answer(id)
 				if result.is == "done" then
 					out:text("done")
-					wire.put_screen(out, result.value, wire.sent())
+					wire.put_screen(out, result.value, wire.create_sent_state())
 				else wire.put_trouble(out, result) end
 				say(out)
 			end) end
@@ -183,7 +183,7 @@ return function(options)
 			if what == "resize" and resize then return resize(wire.take_size(from), plain(id)) end
 			if what == "rename" and rename then return rename(from:text(), plain(id)) end
 			if what == "ask to end" then return own.ask_to_end(plain(id)) end
-			if what == "end now" then return own.end_now(plain(id)) end
+			if what == "end now" then return own.kill_process(plain(id)) end
 			if what == "remove" then return own.remove(plain(id)) end
 			if what == "lines" and history then return history.list_lines(lines(id)) end
 			local forget = history and history.forget
@@ -194,11 +194,11 @@ return function(options)
 		local function heard(message)
 			--: is(message, String)
 			--: returns()
-			local from = wire.from(message)
+			local from = wire.create_reader(message)
 			local id, what = from:number(), from:text()
 			if what == "stop" then
 				local one = running[id]
-				if one then one.stop() end
+				if one then one.cancel() end
 				-- Who follows isn't told that it's over.
 				if flushes[id] then running[id], flushes[id] = nil, nil end
 			elseif what == "more" then
@@ -227,18 +227,18 @@ return function(options)
 			end
 		end
 
-		local listing = nil --: is(listing, Optional(results.Running))
+		local listing = nil --: is(listing, Optional(results.Operation))
 		local function finish()
 			if is_over then return end
 			is_over = true
-			if listing then listing.stop() end
-			for _, one in pairs(running) do one.stop() end
+			if listing then listing.cancel() end
+			for _, one in pairs(running) do one.cancel() end
 			running, flushes, mores = {}, {}, {}
 			if link then link:close() end
 			ended()
 		end
 		local read = messages.reader()
-		link = streams.link(stream, { got = function(data)
+		link = streams.link(stream, { on_data = function(data)
 			for _, message in ipairs(read(data)) do
 				if is_over then return end
 				-- Only something else than ours could say what isn't understood.
@@ -253,8 +253,8 @@ return function(options)
 					return finish()
 				end
 			end
-		end, ended = finish, sent = function() for _, flush in pairs(flushes) do flush() end end })
-		local hello = wire.out()
+		end, on_ended = finish, on_bytes_sent = function() for _, flush in pairs(flushes) do flush() end end })
+		local hello = wire.create_writer()
 		hello:text(wire.VERSION)
 		hello:text(options.instance)
 		say(hello)
@@ -263,7 +263,7 @@ return function(options)
 			out:text("interrupted")
 			out:text(why)
 			say(out)
-		end, heard = function(list)
+		end, on_event = function(list)
 			local out, still = answer(0), {}
 			--: is(still, List(Known))
 			for _, one in ipairs(known) do

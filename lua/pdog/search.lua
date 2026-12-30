@@ -8,10 +8,10 @@
 -- pdog.searched has them.
 local results = require("results")
 
---: Match = { at = String, name = String, is_folder = Boolean, places = List(String), line = Optional(String), rank = Number }
---: Wanted = { words = String, reads = String }
---: Asked = { source = String, words = String }
---: Row = { key = String, label = String, note = String, is_first = Boolean, fit = Optional(Number), opens = Optional(String), copies = Optional(String) }
---: Search = { sources = List(String), ask = results.ReadOnly(Function({ Asked, results.Told(results.Part(Row)) }, { results.Running })), find = results.ReadOnly(Function({ Wanted, results.Told(results.Part(Match)) }, { results.Running })) }
+--: Match = { address = String, name = String, is_folder = Boolean, parent_folder_names = List(String), line = Optional(String), rank = Number }
+--: Wanted = { query = String, content_search_mode = String }
+--: Asked = { source = String, query = String }
+--: Row = { key = String, label = String, secondary_text = String, is_first = Boolean, fit = Optional(Number), address_to_open = Optional(String), copies = Optional(String) }
+--: Search = { sources = List(String), ask = results.ReadOnly(Function({ Asked, results.ResultCallback(results.ListPage(Row)) }, { results.Operation })), search_files = results.ReadOnly(Function({ Wanted, results.ResultCallback(results.ListPage(Match)) }, { results.Operation })) }
 
 return {}

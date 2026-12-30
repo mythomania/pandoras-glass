@@ -80,13 +80,13 @@ function M.read(text)
 	return own, nil
 end
 
---: PlacesOptions = { tools = results.Tools, map = Map_ }
-function M.places(options)
+--: PlacesOptions = { tools = results.EventLoop, map = Map_ }
+function M.create_geocoder(options)
 	--: is(options, PlacesOptions)
 	--: returns(places.Places)
 	local tools, map, positions = options.tools, options.map, {}
 	--: is(positions, List(Position))
-	local pieces = by_pieces.new() --: is(pieces, by_pieces.Pieces(Number))
+	local pieces = by_pieces.new() --: is(pieces, by_pieces.TrigramIndex(Number))
 	for i, one in ipairs(map.named) do
 		local texts = { one.name, one.address } --: is(texts, List(String))
 		for _, tag in ipairs(one.tags) do texts[#texts + 1] = tag end
@@ -110,16 +110,16 @@ function M.places(options)
 			end
 		end
 		table.sort(all, function(a, b) return (order[a] or 0) < (order[b] or 0) end)
-		return results.later(tools, told, results.part(all, nil))
+		return results.deliver_later(tools, told, results.list_page_result(all, nil))
 	end, find_at = function(position, told)
 		local best = map.named[nearest(position) or 0]
 		-- What is further away isn't there.
-		if not best or places.meters(position, best.position) > 100 then return results.later(tools, told, results.failed("nothing is known there")) end
-		return results.later(tools, told, results.done(best))
+		if not best or places.meters(position, best.position) > 100 then return results.deliver_later(tools, told, results.failed("nothing is known there")) end
+		return results.deliver_later(tools, told, results.success(best))
 	end }
 end
 
---: WaysOptions = { tools = results.Tools, map = Map_, by = OneOf("foot", "bicycle", "car") }
+--: WaysOptions = { tools = results.EventLoop, map = Map_, by = OneOf("foot", "bicycle", "car") }
 local function speed_of(tags, by)
 	--: is(tags, Map(String, String))
 	--: is(by, OneOf("foot", "bicycle", "car"))
@@ -139,7 +139,7 @@ local function speed_of(tags, by)
 	return (is_open or FOR_CYCLING[kind]) and 15 or nil
 end
 
-function M.ways(options)
+function M.create_route_planner(options)
 	--: is(options, WaysOptions)
 	--: returns(places.Ways)
 	local map, by, edges = options.map, options.by, {}
@@ -228,7 +228,7 @@ function M.ways(options)
 	return { by = by, find_ways = function(trip, told)
 		local from, to = nearest(trip.from), nearest(trip.to)
 		local reached = from and to and find(from, to)
-		if not from or not to or not reached then return results.later(options.tools, told, results.failed("no way leads there")) end
+		if not from or not to or not reached then return results.deliver_later(options.tools, told, results.failed("no way leads there")) end
 		local path, at = {}, to
 		--: is(path, List({ edge = Edge, from = String }))
 		while at ~= from do
@@ -246,7 +246,7 @@ function M.ways(options)
 			if last and last.road == edge.road then last.meters, last.seconds = last.meters + edge.meters, last.seconds + edge.seconds
 			elseif begins then way.steps[#way.steps + 1] = { road = edge.road, meters = edge.meters, seconds = edge.seconds, from = begins } end
 		end
-		return results.later(options.tools, told, results.done({ way }))
+		return results.deliver_later(options.tools, told, results.success({ way }))
 	end }
 end
 

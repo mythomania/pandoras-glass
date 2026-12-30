@@ -23,11 +23,11 @@ local way = require("pdog.way")
 return function(o, voices, stage, repositories, more)
 	--: is(o, list_view.Options); is(voices, Optional(playing_here.Voices)); is(stage, one_playing.Stage); is(repositories, Optional(repository_signs.Following)); is(more, Optional(arranging.More))
 	local function open(around, told)
-		--: is(around, way.Around)
+		--: is(around, way.ViewerContext)
 		--: is(told, Function({ Optional(way.View) }, {}))
 		--: returns()
-		local reach, types, folder_at = around.reach, around.types, around.part.at
-		local all_now, token, is_told = listed.of({}), 0, false --: is(all_now, listed.Listed); is(token, Number)
+		local reach, types, folder_at = around.resource_client, around.types, around.viewed_part.address
+		local all_now, token, is_told = listed.snapshot_from_items({}), 0, false --: is(all_now, listed.Listed); is(token, Number)
 		local look_again, ask_again = nil, nil
 		--: is(ask_again, Optional(Function({}, {})))
 		--: is(look_again, Optional(Function({ Optional(Function({}, {})) }, {})))
@@ -48,7 +48,7 @@ return function(o, voices, stage, repositories, more)
 			for name in key:gmatch("[^/]+") do at = thing.in_folder(reach, at, name) end
 			return at
 		end
-		local tools = { now_ms = around.now_ms, wake = function(run) around.timers:after(0, run) end } --: is(tools, results.Tools)
+		local tools = { now_ms = around.now_ms, schedule = function(run) around.timers:schedule_after(0, run) end } --: is(tools, results.EventLoop)
 		local told_measured = function() end --: is_function(told_measured, {}, {})
 		-- On a disk of this computer its process measures; anything else is measured through its lists, with what is hidden.
 		local space = measuring.new({ listing_of = function(key)
@@ -59,7 +59,7 @@ return function(o, voices, stage, repositories, more)
 				return space_use.walk(tools, space_use.SHARE, space_use.MOST_DEPTH, function(inner, told)
 					listed.list(reach, types, at_of(key == "" and inner or inner == "" and key or key .. "/" .. inner), function(all)
 						if not all then return told(nil) end
-						local out = {} --: is(out, List(space_use.Listed))
+						local out = {} --: is(out, List(space_use.ListedItem))
 						for i, name in ipairs(all.names) do out[i] = { name = name, is_folder = all.is_folder(i), bytes = all.size(i) or 0 } end
 						told(out)
 					end, true)
@@ -69,7 +69,7 @@ return function(o, voices, stage, repositories, more)
 		-- below: the last folder in this one that was listed for a thing in it.
 		local below = nil --: is(below, Optional({ key = String, all = listed.Listed }))
 		local function find(key, got)
-			--: is(key, String); is(got, Function({ Optional(thing.Thing) }, {}))
+			--: is(key, String); is(got, Function({ Optional(thing.Resource) }, {}))
 			--: returns()
 			local parent, name = key:match("^(.*)/([^/]+)$")
 			if not parent or not name then return got(all_now.thing(key)) end
@@ -100,7 +100,7 @@ return function(o, voices, stage, repositories, more)
 			local things, own_actions, own_label, own_close = view.things, view.actions, view.label, view.close
 			local player = playing_here.new(around, voices, { thing = function(key) return all_now.thing(key) end, order = function() return shown.order end, redraw = shown.redraw, chosen = function()
 				local keys = {} --: is(keys, List(String))
-				for i, one in ipairs(things and things.chosen() or {}) do keys[i] = one.name end
+				for i, one in ipairs(things and things.list_selected_resources() or {}) do keys[i] = one.name end
 				return keys
 			end }, stage)
 			playing = player
@@ -139,7 +139,7 @@ return function(o, voices, stage, repositories, more)
 					local told, is_kept = own_notes()
 					text, stays = told, is_kept == true
 				end
-				local says = repository_signs.says(signs and signs.place())
+				local says = repository_signs.describe_branch_status(signs and signs.place())
 				if text and says then return says .. " · " .. text, stays end
 				return text or says, text ~= nil and stays
 			end
@@ -157,7 +157,7 @@ return function(o, voices, stage, repositories, more)
 			read_keys[#read_keys + 1] = key
 			if is_telling then return end
 			is_telling = true
-			around.timers:after(100, function()
+			around.timers:schedule_after(100, function()
 				local keys = read_keys
 				read_keys, is_telling = {}, false
 				if not shown.is_closed() then shown.changed(keys) end
@@ -170,11 +170,11 @@ return function(o, voices, stage, repositories, more)
 			if not values then return nil end
 			local read = { known = function(key)
 				local i = now.index[key]
-				return i and values.known(folder_at, key, now.mark(i)) or nil
+				return i and values.find_cached_properties(folder_at, key, now.mark(i)) or nil
 			end, want = function(key, is_first)
 				local i = now.index[key]
-				if i then values.want(folder_at, key, now.mark(i), function() came(key) end, is_first) end
-			end, stop = values.stop } --: is(read, arranging.Read)
+				if i then values.request_properties(folder_at, key, now.mark(i), function() came(key) end, is_first) end
+			end, stop = values.cancel_queued_reads } --: is(read, arranging.Read)
 			return read
 		end
 
@@ -183,7 +183,7 @@ return function(o, voices, stage, repositories, more)
 		told_measured = function()
 			if is_saying then return end
 			is_saying = true
-			around.timers:after(100, function()
+			around.timers:schedule_after(100, function()
 				is_saying = false
 				if shown.is_closed() then return end
 				local keys = {} --: is(keys, List(String))
@@ -205,7 +205,7 @@ return function(o, voices, stage, repositories, more)
 					return
 				end
 				local trouble = not all and why or nil
-				local now = all or listed.of({})
+				local now = all or listed.snapshot_from_items({})
 				all_now = now
 				local supply = measuring.supply(arranging.supply(now, read_of(now)), space, around.written)
 				local signs_now = signs
@@ -235,11 +235,11 @@ return function(o, voices, stage, repositories, more)
 				if signs_now then signs_now.look() end
 			end)
 		end
-		local pace = paced.new({ now_ms = around.now_ms, after = function(ms, run) around.timers:after(ms, run) end }, function(done) if look_again then look_again(done) end end)
+		local pace = paced.new({ now_ms = around.now_ms, after = function(ms, run) around.timers:schedule_after(ms, run) end }, function(done) if look_again then look_again(done) end end)
 		ask_again = pace.ask
 		pace.ask()
 		around.follow(folder_at, nil, pace.ask)
 	end
-	local own = { id = "folder", shows = "folders.folder.Folder", open = open } --: is(own, way.Way)
+	local own = { id = "folder", supported_type_name = "folders.folder.Folder", open = open } --: is(own, way.Viewer)
 	return own
 end

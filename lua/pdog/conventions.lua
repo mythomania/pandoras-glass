@@ -18,7 +18,7 @@ return {
 	-- The folders with Lua files of others, which stay as they came (lua/built_from_source/vendored.lua): nothing here checks, formats or compiles them.
 	foreign = { "bin/lua" },
 
-	outside = {
+	unrestricted_files = {
 		["lua/computer.lua"] = true,
 		["lua/linux.lua"] = true,
 		["lua/card.lua"] = true,
@@ -111,7 +111,7 @@ return {
 		},
 	},
 	-- Where the conventions don't hold, as the names aren't ours: files whose first line says that a program of ours made them, and these, each with the reason.
-	made = { "^[^\n]*[Mm]ade by lua/[%w_/]*from_", "^[^\n]*[Gg]enerated by lua/[%w_/]*from_", "^[^\n]*[Gg]enerated by data/browsers/" },
+	generated_file_patterns = { "^[^\n]*[Mm]ade by lua/[%w_/]*from_", "^[^\n]*[Gg]enerated by lua/[%w_/]*from_", "^[^\n]*[Gg]enerated by data/browsers/" },
 	named_by_others = {
 		["lua/web/browser.lua"] = "has what browsers have, under their names",
 		["lua/in_vscode/vscode.lua"] = "has what VS Code hands to extensions, under its names",

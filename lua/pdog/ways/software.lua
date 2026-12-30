@@ -21,7 +21,7 @@ local way = require("pdog.way")
 --:   id = String,
 --:   shows = String,
 --:   kind = arranging.Kind,
---:   document = way.Way,
+--:   document = way.Viewer,
 --:   running_at = String,
 --:   open = Function({ String, String }, {}),
 --:   at_of_path = Function({ String }, { String }),
@@ -85,7 +85,7 @@ end
 
 -- The page of a row, as Markdown.
 local function write(of, written, name, row, list_at)
-	--: is(of, Of); is(written, Optional(arranging.Written)); is(name, String); is(row, Json); is(list_at, String)
+	--: is(of, Of); is(written, Optional(arranging.PropertyFormatter)); is(name, String); is(row, Json); is(list_at, String)
 	--: returns(String)
 	local named, times = named_of(row)
 	local out = { "# " .. plain(name), "" } --: is(out, List(String))
@@ -139,22 +139,22 @@ end
 return function(of)
 	--: is(of, Of)
 	local function open(around, told)
-		--: is(around, way.Around); is(told, Function({ Optional(way.View) }, {}))
+		--: is(around, way.ViewerContext); is(told, Function({ Optional(way.View) }, {}))
 		--: returns()
-		local reach, at = around.reach, around.at()
-		local list_at = thing.place_of(at)
+		local reach, at = around.resource_client, around.get_address()
+		local list_at = thing.split_entry_address(at)
 		if not list_at then return told(nil) end
 		local text, is_gone, is_closed = "", false, false --: is(text, String)
 		-- The row as the list has it now.
 		local function look(done)
 			--: is(done, Function({}, {}))
 			--: returns()
-			reach.find(at, function(found)
+			reach.find_resource(at, function(found)
 				if is_closed then return end
 				local row = found.is == "done" and found.value.value or nil
 				local fields = type(row) == "table" and row.is == "object" and row.fields or nil
 				local name = fields and fields.name
-				if row ~= nil and fields then text, is_gone = write(of, around.written, type(name) == "string" and name or around.thing.name, row, list_at), false
+				if row ~= nil and fields then text, is_gone = write(of, around.written, type(name) == "string" and name or around.resource.name, row, list_at), false
 				else text, is_gone = "", true end
 				done()
 			end)
@@ -168,12 +168,12 @@ return function(of)
 				of.open(of.at_of_path(decoded), decoded:match("[^/]+$") or decoded)
 			elseif row then
 				local row_at = percent.decoded(row)
-				reach.find(row_at, function(found)
+				reach.find_resource(row_at, function(found)
 					if is_closed then return end
 					local value = found.is == "done" and found.value.value or nil
 					local fields = type(value) == "table" and value.is == "object" and value.fields or nil
 					local name = fields and fields.name
-					if not fields then return around.say("No longer there.") end
+					if not fields then return around.show_message("No longer there.") end
 					of.open(row_at, type(name) == "string" and name or row_at)
 				end)
 			else
@@ -183,27 +183,27 @@ return function(of)
 		end
 		look(function()
 			if is_gone then
-				around.refuse("Can't open “" .. around.thing.name .. "”: " .. GONE .. ".")
+				around.refuse("Can't open “" .. around.resource.name .. "”: " .. GONE .. ".")
 				return told(nil)
 			end
 			local function part_of(one)
-				--: is(one, thing.Thing)
-				--: returns(thing.Thing)
-				return { at = one.at, seen = one.seen, type = one.type, name = one.name .. ".md", value = {}, can = {} }
+				--: is(one, thing.Resource)
+				--: returns(thing.Resource)
+				return { address = one.address, versioned_address = one.versioned_address, type_name = one.type_name, name = one.name .. ".md", value = {}, can = {} }
 			end
 			local function hear_text(hear)
-				--: is(hear, results.Told(String))
+				--: is(hear, results.ResultCallback(String))
 				--: returns()
-				hear(results.done(text))
+				hear(results.success(text))
 			end
-			local derived = { is_draft = false, is_derived = true, tried_background = around.tried_background, timers = around.timers, click = around.click, drag_of = around.drag_of, refuse = around.refuse, clock = around.clock, opens = around.opens, link_to = around.link_to, frame = around.frame, applied = nil, thing = part_of(around.thing), part = part_of(around.part), saved = around.saved, reach = around.reach, types = around.types, person = around.person, kept = around.kept, now_ms = around.now_ms,
-				log = around.log, say = around.say, begins = function(hear) hear(results.done(text:sub(1, way.BEGINS))) end, read = hear_text, read_again = function(hear) look(function() hear_text(hear) end) end,
-				replace = function(_, hear) hear(results.failed("Installed software can't be edited here.")) end, note = around.note, label = around.label, key = around.key, sign = around.sign, at = around.at, follow = around.follow, follow_link = follow_link, add = around.add, put_in_trash = around.put_in_trash, seen = around.seen, small = around.small, small_again = around.small_again,
-				did = around.did, keep = around.keep, copy = around.copy, copied = around.copied, edited = around.edited, run = around.run } --: is(derived, way.Around)
+			local derived = { is_draft = false, is_derived = true, tried_background = around.tried_background, timers = around.timers, click = around.click, drag_of = around.drag_of, refuse = around.refuse, clock = around.clock, opens = around.opens, link_to = around.link_to, frame = around.frame, applied = nil, resource = part_of(around.resource), viewed_part = part_of(around.viewed_part), saved_state = around.saved_state, resource_client = around.resource_client, types = around.types, person = around.person, kept = around.kept, now_ms = around.now_ms,
+				log = around.log, show_message = around.show_message, begins = function(hear) hear(results.success(text:sub(1, way.BEGINS))) end, read = hear_text, read_again = function(hear) look(function() hear_text(hear) end) end,
+				replace = function(_, hear) hear(results.failed("Installed software can't be edited here.")) end, note = around.note, label = around.label, key = around.key, sign = around.sign, get_address = around.get_address, follow = around.follow, follow_link = follow_link, add = around.add, put_in_trash = around.put_in_trash, get_theme = around.get_theme, small = around.small, small_again = around.small_again,
+				did = around.did, on_state_changed = around.on_state_changed, copy = around.copy, copied = around.copied, edited = around.edited, run = around.run } --: is(derived, way.ViewerContext)
 			of.document.open(derived, function(view)
 				if not view then return told(nil) end
 				local close = view.close
-				view.says = function() return is_gone and "No longer installed" or nil end
+				view.get_status_message = function() return is_gone and "No longer installed" or nil end
 				view.close = function(done)
 					is_closed = true
 					close(done)
@@ -215,10 +215,10 @@ return function(of)
 
 	-- The icon that the row names, for the list.
 	local function small(_, _, side, told, of_thing)
-		--: is(side, Number); is(told, Function({ Optional(way.Small) }, {})); is(of_thing, way.SmallOf)
+		--: is(side, Number); is(told, Function({ Optional(way.Thumbnail) }, {})); is(of_thing, way.ThumbnailRequest)
 		--: returns()
 		local icon = nil --: is(icon, Optional(String))
-		local properties = of_thing.part.value.properties
+		local properties = of_thing.viewed_part.value.properties
 		for _, one in ipairs(properties ~= nil and values.is_list(properties) and values.items(properties) or {}) do
 			local own = type(one) == "table" and one.is == "object" and one.fields or nil
 			local text = own and own.name == "icon" and own.text
@@ -227,9 +227,9 @@ return function(of)
 		if not icon then return told(nil) end
 		of.read_icon(icon, side, function(image)
 			if not image then return told(nil) end
-			told({ count = nil, table = nil, drawn = nil, picture = image, text = nil, is_shaped = true, way = nil })
+			told({ count = nil, table = nil, create_renderer = nil, picture = image, text = nil, is_shaped = true, way = nil })
 		end)
 	end
-	local own = { keeps_small = nil, asked = nil, id = of.id, shows = of.shows, open = open, small = small } --: is(own, way.Way)
+	local own = { keeps_small = nil, on_demand_options = nil, id = of.id, supported_type_name = of.shows, open = open, create_thumbnail = small } --: is(own, way.Viewer)
 	return own
 end

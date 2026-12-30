@@ -10,18 +10,18 @@ local selections = require("window.selections")
 
 local M = {}
 
---: Change = { given = Optional(selections.Given), find_program = Function({ Function({ Optional(String), Boolean }, {}) }, {}) }
---: Hear = Function({ Change }, {})
---: SystemClipboard = { follow = Function({ Hear }, {}), offer = Function({ selections.Offered }, {}), close = Function({}, {}) }
+--: Change = { clipboard_content = Optional(selections.DataOffer), find_program = Function({ Function({ Optional(String), Boolean }, {}) }, {}) }
+--: ClipboardChangeCallback = Function({ Change }, {})
+--: SystemClipboard = { follow = Function({ ClipboardChangeCallback }, {}), offer = Function({ selections.DataSource }, {}), close = Function({}, {}) }
 -- Clipboards: of a desktop. open(can_start_x11) -> the one for programs without focus, or nil where there is none. name_of(id): what the program with that id is called
---: Clipboards = { open = Function({ Boolean }, { Optional(SystemClipboard) }), name_of = Function({ String }, { String }) }
+--: Clipboards = { open = Function({ Boolean }, { Optional(SystemClipboard) }), get_app_name = Function({ String }, { String }) }
 
-function M.marked(offered, mark)
-	--: is(offered, selections.Offered); is(mark, String)
-	--: returns(selections.Offered)
+function M.with_marker_type(offered, mark)
+	--: is(offered, selections.DataSource); is(mark, String)
+	--: returns(selections.DataSource)
 	local types = { unpack(offered.types) } --: is(types, List(String))
 	types[#types + 1] = mark
-	return { types = types, keeps = offered.keeps, ended = offered.ended, write = function(type_, give)
+	return { types = types, types_to_store = offered.types_to_store, on_offer_ended = offered.on_offer_ended, write = function(type_, give)
 		if type_ == mark then return give("") end
 		offered.write(type_, give)
 	end }

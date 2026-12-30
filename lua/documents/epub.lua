@@ -40,13 +40,13 @@ local function top_of(text)
 end
 
 function M.reader(tools)
-	--: is(tools, zips.Tools)
-	--: returns(documents.Reader)
+	--: is(tools, zips.ZipFormatDependencies)
+	--: returns(documents.DocumentReader)
 	return { formats = { M.FORMAT }, read = function(original, told)
 		--: is(original, documents.Original)
-		--: is(told, results.Told(results.WithLosses(documents.Document)))
-		local steps = results.steps()
-		steps.now(archives.open(tools, original.content, function(opened)
+		--: is(told, results.ResultCallback(results.WithDataLosses(documents.Document)))
+		local steps = results.create_operation_sequence()
+		steps.set_current_operation(archives.open(tools, original.content, function(opened)
 			if opened.is ~= "done" then return told(opened) end
 			local archive = opened.value
 			local paths, parts, title, author_names = {}, {}, nil, {}
@@ -54,8 +54,8 @@ function M.reader(tools)
 			local function finish()
 				local function read(texts)
 					--: is(texts, List(String))
-					--: returns(Optional(source.Reading), Optional(String))
-					local reading = source.reading()
+					--: returns(Optional(source.ParsedDocument), Optional(String))
+					local reading = source.create_parsed_document()
 					reading.title = title
 					for _, name in ipairs(author_names) do reading.author_names[#reading.author_names + 1] = name end
 					for number, text in ipairs(texts) do
@@ -65,10 +65,10 @@ function M.reader(tools)
 					return reading, nil
 				end
 				local language, none = html.language(read), {}
-				--: is(none, List(results.Loss))
+				--: is(none, List(results.DataLoss))
 				local reading, why = language.read(parts)
 				if not reading then return told(results.failed(why or "")) end
-				told(results.with_losses(source.document(tools, M.FORMAT, language, { content = original.content, parts = parts, reading = reading, is_text = false, pack = function(new, _, heard)
+				told(results.with_losses(source.document(tools, M.FORMAT, language, { content = original.content, part_texts = parts, parsed_document = reading, is_text = false, pack = function(new, _, heard)
 					local files = {}
 					--: is(files, Map(String, String))
 					for number, text in ipairs(new) do if text ~= parts[number] then files[paths[number] or ""] = text end end
@@ -76,13 +76,13 @@ function M.reader(tools)
 				end, finish = function(document, its)
 					local numbers = {} --: is(numbers, Map(String, Number))
 					for number, path in ipairs(paths) do numbers[path] = number end
-					document.leads_to = source.leads_to(its, function(part, address)
+					document.link_targets = source.find_link_targets(its, function(part, address)
 						local name = address:match("#(.+)$")
 						return address:sub(1, 1) == "#" and part or numbers[path_from(paths[part] or "", address)], name and percent.decoded(name)
 					end)
 					document.read_picture = function(picture, heard)
 						local at = its.marks[picture]
-						if not at then return results.later(tools, heard, results.failed("the image isn't in this EPUB")) end
+						if not at then return results.deliver_later(tools, heard, results.failed("the image isn't in this EPUB")) end
 						return archive.read(path_from(paths[at.part] or "", picture.address), heard)
 					end
 				end }), none))
@@ -92,20 +92,20 @@ function M.reader(tools)
 				--: returns()
 				local path = paths[number]
 				if not path then return finish() end
-				steps.now(archive.read(path, function(text)
+				steps.set_current_operation(archive.read(path, function(text)
 					if text.is ~= "done" then return told(text) end
 					parts[number] = text.value
 					read_next(number + 1)
 				end))
 			end
-			steps.now(archive.read("META-INF/container.xml", function(container)
+			steps.set_current_operation(archive.read("META-INF/container.xml", function(container)
 				if container.is ~= "done" then return told(results.failed("it isn't an EPUB")) end
 				local top = top_of(container.value)
 				local roots = top and child(top, "rootfiles")
 				local root = roots and child(roots, "rootfile")
 				local package_path = root and tags.attribute(root, "full-path")
 				if not package_path then return told(results.failed("it isn't an EPUB")) end
-				steps.now(archive.read(package_path, function(package)
+				steps.set_current_operation(archive.read(package_path, function(package)
 					if package.is ~= "done" then return told(package) end
 					local all = top_of(package.value)
 					local manifest, spine, about = all and child(all, "manifest"), all and child(all, "spine"), all and child(all, "metadata")
@@ -129,7 +129,7 @@ function M.reader(tools)
 				end))
 			end))
 		end))
-		return steps.running
+		return steps.operation
 	end }
 end
 

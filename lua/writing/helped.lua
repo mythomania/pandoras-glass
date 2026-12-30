@@ -31,28 +31,28 @@ local LONGEST_MS = 3000
 -- The most bytes of a problem that are marked. It's marked in its first line only.
 local MOST_MARKED = 400
 
---: Options = { tools = results.Tools, content = Function({}, { pieces.Pieces }), told = Function({}, {}) }
+--: Options = { event_loop = results.EventLoop, content = Function({}, { pieces.PieceTree }), on_problems_changed = Function({}, {}) }
 -- An edited place: from, to in the text that the Helper has; new_from, new_to: the same place in the text as it is now.
 --: Region = { from = Number, to = Number, new_from = Number, new_to = Number }
 -- mark_to: where its mark ends.
---: Found = { from_byte = Number, to_byte = Number, mark_to = Number, problem = helpers.Problem, line = Line }
+--: LocatedProblem = { from_byte = Number, to_byte = Number, marked_end_byte = Number, problem = helpers.Problem, line = Line }
 -- One Helper. text: nil until it's open. regions: what the text doesn't have yet. waiting: called once the text is up to date, or can't be opened. listing: the request for problems. is_listed: `problems` has what it says of the text as it is now.
 -- is_unneeded: nothing has been asked of it yet. can_wait: it was added so. cannot_look: why it can't look at the text
---: Line = { helper = helpers.Helper, name = String, helper_folder = Optional(String), text = Optional(helpers.OpenText), is_busy = Boolean, reading = Optional(results.Running), is_closed = Boolean, tries = Number, regions = List(Region), waiting = List(Function({}, {})), listing = Optional(results.Running), is_listed = Boolean, asked = Number, is_unneeded = Boolean, can_wait = Boolean, cannot_look = Optional(String) }
---: function HelperAnswer(T) return { told_value = T, by_line = Line } end
+--: Line = { helper = helpers.LanguageAssistant, name = String, helper_folder = Optional(String), text = Optional(helpers.OpenText), is_busy = Boolean, reading = Optional(results.Operation), is_closed = Boolean, tries = Number, regions = List(Region), waiting = List(Function({}, {})), listing = Optional(results.Operation), is_listed = Boolean, asked = Number, is_unneeded = Boolean, can_wait = Boolean, cannot_look = Optional(String) }
+--: function HelperAnswer(T) return { answer_value = T, by_line = Line } end
 --: Waiting = { hear = Function({}, {}) }
 
 local Helped = {}
 Helped.__index = Helped
 
 local function closed() end
---: is(closed, results.Told(results.Nothing))
+--: is(closed, results.ResultCallback(results.NoValue))
 
 function M.new(o)
 	--: is(o, Options)
 	--: returns(Helped)
 	local lines, problems, waiting = {}, {}, {}
-	--: is(lines, List(Line)); is(problems, List(Found)); is(waiting, List(Waiting))
+	--: is(lines, List(Line)); is(problems, List(LocatedProblem)); is(waiting, List(Waiting))
 	-- stamp: another number after each edit. longest: of the problems, in bytes.
 	return setmetatable({ o = o, lines = lines, problems = problems, waiting = waiting, stamp = 0, longest = 0, is_closed = false }, Helped)
 end
@@ -105,24 +105,24 @@ end
 local function take_problems(self, line, found)
 	--: is(self, Helped); is(line, Line); is(found, List(helpers.Problem))
 	--: returns()
-	local content, all, known = self.o.content(), {}, {} --: is(all, List(Found)); is(known, Set(String))
+	local content, all, known = self.o.content(), {}, {} --: is(all, List(LocatedProblem)); is(known, Set(String))
 	for _, one in ipairs(self.problems) do if one.line ~= line then all[#all + 1] = one end end
 	for _, one in ipairs(found) do
 		local from = max(0, min(one.from_byte, content.bytes))
 		local to = max(from, min(one.to_byte, content.bytes))
-		local seen = pieces.between(content, from, min(to, from + MOST_MARKED))
+		local seen = pieces.get_text_range(content, from, min(to, from + MOST_MARKED))
 		local ends = seen:find("[\r\n]")
 		local mark_to = from + (ends and ends > 1 and ends - 1 or #seen)
 		-- Not within a character.
-		while mark_to < to and mark_to > from and pieces.between(content, mark_to, mark_to + 1):find("^[\128-\191]") do mark_to = mark_to - 1 end
-		all[#all + 1] = { from_byte = from, to_byte = to, mark_to = mark_to, problem = one, line = line }
+		while mark_to < to and mark_to > from and pieces.get_text_range(content, mark_to, mark_to + 1):find("^[\128-\191]") do mark_to = mark_to - 1 end
+		all[#all + 1] = { from_byte = from, to_byte = to, marked_end_byte = mark_to, problem = one, line = line }
 	end
 	table.sort(all, function(a, b)
 		if a.from_byte ~= b.from_byte then return a.from_byte < b.from_byte end
 		if a.to_byte ~= b.to_byte then return a.to_byte < b.to_byte end
 		return a.problem.message < b.problem.message
 	end)
-	local out, longest = {}, 0 --: is(out, List(Found))
+	local out, longest = {}, 0 --: is(out, List(LocatedProblem))
 	for _, one in ipairs(all) do
 		local id = one.from_byte .. " " .. one.to_byte .. " " .. one.problem.message
 		if not known[id] then
@@ -133,10 +133,10 @@ local function take_problems(self, line, found)
 	local is_other = #out ~= #self.problems
 	for i, one in ipairs(self.problems) do
 		local new = out[i]
-		is_other = is_other or not new or new.from_byte ~= one.from_byte or new.mark_to ~= one.mark_to or new.problem.message ~= one.problem.message or new.problem.kind ~= one.problem.kind
+		is_other = is_other or not new or new.from_byte ~= one.from_byte or new.marked_end_byte ~= one.marked_end_byte or new.problem.message ~= one.problem.message or new.problem.diagnostic_severity ~= one.problem.diagnostic_severity
 	end
 	self.problems, self.longest = out, longest
-	if is_other then self.o.told() end
+	if is_other then self.o.on_problems_changed() end
 end
 
 -- Whatever told_value is gone.
@@ -161,10 +161,10 @@ local function list_problems(self, line, text)
 		if listed.is == "not now" then
 			local again_in_ms = listed.again_in_ms
 			if not again_in_ms then return open_again(self, line, text) end
-			self.o.tools.wake(function() if self.stamp == stamp and line.asked == asked and line.text == text then list_problems(self, line, text) end end, self.o.tools.now_ms() + again_in_ms)
+			self.o.event_loop.schedule(function() if self.stamp == stamp and line.asked == asked and line.text == text then list_problems(self, line, text) end end, self.o.event_loop.now_ms() + again_in_ms)
 			return
 		end
-		line.is_listed, line.cannot_look = true, listed.is ~= "done" and results.why(listed) or nil
+		line.is_listed, line.cannot_look = true, listed.is ~= "done" and results.error_message_from_result(listed) or nil
 		take_problems(self, line, listed.is == "done" and listed.value or {})
 		tell_waiting(self)
 	end)
@@ -193,7 +193,7 @@ function go(self, line)
 			line.text, line.regions, line.tries = nil, {}, line.tries + 1
 			if line.tries >= MOST_TRIES then
 				local all = line.waiting
-				line.waiting, line.is_listed, line.cannot_look = {}, true, results.why(result)
+				line.waiting, line.is_listed, line.cannot_look = {}, true, results.error_message_from_result(result)
 				for _, hear in ipairs(all) do hear() end
 				take_problems(self, line, {})
 				return tell_waiting(self)
@@ -201,11 +201,11 @@ function go(self, line)
 		end
 		go(self, line)
 	end
-	--: is(opened, results.Told(helpers.OpenText))
+	--: is(opened, results.ResultCallback(helpers.OpenText))
 	if not text then
 		if line.tries >= MOST_TRIES then return end
 		line.is_busy, line.regions = true, {}
-		line.reading = line.helper.open({ name = line.name, content = pieces.whole(content) }, opened)
+		line.reading = line.helper.open({ name = line.name, content = pieces.get_text(content) }, opened)
 		return
 	end
 	local regions = line.regions
@@ -214,9 +214,9 @@ function go(self, line)
 		local edit = text.edit
 		if edit then
 			local all = {} --: is(all, List(helpers.TextEdit))
-			for i, one in ipairs(regions) do all[i] = { from_byte = one.from, to_byte = one.to, text = pieces.between(content, one.new_from, one.new_to) } end
+			for i, one in ipairs(regions) do all[i] = { from_byte = one.from, to_byte = one.to, text = pieces.get_text_range(content, one.new_from, one.new_to) } end
 			line.reading = edit(all, opened)
-		else line.reading = text.change(pieces.whole(content), opened) end
+		else line.reading = text.change(pieces.get_text(content), opened) end
 		return
 	end
 	local all = line.waiting
@@ -231,14 +231,14 @@ local function close_line(line)
 	--: returns()
 	line.is_closed = true
 	local text, reading, listing = line.text, line.reading, line.listing
-	if listing then listing.stop() end
+	if listing then listing.cancel() end
 	if not line.is_busy then
 		if text then text.close(closed) end
-	elseif reading then reading.stop() end
+	elseif reading then reading.cancel() end
 end
 
-function Helped:add(helper, name, folder, waits)
-	--: is(helper, helpers.Helper); is(name, String); is(folder, Optional(String)); is(waits, Optional(Boolean))
+function Helped:add_assistant(helper, name, folder, waits)
+	--: is(helper, helpers.LanguageAssistant); is(name, String); is(folder, Optional(String)); is(waits, Optional(Boolean))
 	--: returns(Function({}, {}))
 	local can_wait = waits == true
 	local line = { helper = helper, name = name, helper_folder = folder, text = nil, is_busy = false, reading = nil, is_closed = false, tries = 0, regions = {}, waiting = {}, listing = nil, is_listed = can_wait, asked = 0, is_unneeded = can_wait, can_wait = can_wait, cannot_look = nil } --: is(line, Line)
@@ -282,10 +282,10 @@ function Helped:replaced(from, to, text)
 		line.regions, line.waiting, line.is_listed = add_region(line.regions, from, to, size), {}, line.tries >= MOST_TRIES
 		local listing = line.listing
 		line.listing = nil
-		if listing then listing.stop() end
+		if listing then listing.cancel() end
 	end
 	-- What is typed in or right behind a word belongs to it; a new word doesn't.
-	local grows, out = text ~= "" and not text:find("^[%s%p]"), {} --: is(out, List(Found))
+	local grows, out = text ~= "" and not text:find("^[%s%p]"), {} --: is(out, List(LocatedProblem))
 	local function moved(at, is_end)
 		--: is(at, Number); is(is_end, Boolean)
 		--: returns(Number)
@@ -295,27 +295,27 @@ function Helped:replaced(from, to, text)
 		return is_end and from or from + size
 	end
 	for _, one in ipairs(self.problems) do
-		local new_from, new_to, mark_to = moved(one.from_byte, false), moved(one.to_byte, true), moved(one.mark_to, true)
+		local new_from, new_to, mark_to = moved(one.from_byte, false), moved(one.to_byte, true), moved(one.marked_end_byte, true)
 		if new_from < new_to or one.from_byte == one.to_byte then
-			one.from_byte, one.to_byte, one.mark_to = new_from, max(new_from, new_to), max(new_from, mark_to)
+			one.from_byte, one.to_byte, one.marked_end_byte = new_from, max(new_from, new_to), max(new_from, mark_to)
 			out[#out + 1] = one
 		end
 	end
 	self.problems, self.longest = out, self.longest + max(0, by)
-	self.o.tools.wake(function()
+	self.o.event_loop.schedule(function()
 		if self.is_closed or self.stamp ~= stamp then return end
 		for _, line in ipairs(self.lines) do go(self, line) end
-	end, self.o.tools.now_ms() + PAUSE_MS)
+	end, self.o.event_loop.now_ms() + PAUSE_MS)
 end
 
 function Helped:ask_again(helper)
-	--: is(helper, Optional(helpers.Helper))
+	--: is(helper, Optional(helpers.LanguageAssistant))
 	--: returns()
 	for _, line in ipairs(self.lines) do
 		if helper and line.helper ~= helper or line.is_unneeded or line.tries >= MOST_TRIES then continue end
 		local listing = line.listing
 		line.is_listed, line.listing = false, nil
-		if listing then listing.stop() end
+		if listing then listing.cancel() end
 		-- With edits on the way, it's asked after these.
 		if #line.regions == 0 then go(self, line) end
 	end
@@ -323,8 +323,8 @@ end
 
 function Helped:problems_between(from, to)
 	--: is(from, Number); is(to, Number)
-	--: returns(List(Found))
-	local all, out, low, high = self.problems, {}, 1, #self.problems + 1 --: is(out, List(Found))
+	--: returns(List(LocatedProblem))
+	local all, out, low, high = self.problems, {}, 1, #self.problems + 1 --: is(out, List(LocatedProblem))
 	local least = from - self.longest
 	while low < high do
 		local middle = math.floor((low + high) / 2)
@@ -342,14 +342,14 @@ end
 
 function Helped:problems_at(at)
 	--: is(at, Number)
-	--: returns(List(Found))
+	--: returns(List(LocatedProblem))
 	return self:problems_between(at, at)
 end
 
 function Helped:ask(call, told, is_passing)
-	--: is(call, Function({ helpers.OpenText, results.Told(T) }, { Optional(results.Running) })); is(told, Function({ List(HelperAnswer(T)), List(String) }, {})); is(is_passing, Optional(Boolean))
+	--: is(call, Function({ helpers.OpenText, results.ResultCallback(T) }, { Optional(results.Operation) })); is(told, Function({ List(HelperAnswer(T)), List(String) }, {})); is(is_passing, Optional(Boolean))
 	--: returns(Function({}, {}))
-	local stamp, is_over, left, running = self.stamp, false, #self.lines, {} --: is(running, List(results.Running))
+	local stamp, is_over, left, running = self.stamp, false, #self.lines, {} --: is(running, List(results.Operation))
 	local answers, failed = {}, {} --: is(answers, Map(Number, HelperAnswer(T))); is(failed, Map(Number, String))
 	local count = left
 	local function is_past() return is_over or self.stamp ~= stamp end
@@ -377,8 +377,8 @@ function Helped:ask(call, told, is_passing)
 				return one_less()
 			end
 			local one = call(text, function(result)
-				if result.is == "done" then answers[i] = { told_value = result.value, by_line = line } else
-					failed[i] = results.why(result)
+				if result.is == "done" then answers[i] = { answer_value = result.value, by_line = line } else
+					failed[i] = results.error_message_from_result(result)
 					if result.is == "not now" and not result.again_in_ms then open_again(self, line, text) else end
 				end
 				one_less()
@@ -390,7 +390,7 @@ function Helped:ask(call, told, is_passing)
 	return function()
 		if is_over then return end
 		is_over = true
-		for _, one in ipairs(running) do one.stop() end
+		for _, one in ipairs(running) do one.cancel() end
 	end
 end
 
@@ -407,7 +407,7 @@ function Helped:ask_problems(told)
 	end
 	local one = { hear = function() tell(true) end } --: is(one, Waiting)
 	self.waiting[#self.waiting + 1] = one
-	self.o.tools.wake(function() if self.stamp == stamp then tell(false) end end, self.o.tools.now_ms() + LONGEST_MS)
+	self.o.event_loop.schedule(function() if self.stamp == stamp then tell(false) end end, self.o.event_loop.now_ms() + LONGEST_MS)
 	for _, line in ipairs(self.lines) do
 		need(line, true)
 		go(self, line)
@@ -416,7 +416,7 @@ function Helped:ask_problems(told)
 	return function() is_over = true end
 end
 
-function Helped:has_any() return #self.lines > 0 end
+function Helped:has_assistants() return #self.lines > 0 end
 
 function Helped:can(can_it)
 	--: is(can_it, Function({ helpers.OpenText }, { Boolean }))

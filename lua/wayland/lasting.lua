@@ -30,12 +30,12 @@ local wayland = require("wayland.window")
 local windows = require("window.window")
 
 --: local Inner = wayland.Window
---: local Options = windows.Options
+--: local Options = windows.WindowOptions
 --: local Event = windows.Event
---: local Where = places.Where
+--: local Where = places.WindowRole
 --: local Connection = connection.Connection
---: Open = Function({ Connection, Options, Optional(Where), Boolean }, { Optional(Inner), Optional(String) })
---: System = { connect = Function({}, { Optional(Connection), Optional(String) }), open = Open, now_ms = Function({}, { Number }), wait = Function({ Number }, { Boolean }) }
+--: OpenWindowFunction = Function({ Connection, Options, Optional(Where), Boolean }, { Optional(Inner), Optional(String) })
+--: System = { connect = Function({}, { Optional(Connection), Optional(String) }), open = OpenWindowFunction, now_ms = Function({}, { Number }), wait = Function({ Number }, { Boolean }) }
 
 -- How long to try reconnecting, and the interval between attempts (ms). After a logout, a program that isn't ended otherwise goes on running for this long.
 local LONGEST, EACH = 10000, 250
@@ -43,7 +43,7 @@ local LONGEST, EACH = 10000, 250
 local TOO_SOON = 5000
 
 -- name: the session's id, as the compositor gave it. place: where the window was last, for compositors that have no sessions.
---: Named = { name = Optional(String), place = Optional(placed.Place) }
+--: Named = { name = Optional(String), place = Optional(placed.WindowPlacement) }
 
 -- opts for opening the window again with its current size, title and session.
 local function remembering(opts, w, h, title, named)
@@ -56,17 +56,17 @@ local function remembering(opts, w, h, title, named)
 			--: is(name, String)
 			--: returns()
 			named.name = name
-			session.began(name)
+			session.on_session_id_received(name)
 		end
 		local moved = function(place)
-			--: is(place, placed.Place)
+			--: is(place, placed.WindowPlacement)
 			--: returns()
 			named.place = place
-			session.moved(place)
+			session.on_placement_changed(place)
 		end
-		like = { id = named.name, began = began, place = named.place, spot = not named.place and session.spot or nil, moved = moved, restored = session.restored }
+		like = { id = named.name, on_session_id_received = began, saved_placement = named.place, initial_position = not named.place and session.initial_position or nil, on_placement_changed = moved, on_placement_restored = session.on_placement_restored }
 	end
-	local again = { title = title, width = w, height = h, min_width = opts.min_width, min_height = opts.min_height, size = nil, fit = opts.fit, session = like, touch = opts.touch,
+	local again = { title = title, width = w, height = h, min_width = opts.min_width, min_height = opts.min_height, size = nil, fit = opts.fit, session = like, should_report_touch_events = opts.should_report_touch_events,
 		bare = opts.bare, floats = opts.floats }
 	--: is(again, Options)
 	return again
@@ -129,9 +129,9 @@ function Lasting:come_back()
 	self.inner, self.lost_at, self.back_at = inner, nil, self.system.now_ms()
 	local shape, rects = self.shape, self.taking
 	if shape then inner:set_cursor(shape) else inner:hide_cursor() end
-	if rects then inner:takes(rects) end
+	if rects then inner:set_input_region(rects) end
 	if self.is_edgeless then inner:edgeless(true) end
-	if self.keeps_shape then inner:keep_shape(true) end
+	if self.keeps_shape then inner:set_aspect_ratio_lock(true) end
 	self:mirror()
 	return true
 end
@@ -181,10 +181,10 @@ end
 
 function Lasting:ready() return not self.lost_at and self.inner:ready() end
 
-function Lasting:show(list, changed)
+function Lasting:present_frame(list, changed)
 	--: is(list, lists.DisplayList); is(changed, List(region.Rect))
 	--: returns()
-	if not self.lost_at then self.inner:show(list, changed) end
+	if not self.lost_at then self.inner:present_frame(list, changed) end
 end
 
 function Lasting:close()
@@ -214,11 +214,11 @@ function Lasting:hide_cursor()
 	if not self.lost_at then self.inner:hide_cursor() end
 end
 
-function Lasting:takes(rects)
+function Lasting:set_input_region(rects)
 	--: is(rects, Optional(List(popups.Rect)))
 	--: returns()
 	self.taking = rects
-	if not self.lost_at then self.inner:takes(rects) end
+	if not self.lost_at then self.inner:set_input_region(rects) end
 end
 
 function Lasting:edgeless(whether)
@@ -228,22 +228,22 @@ function Lasting:edgeless(whether)
 	if not self.lost_at then self.inner:edgeless(whether) end
 end
 
-function Lasting:keep_shape(whether)
+function Lasting:set_aspect_ratio_lock(whether)
 	--: is(whether, Boolean)
 	--: returns()
 	self.keeps_shape = whether
-	if not self.lost_at then self.inner:keep_shape(whether) end
+	if not self.lost_at then self.inner:set_aspect_ratio_lock(whether) end
 end
 
 -- Not kept -------------------------------------------------------------
 
 local GONE = "the compositor is gone"
 
-function Lasting:put(where)
+function Lasting:set_window_role(where)
 	--: is(where, Where)
 	--: returns(Boolean, Optional(String))
 	if self.lost_at then return false, GONE end
-	local can, why = self.inner:put(where)
+	local can, why = self.inner:set_window_role(where)
 	self:mirror()
 	return can, why
 end
@@ -265,7 +265,7 @@ function Lasting:resize(w, h)
 end
 
 function Lasting:open_popup(place)
-	--: is(place, popups.Place)
+	--: is(place, popups.PopupPlacement)
 	--: returns(Optional(popups.Popup), Optional(String))
 	if self.lost_at then return nil, GONE end
 	return self.inner:open_popup(place)
@@ -297,16 +297,16 @@ end
 function Lasting:begin_move() return not self.lost_at and self.inner:begin_move() end
 
 function Lasting:drag(offered, icon, popup)
-	--: is(offered, selections.Offered); is(icon, Optional(windows.Icon)); is(popup, Optional(popups.Popup))
+	--: is(offered, selections.DataSource); is(icon, Optional(windows.Icon)); is(popup, Optional(popups.Popup))
 	--: returns(Boolean)
 	return not self.lost_at and self.inner:drag(offered, icon, popup)
 end
 
-function Lasting:given(which)
+function Lasting:get_data_offer(which)
 	--: is(which, String)
-	--: returns(Optional(selections.Given))
+	--: returns(Optional(selections.DataOffer))
 	if self.lost_at then return nil end
-	return self.inner:given(which)
+	return self.inner:get_data_offer(which)
 end
 
 function Lasting:get_clipboard(which, fn)
@@ -329,7 +329,7 @@ function Lasting:set_clipboard(which, text)
 end
 
 function Lasting:offer(which, offered)
-	--: is(which, String); is(offered, Optional(selections.Offered))
+	--: is(which, String); is(offered, Optional(selections.DataSource))
 	--: returns()
 	if not self.lost_at then self.inner:offer(which, offered) end
 end
@@ -347,22 +347,22 @@ function Lasting:modifiers()
 	return self.inner:modifiers()
 end
 function Lasting:forget() self.inner:forget() end
-function Lasting:tell_place()
-	if not self.lost_at then self.inner:tell_place() end
+function Lasting:report_placement_change()
+	if not self.lost_at then self.inner:report_placement_change() end
 end
-function Lasting:reshape(within, cannot)
-	--: is(within, windows.Within); is(cannot, Function({}, {}))
+function Lasting:move_and_resize(within, cannot)
+	--: is(within, windows.WindowRectCallback); is(cannot, Function({}, {}))
 	--: returns()
 	if self.lost_at then return cannot() end
-	self.inner:reshape(within, cannot)
+	self.inner:move_and_resize(within, cannot)
 end
-function Lasting:go_to()
-	if not self.lost_at then self.inner:go_to() end
+function Lasting:switch_to_window()
+	if not self.lost_at then self.inner:switch_to_window() end
 end
-function Lasting:come_forward(token)
+function Lasting:request_activation(token)
 	--: is(token, String)
 	--: returns()
-	if not self.lost_at then self.inner:come_forward(token) end
+	if not self.lost_at then self.inner:request_activation(token) end
 end
 function Lasting:maximize(whether)
 	--: is(whether, Optional(Boolean))
@@ -386,7 +386,7 @@ return function(system, opts, where)
 	--: is(opts, Options)
 	--: is(where, Optional(Where))
 	local session = opts.session
-	local named = { name = session and session.id, place = session and session.place }
+	local named = { name = session and session.id, place = session and session.saved_placement }
 	--: is(named, Named)
 	local first = remembering(opts, opts.width, opts.height, opts.title, named)
 	first.size = opts.size

@@ -10,8 +10,8 @@ local kinds, texts, walks, M = {}, {}, {}, {}
 
 function kinds.Day(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(days.Day, days.Day))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(days.Day, days.Day))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Day(value)
 	--: is(value, days.Day)

@@ -30,7 +30,7 @@ function M.number(s, at, size, is_little)
 	return value
 end
 
-function M.part(s, at, count)
+function M.read_byte_range(s, at, count)
 	--: is(s, String); is(at, Number); is(count, Number)
 	--: returns(String)
 	if at < 1 or count < 0 or at + count - 1 > #s then error(CUT_OFF, 0) end

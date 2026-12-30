@@ -33,13 +33,13 @@ function M.new(x, y, w, h)
 		is_visible = true }
 end
 
-function M.edge(edge)
+function M.get_used_border_width(edge)
 	--: is(edge, Edge)
 	--: returns(Number)
 	return (edge.style == "none" or edge.style == "hidden") and 0 or edge.width
 end
 
-function M.at(length, of)
+function M.resolve_length(length, of)
 	--: is(length, Optional(Length)); is(of, Number)
 	--: returns(Number)
 	if not length then return 0 end
@@ -51,8 +51,8 @@ end
 function M.edges(style, of)
 	--: is(style, Style); is(of, Number)
 	--: returns(Edges)
-	return { top = M.edge(style.border_top) + math.max(0, M.at(style.padding_top, of)), right = M.edge(style.border_right) + math.max(0, M.at(style.padding_right, of)),
-		bottom = M.edge(style.border_bottom) + math.max(0, M.at(style.padding_bottom, of)), left = M.edge(style.border_left) + math.max(0, M.at(style.padding_left, of)) }
+	return { top = M.get_used_border_width(style.border_top) + math.max(0, M.resolve_length(style.padding_top, of)), right = M.get_used_border_width(style.border_right) + math.max(0, M.resolve_length(style.padding_right, of)),
+		bottom = M.get_used_border_width(style.border_bottom) + math.max(0, M.resolve_length(style.padding_bottom, of)), left = M.get_used_border_width(style.border_left) + math.max(0, M.resolve_length(style.padding_left, of)) }
 end
 
 return M

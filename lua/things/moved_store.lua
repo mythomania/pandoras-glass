@@ -29,8 +29,8 @@ local function moved_store(library, files, from, to, coming)
 	files.remove(new)
 	local why = run(from, "vacuum into '" .. new:gsub("'", "''") .. "'")
 	-- SQLite puts its log back into the file when the last one closes it. With a log of the file before beside it, the new one would be damaged.
-	if not why and files.kind(to) then why = run(to, "pragma wal_checkpoint(truncate)") end
-	if not why and files.kind(to .. "-wal") then why = to .. " is still open elsewhere" end
+	if not why and files.find_file_type(to) then why = run(to, "pragma wal_checkpoint(truncate)") end
+	if not why and files.find_file_type(to .. "-wal") then why = to .. " is still open elsewhere" end
 	if not why then
 		local file, reason = files.open(new)
 		if file then

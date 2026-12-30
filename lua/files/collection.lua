@@ -21,25 +21,25 @@ local results = require("results")
 
 local M = {}
 
---: local Running = results.Running
+--: local Running = results.Operation
 --: NewFile = { content = results.Content(String), properties = List(property.Property) }
---: Collection = { find = results.ReadOnly(Function({ List(property.Condition), results.Told(results.Part(files.File)) }, { Running })), add_file = Optional(Function({ NewFile, results.Told(files.File) }, { Running })), add_file_in_pieces = Optional(Function({ List(property.Property), results.Told(files.Writing) }, { Running })), list_property_names = Optional(results.ReadOnly(Function({ results.Told(List(String)) }, { Running }))) }
---: extends(Collection, finding.Findable(files.File))
+--: Collection = { find_items = results.ReadOnly(Function({ List(property.Condition), results.ResultCallback(results.ListPage(files.File)) }, { Running })), add_file = Optional(Function({ NewFile, results.ResultCallback(files.File) }, { Running })), add_file_in_pieces = Optional(Function({ List(property.Property), results.ResultCallback(files.Writing) }, { Running })), list_property_names = Optional(results.ReadOnly(Function({ results.ResultCallback(List(String)) }, { Running }))) }
+--: extends(Collection, finding.SearchableSource(files.File))
 
 function M.filter(list, conditions, told)
-	--: is(list, Function({ results.Told(results.Part(files.File)) }, { Running }))
-	--: is(conditions, List(property.Condition)); is(told, results.Told(results.Part(files.File)))
+	--: is(list, Function({ results.ResultCallback(results.ListPage(files.File)) }, { Running }))
+	--: is(conditions, List(property.Condition)); is(told, results.ResultCallback(results.ListPage(files.File)))
 	--: returns(Running)
-	return file_finding.by_properties(list, nil).find(conditions, told)
+	return file_finding.by_properties(list, nil).find_items(conditions, told)
 end
 
 function M.list_names(list, told)
-	--: is(list, Function({ results.Told(results.Part(files.File)) }, { Running }))
-	--: is(told, results.Told(List(String)))
+	--: is(list, Function({ results.ResultCallback(results.ListPage(files.File)) }, { Running }))
+	--: is(told, results.ResultCallback(List(String)))
 	--: returns(Running)
-	local steps, names, seen = results.steps(), {}, {}
+	local steps, names, seen = results.create_operation_sequence(), {}, {}
 	--: is(names, List(String)); is(seen, Set(String))
-	steps.now(results.list_all(list, function(listed)
+	steps.set_current_operation(results.list_all(list, function(listed)
 		--: is(listed, results.Result(List(files.File)))
 		if listed.is ~= "done" then return told(listed) end
 		local at = 0
@@ -50,7 +50,7 @@ function M.list_names(list, told)
 			local file = listed.value[at]
 			if not file then
 				table.sort(names)
-				return told(results.done(names))
+				return told(results.success(names))
 			end
 			return file_finding.ask_for(steps, file, nil, nil, told, function(properties)
 				for _, one in ipairs(properties) do
@@ -61,7 +61,7 @@ function M.list_names(list, told)
 		end
 		next_one()
 	end))
-	return steps.running
+	return steps.operation
 end
 
 return M

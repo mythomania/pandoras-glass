@@ -183,7 +183,7 @@ local function send(self, key, text, shift, ctrl, alt)
 	--: is(ctrl, Boolean)
 	--: is(alt, Boolean)
 	--: returns(Boolean)
-	local e = { key = key, text = text, shift = shift, ctrl = ctrl, alt = alt, super = false, again = false, time = self.clock.now }
+	local e = { key = key, text = text, shift = shift, ctrl = ctrl, alt = alt, super = false, is_repeat = false, time = self.clock.now }
 	--: is(e, controls.Key)
 	local took = self.input:key(e)
 	self:settle()

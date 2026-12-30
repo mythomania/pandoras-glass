@@ -58,16 +58,16 @@ local tasks = require("tasks.task")
 
 local M = {}
 
---: local Running = results.Running
---: local Nothing = results.Nothing
+--: local Running = results.Operation
+--: local Nothing = results.NoValue
 --: local Document = documents.Document
---: AttachedFile = { name = String, is_same_as = Function({ AttachedFile }, { Boolean }), read = results.ReadOnly(Function({ results.Told(results.Content(String)) }, { Running })) }
+--: AttachedFile = { name = String, is_same_as = Function({ AttachedFile }, { Boolean }), read = results.ReadOnly(Function({ results.ResultCallback(results.Content(String)) }, { Running })) }
 --: NewFile = { name = String, content = results.Content(String) }
---: Note = { key = results.Key(String), title = results.Content(String), properties = List(property.Property), day = Optional(days.Day), read = results.ReadOnly(Function({ results.Told(Page) }, { Running })), list_links_here = results.ReadOnly(Function({ results.Told(List(Reference)) }, { Running })) }
+--: Note = { key = results.Key(String), title = results.Content(String), properties = List(property.Property), day = Optional(days.Day), read = results.ReadOnly(Function({ results.ResultCallback(Page) }, { Running })), list_links_here = results.ReadOnly(Function({ results.ResultCallback(List(Reference)) }, { Running })) }
 --: Saying = { block = documents.Block, properties = List(property.Property) }
 --: TaskThere = { block = Optional(documents.Block), task = tasks.Task }
 --: Page = { note = Note, document = Document, links = List(Link), sayings = List(Saying), tasks = List(TaskThere), board = Optional(boards.File) }
---: ToNote = { is = "note", part = Optional(results.Content(String)), open = results.ReadOnly(Function({ results.Told(Spot) }, { Running })) }
+--: ToNote = { is = "note", part = Optional(results.Content(String)), open = results.ReadOnly(Function({ results.ResultCallback(Spot) }, { Running })) }
 --: ToFile = { is = "file", file = AttachedFile }
 --: ToAddress = { is = "address", address = results.Content(String) }
 --: ToNothing = { is = "nothing yet", title = results.Content(String) }
@@ -83,7 +83,7 @@ local M = {}
 --: GoalOfNew = OneOf(GoalNote, ToFile, ToAddress, ToNothing, GoalNew)
 --: NewNoteLink = { block = documents.TextBlock, from_byte = Number, to_byte = Number, is_embedded = Boolean, to = GoalOfNew }
 --: NewBoard = { is = "new board", page = Page, board = boards.File }
---: NewContent = { is = "new content", page = Page, document = Document, joins = Optional(Boolean) }
+--: NewContent = { is = "new content", page = Page, document = Document, should_merge = Optional(Boolean) }
 --: NewTitle = { is = "new title", note = Note, title = results.Content(String) }
 --: NewProperties = { is = "new properties", note = Note, taken = List(property.Property), put = List(property.Property) }
 --: NewHeading = { is = "new heading", page = Page, block = documents.TextBlock, text = results.Content(String) }
@@ -91,14 +91,14 @@ local M = {}
 --: NewLink = { is = "new link", page = Page, block = documents.TextBlock, from_byte = Number, to_byte = Number, is_embedded = Boolean, to = Goal }
 --: Removal = { is = "removal", note = Note }
 --: Edit = OneOf(NewNote, NewContent, NewBoard, NewTitle, NewProperties, NewHeading, NewSayings, NewLink, Removal)
---: Changed = { notes = List(Note), count_others = Number, losses = List(results.Loss), undo = results.Idempotent(Function({ results.Told(Nothing) }, { Running })) }
---: Foreseen = { pages = List(Page), count_others = Number, losses = List(results.Loss) }
+--: Changed = { notes = List(Note), count_others = Number, losses = List(results.DataLoss), undo = results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running })) }
+--: Foreseen = { pages = List(Page), count_others = Number, losses = List(results.DataLoss) }
 --: NoteAdded = { is = "added", note = Note }
 --: NoteChanged = { is = "changed", note = Note }
 --: NoteRemoved = { is = "removed", note = Note }
 --: Happening = OneOf(NoteAdded, NoteChanged, NoteRemoved)
---: Notebook = { find_one = results.ReadOnly(Function({ String, results.Told(Optional(Note)) }, { Running })), name = String, find = results.ReadOnly(Function({ List(property.Condition), results.Told(results.Part(Note)) }, { Running })), change = Function({ List(Edit), results.Told(Changed) }, { Running }), foresee = results.ReadOnly(Function({ List(Edit), results.Told(Foreseen) }, { Running })), write_down = Function({ results.Content(String), results.Told(Note) }, { Running }), note_of_day = Optional(results.Idempotent(Function({ days.Day, results.Told(Note) }, { Running }))), add_file = Optional(Function({ NewFile, results.Told(AttachedFile) }, { Running })), follow_changes = Optional(results.ReadOnly(Function({ results.Follower(Happening) }, { Running }))) }
---: extends(Notebook, finding.Findable(Note))
+--: Notebook = { find_one = results.ReadOnly(Function({ String, results.ResultCallback(Optional(Note)) }, { Running })), name = String, find_items = results.ReadOnly(Function({ List(property.Condition), results.ResultCallback(results.ListPage(Note)) }, { Running })), change = Function({ List(Edit), results.ResultCallback(Changed) }, { Running }), foresee = results.ReadOnly(Function({ List(Edit), results.ResultCallback(Foreseen) }, { Running })), write_down = Function({ results.Content(String), results.ResultCallback(Note) }, { Running }), note_of_day = Optional(results.Idempotent(Function({ days.Day, results.ResultCallback(Note) }, { Running }))), add_file = Optional(Function({ NewFile, results.ResultCallback(AttachedFile) }, { Running })), follow_changes = Optional(results.ReadOnly(Function({ results.Follower(Happening) }, { Running }))) }
+--: extends(Notebook, finding.SearchableSource(Note))
 
 M.names = { alias = "alias", folder = "folder" }
 
@@ -120,26 +120,26 @@ function M.source(notebook)
 	return M.sources[notebook]
 end
 
-function M.add(notebook, note, told)
-	--: is(notebook, Notebook); is(note, NewNote); is(told, results.Told(Changed))
+function M.add_note(notebook, note, told)
+	--: is(notebook, Notebook); is(note, NewNote); is(told, results.ResultCallback(Changed))
 	--: returns(Running)
 	return notebook.change({ note }, told)
 end
 
 function M.rename(notebook, note, title, told)
-	--: is(notebook, Notebook); is(note, Note); is(title, String); is(told, results.Told(Changed))
+	--: is(notebook, Notebook); is(note, Note); is(title, String); is(told, results.ResultCallback(Changed))
 	--: returns(Running)
 	return notebook.change({ { is = "new title", note = note, title = title } }, told)
 end
 
 function M.remove(notebook, note, told)
-	--: is(notebook, Notebook); is(note, Note); is(told, results.Told(Changed))
+	--: is(notebook, Notebook); is(note, Note); is(told, results.ResultCallback(Changed))
 	--: returns(Running)
 	return notebook.change({ { is = "removal", note = note } }, told)
 end
 
 function M.set(notebook, note, new, told)
-	--: is(notebook, Notebook); is(note, Note); is(new, property.Property); is(told, results.Told(Changed))
+	--: is(notebook, Notebook); is(note, Note); is(new, property.Property); is(told, results.ResultCallback(Changed))
 	--: returns(Running)
 	local taken = {}
 	--: is(taken, List(property.Property))
@@ -148,23 +148,23 @@ function M.set(notebook, note, new, told)
 end
 
 function M.list_all_tasks(notebook, told)
-	--: is(notebook, Notebook); is(told, results.Told(results.WithLosses(List(TaskThere))))
+	--: is(notebook, Notebook); is(told, results.ResultCallback(results.WithDataLosses(List(TaskThere))))
 	--: returns(Running)
-	local steps = results.steps()
-	steps.now(results.list_all(function(hear) return notebook.find({}, hear) end, function(listed)
+	local steps = results.create_operation_sequence()
+	steps.set_current_operation(results.list_all(function(hear) return notebook.find_items({}, hear) end, function(listed)
 		--: is(listed, results.Result(List(Note)))
 		if listed.is ~= "done" then return told(listed) end
 		local all, losses, at = {}, {}, 0
-		--: is(all, List(TaskThere)); is(losses, List(results.Loss))
+		--: is(all, List(TaskThere)); is(losses, List(results.DataLoss))
 		local function go_on()
 			--: returns()
 			at = at + 1
 			local note = listed.value[at]
 			if not note then return told(results.with_losses(all, losses)) end
 			if steps.is_stopped() then return told({ is = "stopped" }) end
-			steps.now(note.read(function(page)
+			steps.set_current_operation(note.read(function(page)
 				if page.is == "failed" then
-					losses[#losses + 1] = { what = "the tasks of a note", content = note.title, why = page.why }
+					losses[#losses + 1] = { lost_item_description = "the tasks of a note", content = note.title, reason = page.error_message }
 					return go_on()
 				end
 				if page.is ~= "done" then return told(page) end
@@ -174,7 +174,7 @@ function M.list_all_tasks(notebook, told)
 		end
 		go_on()
 	end))
-	return steps.running
+	return steps.operation
 end
 
 function M.task_list(notebook)
@@ -182,7 +182,7 @@ function M.task_list(notebook)
 	--: returns(tasks.TaskList)
 	return { name = notebook.name, list_tasks = function(told)
 		return M.list_all_tasks(notebook, function(listed)
-			--: is(listed, results.Result(results.WithLosses(List(TaskThere))))
+			--: is(listed, results.Result(results.WithDataLosses(List(TaskThere))))
 			if listed.is ~= "done" then return told(listed) end
 			local all = {}
 			--: is(all, List(tasks.Task))
@@ -190,39 +190,39 @@ function M.task_list(notebook)
 			told(results.with_losses(all, listed.value.losses))
 		end)
 	end, find_one = function(key, told)
-		--: is(key, String); is(told, results.Told(Optional(tasks.Task)))
+		--: is(key, String); is(told, results.ResultCallback(Optional(tasks.Task)))
 		-- As notes.kept makes it: which task of the note, and its note.
-		local steps = results.steps()
-		steps.now(notebook.find_one(key:match("^%S+ (.*)$") or "", function(found)
+		local steps = results.create_operation_sequence()
+		steps.set_current_operation(notebook.find_one(key:match("^%S+ (.*)$") or "", function(found)
 			if found.is ~= "done" then return told(found) end
 			local note = found.value
-			if not note then return told(results.done(nil)) end
-			steps.now(note.read(function(page)
+			if not note then return told(results.success(nil)) end
+			steps.set_current_operation(note.read(function(page)
 				if page.is ~= "done" then return told(page) end
-				for _, one in ipairs(page.value.tasks) do if one.task.key == key then return told(results.done(one.task)) end end
-				told(results.done(nil))
+				for _, one in ipairs(page.value.tasks) do if one.task.key == key then return told(results.success(one.task)) end end
+				told(results.success(nil))
 			end))
 		end))
-		return steps.running
+		return steps.operation
 	end, add_task = nil, follow_changes = nil, remove_with_all_tasks = nil }
 end
 
 function M.write_down(all, text, told)
-	--: is(all, List(Notebook)); is(text, String); is(told, results.Told(Note))
+	--: is(all, List(Notebook)); is(text, String); is(told, results.ResultCallback(Note))
 	--: returns(Running)
-	local steps, at = results.steps(), 0
+	local steps, at = results.create_operation_sequence(), 0
 	local function go_on(trouble)
-		--: is(trouble, results.Trouble)
+		--: is(trouble, results.ErrorResult)
 		--: returns()
 		at = at + 1
 		local own = all[at]
 		if not own then return told(trouble) end
-		steps.now(own.write_down(text, function(result)
+		steps.set_current_operation(own.write_down(text, function(result)
 			if result.is == "not now" and not steps.is_stopped() then go_on(result) else told(result) end
 		end))
 	end
-	go_on({ is = "failed", why = "there is no notebook to write to" })
-	return steps.running
+	go_on({ is = "failed", error_message = "there is no notebook to write to" })
+	return steps.operation
 end
 
 return M

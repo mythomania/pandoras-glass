@@ -19,9 +19,9 @@
 local memories = require("bind.memory")
 
 --: Sound = { rate = Number, channels = Number, count = Optional(Number), read = Function({ Number, Number }, { Optional(memories.Floats) }) }
---: Wanted = { volume = Optional(Number), from = Optional(Number) }
---: Playing = { heard = Method({}, { Number }), set_volume = Method({ Number }, {}), stop = Method({}, {}), is_over = Boolean, problem = Optional(String) }
---: SoundOutput = { problem = Optional(String), play = Method({ Sound, Optional(Wanted) }, { Playing }), set_master = Method({ Number }, {}), keep_ready = Method({ Boolean }, {}), find_wait_ms = Method({}, { Optional(Number) }), close = Method({}, {}) }
+--: PlaybackOptions = { volume = Optional(Number), start_sample = Optional(Number) }
+--: Playing = { get_position_samples = Method({}, { Number }), set_volume = Method({ Number }, {}), stop = Method({}, {}), has_playback_ended = Boolean, problem = Optional(String) }
+--: SoundOutput = { problem = Optional(String), play = Method({ Sound, Optional(PlaybackOptions) }, { Playing }), set_master = Method({ Number }, {}), keep_ready = Method({ Boolean }, {}), find_wait_ms = Method({}, { Optional(Number) }), close = Method({}, {}) }
 
 
 local M = {}

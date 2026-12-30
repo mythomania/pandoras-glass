@@ -17,7 +17,7 @@ local M = {}
 --: local Stop = Function({}, {})
 --: local PictureAt = Function({ String, Number, Number }, { paints.Image })
 --: local Open = Function({ Function({ Optional(pictures.Opened), Optional(String) }, {}) }, { Stop })
---: Placed = { image = browsers.HTMLImageElement, at = steps.Place }
+--: Placed = { image = browsers.HTMLImageElement, at = steps.TilePlacement }
 
 -- The most pixels that it has; a larger picture is drawn smaller. Phones give a canvas about 16 million.
 local MOST = 2 ^ 23
@@ -36,7 +36,7 @@ local function until_done(browser, f)
 	end
 	go = function()
 		if is_over then return end
-		local is_done, why = changes.reading(reader, f)
+		local is_done, why = changes.track_reads(reader, f)
 		if is_done or why then stop() end
 		if why then error(why, 0) end
 	end
@@ -46,24 +46,24 @@ end
 
 function M.new(browser, picture_at, open, wanted)
 	--: is(browser, browsers.Window); is(picture_at, PictureAt); is(open, Open); is(wanted, Wanted)
-	--: returns(fillings.Filled)
+	--: returns(fillings.BackgroundImage)
 	local is_mirrored, is_named_nine, own_changes = wanted.is_mirrored, wanted.is_named_nine, changes.new()
 	local image, is_over, made = nil, false, nil --: is(image, Optional(paints.Image)); is(made, Optional(String))
 	local stops = {} --: is(stops, List(Stop))
-	local own = { changes = own_changes, width = 1, height = 1, insets = nil, why = nil, image = function()
+	local own = { changes = own_changes, width = 1, height = 1, insets = nil, error_message = nil, image = function()
 		own_changes:read("")
 		return image
-	end, stop = function()
+	end, release = function()
 		if is_over then return end
 		is_over = true
 		for _, stop in ipairs(stops) do stop() end
 		if made then browser.URL.revokeObjectURL(made) end
-	end } --: is(own, fillings.Filled)
+	end } --: is(own, fillings.BackgroundImage)
 	local function failed(why)
 		--: is(why, String)
 		--: returns()
-		own.why = why
-		own_changes:wrote("")
+		own.error_message = why
+		own_changes:record_change("")
 	end
 	local function scale_of(seen)
 		--: is(seen, Part)
@@ -115,20 +115,20 @@ function M.new(browser, picture_at, open, wanted)
 			if is_over then return end
 			local address = browser.URL.createObjectURL(blob)
 			made, image = address, picture_at(address, canvas.width, canvas.height)
-			own_changes:wrote("")
+			own_changes:record_change("")
 		end, function(trouble) failed(trouble.message) end)
 	end
 
 	local function from_tiles(of, seen)
-		--: is(of, stepped.Stepped(String)); is(seen, Part)
+		--: is(of, stepped.TiledImage(String)); is(seen, Part)
 		--: returns()
-		local eye, by = stepped.viewer({ of = of, share = function() return 1 end, is_far = true }), scale_of(seen) --: is(eye, stepped.Viewer(String))
-		stops[#stops + 1] = function() eye.stop() end
+		local eye, by = stepped.viewer({ tiled_image = of, share = function() return 1 end, is_remote = true }), scale_of(seen) --: is(eye, stepped.TiledImageView(String))
+		stops[#stops + 1] = function() eye.release() end
 		stops[#stops + 1] = until_done(browser, function()
 			of.changes:read("")
-			local pieces, is_all = eye.look({ x = seen.x, y = seen.y, w = seen.width, h = seen.height }, by, 0, false)
+			local pieces, is_all = eye.select_tiles({ x = seen.x, y = seen.y, w = seen.width, h = seen.height }, by, 0, false)
 			if not is_all then
-				local trouble = of.why()
+				local trouble = of.get_last_error_message()
 				if trouble then failed(trouble) end
 				return trouble ~= nil
 			end
@@ -137,10 +137,10 @@ function M.new(browser, picture_at, open, wanted)
 				pictures.load(browser, piece.image, function(one, why)
 					if is_over then return end
 					if not one then return failed(why or "") end
-					placed[i] = { image = one, at = steps.place(of.width, of.height, piece.tile) }
+					placed[i] = { image = one, at = steps.get_tile_placement(of.width, of.height, piece.tile) }
 					left = left - 1
 					if left > 0 then return end
-					eye.stop()
+					eye.release()
 					compose(seen, function(pen)
 						for number = 1, #pieces do
 							local own_one = placed[number]
@@ -170,7 +170,7 @@ function M.new(browser, picture_at, open, wanted)
 		if not part and not is_mirrored and not is_named_nine then
 			image = picture_at(address, width, height)
 			own.width, own.height = width, height
-			return own_changes:wrote("")
+			return own_changes:record_change("")
 		end
 		pictures.load(browser, address, function(one, trouble)
 			if one then compose(seen, function(pen) pen.drawImage(one, 0, 0, width, height) end) else failed(trouble or "") end

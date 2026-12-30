@@ -78,18 +78,18 @@ function M.read(s, found)
 	found.width, found.height = number(s, 7, 2, true), number(s, 9, 2, true)
 	local all, ends = parts_of(s, function(why) founds.fail(found, "File", why) end)
 	for _, one in ipairs(all) do
-		if one.kind == COMMENT then founds.add(found, "text", "Comment", bytes.text(joined(s, one.data)))
+		if one.kind == COMMENT then founds.add_block(found, "text", "Comment", bytes.text(joined(s, one.data)))
 		elseif one.kind == APPLICATION then
 			local name = s:sub(one.data + 1, one.data + 11)
-			if name == "XMP DataXMP" then founds.add(found, "xmp", "XMP", s:sub(one.data + 12, one.to - AFTER_XMP))
-			elseif name == "ICCRGBG1012" then founds.add(found, "icc", "Color profile", joined(s, one.data + 12))
-			elseif not NEEDED[name] then founds.add(found, "other", "Extension " .. bytes.text((name:gsub("%c", "?"))), s:sub(one.data, one.to)) end
+			if name == "XMP DataXMP" then founds.add_block(found, "xmp", "XMP", s:sub(one.data + 12, one.to - AFTER_XMP))
+			elseif name == "ICCRGBG1012" then founds.add_block(found, "icc", "Color profile", joined(s, one.data + 12))
+			elseif not NEEDED[name] then founds.add_block(found, "other", "Extension " .. bytes.text((name:gsub("%c", "?"))), s:sub(one.data, one.to)) end
 		end
 	end
-	if ends <= #s then founds.add(found, "other", "Data after the image", s:sub(ends)) end
+	if ends <= #s then founds.add_block(found, "other", "Data after the image", s:sub(ends)) end
 end
 
-function M.without(s)
+function M.remove_metadata(s)
 	--: is(s, String)
 	--: returns(String)
 	local out = {} --: is(out, List(String))

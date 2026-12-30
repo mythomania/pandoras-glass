@@ -28,7 +28,7 @@ local M = {}
 --: Citing = { entries = results.Content(String), style = Optional(String) }
 --: Order = { original = documents.Original, target = Target, title = Optional(results.Content(String)), look = Optional(documents.Original), has_contents = Boolean, has_numbered_headings = Boolean, citing = Optional(Citing), pictures = Optional(folders.Folder) }
 --: Converted = { content = results.Content(String), format = documents.Format, is_checked = Boolean }
---: Converter = { sources = List(documents.Format), targets = List(Target), convert = results.ReadOnly(Function({ Order, results.Told(results.WithLosses(Converted)) }, { results.Running })) }
+--: Converter = { sources = List(documents.Format), targets = List(Target), convert = results.ReadOnly(Function({ Order, results.ResultCallback(results.WithDataLosses(Converted)) }, { results.Operation })) }
 
 function M.target(converter, format)
 	--: is(converter, Converter); is(format, documents.Format)
@@ -57,7 +57,7 @@ function M.problem_of(converter, order)
 end
 
 function M.from_reader_and_writer(tools, reader, writer)
-	--: is(tools, results.Tools); is(reader, documents.Reader); is(writer, documents.Writer)
+	--: is(tools, results.EventLoop); is(reader, documents.DocumentReader); is(writer, documents.Writer)
 	--: returns(Converter)
 	local targets = {}
 	--: is(targets, List(Target))
@@ -66,22 +66,22 @@ function M.from_reader_and_writer(tools, reader, writer)
 	--: is(own, Optional(Converter))
 	local made = { sources = reader.formats, targets = targets, convert = function(order, told)
 		--: is(order, Order)
-		--: is(told, results.Told(results.WithLosses(Converted)))
+		--: is(told, results.ResultCallback(results.WithDataLosses(Converted)))
 		local problem = own and M.problem_of(own, order)
-		if problem then return results.later(tools, told, results.failed(problem)) end
-		local steps = results.steps()
-		steps.now(reader.read(order.original, function(read)
+		if problem then return results.deliver_later(tools, told, results.failed(problem)) end
+		local steps = results.create_operation_sequence()
+		steps.set_current_operation(reader.read(order.original, function(read)
 			if read.is ~= "done" then return told(read) end
 			local before = read.value.value
-			steps.now(writer.write({ format = order.target.format, title = order.title or before.title, blocks = before.blocks }, function(written)
+			steps.set_current_operation(writer.write({ format = order.target.format, title = order.title or before.title, blocks = before.blocks }, function(written)
 				if written.is ~= "done" then return told(written) end
 				local losses, content = {}, written.value.value
-				--: is(losses, List(results.Loss))
+				--: is(losses, List(results.DataLoss))
 				for _, one in ipairs(read.value.losses) do losses[#losses + 1] = one end
 				for _, one in ipairs(written.value.losses) do losses[#losses + 1] = one end
 				if before.read_picture then
 					for _, block in ipairs(documents.texts(before.blocks)) do
-						for _, mark in ipairs(block.marks) do if mark.is == "picture" and not mark.address:find("^%a+:") then losses[#losses + 1] = { what = "a picture", content = mark.address, why = "only its address is in the new document" } else continue end end
+						for _, mark in ipairs(block.marks) do if mark.is == "picture" and not mark.address:find("^%a+:") then losses[#losses + 1] = { lost_item_description = "a picture", content = mark.address, reason = "only its address is in the new document" } else continue end end
 					end
 				end
 				local format = documents.format(reader.formats, order.target.format.name)
@@ -90,17 +90,17 @@ function M.from_reader_and_writer(tools, reader, writer)
 					local converted = { content = content, format = order.target.format, is_checked = false } --: is(converted, Converted)
 					return told(results.with_losses(converted, losses))
 				end
-				steps.now(reader.read({ content = content, format = format }, function(again)
+				steps.set_current_operation(reader.read({ content = content, format = format }, function(again)
 					if again.is == "stopped" then return told(again) end
 					local converted = { content = content, format = order.target.format, is_checked = false } --: is(converted, Converted)
 					if again.is ~= "done" then return told(results.with_losses(converted, losses)) end
-					for _, one in ipairs(comparing.lost(before.blocks, again.value.value.blocks)) do losses[#losses + 1] = one end
+					for _, one in ipairs(comparing.find_data_losses(before.blocks, again.value.value.blocks)) do losses[#losses + 1] = one end
 					converted.is_checked = true
 					told(results.with_losses(converted, losses))
 				end))
 			end))
 		end))
-		return steps.running
+		return steps.operation
 	end }
 	--: is(made, Converter)
 	own = made

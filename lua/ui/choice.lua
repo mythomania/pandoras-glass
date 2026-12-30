@@ -73,7 +73,7 @@ local function is_of_many(self, key)
 	return many ~= nil and not self.but[key] and self.is_in(many.name, key)
 end
 
-function Choice:has(key)
+function Choice:is_key_selected(key)
 	--: is(key, String)
 	--: returns(Boolean)
 	self.changes:read(key)
@@ -104,7 +104,7 @@ function Choice:set(key, on)
 		self.keys[key] = on or nil
 	end
 	self.count = self.count + (on and 1 or -1)
-	self.changes:wrote(key)
+	self.changes:record_change(key)
 end
 
 -- Makes key the active one and scrolls it into view.
@@ -114,10 +114,10 @@ function Choice:activate(key)
 	local before = self.active
 	self.active, self.asked = key, self.asked + 1
 	if before ~= key then
-		if before then self.changes:wrote(before) end
-		if key then self.changes:wrote(key) end
+		if before then self.changes:record_change(before) end
+		if key then self.changes:record_change(key) end
 	end
-	self.changes:wrote("active")
+	self.changes:record_change("active")
 end
 
 -- Selects exactly the keys in wanted.
@@ -135,15 +135,15 @@ local function set_all(self, wanted)
 	-- The keys in the previous set are unknown.
 	if was_many then return self.changes:wrote_much() end
 	for key in pairs(before) do
-		if not wanted[key] then self.changes:wrote(key) end
+		if not wanted[key] then self.changes:record_change(key) end
 	end
 	for key in pairs(wanted) do
-		if not before[key] then self.changes:wrote(key) end
+		if not before[key] then self.changes:record_change(key) end
 	end
 end
 
 -- The selected keys, without order and without those in a set.
-function Choice:all()
+function Choice:get_selected_keys()
 	self.changes:read("*")
 	return self.keys
 end
@@ -172,7 +172,7 @@ function Choice:take(some)
 end
 
 -- Selects exactly these keys, and makes the first one active.
-function Choice:only(chosen)
+function Choice:select_only(chosen)
 	--: is(chosen, List(String))
 	--: returns()
 	self:choose(chosen)

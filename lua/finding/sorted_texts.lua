@@ -6,11 +6,11 @@
 local M = {}
 
 --: Sorted = {
---:   put = Function({ String }, {}),
---:   take = Function({ String }, {}),
+--:   insert = Function({ String }, {}),
+--:   remove = Function({ String }, {}),
 --:   put_all = Function({ List(String) }, {}),
 --:   has = Function({ String }, { Boolean }),
---:   from = Function({ String, String }, { List(String) }),
+--:   find_exact_and_prefix_matches = Function({ String, String }, { List(String) }),
 --: }
 
 function M.new()
@@ -27,10 +27,10 @@ function M.new()
 		end
 		return low
 	end
-	local own = { put = function(text)
+	local own = { insert = function(text)
 		local at = place(text)
 		if all[at] ~= text then table.insert(all, at, text) end
-	end, take = function(text)
+	end, remove = function(text)
 		local at = place(text)
 		if all[at] == text then table.remove(all, at) end
 	end, put_all = function(texts)
@@ -39,7 +39,7 @@ function M.new()
 		local out = {} --: is(out, List(String))
 		for _, text in ipairs(all) do if out[#out] ~= text then out[#out + 1] = text end end
 		all = out
-	end, has = function(text) return all[place(text)] == text end, from = function(text, below)
+	end, has = function(text) return all[place(text)] == text end, find_exact_and_prefix_matches = function(text, below)
 		local out = {} --: is(out, List(String))
 		if all[place(text)] == text then out[1] = text end
 		local at = place(below)

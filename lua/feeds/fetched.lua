@@ -18,7 +18,7 @@ local visiting = require("net.visiting")
 local xml = require("net.xml")
 
 --: local Json = json.Json
---: Options = { tools = results.Tools, visitor = visiting.Visitor, formats = formats_of.Formats, address = String, read_html = Function({ String }, { xml.Element }), every_ms = Number }
+--: Options = { tools = results.EventLoop, visitor = visiting.Visitor, formats = formats_of.Formats, address = String, read_html = Function({ String }, { xml.Element }), every_ms = Number }
 --: Read = { about = feeds.About, entries = List(feeds.Entry) }
 
 local MOST_BYTES = 32 * 1024 * 1024
@@ -84,7 +84,7 @@ return function(options)
 		--: is(duration, Optional(Number))
 		--: is(label, String)
 		--: returns(Optional(feeds.Medium))
-		local address = addresses.inside(base, from)
+		local address = addresses.resolve_reference(base, from)
 		if from == "" or not address then return nil end
 		return { is = kind:find("^audio/") and "sound" or kind:find("^video/") and "film" or "other", label = label ~= "" and label or address.path:match("[^/]*$") or "", content_type = kind, size_bytes = bytes ~= 0 and bytes or nil, seconds = duration, height_pixels = nil,
 			save = function(place, told) return saving(tools, visitor, address, place, told) end }
@@ -102,7 +102,7 @@ return function(options)
 		local function whole(text)
 			--: is(text, String)
 			--: returns(String)
-			local address = text ~= "" and addresses.inside(base, text)
+			local address = text ~= "" and addresses.resolve_reference(base, text)
 			return address and addresses.write(address) or ""
 		end
 		local function add(id, title, text, page, authors, tags, published, media)
@@ -115,7 +115,7 @@ return function(options)
 			--: is(published, String)
 			--: is(media, List(feeds.Medium))
 			--: returns()
-			local entry = { key = distinct(id ~= "" and id or page ~= "" and page or keys.of_content({ title, published })), title = title, text = text, page_address = whole(page), authors = authors, tags = tags, published_at_unix_seconds = seconds(published), list_media = function(told) return results.later(tools, told, results.done(media)) end } --: is(entry, feeds.Entry)
+			local entry = { key = distinct(id ~= "" and id or page ~= "" and page or keys.of_content({ title, published })), title = title, text = text, page_address = whole(page), authors = authors, tags = tags, published_at_unix_seconds = seconds(published), list_media = function(told) return results.deliver_later(tools, told, results.success(media)) end } --: is(entry, feeds.Entry)
 			made.entries[#made.entries + 1] = entry
 		end
 		local function texts(list, name)
@@ -201,10 +201,10 @@ return function(options)
 	local last, tag, modified = nil, nil, nil
 	--: is(last, Optional(Read)); is(tag, Optional(String)); is(modified, Optional(String))
 	local function ask(told)
-		--: is(told, results.Told(Read))
-		--: returns(results.Running)
+		--: is(told, results.ResultCallback(Read))
+		--: returns(results.Operation)
 		local address = addresses.read(options.address)
-		if not address then return results.later(tools, told, results.failed("it isn't an address")) end
+		if not address then return results.deliver_later(tools, told, results.failed("it isn't an address")) end
 		local parts, status, reason, from, count, headers, after_ms = {}, 0, "", address, 0, {}, nil
 		--: is(parts, List(String)); is(headers, List(http.Header)); is(after_ms, Optional(Number))
 		local etag, date = tag, modified
@@ -216,28 +216,28 @@ return function(options)
 		end, body = function(bytes)
 			count = count + #bytes
 			if count <= MOST_BYTES then parts[#parts + 1] = bytes end
-		end, ended = function(trouble)
+		end, on_ended = function(trouble)
 			if trouble then return told(trouble) end
 			local before = last
-			if status == 304 and before then return told(results.done(before)) end
-			if status == 429 or status == 503 then return told({ is = "not now", why = reason, again_in_ms = after_ms }) end
+			if status == 304 and before then return told(results.success(before)) end
+			if status == 429 or status == 503 then return told({ is = "not now", error_message = reason, again_in_ms = after_ms }) end
 			if status < 200 or status > 299 then return told(results.failed(("%d %s"):format(status, reason))) end
 			if count > MOST_BYTES then return told(results.failed("it's too much for a feed")) end
 			local is, value, notes = formats_of.read(options.formats, table.concat(parts))
 			if not is or value == nil then return told(results.failed("it isn't a feed: " .. table.concat(notes, "; "))) end
 			local made = read(is, value, from)
 			last = made
-			told(results.done(made))
+			told(results.success(made))
 		end })
 	end
 	local function entries(told)
-		--: is(told, results.Told(List(feeds.Entry)))
-		--: returns(results.Running)
-		return ask(function(result) if result.is == "done" then told(results.done(result.value.entries)) else told(result) end end)
+		--: is(told, results.ResultCallback(List(feeds.Entry)))
+		--: returns(results.Operation)
+		return ask(function(result) if result.is == "done" then told(results.success(result.value.entries)) else told(result) end end)
 	end
 	return { read_about = function(told)
-		return ask(function(result) if result.is == "done" then told(results.done(result.value.about)) else told(result) end end)
+		return ask(function(result) if result.is == "done" then told(results.success(result.value.about)) else told(result) end end)
 	end, list_entries = function(told)
-		return ask(function(result) if result.is == "done" then told(results.part(result.value.entries, nil)) else told(result) end end)
+		return ask(function(result) if result.is == "done" then told(results.list_page_result(result.value.entries, nil)) else told(result) end end)
 	end, find_one = function(key, told) return feeds.find_one(entries, key, told) end, follow_new_entries = function(follower) return feeds.following(tools, entries, options.every_ms, follower) end }
 end

@@ -10,12 +10,12 @@ local file_carried = require("files.file_carried")
 local VERSION = "8d20d800"
 local M = {}
 -- What each thing is that was given out, by its Entry; and in the page, where each came from.
-local RenderedTexts_of = weak.create() --: is(RenderedTexts_of, weak.Weak(carried.Entry, rendered_texts.RenderedTexts))
-local RenderedTexts_at = weak.create() --: is(RenderedTexts_at, weak.Weak(rendered_texts.RenderedTexts, String))
+local RenderedTexts_of = weak.create() --: is(RenderedTexts_of, weak.WeakTable(carried.Entry, rendered_texts.RenderedTexts))
+local RenderedTexts_at = weak.create() --: is(RenderedTexts_at, weak.WeakTable(rendered_texts.RenderedTexts, String))
 
 function M.What(side)
-	--: is(side, carried.Side)
-	--: returns(carried.Carried(rendered_texts.What))
+	--: is(side, carried.Endpoint)
+	--: returns(carried.JsonCodec(rendered_texts.What))
 	local function write(value, way)
 		--: is(value, rendered_texts.What)
 		--: is(way, String)
@@ -36,8 +36,8 @@ function M.What(side)
 end
 
 function M.Beginning(side)
-	--: is(side, carried.Side)
-	--: returns(carried.Carried(rendered_texts.Beginning))
+	--: is(side, carried.Endpoint)
+	--: returns(carried.JsonCodec(rendered_texts.Beginning))
 	local function write(value, way)
 		--: is(value, rendered_texts.Beginning)
 		--: is(way, String)
@@ -58,8 +58,8 @@ function M.Beginning(side)
 end
 
 function M.Rendered(_)
-	--: is(_, carried.Side)
-	--: returns(carried.Carried(rendered_texts.Rendered))
+	--: is(_, carried.Endpoint)
+	--: returns(carried.JsonCodec(rendered_texts.Rendered))
 	local function write(value, way)
 		--: is(value, rendered_texts.Rendered)
 		--: is(way, String)
@@ -80,8 +80,8 @@ function M.Rendered(_)
 end
 
 function M.Block(_)
-	--: is(_, carried.Side)
-	--: returns(carried.Carried(rendered_texts.Block))
+	--: is(_, carried.Endpoint)
+	--: returns(carried.JsonCodec(rendered_texts.Block))
 	local function write(value, way)
 		--: is(value, rendered_texts.Block)
 		--: is(way, String)
@@ -102,8 +102,8 @@ function M.Block(_)
 end
 
 function M.Picture(side)
-	--: is(side, carried.Side)
-	--: returns(carried.Carried(rendered_texts.Picture))
+	--: is(side, carried.Endpoint)
+	--: returns(carried.JsonCodec(rendered_texts.Picture))
 	local function write(value, way)
 		--: is(value, rendered_texts.Picture)
 		--: is(way, String)
@@ -124,43 +124,43 @@ function M.Picture(side)
 end
 
 function M.RenderedTexts(side)
-	--: is(side, carried.Side)
-	--: returns(carried.Carried(rendered_texts.RenderedTexts))
+	--: is(side, carried.Endpoint)
+	--: returns(carried.JsonCodec(rendered_texts.RenderedTexts))
 	local function write(value, way)
 		--: is(value, rendered_texts.RenderedTexts)
 		--: is(way, String)
 		--: returns(String)
 		local at = RenderedTexts_at.get(value)
 		if at then return carried.reference(at, {  }) end
-		local calls = {} --: is(calls, Map(String, carried.Callable))
+		local calls = {} --: is(calls, Map(String, carried.RemoteMethod))
 		local own_read = value.read
-		calls["read"] = { does = "reads", call = function(given, own_way, hear)
+		calls["read"] = { side_effects = "reads", call = function(given, own_way, hear)
 			local own_given = M.What(side).read(given)
 			return carried.give(function(told) return own_read(own_given, told) end, M.Rendered(side), own_way, hear)
 		end }
 		local own_read_beginning = value.read_beginning
-		calls["read_beginning"] = { does = "reads", call = function(given, own_way, hear)
+		calls["read_beginning"] = { side_effects = "reads", call = function(given, own_way, hear)
 			local own_given = M.Beginning(side).read(given)
 			return carried.give(function(told) return own_read_beginning(own_given, told) end, M.Rendered(side), own_way, hear)
 		end }
 		local own_find_block = value.find_block
-		calls["find_block"] = { does = "reads", call = function(given, own_way, hear)
+		calls["find_block"] = { side_effects = "reads", call = function(given, own_way, hear)
 			local own_given = M.Block(side).read(given)
 			return carried.give(function(told) return own_find_block(own_given, told) end, carried.optional(carried.number), own_way, hear)
 		end }
 		local own_load_picture = value.load_picture
-		calls["load_picture"] = { does = "reads", lasts = true, call = function(given, own_way, hear)
+		calls["load_picture"] = { side_effects = "reads", is_immutable = true, call = function(given, own_way, hear)
 			local own_given = M.Picture(side).read(given)
 			return carried.give(function(told) return own_load_picture(own_given, told) end, file_carried.File(side), own_way, hear)
 		end }
 		local own_allow_pictures = value.allow_pictures
 		if own_allow_pictures then
-			calls["allow_pictures"] = { does = "can repeat", call = function(given, own_way, hear)
+			calls["allow_pictures"] = { side_effects = "can repeat", call = function(given, own_way, hear)
 				local own_given = file_carried.File(side).read(given)
-				return carried.give(function(told) return own_allow_pictures(own_given, told) end, carried.nothing, own_way, hear)
+				return carried.give(function(told) return own_allow_pictures(own_given, told) end, carried.no_value, own_way, hear)
 			end }
 		end
-		local entry = side.add(way, "pdog.rendered_texts.RenderedTexts", carried.join({  }), calls)
+		local entry = side.register_object(way, "pdog.rendered_texts.RenderedTexts", carried.join({  }), calls)
 		RenderedTexts_of.set(entry, value)
 		return entry.text
 	end
@@ -170,7 +170,7 @@ function M.RenderedTexts(side)
 		local f = values.fields(value)
 		local at = values.text(f.at)
 		if values.is_nil(f.can) then
-			local entry = side.find(at)
+			local entry = side.find_object(at)
 			return entry and RenderedTexts_of.get(entry) or values.wrong("RenderedTexts")
 		end
 		local can = carried.names(f.can)
@@ -179,7 +179,7 @@ function M.RenderedTexts(side)
 			read_beginning = function(given, told) return carried.ask(side, at, "read_beginning", "reads", M.Beginning(side).write(given, ""), M.Rendered(side), told) end,
 			find_block = function(given, told) return carried.ask(side, at, "find_block", "reads", M.Block(side).write(given, ""), carried.optional(carried.number), told) end,
 			load_picture = function(given, told) return carried.ask(side, at, "load_picture", "reads", M.Picture(side).write(given, ""), file_carried.File(side), told) end,
-			allow_pictures = can["allow_pictures"] and function(given, told) return carried.ask(side, at, "allow_pictures", "can repeat", file_carried.File(side).write(given, ""), carried.nothing, told) end or nil,
+			allow_pictures = can["allow_pictures"] and function(given, told) return carried.ask(side, at, "allow_pictures", "can repeat", file_carried.File(side).write(given, ""), carried.no_value, told) end or nil,
 		} --: is(own, rendered_texts.RenderedTexts)
 		RenderedTexts_at.set(own, at)
 		return own

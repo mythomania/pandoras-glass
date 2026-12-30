@@ -13,9 +13,9 @@ local places = require("commands.places")
 local results = require("results")
 local running = require("games.running")
 
---: Options = { tools = results.Tools, runner = running.Runner, folders = List(folders.Folder), find_program = Function({ String }, { Optional(String) }), directory = places.Place, place_of = Function({ String }, { Optional(places.Place) }), languages = List(String) }
+--: Options = { tools = results.EventLoop, runner = running.Runner, folders = List(folders.Folder), find_program = Function({ String }, { Optional(String) }), directory = places.Place, place_of = Function({ String }, { Optional(places.Place) }), languages = List(String) }
 
-local read, words_of = entries.read, entries.words
+local read, words_of = entries.read, entries.parse_exec_without_field_codes
 
 local function desktop_entries(options)
 	--: is(options, Options)
@@ -46,7 +46,7 @@ local function desktop_entries(options)
 		if needed and not options.find_program(needed) then return nil, nil end
 		local path = options.find_program(first)
 		if not path then return nil, first .. " isn't there" end
-		local rest, about, directory = {}, games.about(title), own.Path
+		local rest, about, directory = {}, games.create_metadata(title), own.Path
 		--: is(rest, List(String))
 		for i = 2, #words do rest[i - 1] = words[i] or "" end
 		about.description = said("Comment") or ""
@@ -55,22 +55,22 @@ local function desktop_entries(options)
 		for one in categories:gmatch("[^;]+") do if one ~= "Game" and not one:find("^X%-") then tags[#tags + 1] = one:gsub("Game$", "") end end
 		about.tags = tags
 		local start = { key = name, path = path, words = rest, directory = directory and options.place_of(directory) or options.directory } --: is(start, running.Start)
-		return { key = name, about = about, game = { launch = function(told) return runner.launch(start, told) end, list_plays = function(told) return results.later(tools, told, results.done(runner.plays(name))) end },
+		return { key = name, about = about, game = { launch = function(told) return runner.launch(start, told) end, list_plays = function(told) return results.deliver_later(tools, told, results.success(runner.plays(name))) end },
 			install = nil, uninstall = nil, saves = nil, list_mods = nil, language = nil, ways = {} }, nil
 	end
 	return { name = "Programs", list_games = function(told)
-		--: is(told, results.Told(results.WithLosses(List(games.Entry))))
-		local steps, all, losses, known, at = results.steps(), {}, {}, {}, 0
-		--: is(all, List(games.Entry)); is(losses, List(results.Loss)); is(known, Set(String))
+		--: is(told, results.ResultCallback(results.WithDataLosses(List(games.Entry))))
+		local steps, all, losses, known, at = results.create_operation_sequence(), {}, {}, {}, 0
+		--: is(all, List(games.Entry)); is(losses, List(results.DataLoss)); is(known, Set(String))
 		local function next_folder()
 			--: returns()
 			at = at + 1
 			local folder = options.folders[at]
 			if not folder then return told(results.with_losses(all, losses)) end
-			steps.now(results.list_all(folder.list, function(listed)
+			steps.set_current_operation(results.list_all(folder.list, function(listed)
 				--: is(listed, results.Result(List(folders.Entry)))
 				if listed.is ~= "done" then
-					losses[#losses + 1] = { what = "a folder of programs", why = results.why(listed) }
+					losses[#losses + 1] = { lost_item_description = "a folder of programs", reason = results.error_message_from_result(listed) }
 					return next_folder()
 				end
 				local files = {}
@@ -81,11 +81,11 @@ local function desktop_entries(options)
 					local file = table.remove(files)
 					if not file then return next_folder() end
 					known[file.name] = true
-					steps.now(file.file.read(function(got)
+					steps.set_current_operation(file.file.read(function(got)
 						if got.is == "done" then
 							local entry, why = entry_of(file.name, got.value)
-							if entry then all[#all + 1] = entry elseif why then losses[#losses + 1] = { what = file.name, why = why } end
-						else losses[#losses + 1] = { what = file.name, why = results.why(got) } end
+							if entry then all[#all + 1] = entry elseif why then losses[#losses + 1] = { lost_item_description = file.name, reason = why } end
+						else losses[#losses + 1] = { lost_item_description = file.name, reason = results.error_message_from_result(got) } end
 						next_file()
 					end))
 				end
@@ -93,27 +93,27 @@ local function desktop_entries(options)
 			end))
 		end
 		next_folder()
-		return steps.running
+		return steps.operation
 	end, find_one = function(key, told)
-		local steps, at = results.steps(), 0
+		local steps, at = results.create_operation_sequence(), 0
 		local function next_folder()
 			--: returns()
 			at = at + 1
 			local folder = options.folders[at]
-			if not folder then return told(results.done(nil)) end
-			steps.now(folder.find_one(key, function(found)
+			if not folder then return told(results.success(nil)) end
+			steps.set_current_operation(folder.find_one(key, function(found)
 				if found.is ~= "done" then return told(found) end
 				local one = found.value
 				if not one or one.is ~= "file" then return next_folder() end
-				steps.now(one.file.read(function(got)
+				steps.set_current_operation(one.file.read(function(got)
 					if got.is ~= "done" then return told(got) end
-					told(results.done((entry_of(key, got.value))))
+					told(results.success((entry_of(key, got.value))))
 				end))
 			end))
 		end
-		if #options.folders == 0 or not key:find("%.desktop$") then return results.later(tools, told, results.done(nil)) end
+		if #options.folders == 0 or not key:find("%.desktop$") then return results.deliver_later(tools, told, results.success(nil)) end
 		next_folder()
-		return steps.running
+		return steps.operation
 	end }
 end
 

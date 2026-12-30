@@ -20,7 +20,7 @@ local M = {}
 --: local Field = types.Field
 --: Gap = { place = String, what = String }
 --: Fields = Map(String, Json)
---: Among = { address = String, other = Function({ String }, { Optional(Json) }), unchecked = Set(String) }
+--: Among = { address = String, find_document = Function({ String }, { Optional(Json) }), unchecked = Set(String) }
 
 function M.fields(value)
 	--: is(value, Optional(Json))
@@ -59,7 +59,7 @@ function M.sorted(fields)
 	return names
 end
 
-function M.at(document, pointer)
+function M.resolve_json_pointer(document, pointer)
 	--: is(document, Json)
 	--: is(pointer, String)
 	--: returns(Optional(Json))
@@ -132,7 +132,7 @@ function M.reader(document, gaps, among)
 		--: is(base, String); is(text, String)
 		--: returns(String, String)
 		local from = addresses.read(base)
-		local to = from and addresses.inside(from, text) or addresses.read(text)
+		local to = from and addresses.resolve_reference(from, text) or addresses.read(text)
 		if not to then return base, text:match("#(.*)$") or "" end
 		local fragment = to.fragment or ""
 		to.fragment = nil
@@ -172,13 +172,13 @@ function M.reader(document, gaps, among)
 		local at, fragment = inside(base_of[value] or all.address, reference)
 		local whole = resources[at]
 		if whole == nil then
-			whole = all.other(at)
+			whole = all.find_document(at)
 			if whole == nil then return nil, at end
 			resources[at] = whole
 			index(whole, at)
 		end
 		local there = nil --: is(there, Optional(Json))
-		if fragment == "" then there = whole elseif fragment:sub(1, 1) == "/" then there = M.at(whole, "#" .. fragment) else there = anchors[at .. "#" .. fragment] end
+		if fragment == "" then there = whole elseif fragment:sub(1, 1) == "/" then there = M.resolve_json_pointer(whole, "#" .. fragment) else there = anchors[at .. "#" .. fragment] end
 		if there == nil then return nil, at .. "#" .. fragment end
 		local pointer = at .. "#" .. fragment
 		found_at[pointer] = there
@@ -209,7 +209,7 @@ function M.reader(document, gaps, among)
 			return { is = "text", choices = texts }
 		end
 		if #texts > 0 then others[#others + 1] = { is = "text", choices = texts, format = text_of(value.format) } end
-		if #numbers > 0 then others[#others + 1] = { is = "number", is_whole = value.type == "integer", choices = numbers } end
+		if #numbers > 0 then others[#others + 1] = { is = "number", is_integer = value.type == "integer", choices = numbers } end
 		if #others == 1 then return others[1] end
 		if #others == 0 then
 			gap(place, "a choice of nothing")
@@ -259,8 +259,8 @@ function M.reader(document, gaps, among)
 				xml = { name = marks and text_of(marks.name) or not is_wrapped and item or name, space = marks and text_of(marks.namespace), is_attribute = marks and marks.attribute == true or false,
 					is_flat = not is_wrapped, item = item or name }
 			end
-			own[#own + 1] = { name = name, type = read(properties[name] or false, place .. "." .. name), is_required = is_required or false,
-				about = text_of(property.description) or text_of(property.title), usual = usual, is_answer_only = property.readOnly == true, xml = xml }
+			own[#own + 1] = { name = name, data_type = read(properties[name] or false, place .. "." .. name), is_required = is_required or false,
+				description = text_of(property.description) or text_of(property.title), default_value = usual, is_answer_only = property.readOnly == true, xml = xml }
 		end
 		-- Required but not described.
 		local left = {}
@@ -269,7 +269,7 @@ function M.reader(document, gaps, among)
 		table.sort(left)
 		for _, name in ipairs(left) do
 			gap(place, "a required field that isn't described: " .. name)
-			own[#own + 1] = { name = name, type = types.anything("it isn't described"), is_required = true }
+			own[#own + 1] = { name = name, data_type = types.anything("it isn't described"), is_required = true }
 		end
 		local others = value.additionalProperties
 		if others == nil then others = value.unevaluatedProperties end
@@ -288,14 +288,14 @@ function M.reader(document, gaps, among)
 			end
 			if rest then each[#each + 1] = rest end
 			if #each > 1 then among.unchecked.patternProperties = true end
-			return { is = "record", fields = own, others = #each > 1 and { is = "either", types = each } or each[1] }
+			return { is = "record", fields = own, additional_fields_type = #each > 1 and { is = "either", types = each } or each[1] }
 		end
 		for _, pattern in ipairs(M.sorted(fields_of(value.patternProperties) or {})) do
 			local inner = (fields_of(value.patternProperties) or NONE)[pattern]
 			local is_open = not rest or rest.is == "anything"
 			if inner ~= nil and is_open then rest = read(inner, place .. "." .. pattern) end
 		end
-		return { is = "record", fields = own, others = rest }
+		return { is = "record", fields = own, additional_fields_type = rest }
 	end
 
 	local function read_plain(value, kind, place)
@@ -308,11 +308,11 @@ function M.reader(document, gaps, among)
 			-- "byte" is Base64 in OpenAPI 2.0 and 3.0, contentEncoding in 3.1. It stays a text, as it is one on its way.
 			if format == "binary" then return { is = "bytes" } end
 			return { is = "text", format = format or text_of(value.contentEncoding), pattern = text_of(value.pattern),
-				least = number_of(value.minLength), most = number_of(value.maxLength) }
+				min_length = number_of(value.minLength), max_length = number_of(value.maxLength) }
 		elseif kind == "integer" or kind == "number" then
 			local is_whole = kind == "integer"
-			return { is = "number", is_whole = is_whole, format = format, least = limit(value, "minimum", "exclusiveMinimum", is_whole, 1),
-				most = limit(value, "maximum", "exclusiveMaximum", is_whole, -1) }
+			return { is = "number", is_integer = is_whole, format = format, min_value = limit(value, "minimum", "exclusiveMinimum", is_whole, 1),
+				max_value = limit(value, "maximum", "exclusiveMaximum", is_whole, -1) }
 		elseif kind == "boolean" then return { is = "boolean" }
 		elseif kind == "null" then return { is = "null" }
 		elseif kind == "file" then return { is = "bytes" }
@@ -327,7 +327,7 @@ function M.reader(document, gaps, among)
 				of = #each == 1 and each[1] or #each > 0 and { is = "either", types = each } or types.anything("items without a type")
 			elseif value.items ~= nil then of = read(value.items or false, place .. "[]")
 			else of = types.anything("items without a type") end
-			return { is = "list", of = of, least = number_of(value.minItems), most = number_of(value.maxItems) }
+			return { is = "list", element_type = of, min_items = number_of(value.minItems), max_items = number_of(value.maxItems) }
 		elseif kind == "object" then return read_record(value, place) end
 		if kind == "any" then return types.anything("any") end
 		gap(place, "an unknown type: " .. kind)
@@ -383,7 +383,7 @@ function M.reader(document, gaps, among)
 				gap(place, "a reference to another document: " .. reference)
 				return types.anything("it's described in " .. reference)
 			end
-			if M.at(document, reference) == nil then
+			if M.resolve_json_pointer(document, reference) == nil then
 				gap(place, "a reference to nothing: " .. reference)
 				return types.anything("a reference to nothing: " .. reference)
 			end
@@ -438,13 +438,13 @@ function M.reader(document, gaps, among)
 		end
 		return result
 	end
-	R.type = read
+	R.read_type = read
 
 	function R.finish()
 		while #waiting > 0 do
 			local pointer = table.remove(waiting) or ""
 			local value = found_at[pointer]
-			if value == nil then value = M.at(document, pointer == "#/itself" and "#" or pointer) end
+			if value == nil then value = M.resolve_json_pointer(document, pointer == "#/itself" and "#" or pointer) end
 			local name = given[pointer] or pointer
 			if value ~= nil then names[name] = read(value, name) end
 		end
@@ -458,7 +458,7 @@ function M.reader(document, gaps, among)
 			local reference = own and text_of(own["$ref"])
 			if not reference then return value end
 			if reference:sub(1, 1) ~= "#" then return nil end
-			local inner = M.at(document, reference)
+			local inner = M.resolve_json_pointer(document, reference)
 			if inner == nil then return nil end
 			value = inner
 		end

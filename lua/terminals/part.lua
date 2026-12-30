@@ -43,14 +43,14 @@ local abs, ceil, floor, max, min = math.abs, math.ceil, math.floor, math.max, ma
 --: local Terminal = terminals.Terminal
 --: local Screen = terminals.Screen
 --: local Row = terminals.Row
---: Ended = { is = "ended", ending = terminals.Ending }
+--: Ended = { is = "ended", exit_result = terminals.ExitStatus }
 --: Waits = { is = "waits", waits_for = terminals.Awaited }
 --: WantsToOpen = { is = "wants to open", address = results.Content(String) }
 --: WouldRunLines = { is = "would run lines", text = results.Content(String), paste_anyway = Function({}, {}) }
---: DidNotArrive = { is = "did not arrive", why = String }
+--: DidNotArrive = { is = "did not arrive", error_message = String }
 --: Said = OneOf(terminals.Rang, terminals.Notified, terminals.CommandEnded, terminals.WantsToCopy, Ended, Waits, WantsToOpen, WouldRunLines, DidNotArrive)
---: Options = { style = drawing.Style, colors = drawing.Colors, kept = keeping.Kept, picture = Optional(Function({ terminals.PictureData }, { Optional(paints.Image) })), said = Function({ Said }, {}) }
---: State = { title = String, directory = String, waits_for = Optional(terminals.Awaited), progress = Optional(terminals.Progress), ending = Optional(terminals.Ending), trouble = Optional(String) }
+--: Options = { style = drawing.Style, colors = drawing.Colors, ui_state = keeping.Kept, picture = Optional(Function({ terminals.PictureData }, { Optional(paints.Image) })), on_event = Function({ Said }, {}) }
+--: State = { title = String, directory = String, waits_for = Optional(terminals.Awaited), progress = Optional(terminals.Progress), ending = Optional(terminals.ExitStatus), trouble = Optional(String) }
 -- row: 1 is the first of the screen, 0 the last that scrolled away. column: how many are before it
 --: Place = { row = Number, column = Number }
 -- from: where it began. What is selected lies between both, whichever is first. by: "character", "word" or "line"
@@ -65,7 +65,7 @@ local abs, ceil, floor, max, min = math.abs, math.ceil, math.floor, math.max, ma
 
 -- How far a wheel scrolls for each time that a program is told of it, logical pixels.
 local WHEEL = 54
-local WHOLE = arranges.behind(0, 0)
+local WHOLE = arranges.padded_with_background(0, 0)
 local SIZE_MS, DRAG_MS = 60, 50
 -- How many rows more than are seen are fetched.
 local AHEAD = 200
@@ -85,22 +85,22 @@ local Part = {}
 Part.__index = Part
 
 local function nothing() end
---: is(nothing, results.Told(results.Nothing))
+--: is(nothing, results.ResultCallback(results.NoValue))
 
 local function say(self, said)
 	--: is(self, Part); is(said, Said)
 	--: returns()
-	self.options.said(said)
+	self.options.on_event(said)
 end
 
 -- What went by without the program getting it.
 local function sent(self)
 	--: is(self, Part)
-	--: returns(results.Told(results.Nothing))
+	--: returns(results.ResultCallback(results.NoValue))
 	return function(result)
-		--: is(result, results.Result(results.Nothing))
+		--: is(result, results.Result(results.NoValue))
 		if result.is ~= "failed" and result.is ~= "unclear" then return end
-		local missing = { is = "did not arrive", why = results.why(result) }
+		local missing = { is = "did not arrive", error_message = results.error_message_from_result(result) }
 		--: is(missing, DidNotArrive)
 		say(self, missing)
 	end
@@ -119,7 +119,7 @@ local function unselect(self)
 	--: returns()
 	if not self.selection then return end
 	self.selection = nil
-	self.changes:wrote("")
+	self.changes:record_change("")
 end
 
 -- How many rows of the screen aren't seen as there's no room for them, and the first that is if nobody has scrolled.
@@ -153,7 +153,7 @@ local function show(self, screen)
 		end
 	end
 	tell_bar(self)
-	self.changes:wrote("")
+	self.changes:record_change("")
 end
 
 -- Whether what is seen is kept from changing under somebody.
@@ -180,12 +180,12 @@ local function scroll_to(self, up)
 	if not is_still(self) then
 		local fetching = self.fetching
 		self.turn = self.turn + 1
-		if fetching then fetching.stop() end
+		if fetching then fetching.cancel() end
 		self.above, self.more, self.is_all, self.wanted_up, self.fetching = {}, nil, false, 0, nil
 		if self.latest then show(self, self.latest) end
 	end
 	tell_bar(self)
-	self.changes:wrote("")
+	self.changes:record_change("")
 	return true
 end
 
@@ -199,7 +199,7 @@ function fetch(self)
 	if not screen then return end
 	local columns = screen.columns
 	local function got(result)
-		--: is(result, results.Result(results.Part(terminals.Line)))
+		--: is(result, results.Result(results.ListPage(terminals.Line)))
 		--: returns()
 		self.fetching = nil
 		if result.is ~= "done" then
@@ -214,7 +214,7 @@ function fetch(self)
 			for i = #list, 1, -1 do
 				local row = list[i]
 				if row then
-					local own = { stretches = rows.stretches(row), shown_columns = rows.shown_columns(row), goes_on = i < #list, marks = {}, pictures = {} }
+					local own = { stretches = rows.get_text_runs(row), shown_columns = rows.shown_columns(row), goes_on = i < #list, marks = {}, pictures = {} }
 					--: is(own, Row)
 					self.above[#self.above + 1] = own
 				end
@@ -236,12 +236,12 @@ function fetch(self)
 	-- It can be there before the call is over.
 	local is_over, more, turn = false, self.more, self.turn
 	local function told(result)
-		--: is(result, results.Result(results.Part(terminals.Line)))
+		--: is(result, results.Result(results.ListPage(terminals.Line)))
 		is_over = true
 		-- Nobody looks at that any more.
 		if turn == self.turn then got(result) end
 	end
-	--: is(told, results.Told(results.Part(terminals.Line)))
+	--: is(told, results.ResultCallback(results.ListPage(terminals.Line)))
 	local fetching = more and more(told) or history.list_lines(told)
 	if not is_over then self.fetching = fetching end
 end
@@ -285,16 +285,16 @@ local function has_room(self, w, h)
 	local high = max(1, ceil(h / self.drawn.cell_height - 0.001))
 	-- Everything that follows from it is done after the UI has been arranged.
 	local before = self.sizing
-	if before then self.options.kept:timers():stop(before) end
-	self.sizing = self.options.kept:timers():after(is_first and 0 or SIZE_MS, function()
+	if before then self.options.ui_state:timers():cancel_timer(before) end
+	self.sizing = self.options.ui_state:timers():schedule_after(is_first and 0 or SIZE_MS, function()
 		self.sizing = nil
 		if is_first or self.is_used then ask_size(self) end
 	end)
 	if high ~= self.room_rows then
-		self.options.kept:timers():after(0, function()
+		self.options.ui_state:timers():schedule_after(0, function()
 			self.room_rows = high
 			tell_bar(self)
-			self.changes:wrote("")
+			self.changes:record_change("")
 		end)
 	end
 end
@@ -390,7 +390,7 @@ local function select(self, from, to)
 	local selection = { from = from, to = to }
 	--: is(selection, Selection)
 	self.selection = selection
-	self.changes:wrote("")
+	self.changes:record_change("")
 end
 
 function Part:selected_text()
@@ -424,7 +424,7 @@ local function stop_drag(self)
 	--: is(self, Part)
 	--: returns()
 	local timer = self.dragging
-	if timer then self.options.kept:timers():stop(timer) end
+	if timer then self.options.ui_state:timers():cancel_timer(timer) end
 	self.dragging = nil
 end
 
@@ -438,7 +438,7 @@ local function extend(self, x, y)
 	select(self, start, edge_at(self, place_at(self, x, y)))
 	local by = y < 0 and 1 or y > self.h and -1 or 0
 	if by ~= 0 and (by > 0 or self.up > 0) then
-		self.dragging = self.options.kept:timers():after(DRAG_MS, function()
+		self.dragging = self.options.ui_state:timers():schedule_after(DRAG_MS, function()
 			self.dragging = nil
 			scroll(self, by)
 			extend(self, x, y)
@@ -505,7 +505,7 @@ local function bring(self, number)
 	select(self, { row = hit.row, column = hit.from - 1 }, { row = hit.last_row, column = hit.to })
 	local first = first_live(self) - self.up
 	if hit.row < first or hit.row >= first + max(1, floor(self.h / self.drawn.cell_height)) then scroll_to(self, max(0, first_live(self) - hit.row + floor(self.room_rows / 3))) end
-	self.changes:wrote("found")
+	self.changes:record_change("found")
 end
 
 -- In those rows that weren't looked through yet.
@@ -533,8 +533,8 @@ function look_for_more(self)
 			if self.hits[1] then bring(self, #self.hits) end
 		end
 	end
-	self.changes:wrote("found")
-	self.changes:wrote("")
+	self.changes:record_change("found")
+	self.changes:record_change("")
 end
 
 local function find(self, text)
@@ -549,7 +549,7 @@ local function find(self, text)
 			self.up = 1
 			scroll_to(self, 0)
 		end
-		self.changes:wrote("found")
+		self.changes:record_change("found")
 		return
 	end
 	-- While somebody types, each letter counts from where they were at the first.
@@ -576,10 +576,10 @@ end
 local function searched_of(self)
 	--: is(self, Part)
 	--: returns(searching.Searched)
-	return { find = function(text)
+	return { set_search_text = function(text)
 		self.found_before = nil
 		find(self, text)
-	end, go = function(by)
+	end, move_by_matches = function(by)
 		local before = self.found_before
 		if before then
 			self.found_before = nil
@@ -592,7 +592,7 @@ local function searched_of(self)
 		local at, count = self.at, #self.hits
 		local hit = at and self.hits[at]
 		local row = hit and row_at(self, hit.row)
-		return { count = count, at = at and count - at + 1, is_done = self.finding == nil or self.is_all, said = row and rows.text_of(row.stretches) or "" }
+		return { count = count, current_match_index = at and count - at + 1, is_complete = self.finding == nil or self.is_all, current_match_text = row and rows.text_from_runs(row.stretches) or "" }
 	end }
 end
 
@@ -823,31 +823,31 @@ function M.new(terminal, options)
 	local self = setmetatable({ asks = false, terminal = terminal, options = options, drawn = drawing.new(options.style, options.colors), bar = bars.new(), changes = changes.new(), latest = nil, shown = nil, above = {}, more = nil, is_all = false,
 		fetching = nil, up = 0, wanted_up = 0, turn = 0, finding = nil, found_before = nil, hits = {}, sought = 0, version = 0, at = nil, origin = nil, began = nil, searched = nil, first = 1, left = 0, w = 0, h = 0, room_rows = 24, under = 1, grows = false, is_used = false, sizing = nil, dragging = nil, selection = nil, start = nil, is_theirs = false, finger_y = nil, has_moved = false,
 		wheel_x = 0, wheel_y = 0, last_row = 0, last_column = 0, seen = {}, draws = {}, images = weak_map(), last_image = 0, below = layer(), over = layer(), trouble = nil, is = nil, make = nil, following = nil, arrange = nil }, Part)
-	--: is(self.latest, Optional(Screen)); is(self.shown, Optional(Screen)); is(self.above, List(Row)); is(self.more, Optional(Function({ results.Told(results.Part(terminals.Line)) }, { results.Running })))
-	--: is(self.fetching, Optional(results.Running)); is(self.sizing, Optional(timers.Timer)); is(self.dragging, Optional(timers.Timer)); is(self.selection, Optional(Selection)); is(self.start, Optional(Place)); is(self.finger_y, Optional(Number))
-	--: is(self.seen, List(Seen)); is(self.draws, List(elements.Draw)); is(self.images, Map(terminals.PictureData, Known)); is(self.trouble, Optional(String)); is(self.is, Optional(controls.Is))
-	--: is(self.make, Optional(Function({ String }, { elements.Element }))); is(self.following, Optional(results.Running)); is(self.arrange, Optional(elements.Arrange))
+	--: is(self.latest, Optional(Screen)); is(self.shown, Optional(Screen)); is(self.above, List(Row)); is(self.more, Optional(Function({ results.ResultCallback(results.ListPage(terminals.Line)) }, { results.Operation })))
+	--: is(self.fetching, Optional(results.Operation)); is(self.sizing, Optional(timers.Timer)); is(self.dragging, Optional(timers.Timer)); is(self.selection, Optional(Selection)); is(self.start, Optional(Place)); is(self.finger_y, Optional(Number))
+	--: is(self.seen, List(Seen)); is(self.draws, List(elements.Draw)); is(self.images, Map(terminals.PictureData, Known)); is(self.trouble, Optional(String)); is(self.is, Optional(controls.ControlProperties))
+	--: is(self.make, Optional(Function({ String }, { elements.Element }))); is(self.following, Optional(results.Operation)); is(self.arrange, Optional(elements.LayoutManager))
 	--: is(self.finding, Optional(String)); is(self.found_before, Optional(String)); is(self.hits, List(Hit)); is(self.at, Optional(Number)); is(self.origin, Optional(Number)); is(self.began, Optional(Number)); is(self.searched, Optional(searching.Searched))
 	self.searched = searched_of(self)
 	self.following = terminal.follow({
 		started = function()
 			self.trouble = nil
-			self.changes:wrote("state")
+			self.changes:record_change("state")
 		end,
 		interrupted = function(why)
 			self.trouble = why
-			self.changes:wrote("state")
+			self.changes:record_change("state")
 		end,
-		heard = function(happening)
-			if happening.is ~= "seen" then return options.said(happening) end
+		on_event = function(happening)
+			if happening.is ~= "seen" then return options.on_event(happening) end
 			local before, screen = self.latest, happening.screen
 			self.latest = screen
 			-- What somebody looks at above stands still.
 			if not is_still(self) then show(self, screen) end
-			self.changes:wrote("state")
+			self.changes:record_change("state")
 			local ending, waits_for = screen.ending, screen.waits_for
-			if waits_for and (not before or before.waits_for ~= waits_for) then options.said({ is = "waits", waits_for = waits_for }) end
-			if ending and not (before and before.ending) then options.said({ is = "ended", ending = ending }) end
+			if waits_for and (not before or before.waits_for ~= waits_for) then options.on_event({ is = "waits", waits_for = waits_for }) end
+			if ending and not (before and before.ending) then options.on_event({ is = "ended", exit_result = ending }) end
 			if not before then ask_size(self) end
 		end,
 	})
@@ -858,9 +858,9 @@ function Part:ask() self.asks = true end
 
 function Part:close()
 	local following, fetching, sizing = self.following, self.fetching, self.sizing
-	if following then following.stop() end
-	if fetching then fetching.stop() end
-	if sizing then self.options.kept:timers():stop(sizing) end
+	if following then following.cancel() end
+	if fetching then fetching.cancel() end
+	if sizing then self.options.ui_state:timers():cancel_timer(sizing) end
 	stop_drag(self)
 	self.following, self.fetching, self.sizing = nil, nil, nil
 end
@@ -935,24 +935,24 @@ end
 -- The first and the last child fill it, and so do pictures; rows stand below each other.
 local function arranged(self)
 	--: is(self, Part)
-	--: returns(elements.Arrange)
+	--: returns(elements.LayoutManager)
 	return {
-		widths = function()
+		measure_intrinsic_widths = function()
 			local screen = self.latest
 			return 2 * self.drawn.cell_width, (screen and screen.columns or 80) * self.drawn.cell_width
 		end,
-		place = function(children, room)
-			--: is(children, elements.Items); is(room, elements.Room)
+		place_children = function(children, room)
+			--: is(children, elements.Items); is(room, elements.AvailableSpace)
 			local screen, high = self.latest, self.drawn.cell_height
 			local own = (screen and #screen.rows or 24) * high
 			local h = self.grows and min(own, room.h or own) or room.h or own
 			has_room(self, room.w, h)
 			local number = 0
 			for i = 1, children.count do
-				local child = children.at(i)
+				local child = children.get_child(i)
 				local is_row = i > self.under and i <= self.under + self.room_rows
 				child:measure(room.w, is_row and high or h)
-				child:put(0, is_row and number * high or 0)
+				child:set_position(0, is_row and number * high or 0)
 				if is_row then number = number + 1 end
 			end
 			return room.w, h
@@ -969,12 +969,12 @@ end
 
 local function is_of(self)
 	--: is(self, Part)
-	--: returns(controls.Is)
-	return { role = "terminal", name = self.terminal.name, focusable = true, asks = self.asks, cursor = "text", keeps = function(e)
+	--: returns(controls.ControlProperties)
+	return { role = "terminal", name = self.terminal.name, focusable = true, is_focus_requested = self.asks, cursor = "text", should_capture_key = function(e)
 		-- Once the program has ended, nobody is there to take a key, so the keys are those of whatever shows this.
 		local latest = self.latest
 		return not (latest and latest.ending) and keeps(e)
-	end, key = function(e) return key(self, e) end, point = function(p) return point(self, p) end,
+	end, key = function(e) return key(self, e) end, on_pointer_input = function(p) return point(self, p) end,
 		copy = function() return self:selected_text() end, paste = function(text) paste(self, text) end,
 		focused = function(got)
 			self.is_used = got
@@ -992,9 +992,9 @@ local function make(self)
 	--: returns(elements.Element)
 	self.changes:read("")
 	self.bar.changes:read("wanted")
-	local screen, drawn, wanted = self.shown, self.drawn, self.bar.wanted
+	local screen, drawn, wanted = self.shown, self.drawn, self.bar.requested_scroll_position
 	if wanted then
-		self.bar.wanted = nil
+		self.bar.requested_scroll_position = nil
 		local all = #self.above + (screen and #screen.rows or 0)
 		scroll_to(self, #self.above + first_live(self) - 1 - floor(wanted * all + 0.5))
 		screen = self.shown
@@ -1007,7 +1007,7 @@ local function make(self)
 	local colors = screen and screen.colors or AS_THEY_ARE
 	local children = {}
 	--: is(children, List(elements.Element))
-	children[1] = { kind = "drawing", w = 0, h = 0, draw = draw_back, args = { drawing.back(self.options.colors, colors) } }
+	children[1] = { kind = "drawing", w = 0, h = 0, draw = draw_back, args = { drawing.get_background_color(self.options.colors, colors) } }
 	add_pictures(self, children, true)
 	self.under = #children
 	local spans, last_index = {}, self.first + self.room_rows - 1
@@ -1046,9 +1046,9 @@ local function make(self)
 	self.is, self.arrange = is, arrange
 	-- Only the row with the cursor is told to who can't see it.
 	local at = cursor and row_at(self, cursor.row)
-	is.value = at and rows.text_of(at.stretches) or ""
+	is.value = at and rows.text_from_runs(at.stretches) or ""
 	-- What is drawn right in a group isn't cut off by it.
-	return { kind = "group", key = "screen", is = is, arrange = WHOLE, clip = { border = 0, round = 0 }, children = { { kind = "group", key = "rows", arrange = arrange, children = children } } }
+	return { kind = "group", key = "screen", is = is, arrange = WHOLE, clip = { border = 0, corner_radius = 0 }, children = { { kind = "group", key = "rows", arrange = arrange, children = children } } }
 end
 
 function Part:element(own_key, grows)
@@ -1058,7 +1058,7 @@ function Part:element(own_key, grows)
 	self.grows = grows or false
 	local own = self.make or function() return make(self) end
 	self.make = own
-	return elements.part(own_key, own)
+	return elements.create_part(own_key, own)
 end
 
 -- What turns the pictures of a terminal into pixels. decode_png(data) -> a surface, or nil and why (draw.png); what it gives is as large as the file says, up to its own limit.

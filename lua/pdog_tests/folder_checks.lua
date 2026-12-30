@@ -94,7 +94,7 @@ end
 -- Whoever changes a file and then its place knows both, and nobody else's change is lost.
 function CHECKS.changing_a_file_and_then_its_place(world, own, eq)
 	local function add(name) return world.value(function(told) return own.folder.add_file({ name = name, content = "one" }, told) end) end
-	local function find(name) return world.value(function(told) return folders.find(own.folder, name, told) end) end
+	local function find(name) return world.value(function(told) return folders.get_entry(own.folder, name, told) end) end
 	local function replace(file, content) return world.value(function(told) return file.replace(content, told) end) end
 	local placed = add("a")
 	replace(replace(placed.file, "second"), "and third")

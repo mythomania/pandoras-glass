@@ -28,7 +28,7 @@ local HIGHEST = 32
 -- How large an item has to be in the window for its file to be live there. Logical pixels. Starting values.
 local LIVE_WIDE, LIVE_HIGH = 96, 64
 
---: One = { there = painting.There, thing = Optional(thing.Thing) }
+--: One = { there = painting.FilePreview, thing = Optional(thing.Resource) }
 -- An item with a file. x, y, w, h: its place, in units of the plane. is_seen: some of it is in the visible part.
 --: Wanted = {
 --:   id = String,
@@ -41,7 +41,7 @@ local LIVE_WIDE, LIVE_HIGH = 96, 64
 --: }
 -- What is nested for an item. nest: nil until it was asked for. is_failed: it can't be shown that way, so its preview stays.
 --: Live = { path = String, nest = Optional(way.Nest), is_failed = Boolean }
---: BoardFiles = { held = Function({ List(Wanted), Number }, { List(planes.Held) }), enter = Function({ String }, { Boolean }), is_entered = Function({}, { Boolean }), file = Function({ String }, { painting.There }), look = Function({}, { Boolean }), open = Function({ String }, {}), close = Function({}, {}), path_on = Function({ String, Function({ Optional(String), Boolean }, {}) }, {}) }
+--: BoardFiles = { held = Function({ List(Wanted), Number }, { List(planes.PlacedElement) }), enter = Function({ String }, { Boolean }), is_entered = Function({}, { Boolean }), file = Function({ String }, { painting.FilePreview }), look = Function({}, { Boolean }), open = Function({ String }, {}), close = Function({}, {}), path_on = Function({ String, Function({ Optional(String), Boolean }, {}) }, {}) }
 
 -- The names on the way to it. None can lead out of the vault.
 local function names_of(path)
@@ -56,9 +56,9 @@ local function names_of(path)
 end
 
 function M.new(around, above, told)
-	--: is(around, way.Around); is(above, Function({ String }, { Optional(String) })); is(told, Function({}, {}))
+	--: is(around, way.ViewerContext); is(above, Function({ String }, { Optional(String) })); is(told, Function({}, {}))
 	--: returns(BoardFiles)
-	local reach, all, is_closed = around.reach, {}, false --: is(all, Map(String, One))
+	local reach, all, is_closed = around.resource_client, {}, false --: is(all, Map(String, One))
 	-- root: the vault. up: how many folders it's above that of the board. waiting: who wants to know it.
 	local root, up, waiting = nil, 0, {} --: is(root, Optional(String)); is(waiting, List(Function({ String }, {}))); is(up, Number)
 	local is_vault = false
@@ -72,7 +72,7 @@ function M.new(around, above, told)
 	local function look_above(folder, count, first)
 		--: is(folder, String); is(count, Number); is(first, String)
 		--: returns()
-		reach.find(thing.in_folder(reach, folder, M.VAULT), function(there)
+		reach.find_resource(thing.in_folder(reach, folder, M.VAULT), function(there)
 			--: is(there, results.Result(reaching.Found))
 			if is_closed then return end
 			if there.is == "done" then return found_root(folder, count, true) end
@@ -87,12 +87,12 @@ function M.new(around, above, told)
 		if root then return hear(root) end
 		waiting[#waiting + 1] = hear
 		if #waiting > 1 then return end
-		local own = above(around.at())
+		local own = above(around.get_address())
 		if own then look_above(own, 0, own) end
 	end
 
 	local function put(one, new)
-		--: is(one, One); is(new, painting.There)
+		--: is(one, One); is(new, painting.FilePreview)
 		--: returns()
 		one.there = new
 		told()
@@ -105,7 +105,7 @@ function M.new(around, above, told)
 			--: is(why, String)
 			--: returns()
 			one.thing = nil
-			put(one, { name = name, image = nil, text = nil, why = why })
+			put(one, { name = name, image = nil, text = nil, error_message = why })
 		end
 		if not names then return fail("Can't open this path: " .. path) end
 		with_root(function(at)
@@ -113,19 +113,19 @@ function M.new(around, above, told)
 			local is_followed = false
 			local function look()
 				--: returns()
-				reach.find(at, function(there)
+				reach.find_resource(at, function(there)
 					--: is(there, results.Result(reaching.Found))
 					if is_closed then return end
 					if not is_followed then
 						is_followed = true
-						local folder, own_name = thing.place_of(at)
+						local folder, own_name = thing.split_entry_address(at)
 						if folder then around.follow(folder, own_name, look) end
 					end
 					if there.is ~= "done" then return fail("The file doesn't exist.") end
-					local new = thing.read(around.types, there.value.type, there.value.value)
+					local new = thing.read(around.types, there.value.type_name, there.value.value)
 					if not new then return fail("Can't read this file.") end
 					one.thing = new
-					if one.there.why then put(one, { name = name, image = nil, text = nil, why = nil }) else told() end
+					if one.there.error_message then put(one, { name = name, image = nil, text = nil, error_message = nil }) else told() end
 				end)
 			end
 			look()
@@ -142,7 +142,7 @@ function M.new(around, above, told)
 		if nest then nest.close() end
 	end
 	local function begin(id, live, own)
-		--: is(id, String); is(live, Live); is(own, thing.Thing)
+		--: is(id, String); is(live, Live); is(own, thing.Resource)
 		--: returns()
 		local nest = around.nest
 		if is_closed or lives[id] ~= live or not nest then return end
@@ -157,7 +157,7 @@ function M.new(around, above, told)
 	end
 
 	return { held = function(wanted, scale)
-		local out, still, now = {}, {}, {} --: is(out, List(planes.Held)); is(still, Set(String)); is(now, Set(String))
+		local out, still, now = {}, {}, {} --: is(out, List(planes.PlacedElement)); is(still, Set(String)); is(now, Set(String))
 		if not around.nest then return out end
 		for _, each in ipairs(wanted) do
 			local id, live, one = each.id, lives[each.id], all[each.path]
@@ -167,11 +167,11 @@ function M.new(around, above, told)
 			end
 			still[id] = true
 			local is_large, own = each.w * scale >= LIVE_WIDE and each.h * scale >= LIVE_HIGH, one and one.thing
-			if not live and is_large and each.is_seen and own and kinds.of(own.name) == "text" then
+			if not live and is_large and each.is_seen and own and kinds.category_id_from_file_name(own.name) == "text" then
 				local new = { path = each.path, nest = nil, is_failed = false } --: is(new, Live)
 				lives[id], live = new, new
 				-- Not while the page is described.
-				around.timers:after(0, function() begin(id, new, own) end)
+				around.timers:schedule_after(0, function() begin(id, new, own) end)
 			end
 			local nest = live and live.nest
 			local element = nest and nest.element()
@@ -204,10 +204,10 @@ function M.new(around, above, told)
 	end, file = function(path)
 		local known = all[path]
 		if known then return known.there end
-		local one = { there = { name = path:match("[^/]+$") or path, image = nil, text = nil, why = nil }, thing = nil } --: is(one, One)
+		local one = { there = { name = path:match("[^/]+$") or path, image = nil, text = nil, error_message = nil }, thing = nil } --: is(one, One)
 		all[path] = one
 		-- Not while it's drawn.
-		around.timers:after(0, function() if not is_closed then find(path, one) end end)
+		around.timers:schedule_after(0, function() if not is_closed then find(path, one) end end)
 		return one.there
 	end, look = function()
 		local is_new = false
@@ -217,8 +217,8 @@ function M.new(around, above, told)
 			-- What is live is seen itself, on the card with its name.
 			local is_live = own ~= nil and shown[path] == true
 			local picture, text = not is_live and small and small.picture or nil, not is_live and small and small.text or nil
-			if (small or is_live) and (picture ~= before.image or text ~= before.text or before.why) then
-				one.there = { name = before.name, image = picture, text = text, why = nil }
+			if (small or is_live) and (picture ~= before.image or text ~= before.text or before.error_message) then
+				one.there = { name = before.name, image = picture, text = text, error_message = nil }
 				is_new = true
 			end
 		end
@@ -235,11 +235,11 @@ function M.new(around, above, told)
 		end)
 	end, path_on = function(path, told)
 		local files = around.files
-		if not files or not above(around.at()) then return told(nil, false) end
+		if not files or not above(around.get_address()) then return told(nil, false) end
 		with_root(function()
 			local vault = files.path:match("^(.*)/[^/]*$") or ""
 			for _ = 1, up do vault = vault:match("^(.*)/[^/]*$") or "" end
-			local inside = texts.after(path, vault .. "/")
+			local inside = texts.strip_prefix(path, vault .. "/")
 			told(inside ~= "" and inside or nil, is_vault)
 		end)
 	end, close = function()

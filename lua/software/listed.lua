@@ -23,19 +23,19 @@ local sources = require("software.source")
 
 local M = {}
 
---: local Running = results.Running
+--: local Running = results.Operation
 --: Process = {
 --:   key = String,
 --:   name = String,
 --:   program = String,
 --: }
 --: Options = {
---:   tools = results.Tools,
+--:   event_loop = results.EventLoop,
 --:   sources = List(sources.Source),
 --:   disk = sources.Disk,
 --:   entry_folders = List(String),
 --:   icon = Function({ String }, { Optional(String) }),
---:   running = Function({}, { List(Process) }),
+--:   list_running_processes = Function({}, { List(Process) }),
 --:   settings_folders = List(String),
 --: }
 --: Member = {
@@ -56,9 +56,9 @@ local M = {}
 --:   is_requested = Optional(Boolean),
 --:   is_guessed = Boolean,
 --: }
---: Listed = {
+--: InstalledSoftwareList = {
 --:   listing = rows.Listing,
---:   list_known = Function({ results.Told(results.Part(rows.Row)) }, { Running }),
+--:   list_known = Function({ results.ResultCallback(results.ListPage(rows.Row)) }, { Running }),
 --: }
 
 -- How many rows are listed at once, as each is written for who asks from afar.
@@ -78,7 +78,7 @@ local function text(name, value)
 end
 
 local function need_of(need)
-	--: is(need, Optional(sources.Need))
+	--: is(need, Optional(sources.ChangeRequirements))
 	--: returns(String)
 	if not need then return "no" end
 	local words = {} --: is(words, List(String))
@@ -91,11 +91,11 @@ end
 
 function M.listing(o)
 	--: is(o, Options)
-	--: returns(Listed)
-	local tools, disk = o.tools, o.disk
+	--: returns(InstalledSoftwareList)
+	local tools, disk = o.event_loop, o.disk
 	local known = nil --: is(known, Optional(List(Joined)))
 	local by_key, by_member = {}, {} --: is(by_key, Map(String, Joined)); is(by_member, Map(String, Joined))
-	local known_losses = {} --: is(known_losses, List(results.Loss))
+	local known_losses = {} --: is(known_losses, List(results.DataLoss))
 
 	-- The row that a file belongs to, by the first source that claims it.
 	local function owner_of(path, but)
@@ -220,7 +220,7 @@ function M.listing(o)
 			for _, name in ipairs(names) do
 				for _, one in ipairs({ name, name:lower() }) do
 					local path = folder .. "/" .. one
-					if one ~= "" and not one:find("/", 1, true) and disk.kind(path) == "dir" then return path, true end
+					if one ~= "" and not one:find("/", 1, true) and disk.find_file_type(path) == "dir" then return path, true end
 				end
 			end
 		end
@@ -231,7 +231,7 @@ function M.listing(o)
 		--: is(joined, Joined)
 		--: returns(String)
 		local lines = {} --: is(lines, List(String))
-		for _, process in ipairs(o.running()) do
+		for _, process in ipairs(o.list_running_processes()) do
 			local owner = owner_of(process.program, nil)
 			local is_own = owner == joined
 			if owner and not is_own and owner.is_requested ~= true then
@@ -266,7 +266,7 @@ function M.listing(o)
 		if installed then all[#all + 1] = { is = "time", name = "installed", unix_seconds = installed } end
 		local is_requested, about, icon = joined.is_requested, joined.about, joined.icon
 		if is_requested ~= nil then all[#all + 1] = text("installed_as", is_requested and "requested" or "dependency") end
-		if is_requested and joined.is_guessed then all[#all + 1] = { is = "yes or no", name = "installed_as_guessed", is_so = true } end
+		if is_requested and joined.is_guessed then all[#all + 1] = { is = "yes or no", name = "installed_as_guessed", is_true = true } end
 		if about then all[#all + 1] = text("note", about) end
 		if origin then all[#all + 1] = text("origin", origin) end
 		if icon then all[#all + 1] = text("icon", icon) end
@@ -282,7 +282,7 @@ function M.listing(o)
 			local settings, is_guessed = settings_of(joined)
 			if settings then
 				all[#all + 1] = text("settings", settings)
-				if is_guessed then all[#all + 1] = { is = "yes or no", name = "settings_guessed", is_so = true } end
+				if is_guessed then all[#all + 1] = { is = "yes or no", name = "settings_guessed", is_true = true } end
 			end
 			if #joined.needs > 0 then all[#all + 1] = text("needs", lines_of(joined.needs)) end
 			if #joined.needed_by > 0 then all[#all + 1] = text("needed_by", lines_of(joined.needed_by)) end
@@ -300,7 +300,7 @@ function M.listing(o)
 	local function read(done)
 		--: is(done, Function({}, {}))
 		--: returns(Running)
-		local steps, lists, losses, at = results.steps(), {}, {}, 0 --: is(lists, List(List(Member))); is(losses, List(results.Loss))
+		local steps, lists, losses, at = results.create_operation_sequence(), {}, {}, 0 --: is(lists, List(List(Member))); is(losses, List(results.DataLoss))
 		local function next_source()
 			--: returns()
 			at = at + 1
@@ -309,37 +309,37 @@ function M.listing(o)
 				known, known_losses = join(lists), losses
 				return done()
 			end
-			steps.now(source.list(function(listed)
+			steps.set_current_operation(source.list(function(listed)
 				if listed.is == "stopped" then return end
 				local members = {} --: is(members, List(Member))
 				if listed.is == "done" then
 					for i, package in ipairs(listed.value.value) do members[i] = { source = source, package = package } end
 					for _, loss in ipairs(listed.value.losses) do losses[#losses + 1] = loss end
-				else losses[#losses + 1] = { what = source.name, content = nil, why = results.why(listed), since_unix_seconds = nil } end
+				else losses[#losses + 1] = { lost_item_description = source.name, content = nil, reason = results.error_message_from_result(listed), since_unix_seconds = nil } end
 				lists[#lists + 1] = members
 				next_source()
 			end))
 		end
 		next_source()
-		return steps.running
+		return steps.operation
 	end
 
 	local function part(all, from)
 		--: is(all, List(Joined)); is(from, Number)
-		--: returns(results.Done(results.Part(rows.Row)))
+		--: returns(results.Success(results.ListPage(rows.Row)))
 		local items = {} --: is(items, List(rows.Row))
 		for i = from, math.min(#all, from + PART - 1) do
 			local one = all[i]
 			if one then items[#items + 1] = row_of(one, false) end
 		end
-		local more = nil --: is(more, Optional(Function({ results.Told(results.Part(rows.Row)) }, { Running })))
-		if from + PART <= #all then more = function(hear) return results.later(tools, hear, part(all, from + PART)) end end
-		return results.part(items, more, from == 1 and known_losses or {})
+		local more = nil --: is(more, Optional(Function({ results.ResultCallback(results.ListPage(rows.Row)) }, { Running })))
+		if from + PART <= #all then more = function(hear) return results.deliver_later(tools, hear, part(all, from + PART)) end end
+		return results.list_page_result(items, more, from == 1 and known_losses or {})
 	end
 
 	-- told once; stopping tells "stopped".
 	local function after_reading(told, answer)
-		--: is(told, results.Told(T)); is(answer, Function({}, { results.Result(T) }))
+		--: is(told, results.ResultCallback(T)); is(answer, Function({}, { results.Result(T) }))
 		--: returns(Running)
 		local is_over = false
 		local running = read(function()
@@ -347,40 +347,40 @@ function M.listing(o)
 			is_over = true
 			told(answer())
 		end)
-		return { stop = function()
+		return { cancel = function()
 			if is_over then return end
 			is_over = true
-			running.stop()
+			running.cancel()
 			told({ is = "stopped" })
 		end }
 	end
 
 	local function list(told)
-		--: is(told, results.Told(results.Part(rows.Row)))
+		--: is(told, results.ResultCallback(results.ListPage(rows.Row)))
 		--: returns(Running)
 		return after_reading(told, function() return part(known or {}, 1) end)
 	end
 
 	local listing = { list = list, find_one = function(key, told)
-		--: is(key, String); is(told, results.Told(Optional(rows.Row)))
+		--: is(key, String); is(told, results.ResultCallback(Optional(rows.Row)))
 		local function answer()
-			--: returns(results.Done(Optional(rows.Row)))
+			--: returns(results.Success(Optional(rows.Row)))
 			local one = by_key[key]
-			return results.done(one and row_of(one, true) or nil)
+			return results.success(one and row_of(one, true) or nil)
 		end
-		if known then return results.later(tools, told, answer()) end
+		if known then return results.deliver_later(tools, told, answer()) end
 		return after_reading(told, answer)
 	end, follow_changes = function(follower)
 		--: is(follower, results.Follower(rows.Changes))
-		follower.started({ can_have_missed_some = false })
-		return { stop = function() end }
+		follower.started({ can_have_missed_events = false })
+		return { cancel = function() end }
 	end } --: is(listing, rows.Listing)
 	local own = { listing = listing, list_known = function(told)
-		--: is(told, results.Told(results.Part(rows.Row)))
+		--: is(told, results.ResultCallback(results.ListPage(rows.Row)))
 		local all = known
-		if all then return results.later(tools, told, part(all, 1)) end
+		if all then return results.deliver_later(tools, told, part(all, 1)) end
 		return list(told)
-	end } --: is(own, Listed)
+	end } --: is(own, InstalledSoftwareList)
 	return own
 end
 

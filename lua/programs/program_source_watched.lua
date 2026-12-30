@@ -9,12 +9,12 @@ local plan_watched = require("plans.plan_watched")
 --: Installed_plan_update = { does = "program_source.Installed.plan_update", on = program_source.Installed, result = Optional(results.Result(plan.Plan)) }
 --: Available_plan_installation = { does = "program_source.Available.plan_installation", on = program_source.Available, result = Optional(results.Result(plan.Plan)) }
 --: ProgramSource_list_installed = { does = "program_source.ProgramSource.list_installed", on = program_source.ProgramSource, result = Optional(results.Result(List(program_source.Installed))) }
---: ProgramSource_search = { does = "program_source.ProgramSource.search", on = program_source.ProgramSource, given = String, part = Number, result = Optional(results.Result(watching.SomeOf(program_source.Available))) }
+--: ProgramSource_search = { does = "program_source.ProgramSource.search", on = program_source.ProgramSource, given = String, part = Number, result = Optional(results.Result(watching.ObservedListPage(program_source.Available))) }
 --: ProgramSource_plan_updates = { does = "program_source.ProgramSource.plan_updates", on = program_source.ProgramSource, result = Optional(results.Result(plan.Plan)) }
---: ProgramSource_list_earlier = { does = "program_source.ProgramSource.list_earlier", on = program_source.ProgramSource, result = Optional(results.Result(List(plan.Earlier))) }
+--: ProgramSource_list_earlier = { does = "program_source.ProgramSource.list_earlier", on = program_source.ProgramSource, result = Optional(results.Result(List(plan.Snapshot))) }
 --: Call = OneOf(Installed_plan_removal, Installed_plan_update, Available_plan_installation, ProgramSource_list_installed, ProgramSource_search, ProgramSource_plan_updates, ProgramSource_list_earlier, plan_watched.Plan_carry_out, plan_watched.Plan_give_up, plan_watched.Earlier_plan_return)
---: Watcher = { began = watching.Began(Call) }
---: Visitor = { Installed = Optional(Function({ program_source.Installed }, {})), Available = Optional(Function({ program_source.Available }, {})), ProgramSource = Optional(Function({ program_source.ProgramSource }, {})), Plan = Optional(Function({ plan.Plan }, {})), Earlier = Optional(Function({ plan.Earlier }, {})) }
+--: Watcher = { began = watching.CallStartedCallback(Call) }
+--: Visitor = { Installed = Optional(Function({ program_source.Installed }, {})), Available = Optional(Function({ program_source.Available }, {})), ProgramSource = Optional(Function({ program_source.ProgramSource }, {})), Plan = Optional(Function({ plan.Plan }, {})), Earlier = Optional(Function({ plan.Snapshot }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
 -- What each wrapped one was, for when it's given back.
@@ -40,24 +40,24 @@ local function walk_plan_Plan(value, visitor)
 end
 local function kind_plan_Plan(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(plan.Plan, plan.Plan))
+	--: returns(watching.ValueWrapper(plan.Plan, plan.Plan))
 	return plan_watched.kinds.Plan(plan_watcher(watcher))
 end
 local function walk_plan_Earlier(value, visitor)
-	--: is(value, plan.Earlier)
+	--: is(value, plan.Snapshot)
 	--: is(visitor, Visitor)
 	--: returns()
 	plan_watched.walks.Earlier(value, plan_visitor(visitor))
 end
 local function kind_plan_Earlier(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(plan.Earlier, plan.Earlier))
+	--: returns(watching.ValueWrapper(plan.Snapshot, plan.Snapshot))
 	return plan_watched.kinds.Earlier(plan_watcher(watcher))
 end
 
 function kinds.Installed(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(program_source.Installed, program_source.Installed))
+	--: returns(watching.ValueWrapper(program_source.Installed, program_source.Installed))
 	local function unwrap(value)
 		--: is(value, program_source.Installed)
 		--: returns(program_source.Installed)
@@ -74,11 +74,11 @@ function kinds.Installed(watcher)
 			name = value.name,
 			version = value.version,
 			size_bytes = value.size_bytes,
-			plan_removal = watching.called(own_plan_removal, kind_plan_Plan(watcher), watcher.began, function(result)
+			plan_removal = watching.wrap_async_function(own_plan_removal, kind_plan_Plan(watcher), watcher.began, function(result)
 				local call = { does = "program_source.Installed.plan_removal", on = on(), result = result } --: is(call, Installed_plan_removal)
 				return call
 			end),
-			plan_update = own_plan_update and watching.called(own_plan_update, kind_plan_Plan(watcher), watcher.began, function(result)
+			plan_update = own_plan_update and watching.wrap_async_function(own_plan_update, kind_plan_Plan(watcher), watcher.began, function(result)
 				local call = { does = "program_source.Installed.plan_update", on = on(), result = result } --: is(call, Installed_plan_update)
 				return call
 			end) or nil,
@@ -87,7 +87,7 @@ function kinds.Installed(watcher)
 		Installed_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Installed(value)
 	--: is(value, program_source.Installed)
@@ -104,7 +104,7 @@ end
 
 function kinds.Available(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(program_source.Available, program_source.Available))
+	--: returns(watching.ValueWrapper(program_source.Available, program_source.Available))
 	local function unwrap(value)
 		--: is(value, program_source.Available)
 		--: returns(program_source.Available)
@@ -121,7 +121,7 @@ function kinds.Available(watcher)
 			version = value.version,
 			about = value.about,
 			is_installed = value.is_installed,
-			plan_installation = watching.called(own_plan_installation, kind_plan_Plan(watcher), watcher.began, function(result)
+			plan_installation = watching.wrap_async_function(own_plan_installation, kind_plan_Plan(watcher), watcher.began, function(result)
 				local call = { does = "program_source.Available.plan_installation", on = on(), result = result } --: is(call, Available_plan_installation)
 				return call
 			end),
@@ -130,7 +130,7 @@ function kinds.Available(watcher)
 		Available_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Available(value)
 	--: is(value, program_source.Available)
@@ -147,7 +147,7 @@ end
 
 function kinds.ProgramSource(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(program_source.ProgramSource, program_source.ProgramSource))
+	--: returns(watching.ValueWrapper(program_source.ProgramSource, program_source.ProgramSource))
 	local function unwrap(value)
 		--: is(value, program_source.ProgramSource)
 		--: returns(program_source.ProgramSource)
@@ -163,22 +163,22 @@ function kinds.ProgramSource(watcher)
 		local kept = {} --: is(kept, List(program_source.ProgramSource))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			list_installed = watching.called(own_list_installed, watching.list(kinds.Installed(watcher)), watcher.began, function(result)
+			list_installed = watching.wrap_async_function(own_list_installed, watching.list(kinds.Installed(watcher)), watcher.began, function(result)
 				local call = { does = "program_source.ProgramSource.list_installed", on = on(), result = result } --: is(call, ProgramSource_list_installed)
 				return call
 			end),
 			search = function(given, told)
-			local given_noted = watching.text.note(given)
-			return watching.listed(function(own_told) return own_search(watching.text.unwrap(given), own_told) end, kinds.Available(watcher), watcher.began, function(part, result)
+			local given_noted = watching.text.create_observed_value(given)
+			return watching.wrap_list_function(function(own_told) return own_search(watching.text.unwrap(given), own_told) end, kinds.Available(watcher), watcher.began, function(part, result)
 				local call = { does = "program_source.ProgramSource.search", on = on(), given = given_noted, part = part, result = result } --: is(call, ProgramSource_search)
 				return call
 			end, 1)(told)
 		end,
-			plan_updates = watching.called(own_plan_updates, kind_plan_Plan(watcher), watcher.began, function(result)
+			plan_updates = watching.wrap_async_function(own_plan_updates, kind_plan_Plan(watcher), watcher.began, function(result)
 				local call = { does = "program_source.ProgramSource.plan_updates", on = on(), result = result } --: is(call, ProgramSource_plan_updates)
 				return call
 			end),
-			list_earlier = own_list_earlier and watching.called(own_list_earlier, watching.list(kind_plan_Earlier(watcher)), watcher.began, function(result)
+			list_earlier = own_list_earlier and watching.wrap_async_function(own_list_earlier, watching.list(kind_plan_Earlier(watcher)), watcher.began, function(result)
 				local call = { does = "program_source.ProgramSource.list_earlier", on = on(), result = result } --: is(call, ProgramSource_list_earlier)
 				return call
 			end) or nil,
@@ -187,7 +187,7 @@ function kinds.ProgramSource(watcher)
 		ProgramSource_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.ProgramSource(_)
 	--: is(_, program_source.ProgramSource)

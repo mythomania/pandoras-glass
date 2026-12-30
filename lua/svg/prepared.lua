@@ -53,7 +53,7 @@ local function data_of(address)
 	return percent.decoded(data)
 end
 
-function M.want(scene)
+function M.encode_required_resources(scene)
 	--: is(scene, scenes.Scene)
 	--: returns(Optional(String))
 	if #scene.texts == 0 and #scene.pictures == 0 then return nil end
@@ -67,7 +67,7 @@ function M.want(scene)
 	return #said .. "\n" .. said .. table.concat(all)
 end
 
-function M.wanted(bytes)
+function M.decode_required_resources(bytes)
 	--: is(bytes, String)
 	--: returns(Optional(Wants))
 	local size = tonumber(bytes:match("^(%d+)\n") or "")

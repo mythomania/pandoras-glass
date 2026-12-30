@@ -21,17 +21,17 @@ local results = require("results")
 
 local M = {}
 
---: local Running = results.Running
---: function Mark(T) return { properties = List(property.Property), open = results.ReadOnly(Function({ results.Told(T) }, { Running })), change = results.Idempotent(Function({ List(property.Property), results.Told(Mark(T)) }, { Running })), take_out = results.Idempotent(results.Destructive(Function({ results.Told(results.Nothing) }, { Running }))) } end
+--: local Running = results.Operation
+--: function Mark(T) return { properties = List(property.Property), open = results.ReadOnly(Function({ results.ResultCallback(T) }, { Running })), change = results.Idempotent(Function({ List(property.Property), results.ResultCallback(Mark(T)) }, { Running })), take_out = results.Idempotent(results.Destructive(Function({ results.ResultCallback(results.NoValue) }, { Running }))) } end
 --: function NewMark(T) return { thing = T, properties = List(property.Property) } end
---: function Shelf(T) return { name = String, put_on = Function({ NewMark(T), results.Told(Mark(T)) }, { Running }), list_marks_of = results.ReadOnly(Function({ T, results.Told(results.WithLosses(List(Mark(T)))) }, { Running })), find = results.ReadOnly(Function({ List(property.Condition), results.Told(results.Part(Mark(T))) }, { Running })) } end
---: extends(Shelf(T), finding.Findable(Mark(T)))
---: function Kind(T) return { name = String, note = Function({ T }, { Optional(String), Optional(String) }), find = Function({ String, results.Told(T) }, { Running }) } end
+--: function Shelf(T) return { name = String, put_on = Function({ NewMark(T), results.ResultCallback(Mark(T)) }, { Running }), list_marks_of = results.ReadOnly(Function({ T, results.ResultCallback(results.WithDataLosses(List(Mark(T)))) }, { Running })), find_items = results.ReadOnly(Function({ List(property.Condition), results.ResultCallback(results.ListPage(Mark(T))) }, { Running })) } end
+--: extends(Shelf(T), finding.SearchableSource(Mark(T)))
+--: function Kind(T) return { name = String, note = Function({ T }, { Optional(String), Optional(String) }), find = Function({ String, results.ResultCallback(T) }, { Running }) } end
 
 local UNKNOWN = "this kind of thing isn't supported here"
 
 function M.one_of(tools, kinds)
-	--: is(tools, results.Tools)
+	--: is(tools, results.EventLoop)
 	--: is(kinds, List(Kind(T)))
 	--: returns(Kind(T))
 	return { name = "", note = function(thing)
@@ -45,7 +45,7 @@ function M.one_of(tools, kinds)
 		return nil, why
 	end, find = function(note, told)
 		for _, one in ipairs(kinds) do if note:sub(1, #one.name + 1) == one.name .. " " then return one.find(note:sub(#one.name + 2), told) end end
-		return results.later(tools, told, results.failed(UNKNOWN))
+		return results.deliver_later(tools, told, results.failed(UNKNOWN))
 	end }
 end
 
@@ -59,8 +59,8 @@ function M.part_of(kind, take, give)
 		if own == nil then return nil, UNKNOWN end
 		return kind.note(own)
 	end, find = function(note, told)
-		--: is(told, results.Told(T))
-		return kind.find(note, function(result) if result.is == "done" then told(results.done(give(result.value))) else told(result) end end)
+		--: is(told, results.ResultCallback(T))
+		return kind.find(note, function(result) if result.is == "done" then told(results.success(give(result.value))) else told(result) end end)
 	end }
 end
 

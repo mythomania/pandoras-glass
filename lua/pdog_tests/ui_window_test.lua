@@ -102,9 +102,9 @@ function T.a_title_bar_where_the_compositor_draws_none()
 		open_window = function() return comp:open({ width = 300, height = 200 }), nil end }
 	--: is(system, shows.System)
 	local shown, closed = shows.new(system), 0
-	local ok = shown:open({ title = "Test", person = persons.new(support.style(16).fonts, 1, false), kept = keeping.new(nil),
+	local ok = shown:open({ title = "Test", person = persons.new(support.style(16).fonts, 1, false), ui_state = keeping.new(nil),
 		root = function() return button end, frame = frame, paused = function() paused = paused + 1 end,
-		closed = function() closed = closed + 1 end, log = function(message) error(message, 0) end })
+		on_closed = function() closed = closed + 1 end, log = function(message) error(message, 0) end })
 	shown:run()
 	assert(ok and pressed == 1 and paused == 0 and closed == 1 and at == #steps)
 end
@@ -144,14 +144,14 @@ function T.a_wheel_with_ctrl_and_shift()
 		--: returns()
 		comp:event(comp:id("wl_keyboard"), 4, u32(5) .. u32(mask) .. u32(0) .. u32(0) .. u32(0))
 	end
-	local before, place = 0, kept:place("/map/all")
+	local before, place = 0, kept:get_scroll_position("/map/all")
 	local function x()
 		--: returns(Number)
-		return place:out().x or 0
+		return place:get_scroll_anchor().x or 0
 	end
 	local function y()
 		--: returns(Number)
-		return place:out().offset
+		return place:get_scroll_anchor().offset
 	end
 	local was_x, was_y = 0, 0
 	local steps = {
@@ -163,12 +163,12 @@ function T.a_wheel_with_ctrl_and_shift()
 			comp:event(comp:id("wl_pointer"), 5, "")
 		end,
 		function()
-			before = plane:shows()
+			before = plane:get_scale()
 			hold(4)
 			for _ = 1, 6 do wheel(0, -1) end
 		end,
 		function()
-			assert(plane:shows() > 2 * before, "ctrl makes it larger")
+			assert(plane:get_scale() > 2 * before, "ctrl makes it larger")
 			was_x, was_y = x(), y()
 			hold(1)
 			wheel(0, 1)
@@ -207,8 +207,8 @@ function T.a_wheel_with_ctrl_and_shift()
 	end }
 	--: is(system, shows.System)
 	local all = shows.new(system)
-	all:open({ title = "Test", person = person, kept = kept, frame = frame, paused = function() end, closed = function() end, log = function(message) error(message, 0) end,
-		root = shown.new({ person = person, kept = kept, page = function() return plane_page.page(model) end, pictures = function() return picture end }) })
+	all:open({ title = "Test", person = person, ui_state = kept, frame = frame, paused = function() end, on_closed = function() end, log = function(message) error(message, 0) end,
+		root = shown.new({ person = person, ui_state = kept, page = function() return plane_page.page(model) end, pictures = function() return picture end }) })
 	all:run()
 	assert(at == #steps)
 end
@@ -230,7 +230,7 @@ function T.who_has_the_focus_when_a_window_opens()
 		--: is(picture, paints.Image)
 		local person = persons.new(support.style(16).fonts, 1, false)
 		local t = trials.new({ person = person, glyphs = support.glyphs(), memory = support.memory, kept = kept, w = 700, h = 700, clock = clock, opens = opens,
-			root = shown.new({ person = person, kept = kept, page = function() return plane_page.page(model) end, pictures = function() return picture end }) })
+			root = shown.new({ person = person, ui_state = kept, page = function() return plane_page.page(model) end, pictures = function() return picture end }) })
 		return t.ui.hub.focus or "nobody"
 	end
 	local function nothing()
@@ -263,9 +263,9 @@ function T.a_window_that_comes_after_all_were_closed_does_not_open()
 	end } --: is(system, shows.System)
 	local shown = shows.new(system)
 	shown:close_all()
-	local ok, why = shown:open({ title = "Late", person = persons.new(support.style(16).fonts, 1, false), kept = keeping.new(nil),
-		root = function() return { kind = "drawing", draw = box, args = {}, w = 0, h = 0 } end, frame = frame, paused = function() end, closed = function() end, log = function(message) error(message, 0) end })
-	assert(not ok and why == "the app is ending" and opened == 0 and not shown:is_open())
+	local ok, why = shown:open({ title = "Late", person = persons.new(support.style(16).fonts, 1, false), ui_state = keeping.new(nil),
+		root = function() return { kind = "drawing", draw = box, args = {}, w = 0, h = 0 } end, frame = frame, paused = function() end, on_closed = function() end, log = function(message) error(message, 0) end })
+	assert(not ok and why == "the app is ending" and opened == 0 and not shown:has_open_windows())
 end
 
 return T

@@ -19,7 +19,7 @@ local function trash(o)
 	--: returns(trashes.Trash)
 	local c, files, text = o.c, o.files, texts(o.c, o.memory)
 
-	local move = moving({ at = o.at, files = files })
+	local move = moving({ get_folder = o.at, files = files })
 	local function name_of(path)
 		--: is(path, String)
 		--: returns(String)
@@ -28,7 +28,7 @@ local function trash(o)
 
 	local function put_there(path, told)
 		--: is(path, String)
-		--: is(told, trashes.Put)
+		--: is(told, trashes.TrashedPathCallback)
 		--: returns()
 		local own, code = c.win_trash(path)
 		if not own then return told(nil, text.why(code)) end
@@ -52,9 +52,9 @@ local function trash(o)
 		if place and name then files.remove(place .. "$I" .. name) end
 	end
 
-	return { put = function(path, seen, told)
+	return { move_path_to_trash = function(path, seen, told)
 		folder.find_seen(o.at(paths.dirname(path)), name_of(path), seen, function(found)
-			if found.is ~= "done" then return told(nil, results.why(found)) end
+			if found.is ~= "done" then return told(nil, results.error_message_from_result(found)) end
 			put_there(path, function(now, why)
 				local there = now
 				if not there or not seen then return told(there, why) end
@@ -68,12 +68,12 @@ local function trash(o)
 				end)
 			end)
 		end)
-	end, put_back = function(path, to, seen, told)
+	end, restore_from_trash = function(path, to, seen, told)
 		move(path, to, seen, function(why)
 			if not why then forget(path) end
 			told(why)
 		end)
-	end, add = function(path, content, told)
+	end, add_file_content = function(path, content, told)
 		-- Windows only takes what lies somewhere, and notes that as its place: so it's a moment beside the other.
 		local stem, ending = path:match("^(.+)(%.[^./]+)$")
 		local number, free = 1, path
@@ -89,11 +89,11 @@ local function trash(o)
 		end)
 	end, delete = function(path, seen, told)
 		return folder.remove_at(o.at(paths.dirname(path)), name_of(path), seen, function(gone)
-			if gone.is ~= "done" then return told(results.why(gone)) end
+			if gone.is ~= "done" then return told(results.error_message_from_result(gone)) end
 			forget(path)
 			told(nil)
 		end)
-	end, is_in = function(path) return path:upper():find("/$RECYCLE.BIN/", 1, true) ~= nil end }
+	end, is_in_trash = function(path) return path:upper():find("/$RECYCLE.BIN/", 1, true) ~= nil end }
 end
 
 return trash

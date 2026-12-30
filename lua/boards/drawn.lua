@@ -25,10 +25,10 @@ local MOST_MS = 6
 --: local Box = painting.Box
 -- halo: around letters, where what is behind them isn't known. sources, colors, halo: the same ones as long as nothing about them has changed.
 -- back: 0xAARRGGBB of what lies behind the board.
---: Look = { back = Optional(Number), colors = painting.Colors, halo = Optional(display.Halo), sources = painting.Sources }
+--: BoardRenderOptions = { background_color = Optional(Number), colors = painting.Colors, text_halo = Optional(display.Halo), sources = painting.Sources }
 -- look, x, y, width, height: of the item that it was made of. The item itself isn't in it: these are values of tables with weak keys, and such a table never lets go of a key that its own value refers to.
 --: Kept = {
---:   look = boards.Look,
+--:   look = boards.ItemStyle,
 --:   x = Number,
 --:   y = Number,
 --:   width = Number,
@@ -37,24 +37,24 @@ local MOST_MS = 6
 --:   is_far = Boolean,
 --:   colors = painting.Colors,
 --:   halo = Optional(display.Halo),
---:   there = Optional(painting.There),
+--:   there = Optional(painting.FilePreview),
 --:   image = Optional(paints.Image),
 --:   why = String,
 --: }
---: Drawn = { draw = Function({ display.DisplayList, boards.Board, Number, Number, Number, Box, Look, Optional(painting.Moved) }, { Boolean }), measure = Function({ String, Number }, { Number, Number }), go_on = Function({}, { Boolean }) }
+--: Drawn = { draw = Function({ display.DisplayList, boards.Board, Number, Number, Number, Box, BoardRenderOptions, Optional(painting.ItemTranslation) }, { Boolean }), measure = Function({ String, Number }, { Number, Number }), prepare_next_items = Function({}, { Boolean }) }
 
 local function shape_of(kind, box, round, border)
 	--: is(kind, String); is(box, Box); is(round, Number); is(border, Optional(Number))
 	--: returns(shapes.Shape)
 	local across, down = box.w / 2, box.h / 2
-	return { x = box.x, y = box.y, w = box.w, h = box.h, round = kind ~= "ellipse" and round or nil, corners = kind == "ellipse" and { across, down, across, down, across, down, across, down } or nil, border = border }
+	return { x = box.x, y = box.y, w = box.w, h = box.h, corner_radius = kind ~= "ellipse" and round or nil, corners = kind == "ellipse" and { across, down, across, down, across, down, across, down } or nil, border = border }
 end
 
 function M.new(font, now_ms)
-	--: is(font, Function({ Number }, { layouts.Wanted })); is(now_ms, Function({}, { Number }))
+	--: is(font, Function({ Number }, { layouts.TextStyle })); is(now_ms, Function({}, { Number }))
 	--: returns(Drawn)
 	local known = weak_map() --: is(known, Map(Item, Kept))
-	local by_what = weak_map() --: is(by_what, Map(boards.What, Kept))
+	local by_what = weak_map() --: is(by_what, Map(boards.ItemContent, Kept))
 	local function laid(words, width)
 		--: is(words, painting.Words); is(width, Number)
 		--: returns(layouts.Layout)
@@ -88,7 +88,7 @@ function M.new(font, now_ms)
 				if not words.is_cut or layout.height <= box.h and layout.width <= box.w then return list:text(layout, x, y, color, nil, words.is_bare and halo or nil) end
 				local inside = display.new()
 				inside:text(layout, x, math.max(y, box.y), color, nil, words.is_bare and halo or nil)
-				list:group(inside, { within = { x = box.x, y = box.y, w = box.w, h = box.h } })
+				list:group(inside, { clip_rect = { x = box.x, y = box.y, w = box.w, h = box.h } })
 			end, picture = function(image, box, part, is_across, is_down)
 				local own, w, h = display.new(), box.w / part.w, box.h / part.h
 				own:shape({ x = box.x, y = box.y, w = box.w, h = box.h }, { kind = "picture", image = image, x = box.x - part.x * w, y = box.y - part.y * h, w = w, h = h })
@@ -98,23 +98,23 @@ function M.new(font, now_ms)
 	end
 
 	-- What was left out: from `at` on it isn't made yet.
-	local left, at, how, how_scale = {}, 1, nil, 1 --: is(left, List(Item)); is(how, Optional(Look))
+	local left, at, how, how_scale = {}, 1, nil, 1 --: is(left, List(Item)); is(how, Optional(BoardRenderOptions))
 	local function made(item, look, scale)
-		--: is(item, Item); is(look, Look); is(scale, Number)
+		--: is(item, Item); is(look, BoardRenderOptions); is(scale, Number)
 		--: returns(Optional(Kept), Boolean, Optional(Function({}, { Kept })))
-		local there, image, why = painting.needs(item, look.sources)
-		local is_far, before = painting.is_far(item, scale), known[item]
+		local there, image, why = painting.get_item_resources(item, look.sources)
+		local is_far, before = painting.is_text_too_small(item, scale), known[item]
 		if not before then
 			-- The same one at another place.
-			local other = by_what[item.what]
-			if other and other.look == item.look and abs(other.width - item.place.width) < 0.001 and abs(other.height - item.place.height) < 0.001 then before, known[item] = other, other end
+			local other = by_what[item.content]
+			if other and other.look == item.style and abs(other.width - item.rectangle.width) < 0.001 and abs(other.height - item.rectangle.height) < 0.001 then before, known[item] = other, other end
 		end
-		if before and before.is_far == is_far and before.colors == look.colors and before.halo == look.halo and before.there == there and before.image == image and before.why == why then return before, true end
+		if before and before.is_far == is_far and before.colors == look.colors and before.halo == look.text_halo and before.there == there and before.image == image and before.why == why then return before, true end
 		return before, false, function()
-			local place = item.place
-			local new = { look = item.look, x = place.x, y = place.y, width = place.width, height = place.height, list = display.new(), is_far = is_far, colors = look.colors, halo = look.halo, there = there, image = image, why = why } --: is(new, Kept)
-			known[item], by_what[item.what] = new, new
-			painting.item(pen_on(new.list, look.halo), item, look.colors, look.sources, is_far)
+			local place = item.rectangle
+			local new = { look = item.style, x = place.x, y = place.y, width = place.width, height = place.height, list = display.new(), is_far = is_far, colors = look.colors, halo = look.text_halo, there = there, image = image, why = why } --: is(new, Kept)
+			known[item], by_what[item.content] = new, new
+			painting.item(pen_on(new.list, look.text_halo), item, look.colors, look.sources, is_far)
 			return new
 		end
 	end
@@ -122,7 +122,7 @@ function M.new(font, now_ms)
 	return { measure = function(text, size)
 		local layout = laid({ text = text, size = size, align = "left", is_wrapped = false, is_middle = false, is_cut = false, is_bare = true }, 0)
 		return layout.width, layout.height
-	end, go_on = function()
+	end, prepare_next_items = function()
 		local look, until_ms = how, now_ms() + MOST_MS
 		while look and at <= #left and now_ms() < until_ms do
 			local item = left[at]
@@ -143,12 +143,12 @@ function M.new(font, now_ms)
 			run = nil
 		end
 		left, at, how, how_scale = {}, 1, look, scale
-		if look.back then all:shape({ x = area.x, y = area.y, w = area.w, h = area.h }, look.back) end
+		if look.background_color then all:shape({ x = area.x, y = area.y, w = area.w, h = area.h }, look.background_color) end
 		for _, item in ipairs(painting.visible(board, area, scale, moved)) do
 			local before, _, make = made(item, look, scale)
 			if make and now_ms() > until_ms then left[#left + 1], is_whole = item, false elseif make then before = make() end
 			if not before then continue end
-			local place, opacity = item.place, item.look.opacity
+			local place, opacity = item.rectangle, item.style.opacity
 			-- Lines have their points where they are.
 			local dx, dy, into = place.x - before.x, place.y - before.y, all
 			if ids and ids[item.id] then
@@ -156,7 +156,7 @@ function M.new(font, now_ms)
 				run, into = own, own
 			else end_run() end
 			if place.turned_radians == 0 and not opacity and dx == 0 and dy == 0 then into:group(before.list, {}) else
-				local map = display.turned(place.x + place.width / 2, place.y + place.height / 2, place.turned_radians, 1, 1)
+				local map = display.create_rotation_scale_matrix(place.x + place.width / 2, place.y + place.height / 2, place.turned_radians, 1, 1)
 				local a, b, c, d, e, f = map[1] or 1, map[2] or 0, map[3] or 0, map[4] or 1, map[5] or 0, map[6] or 0
 				into:group(before.list, { map = { a, b, c, d, a * dx + c * dy + e, b * dx + d * dy + f }, solid = opacity })
 			end

@@ -28,7 +28,7 @@ local M = {}
 --: local Index = keepings.Index
 --: local Placed = keepings.Placed
 --: Scheme = { written = Function({ String, Boolean }, { String }), read = Function({ String }, { Optional(String) }), nothing = Optional(Function({ String }, { String })), title_in = Optional(Function({ String }, { Optional(String) })) }
---: Options = { tools = results.Tools, clock = day_names.Clock, scheme = Scheme, parts = markdown.Parts, own = markdown.Own, take_tag = Optional(boxes.Take), headings = Optional(Function({ String }, { String })), has_parts = Boolean, can_have = Function({ property.Property }, { Optional(String) }), only_one = Set(String), always = List(property.Property), shows_notes = Boolean, has_days = Boolean, to_dos = Boolean }
+--: Options = { tools = results.EventLoop, clock = day_names.Clock, scheme = Scheme, parts = markdown.Parts, own = markdown.MarkdownSerializerExtension, take_tag = Optional(boxes.Take), headings = Optional(Function({ String }, { String })), has_parts = Boolean, can_have = Function({ property.Property }, { Optional(String) }), only_one = Set(String), always = List(property.Property), shows_notes = Boolean, has_days = Boolean, to_dos = Boolean }
 
 --: Called = { name = String, block = documents.Block }
 
@@ -51,7 +51,7 @@ local function same(a, b)
 	--: returns(Boolean)
 	if a.name ~= b.name then return false end
 	if a.is == "text" and b.is == "text" then return a.text == b.text elseif a.is == "number" and b.is == "number" then return a.number == b.number
-	elseif a.is == "time" and b.is == "time" then return a.unix_seconds == b.unix_seconds elseif a.is == "yes or no" and b.is == "yes or no" then return a.is_so == b.is_so else return false end
+	elseif a.is == "time" and b.is == "time" then return a.unix_seconds == b.unix_seconds elseif a.is == "yes or no" and b.is == "yes or no" then return a.is_true == b.is_true else return false end
 end
 local function time_in(properties, name)
 	--: is(properties, List(property.Property)); is(name, String)
@@ -62,7 +62,7 @@ end
 local function is_so(properties, name)
 	--: is(properties, List(property.Property)); is(name, String)
 	--: returns(Boolean)
-	for _, one in ipairs(properties) do if one.name == name and one.is == "yes or no" then return one.is_so end end
+	for _, one in ipairs(properties) do if one.name == name and one.is == "yes or no" then return one.is_true end end
 	return false
 end
 
@@ -128,7 +128,7 @@ function M.notation(options)
 			if part and meant.key == key then return "", part end
 			return scheme.written(meant.key, false), part
 		elseif meant.is == "file" then return scheme.written(meant.key, true), nil
-		elseif meant.is == "address" then return noted.outside(meant.address), nil
+		elseif meant.is == "address" then return noted.percent_encode_external_url(meant.address), nil
 		elseif meant.is == "nothing yet" and nothing then return nothing(meant.title), nil
 		else return nil, nil end
 	end
@@ -196,7 +196,7 @@ function M.notation(options)
 			for _, own in ipairs(all) do has_one = has_one or own.name == one.name end
 			if not has_one then return nil, "a note there always has a " .. one.name end
 		end
-		return header.written(all, content:sub(body_from + 1)), nil
+		return header.serialize_note(all, content:sub(body_from + 1)), nil
 	end
 
 	local function add(new)
@@ -215,7 +215,7 @@ function M.notation(options)
 			for _, own in ipairs(new.properties) do has_one = has_one or own.name == one.name end
 			if not has_one then said[#said + 1] = one end
 		end
-		local content, why = changed(header.written(said, new.text == "" and "" or new.text .. "\n"), {}, new.properties)
+		local content, why = changed(header.serialize_note(said, new.text == "" and "" or new.text .. "\n"), {}, new.properties)
 		if not content then return nil, why end
 		return { key = day and M.names.day .. " " .. title or nil, content = content }, nil
 	end
@@ -237,13 +237,13 @@ function M.notation(options)
 		if is_embedded and meant.is == "note" and not options.shows_notes then return nil, "notes can't be embedded in other notes there" end
 		local target, part = target_of(key, meant)
 		if not target then return nil, meant.is == "nothing yet" and "a link can only point to an existing note" or "links can't point there" end
-		return noted.written({ is_embedded = is_embedded, is_wiki = false, target = target, part = part, text = text:gsub("[%[%]\\*_`]", "\\%0"), tail = "" }), nil
+		return noted.serialize_link({ is_embedded = is_embedded, is_wiki = false, target = target, part = part, text = text:gsub("[%[%]\\*_`]", "\\%0"), tail = "" }), nil
 	end, relink = function(_, key, written, meant)
 		local form = noted.parse(written)
 		local target, part = target_of(key, meant)
 		if not form or form.is_wiki or not target then return nil, "a link has a form that can't be changed here: " .. written:sub(1, 80) end
 		form.target, form.part = target, part
-		return noted.written(form), nil
+		return noted.serialize_link(form), nil
 	end, retitle = function(_, head, title)
 		local problem = problem_of_title(title)
 		if problem then return nil, problem end
@@ -251,13 +251,13 @@ function M.notation(options)
 		local said, body_from = header.read(head.content)
 		local all = without(said, header.name)
 		all[#all + 1] = property.title(title)
-		return { key = head.key, content = header.written(all, head.content:sub(body_from + 1)) }, nil
+		return { key = head.key, content = header.serialize_note(all, head.content:sub(body_from + 1)) }, nil
 	end, set = function(_, head, taken, put)
 		local content, why = changed(head.content, taken, put)
 		if not content then return nil, why end
 		return { key = head.key, content = content }, nil
-	end, add = function(_, new) return add(new) end, write_blocks = function(blocks, lose) return markdown.written(blocks, lose, 1, own_signs) end, jot = function(index, text)
-		local written = noted.typed(text, own_signs)
+	end, add = function(_, new) return add(new) end, write_blocks = function(blocks, lose) return markdown.serialize(blocks, lose, 1, own_signs) end, jot = function(index, text)
+		local written = noted.markdown_from_plain_text(text, own_signs)
 		if not options.has_days then
 			local line = text:match("^%s*([^\r\n]*)") or ""
 			-- Not in the middle of a letter.
@@ -265,7 +265,7 @@ function M.notation(options)
 			line = line:match("^(.-)%s*$") or ""
 			return add({ title = line ~= "" and line or nil, day = nil, text = written, properties = {} })
 		end
-		local today = (clock.at(clock.now()))
+		local today = (clock.local_time_from_unix_seconds(clock.now_unix_seconds()))
 		for _, head in ipairs(index.heads) do
 			local day = head.read.day
 			if day and days.number(day) == days.number(today) then
@@ -275,11 +275,11 @@ function M.notation(options)
 		end
 		return add({ title = nil, day = today, text = written, properties = {} })
 	end, has_days = options.has_days, say = function() return nil, "parts of notes can't have properties there" end, do_task = function(content, task, doing)
-		if task.block then return boxes.changed(content, task, doing, own_signs, take_tag, clock) end
+		if task.block then return boxes.apply_task_change(content, task, doing, own_signs, take_tag, clock) end
 		local said, body_from = header.read(content)
 		if doing.is == "finish" then
 			said = without(said, M.names.done_at)
-			said[#said + 1] = { is = "time", name = M.names.done_at, unix_seconds = task.done_at_unix_seconds or clock.now() }
+			said[#said + 1] = { is = "time", name = M.names.done_at, unix_seconds = task.done_at_unix_seconds or clock.now_unix_seconds() }
 		elseif doing.is == "reopen" then said = without(said, M.names.done_at)
 		-- The note stays, and isn't a task any more.
 		elseif doing.is == "remove" then said = without(without(without(said, M.names.done_at), M.names.due), M.names.is_to_do)
@@ -296,7 +296,7 @@ function M.notation(options)
 			end
 			if due or changes.is_without_due then said = without(said, M.names.due) end
 			-- A day is until its end.
-			if due then said[#said + 1] = { is = "time", name = M.names.due, unix_seconds = due.is == "time" and due.unix_seconds or due.is == "day" and clock.from(due.day, 23, 59) or 0 } end
+			if due then said[#said + 1] = { is = "time", name = M.names.due, unix_seconds = due.is == "time" and due.unix_seconds or due.is == "day" and clock.unix_seconds_from_local_time(due.day, 23, 59) or 0 } end
 			if labels then
 				said = without(said, property.names.tag)
 				for _, one in ipairs(labels) do
@@ -306,7 +306,7 @@ function M.notation(options)
 				end
 			end
 		end
-		return header.written(said, content:sub(body_from + 1)), nil
+		return header.serialize_note(said, content:sub(body_from + 1)), nil
 	end } --: is(own, keepings.Notation)
 	return own
 end

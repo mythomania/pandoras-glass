@@ -14,7 +14,7 @@ local NAME = "org.freedesktop.UDisks2.Filesystem"
 --: RepairAnswer = { repaired = Boolean }
 -- Each may be missing: many programs leave out what they don't have, and what isn't of the type that was described is left out here.
 --: Properties = { MountPoints = Optional(List(String)),
---:     Size = Optional(wire.Whole) }
+--:     Size = Optional(wire.Integer64) }
 --: Row = { signature = String, read = Function({ wire.Reader, Properties }, {}) }
 
 local call = {}
@@ -25,7 +25,7 @@ local writing = {}
 function reading.aay(from)
 	--: is(from, wire.Reader)
 	--: returns(List(String))
-	local list = wire.items(from, 4, calls.reading.ay)
+	local list = wire.items(from, 4, calls.readers.ay)
 	--: is(list, List(String))
 	return list
 end
@@ -38,42 +38,42 @@ function writing.aDsvE(to, value)
 end
 
 function call.SetLabel(object, label, options_, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(label, String)
 	--: is(options_, Map(String, values.Variant))
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "SetLabel", signature = "sa{sv}", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "SetLabel", signature = "sa{sv}", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(label)
 		writing.aDsvE(to, options_)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.SetUUID(object, uuid, options_, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(uuid, String)
 	--: is(options_, Map(String, values.Variant))
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "SetUUID", signature = "sa{sv}", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "SetUUID", signature = "sa{sv}", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(uuid)
 		writing.aDsvE(to, options_)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.Mount(object, options_, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(options_, Map(String, values.Variant))
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(MountAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "Mount", signature = "a{sv}", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "Mount", signature = "a{sv}", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		writing.aDsvE(to, options_)
@@ -86,40 +86,40 @@ function call.Mount(object, options_, options, done)
 end
 
 function call.Unmount(object, options_, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(options_, Map(String, values.Variant))
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "Unmount", signature = "a{sv}", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "Unmount", signature = "a{sv}", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		writing.aDsvE(to, options_)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.Resize(object, size, options_, options, done)
-	--: is(object, services.Object)
-	--: is(size, wire.Whole)
+	--: is(object, services.ObjectProxy)
+	--: is(size, wire.Integer64)
 	--: is(options_, Map(String, values.Variant))
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "Resize", signature = "ta{sv}", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "Resize", signature = "ta{sv}", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:t(size)
 		writing.aDsvE(to, options_)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.Check(object, options_, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(options_, Map(String, values.Variant))
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(CheckAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "Check", signature = "a{sv}", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "Check", signature = "a{sv}", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		writing.aDsvE(to, options_)
@@ -132,12 +132,12 @@ function call.Check(object, options_, options, done)
 end
 
 function call.Repair(object, options_, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(options_, Map(String, values.Variant))
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(RepairAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "Repair", signature = "a{sv}", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "Repair", signature = "a{sv}", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		writing.aDsvE(to, options_)
@@ -150,32 +150,32 @@ function call.Repair(object, options_, options, done)
 end
 
 function call.TakeOwnership(object, options_, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(options_, Map(String, values.Variant))
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "TakeOwnership", signature = "a{sv}", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "TakeOwnership", signature = "a{sv}", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		writing.aDsvE(to, options_)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function read.MountPoints(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(String)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "MountPoints", "aay", reading.aay, options, done)
 end
 
 function read.Size(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Size", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "Size", "t", calls.readers.t, options, done)
 end
 
 local ROWS = {
@@ -212,13 +212,13 @@ end
 
 -- All of its properties, now and whenever some change (dbus.live).
 local function follow(object, options, tell)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
-	--: returns(live.Live)
+	--: returns(live.MirrorSubscription)
 	local none = {}
 	--: is(none, Properties)
-	return live.kept(object, NAME, options, none, read_onto, tell)
+	return live.mirror_typed_properties(object, NAME, options, none, read_onto, tell)
 end
 
 return { call = call, read = read, NAME = NAME, follow = follow }

@@ -68,7 +68,7 @@ local function set_sat(r, g, b, s)
 	if highest <= lowest then return 0, 0, 0 end
 	return spread(r, lowest, highest, s), spread(g, lowest, highest, s), spread(b, lowest, highest, s)
 end
-M.whole = {
+M.non_separable = {
 	hue = function(br, bg, bb, sr, sg, sb)
 		local r, g, b = set_sat(sr, sg, sb, sat(br, bg, bb))
 		return set_lum(r, g, b, lum(br, bg, bb))
@@ -81,6 +81,6 @@ M.whole = {
 	luminosity = function(br, bg, bb, sr, sg, sb) return set_lum(br, bg, bb, lum(sr, sg, sb)) end,
 }
 
---: is(M.whole, Map(String, Whole))
+--: is(M.non_separable, Map(String, Whole))
 
 return M

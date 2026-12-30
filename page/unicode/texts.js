@@ -13,7 +13,7 @@ export function starts(text, beginning) {
  * @param {string} text
  * @param {string} beginning
  */
-export function after(text, beginning) {
+export function strip_prefix(text, beginning) {
 	return text.startsWith(beginning) ? text.slice(beginning.length) : undefined;
 }
 
@@ -38,7 +38,7 @@ export function capital(text) {
  * @param {string} text
  * @param {string} part
  */
-export function repeats(text, part) {
+export function is_repetition_of(text, part) {
 	const times = text.length / part.length;
 	return part !== "" && times >= 1 && Number.isInteger(times) && text === part.repeat(times);
 }
@@ -48,7 +48,7 @@ export function repeats(text, part) {
  * @param {string} text
  * @param {number} count
  */
-export function first(text, count) {
+export function first_characters(text, count) {
 	// A character is one or two units.
 	return Array.from(text.slice(0, 2 * count)).slice(0, count).join("");
 }
@@ -58,7 +58,7 @@ export function first(text, count) {
  * @param {string} text
  * @param {number} count
  */
-export function last(text, count) {
+export function last_characters(text, count) {
 	return Array.from(text.slice(-2 * count)).slice(-count).join("");
 }
 

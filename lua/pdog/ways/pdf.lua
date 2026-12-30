@@ -22,13 +22,13 @@ local way = require("pdog.way")
 local M = {}
 
 -- own_scale: the one that the person has chosen; nil: as wide as the window.
---: Shown = { element = Method({ String, Boolean }, { elements.Element }), bar = bars.Bar, searched = Optional(searching.Searched), is_still = Optional(Boolean), changes = changes.Changes, ask = Method({}, {}), zoom = Method({ Optional(Number) }, {}), own_scale = Optional(Number), set_scale = Method({ Optional(Number) }, {}),
+--: Shown = { element = Method({ String, Boolean }, { elements.Element }), bar = bars.Bar, searched = Optional(searching.Searched), has_fixed_size = Optional(Boolean), changes = changes.Changes, ask = Method({}, {}), zoom = Method({ Optional(Number) }, {}), own_scale = Optional(Number), set_scale = Method({ Optional(Number) }, {}),
 --:     page = Method({}, { Number }), go = Method({ Number, Number }, {}), follow_target = Method({ pdfs.Target }, {}), close = Method({}, {}) }
---: extends(Shown, shown.Shown)
+--: extends(Shown, shown.DocumentView)
 --: Opened = { document = pdfs.Document, shown = Shown }
 --: About = { host = String, bytes = Number }
 --: Opener = { changes = changes.Changes, state = Function({}, { String, Optional(String) }), about = Function({}, { Optional(About) }), fetch = Function({}, {}), stop = Function({}, {}),
---:     open = Function({ way.Around, Optional(String), Function({ Optional(Opened), Optional(String), Optional(Boolean) }, {}) }, {}), small = Function({ Number, Function({ Optional(way.Small) }, {}), way.SmallOf }, {}) }
+--:     open = Function({ way.ViewerContext, Optional(String), Function({ Optional(Opened), Optional(String), Optional(Boolean) }, {}) }, {}), small = Function({ Number, Function({ Optional(way.Thumbnail) }, {}), way.ThumbnailRequest }, {}) }
 
 -- Logical pixels: the window at opening, if there's room, and while it only says something. A point is 4/3 of one at 100 %.
 local MOST_WIDE, MOST_HIGH, SAYS_W, SAYS_H, BESIDE = 900, 1000, 440, 160, 24
@@ -43,16 +43,16 @@ end
 
 function M.new(opener)
 	--: is(opener, Opener)
-	--: returns(way.Way)
+	--: returns(way.Viewer)
 	local function open(around, told)
-		--: is(around, way.Around); is(told, Function({ Optional(way.View) }, {}))
+		--: is(around, way.ViewerContext); is(told, Function({ Optional(way.View) }, {}))
 		--: returns()
-		if not is_pdf(around.thing.name) then return told(nil) end
+		if not is_pdf(around.resource.name) then return told(nil) end
 		if opener.state() == "none" then
 			around.refuse("PDF files aren't supported on this computer.")
 			return told(nil)
 		end
-		local noted, saved = changes.new(), around.saved
+		local noted, saved = changes.new(), around.saved_state
 		local before = type(saved) == "table" and saved.is == "object" and saved.fields or {} --: is(before, Map(String, json.Json))
 		local kept_scale = before.scale
 		local scale_before = type(kept_scale) == "number" and kept_scale or nil --: is(scale_before, Optional(Number))
@@ -79,7 +79,7 @@ function M.new(opener)
 					is_wrong = password ~= nil
 					needs_password = true
 				else trouble = "Can't show this PDF file: " .. (why or "it can't be read") .. "." end
-				noted:wrote("")
+				noted:record_change("")
 				done()
 			end)
 		end
@@ -103,9 +103,9 @@ function M.new(opener)
 		end
 		local function saying(sheet)
 			--: is(sheet, looks.Sheet)
-			--: returns(List(things.Thing))
+			--: returns(List(things.PageElement))
 			local state, why = opener.state()
-			local out, about = {}, opener.about() --: is(out, List(things.Thing))
+			local out, about = {}, opener.about() --: is(out, List(things.PageElement))
 			local function say(key, text)
 				--: is(key, String); is(text, String)
 				--: returns()
@@ -115,7 +115,7 @@ function M.new(opener)
 				--: is(key, String); is(text, String); is(press, Function({}, {}))
 				--: returns()
 				-- In a row, so that it isn't wider than its text.
-				out[#out + 1] = { kind = "group", key = key .. " row", look = sheet.buttons, children = { { kind = "button", key = key, look = sheet.choice, text = text, press = press } } }
+				out[#out + 1] = { kind = "group", key = key .. " row", style_rule = sheet.buttons, children = { { kind = "button", key = key, style_rule = sheet.choice, text = text, press = press } } }
 			end
 			if trouble then say("trouble", trouble)
 			elseif state == "missing" and about then
@@ -134,7 +134,7 @@ function M.new(opener)
 					begin_here(password)
 				end
 				say("password", is_wrong and "The password is incorrect." or "This file is protected with a password.")
-				out[#out + 1] = { kind = "field", key = "password field", label = "Password", field = field, done = function(how) if how == "enter" then try() end end }
+				out[#out + 1] = { kind = "field", key = "password field", label = "Password", field = field, on_editing_ended = function(how) if how == "enter" then try() end end }
 				button("open", "Open", try)
 			end
 			return out
@@ -142,12 +142,12 @@ function M.new(opener)
 
 		local view = { page = function()
 			noted:read("")
-			local now, sheet = opened, around.seen("pdf", around.thing).document.sheet
-			local name = around.thing.name
-			if now then return { title = name, look = sheet, top = {}, main = { kind = "document", key = "pdf", document = "pdf", label = name } } end
+			local now, sheet = opened, around.get_theme("pdf", around.resource).document.sheet
+			local name = around.resource.name
+			if now then return { title = name, style_sheet = sheet, top = {}, main = { kind = "document", key = "pdf", document = "pdf", label = name } } end
 			-- It was downloaded, for this window or another one.
-			if not is_opening and not trouble and not needs_password and opener.state() == "ready" then around.timers:after(0, function() begin_here(nil) end) end
-			return { title = name, look = sheet, top = {}, main = { kind = "group", key = "says", look = sheet.says, children = saying(sheet) } }
+			if not is_opening and not trouble and not needs_password and opener.state() == "ready" then around.timers:schedule_after(0, function() begin_here(nil) end) end
+			return { title = name, style_sheet = sheet, top = {}, main = { kind = "group", key = "says", style_rule = sheet.says, children = saying(sheet) } }
 		end, documents = function()
 			local now = opened
 			if not now then error("no document is open", 0) end
@@ -157,7 +157,7 @@ function M.new(opener)
 			local now = opened
 			if now then now.shown:close() end
 			done()
-		end, out = function()
+		end, serialize_state = function()
 			local now = opened
 			local scale = nil --: is(scale, Optional(Number))
 			if now then scale = now.shown.own_scale else scale = scale_before end
@@ -167,7 +167,7 @@ function M.new(opener)
 			noted:read("")
 			local now, ask = opened, around.ask_text
 			if not now or not ask then return {} end
-			return { { id = "go_to_page", needs = {}, run = function(_, context)
+			return { { id = "go_to_page", required_parameters = {}, run = function(_, context)
 				ask("Page (1–" .. ("%d"):format(now.document.count) .. ")", ("%d"):format(now.shown:page()), nil, function(text)
 					local page = tonumber(text)
 					if page then now.shown:go(math.floor(page), 0) end
@@ -190,18 +190,18 @@ function M.new(opener)
 		end, zoom = function(by)
 			local now = opened
 			if now then now.shown:zoom(by) end
-			around.keep()
-		end, is_paper = true, looked = way.nothing } --: is(view, way.View)
+			around.on_state_changed()
+		end, is_paper = true, check_for_changes = way.do_nothing } --: is(view, way.View)
 		if opener.state() ~= "ready" then return told(view) end
 		begin(nil, function() told(view) end)
 	end
 	local function small(_, _, side, told, of)
-		--: is(side, Number); is(told, Function({ Optional(way.Small) }, {})); is(of, way.SmallOf)
+		--: is(side, Number); is(told, Function({ Optional(way.Thumbnail) }, {})); is(of, way.ThumbnailRequest)
 		--: returns()
 		if not is_pdf(of.name) then return told(nil) end
 		opener.small(side, told, of)
 	end
-	local own = { id = "pdf", shows = "files.file.File", open = open, small = small } --: is(own, way.Way)
+	local own = { id = "pdf", supported_type_name = "files.file.File", open = open, create_thumbnail = small } --: is(own, way.Viewer)
 	return own
 end
 

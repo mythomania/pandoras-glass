@@ -7,10 +7,10 @@
 
 local results = require("results")
 
---: local Running = results.Running
---: local Nothing = results.Nothing
+--: local Running = results.Operation
+--: local Nothing = results.NoValue
 --: Urgency = OneOf("low", "normal", "critical")
---: Notice = { sender_name = Optional(String), title = results.Content(String), text = results.Content(String), urgency = Urgency, answers = List(String), sent_at_unix_seconds = Number, choose = Optional(Function({ Number, results.Told(Nothing) }, { Running })), dismiss = Optional(results.Idempotent(Function({ results.Told(Nothing) }, { Running }))), is_same_as = Function({ Notice }, { Boolean }) }
+--: Notice = { sender_name = Optional(String), title = results.Content(String), text = results.Content(String), urgency = Urgency, answers = List(String), sent_at_unix_seconds = Number, choose = Optional(Function({ Number, results.ResultCallback(Nothing) }, { Running })), dismiss = Optional(results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running }))), is_same_as = Function({ Notice }, { Boolean }) }
 --: Came = { is = "came", notice = Notice }
 --: ChangedNotice = { is = "changed", notice = Notice }
 --: TakenBack = { is = "taken back", notice = Notice }

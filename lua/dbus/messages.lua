@@ -24,7 +24,7 @@ local PATH, INTERFACE, MEMBER, ERROR_NAME, REPLY_SERIAL, DESTINATION, SENDER, SI
 -- answers: the serial of the call that this is the answer to. fds: how many file descriptors come with it.
 --: Message = { kind = Number, flags = Number, path = Optional(String), interface = Optional(String), member = Optional(String),
 --:     error = Optional(String), answers = Optional(Number), to = Optional(String), sender = Optional(String), signature = String }
---: Got = { message = Message, serial = Number, body = wire.Reader }
+--: ReceivedMessage = { message = Message, serial = Number, body = wire.Reader }
 
 function M.is_interface(text)
 	--: is(text, String)
@@ -164,7 +164,7 @@ return function(memory)
 			local head = read_fields(memory, data)
 			local body = wire.reader(memory, data:sub(head.at + 1), head.is_little, { list = take(head.fds), taken = {} })
 			local got = { message = head.message, serial = head.serial, body = body }
-			--: is(got, Got)
+			--: is(got, ReceivedMessage)
 			return got
 		end,
 		write = function(message, body, serial) return write(memory, message, body, serial) end,

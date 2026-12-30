@@ -27,7 +27,7 @@ local M = {}
 
 local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 
---: Colors = { ink = Number, pale = Number, line = Number, over = Number, fill = Number }
+--: Colors = { ink = Number, secondary_text_color = Number, line = Number, hover_background_color = Number, fill = Number }
 --: Options = {
 --:   font = readings.Font,
 --:   face = faces.Face,
@@ -36,7 +36,7 @@ local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 --:   person = elements.Person,
 --:   colors = Function({}, { Colors }),
 --:   copy = Function({ String }, {}),
---:   said = Function({ String }, {}),
+--:   show_message = Function({ String }, {}),
 --:   controls = Function({}, { markings.Colors }),
 --:   set_axis = Function({ String, Number }, {}),
 --: }
@@ -60,8 +60,8 @@ local SLIDER = 560
 local View = {}
 View.__index = View
 
-local PADDED, COLUMN, ROW, HINTED = arrange.behind(MARGIN, 0), arrange.column(2), arrange.row(0), arrange.behind(8, 5)
-local ON = arrange.behind(0, 0)
+local PADDED, COLUMN, ROW, HINTED = arrange.padded_with_background(MARGIN, 0), arrange.column(2), arrange.row(0), arrange.padded_with_background(8, 5)
+local ON = arrange.padded_with_background(0, 0)
 local ROWS = arrange.grid(nil, 0, MARGIN, MARGIN)
 
 local function back(list, w, h, args, status)
@@ -81,7 +81,7 @@ local function soon(self)
 	--: returns()
 	if self.is_waiting or self.is_busy or self.is_closed then return end
 	self.is_waiting = true
-	self.options.timers:after(0, function()
+	self.options.timers:schedule_after(0, function()
 		self.is_waiting = false
 		request(self)
 	end)
@@ -101,7 +101,7 @@ function request(self)
 		if self.is_closed then return end
 		if why ~= self.why and why then
 			self.why = why
-			self.changes:wrote("")
+			self.changes:record_change("")
 		end
 		if not why then request(self) end
 	end
@@ -114,7 +114,7 @@ function request(self)
 			return font.lay(self.text, one.size, w, function(laid, why)
 				if laid then
 					one.laid, one.stamp = laid, one.stamp + 1
-					self.changes:wrote("size " .. one.size)
+					self.changes:record_change("size " .. one.size)
 				end
 				done(why)
 			end)
@@ -130,7 +130,7 @@ function request(self)
 			local wanted = min(CHUNK, self.face.characters - first + 1) - #got
 			if wanted <= 0 then
 				chunk.glyphs, chunk.stamp = got, chunk.stamp + 1
-				self.changes:wrote("chunk " .. first)
+				self.changes:record_change("chunk " .. first)
 				return done(nil)
 			end
 			font.characters(first + #got, wanted, function(all, why)
@@ -148,8 +148,8 @@ function request(self)
 			self.colored[key] = { picture = colored }
 			self.painted[one.glyph] = (self.painted[one.glyph] or 0) + 1
 			self.paintings = self.paintings + 1
-			self.changes:wrote("painted " .. one.glyph)
-			self.changes:wrote("painted")
+			self.changes:record_change("painted " .. one.glyph)
+			self.changes:record_change("painted")
 			done(nil)
 		end)
 	end
@@ -254,9 +254,9 @@ local function rows_of(self)
 	for i, axis in ipairs(self.face.axes) do if not axis.is_hidden and axis.max > axis.min then add("axis " .. axis.tag, { is = "axis", size = 0, section = nil, first = i, count = 0 }) end end
 	for _, size in ipairs(SIZES) do add("size " .. size, { is = "size", size = size, section = nil, first = 0, count = 0 }) end
 	for _, section in ipairs(self.sections) do
-		add("section " .. section.first, { is = "section", size = 0, section = section, first = section.first, count = 0 })
+		add("section " .. section.first_character_index, { is = "section", size = 0, section = section, first = section.first_character_index, count = 0 })
 		for at = 0, section.count - 1, self.columns do
-			add("cells " .. section.first + at, { is = "cells", size = 0, section = section, first = section.first + at, count = min(self.columns, section.count - at) })
+			add("cells " .. section.first_character_index + at, { is = "cells", size = 0, section = section, first = section.first_character_index + at, count = min(self.columns, section.count - at) })
 		end
 	end
 	self.keys, self.rows, self.places = rows, index, {}
@@ -266,21 +266,21 @@ end
 local function text(self, key, words, size, color)
 	--: is(self, View); is(key, String); is(words, String); is(size, Number); is(color, Number)
 	--: returns(elements.Element)
-	return { kind = "text", key = key, text = words, style = self.options.person.style(size), color = color, whole = true }
+	return { kind = "text", key = key, text = words, style = self.options.person.style(size), color = color, is_single_line = true }
 end
 
 local function said(known, code)
 	--: is(known, names.Names); is(code, Number)
 	--: returns(String)
-	local name = known.of(code)
+	local name = known.find_name(code)
 	return ("U+%04X"):format(code) .. (name and " " .. name or "")
 end
 
 local function cell(self, place)
 	--: is(self, View); is(place, Number)
 	--: returns(elements.Element)
-	return elements.part("cell " .. place, function()
-		local code = characters.at(self.face.ranges, place)
+	return elements.create_part("cell " .. place, function()
+		local code = characters.code_point_at_index(self.face.ranges, place)
 		local colors, words = self.options.colors(), said(self.options.names, code)
 		self.changes:read("over " .. place)
 		local chunk = chunk_at(self, place)
@@ -288,9 +288,9 @@ local function cell(self, place)
 		self.changes:read("chunk " .. chunk.first)
 		self.changes:read("epoch")
 		self.changes:read("painted " .. glyph)
-		local children = { { kind = "drawing", key = "back", w = 0, h = 0, draw = back, args = { colors.over } }, { kind = "drawing", key = "glyph", w = CELL, h = CELL, draw = self.draw_cell, args = { place, chunk.stamp, self.epoch, self.painted[glyph] or 0, colors.ink }, parted = true } } --: is(children, List(elements.Element))
+		local children = { { kind = "drawing", key = "back", w = 0, h = 0, draw = back, args = { colors.hover_background_color } }, { kind = "drawing", key = "glyph", w = CELL, h = CELL, draw = self.draw_cell, args = { place, chunk.stamp, self.epoch, self.painted[glyph] or 0, colors.ink }, parted = true } } --: is(children, List(elements.Element))
 		if self.over == place then
-			children[3] = { kind = "group", key = "hint", arrange = HINTED, above = { put = arrange.below, away = nil }, children = { { kind = "drawing", key = "plate", w = 0, h = 0, draw = plate, args = { colors.fill, colors.line } }, text(self, "name", words, HINT, colors.ink) } }
+			children[3] = { kind = "group", key = "hint", arrange = HINTED, overlay = { measure_and_place = arrange.place_below, on_outside_press = nil }, children = { { kind = "drawing", key = "plate", w = 0, h = 0, draw = plate, args = { colors.fill, colors.line } }, text(self, "name", words, HINT, colors.ink) } }
 		end
 		local function set_over(new)
 			--: is(new, Optional(Number))
@@ -298,14 +298,14 @@ local function cell(self, place)
 			local before = self.over
 			if before == new then return end
 			self.over = new
-			if before then self.changes:wrote("over " .. before) end
-			if new then self.changes:wrote("over " .. new) end
+			if before then self.changes:record_change("over " .. before) end
+			if new then self.changes:record_change("over " .. new) end
 		end
 		local is = { role = "button", name = words, press = function()
 			self.options.copy(utf8.char(code))
-			self.options.said("Copied " .. ("U+%04X"):format(code) .. ".")
-		end, entered = function() set_over(place) end, left = function() if self.over == place then set_over(nil) end end } --: is(is, controls.Is)
-		return { kind = "group", key = "cell", one = true, arrange = ON, is = is, children = children }
+			self.options.show_message("Copied " .. ("U+%04X"):format(code) .. ".")
+		end, entered = function() set_over(place) end, on_pointer_leave = function() if self.over == place then set_over(nil) end end } --: is(is, controls.ControlProperties)
+		return { kind = "group", key = "cell", is_merged_with_inner_control = true, arrange = ON, is = is, children = children }
 	end)
 end
 
@@ -326,17 +326,17 @@ local function axis_row(self, axis)
 		local name = one.name ~= "" and one.name or one.tag
 		if #name > #widest then widest = name end
 	end
-	local bar = { id = "axis", label = label, is_idle_hidden = function() return false end, parts = function()
-		return { { is = "text", id = "name", text = label, widest = widest, least = nil }, { is = "slider", id = "value", label = label, wide = nil, value = function() return (value - axis.min) / range end, text = function() return written(value) end,
-			set = function(part) self.options.set_axis(axis.tag, axis.min + part * range) end, tip = nil, left = nil, least = nil }, { is = "text", id = "said", text = written(value), widest = written(-axis.max - 0.1), least = nil } }
+	local bar = { id = "axis", label = label, is_idle_hidden = function() return false end, list_items = function()
+		return { { is = "text", id = "name", text = label, widest = widest, min_toolbar_width_px = nil }, { is = "slider", id = "value", label = label, width_px = nil, value = function() return (value - axis.min) / range end, text = function() return written(value) end,
+			set = function(part) self.options.set_axis(axis.tag, axis.min + part * range) end, tip = nil, on_pointer_leave = nil, min_toolbar_width_px = nil }, { is = "text", id = "said", text = written(value), widest = written(-axis.max - 0.1), min_toolbar_width_px = nil } }
 	end } --: is(bar, toolbars.Toolbar)
-	return toolbars.shown(bar, { person = self.options.person, colors = self.options.controls(), wide = max(200, min(SLIDER, self.w - 2 * MARGIN)), run = function() end, over = function() end, wheel = function() end })
+	return toolbars.create_toolbar_element(bar, { person = self.options.person, colors = self.options.controls(), width_px = max(200, min(SLIDER, self.w - 2 * MARGIN)), run = function() end, on_hovered_tip_changed = function() end, wheel = function() end })
 end
 
 local function item(self, key)
 	--: is(self, View); is(key, String)
 	--: returns(elements.Element)
-	return elements.part(key, function()
+	return elements.create_part(key, function()
 		self.changes:read("rows")
 		local row, colors = self.rows[key], self.options.colors()
 		if not row then return { kind = "drawing", w = 0, h = 0, draw = space, args = {} } end
@@ -354,14 +354,14 @@ local function item(self, key)
 			if not one then return { kind = "drawing", w = 0, h = 0, draw = space, args = {} } end
 			local laid = one.laid
 			return { kind = "group", arrange = PADDED, children = { { kind = "group", key = "in", arrange = COLUMN, is = { role = "img", name = ("%s, %d px"):format(self.text, row.size) }, children = {
-				text(self, "label", ("%d px"):format(row.size), LABEL, colors.pale),
+				text(self, "label", ("%d px"):format(row.size), LABEL, colors.secondary_text_color),
 				{ kind = "drawing", key = "sample", w = 0, h = ceil(laid and laid.height or row.size * HIGH), draw = one.draw, args = { colors.ink, one.stamp, self.epoch, self.paintings }, parted = true },
 				{ kind = "drawing", key = "below", w = 0, h = BETWEEN, draw = space, args = {} },
 			} } } }
 		elseif row.is == "section" and section then
 			return { kind = "group", arrange = PADDED, children = { { kind = "group", key = "in", arrange = COLUMN, is = { role = "heading", name = section.name }, children = {
 				{ kind = "drawing", key = "above", w = 0, h = BETWEEN, draw = space, args = {} },
-				text(self, "name", section.name, HINT + 1, colors.ink), text(self, "count", section.count == 1 and "1 character" or ("%d characters"):format(section.count), LABEL, colors.pale),
+				text(self, "name", section.name, HINT + 1, colors.ink), text(self, "count", section.count == 1 and "1 character" or ("%d characters"):format(section.count), LABEL, colors.secondary_text_color),
 			} } } }
 		end
 		local cells = {} --: is(cells, List(elements.Element))
@@ -381,14 +381,14 @@ function View:element(key)
 	end, key_at = function(index) return self.keys[index] end, index_of = function(name) return self.places[name], self.places[name] ~= nil end, name = function(name) return name end }
 	--: is(source, controls.Source)
 	local own = { kind = "view", key = key, bar = self.bar, source = source, item = function(name) return item(self, name) end, is = { role = "document", name = self.face.family, focusable = true },
-		fill = { lead = MARGIN, tail = MARGIN, by = ROWS.by, fill = function(items, room, index, offset)
+		fill = { leading_space_px = MARGIN, tail = MARGIN, find_item_delta_for_key = ROWS.find_item_delta_for_key, fill = function(items, room, index, offset)
 			self.w = room.w
 			local columns = max(1, floor((room.w - 2 * MARGIN) / CELL))
 			if columns ~= self.columns then
 				self.columns = columns
-				self.options.timers:after(0, function()
+				self.options.timers:schedule_after(0, function()
 					rows_of(self)
-					self.changes:wrote("rows")
+					self.changes:record_change("rows")
 				end)
 			end
 			return ROWS.fill(items, room, index, offset)
@@ -403,7 +403,7 @@ local function again(self)
 	--: returns()
 	self.epoch = self.epoch + 1
 	self.colored = {}
-	self.changes:wrote("epoch")
+	self.changes:record_change("epoch")
 end
 
 function View:set_text(new)
@@ -428,11 +428,11 @@ function View:set_face(face)
 	for _, one in ipairs(self.sizes) do one.laid = nil end
 	self.sections = characters.sections(face.ranges, self.options.names.blocks)
 	rows_of(self)
-	self.changes:wrote("rows")
+	self.changes:record_change("rows")
 	again(self)
 end
 
-function View:trouble()
+function View:get_error_message()
 	--: returns(Optional(String))
 	self.changes:read("")
 	return self.why
@@ -446,10 +446,10 @@ end
 function M.new(o)
 	--: is(o, Options)
 	--: returns(View)
-	local self = setmetatable({ options = o, face = o.face, text = o.face.sample, bar = bars.new(), changes = changes.new(), searched = nil, is_still = nil, sections = characters.sections(o.face.ranges, o.names.blocks), columns = 16, epoch = 0, w = 600, axes = {}, features = {},
+	local self = setmetatable({ options = o, face = o.face, text = o.face.sample, bar = bars.new(), changes = changes.new(), searched = nil, has_fixed_size = nil, sections = characters.sections(o.face.ranges, o.names.blocks), columns = 16, epoch = 0, w = 600, axes = {}, features = {},
 		sizes = {}, chunks = {}, wanted_sizes = {}, wanted_chunks = {}, wanted_colors = {}, colored = {}, painted = {}, paintings = 0, drawn = weak_map(), keys = {}, rows = {}, places = {}, over = nil, why = nil, own = nil,
 		is_busy = false, is_waiting = false, is_closed = false, draw_cell = space }, View)
-	--: is(self.searched, Optional(searching.Searched)); is(self.is_still, Optional(Boolean))
+	--: is(self.searched, Optional(searching.Searched)); is(self.has_fixed_size, Optional(Boolean))
 	--: is(self.axes, Map(String, Number)); is(self.features, Map(String, Number)); is(self.sizes, List(Size)); is(self.chunks, Map(Number, Chunk)); is(self.wanted_sizes, Map(Number, Number)); is(self.wanted_chunks, Map(Number, Chunk))
 	--: is(self.wanted_colors, Map(String, { glyph = Number, size = Number, color = Number })); is(self.colored, Map(String, { picture = Optional(readings.Colored) }))
 	--: is(self.painted, Map(Number, Number))

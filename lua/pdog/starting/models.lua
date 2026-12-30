@@ -9,7 +9,7 @@ local way = require("pdog.way")
 local looks = require("pdog.look")
 local own_settings = require("pdog.settings")
 
---: Models = { opening = Optional(openings.Opening), files = Optional(model_files_of.ModelFiles), way = Optional(way.Way), limits = Function({}, { declared_settings.ModelLimits }) }
+--: Models = { opening = Optional(openings.Opening), files = Optional(model_files_of.ModelFiles), way = Optional(way.Viewer), limits = Function({}, { declared_settings.ModelLimits }) }
 --: Options = { sys = abilities.Computer, look = looks.Looks, settings = own_settings.Settings, path_of = Function({ String }, { Optional(String) }) }
 
 return function(o)
@@ -22,16 +22,16 @@ return function(o)
 	end
 	limit_models()
 	look.follow(limit_models)
-	local model_files = model_card and read_model and model_files_of({ files = sys.files, read_model = read_model, wake = sys.wake })
-	local model_opening = model_card and model_files and openings({ memory = sys.memory, wake = sys.wake,
+	local model_files = model_card and read_model and model_files_of({ files = sys.files, read_model = read_model, wake = sys.schedule })
+	local model_opening = model_card and model_files and openings({ memory = sys.memory, schedule = sys.schedule,
 		picture = function(from, done)
 			local side = limits().max_texture_size_pixels.value
 			sys.read_picture({ path = from.path, bytes = from.bytes, enlarged = nil }, { fit = { width = side, height = side } }, function(image) done(image, image and image.width, image and image.height) end)
 		end,
-		drawer = require("model.card_drawer")({ memory = sys.memory, card = model_card, wake = sys.wake, now_ms = sys.now_ms,
+		drawer = require("model.card_drawer")({ memory = sys.memory, card = model_card, schedule = sys.schedule, now_ms = sys.now_ms,
 			most_bytes = function() return limits().max_geometry_mebibytes.value * 2 ^ 20 end, longest_ms = function() return limits().max_draw_seconds_per_frame.value * 1000 end,
 			most_textures = function() return limits().max_texture_memory_mebibytes.value * 2 ^ 20 end }) })
-	local model_way = model_opening and model_files and require("pdog.ways.model").new({ now_ms = sys.now_ms, opener = require("pdog.opening_models")({ path_of = on_disk.path_of, opening = model_opening, files = model_files, set_of = function(path) return look.seen("model", path).model end }) })
+	local model_way = model_opening and model_files and require("pdog.ways.model").new({ now_ms = sys.now_ms, opener = require("pdog.opening_models")({ path_of = on_disk.path_of, opening = model_opening, files = model_files, set_of = function(path) return look.get_theme("model", path).model end }) })
 	local out = { opening = model_opening, files = model_files, way = model_way, limits = limits } --: is(out, Models)
 	return out
 end

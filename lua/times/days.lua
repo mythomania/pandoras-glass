@@ -43,7 +43,7 @@ function M.clock(day, hour, minute, second)
 	return M.number(day) * 86400 + hour * 3600 + minute * 60 + second
 end
 
-function M.parts(clock)
+function M.date_and_time_from_clock(clock)
 	--: is(clock, Number)
 	--: returns(Day, Number, Number, Number)
 	local number = floor(clock / 86400)

@@ -39,7 +39,7 @@ function M.is_tiled(mode)
 	return mode == "tile" or mode == "mirrored_tile"
 end
 
-function M.place(mode, w, h, box_w, box_h, scale)
+function M.compute_image_rect(mode, w, h, box_w, box_h, scale)
 	--: is(mode, String); is(w, Number); is(h, Number); is(box_w, Number); is(box_h, Number); is(scale, Number)
 	--: returns(Number, Number, Number, Number)
 	if mode == "stretch" or M.is_nine(mode) then return 0, 0, box_w, box_h end
@@ -73,7 +73,7 @@ function M.insets(given, w, h)
 	return { top, right, bottom, left }
 end
 
-function M.along(mode, size, room, scale, first, last, repeats)
+function M.create_axis_mapping(mode, size, room, scale, first, last, repeats)
 	--: is(mode, String); is(size, Number); is(room, Number); is(scale, Number); is(first, Number); is(last, Number); is(repeats, Number)
 	--: returns(Function({ Number }, { Number }))
 	if M.is_tiled(mode) then

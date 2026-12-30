@@ -13,13 +13,13 @@ local M = {}
 
 M.BASE, M.css = styles.BASE, styles.css
 
---: local Piece = markup.Piece
+--: local Piece = markup.HtmlNode
 --: local Attribute = markup.Attribute
 
 -- rows: how many rows of a table to write; the page states the total. rtl: right-to-left. styles: the
 -- addresses of the style sheets, in order. others: those of additional looks that a script can switch to. scripts: addresses of modules.
 -- first: JSON for the scripts, in a script element of that type. pictures: as for page.css. documents: as for ui.markup.
---: Options = { language = String, rtl = Boolean, rows = Number, styles = List(String), others = Optional(List(String)), first = Optional(String), scripts = Optional(List(String)), pictures = Optional(filling_css.Pictures), documents = Optional(Function({ String }, { String })) }
+--: Options = { language = String, rtl = Boolean, rows = Number, styles = List(String), others = Optional(List(String)), initial_data_json = Optional(String), scripts = Optional(List(String)), pictures = Optional(filling_css.Pictures), documents = Optional(Function({ String }, { String })) }
 
 local function escape(text)
 	--: is(text, String)
@@ -92,7 +92,7 @@ function M.html(page, o)
 	for _, address in ipairs(o.styles) do head[#head + 1] = element("link", { { "rel", "stylesheet" }, { "href", address } }, {}) end
 	for _, address in ipairs(o.others or {}) do head[#head + 1] = element("link", { { "rel", "stylesheet" }, { "href", address }, { "media", "not all" } }, {}) end
 	for _, address in ipairs(o.scripts or {}) do head[#head + 1] = element("script", { { "type", "module" }, { "src", address } }, {}) end
-	if o.first then head[#head + 1] = element("script", { { "type", "application/json" } }, { { kind = "words", text = o.first } }) end
+	if o.initial_data_json then head[#head + 1] = element("script", { { "type", "application/json" } }, { { kind = "words", text = o.initial_data_json } }) end
 	local body, out = markup.page(page, { pictures = o.pictures, documents = o.documents, rows = function() return 1, o.rows end }), { "<!doctype html>" }
 	--: is(out, List(String))
 	local ids = {}

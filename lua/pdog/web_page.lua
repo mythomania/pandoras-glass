@@ -49,7 +49,7 @@ local M = {}
 --: local Json = json.Json
 --: Notebooks = Function({}, { List(shared_notebooks.Shared) })
 --: Beginning = { folder = folders.Folder, documents = rendered_texts.RenderedTexts, name = String, notebooks = Notebooks, shows = Optional(String), can_change = Optional(Boolean), files = Optional(remote_files.RemoteFiles), removed = Optional(folders.Folder), edits = Optional(picture_edits.PictureEdits), models = Optional(model_views.ModelViews), fonts = Optional(font_views.FontViews), waveforms = Optional(waveforms.Waveforms), spectrograms = Optional(spectrograms.Spectrograms) }
---: Options = { web = servers.Server, port = Number, places = List(String), bases = List(String), devices = List(devices_of.Device), keep = Function({ List(devices_of.Device) }, {}), begin = Function({ String, String, Boolean }, { Optional(Beginning), Optional(String) }), search = Function({ looking.Root, Notebooks }, { searches.Search }), tiles = tiles_of.Tiles, colors = text_colors.TextColors, boards = Function({ carried.Side }, { board_views.BoardViews }), helping = text_helping.TextHelping, script = String, look = Function({}, { Map(String, Json) }), background = Function({ String }, { folders.Folder }) }
+--: Options = { web = servers.Server, port = Number, places = List(String), bases = List(String), devices = List(devices_of.Device), keep = Function({ List(devices_of.Device) }, {}), begin = Function({ String, String, Boolean }, { Optional(Beginning), Optional(String) }), search = Function({ looking.Root, Notebooks }, { searches.Search }), tiles = tiles_of.Tiles, colors = text_colors.TextColors, boards = Function({ carried.Endpoint }, { board_views.BoardViews }), helping = text_helping.TextHelping, script = String, look = Function({}, { Map(String, Json) }), background = Function({ String }, { folders.Folder }) }
 
 local AT, REMOVED = "shared", "removed"
 
@@ -111,7 +111,7 @@ function M.serve(o)
 	local function begin(device)
 		--: is(device, String)
 		--: returns(Optional(Beginning), Optional(String))
-		local gives = handing and handing.devices:gives(device)
+		local gives = handing and handing.devices:get_granted_access(device)
 		if not gives then return nil, "Nothing is shared with this device." end
 		return o.begin(gives, device, handing and handing.devices:is_private(device) or false)
 	end
@@ -123,23 +123,23 @@ function M.serve(o)
 		if one and one.shows then at = AT .. one.shows end
 		local scripts = {} --: is(scripts, List(String))
 		if one then scripts[1] = files:address("pdog.js") end
-		return pages.html({ title = "Pandora's Glass", look = {}, top = {}, main = { kind = "text", key = "loading", text = one and "Loading…" or trouble or "", live = "status" } }, { language = "en", rtl = false, rows = 0,
-			styles = { files:address("base.css") }, scripts = scripts, first = '{"look":' .. json.text(look) .. ',"begins":' .. json.any_text(at) .. ',"name":' .. json.any_text(one and one.name or "") .. ',"can_change":' .. (one and one.can_change and "true" or "false") .. ',"can_arrange":' .. (one and one.files and "true" or "false") .. ',"has_models":' .. (one and one.models and "true" or "false") .. "}" })
+		return pages.html({ title = "Pandora's Glass", style_sheet = {}, top = {}, main = { kind = "text", key = "loading", text = one and "Loading…" or trouble or "", live = "status" } }, { language = "en", rtl = false, rows = 0,
+			styles = { files:address("base.css") }, scripts = scripts, initial_data_json = '{"look":' .. json.text(look) .. ',"begins":' .. json.any_text(at) .. ',"name":' .. json.any_text(one and one.name or "") .. ',"can_change":' .. (one and one.can_change and "true" or "false") .. ',"can_arrange":' .. (one and one.files and "true" or "false") .. ',"has_models":' .. (one and one.models and "true" or "false") .. "}" })
 	end
-	handing, why = o.web:hand_out({ name = "pdog", port = o.port, places = o.places, devices = o.devices, keep = o.keep, origins = function(port)
+	handing, why = o.web:hand_out({ name = "pdog", port = o.port, listen_addresses = o.places, devices = o.devices, save_devices = o.keep, origins = function(port)
 		local all = {} --: is(all, List(String))
 		for i, one in ipairs(o.bases) do all[i] = one end
 		all[#all + 1] = ("http://localhost:%d"):format(port)
 		all[#all + 1] = ("http://127.0.0.1:%d"):format(port)
 		return all
 	end, content = function(path, device)
-		if path == "/" then return { type = "text/html; charset=utf-8", body = page(device) } end
+		if path == "/" then return { media_type = "text/html; charset=utf-8", body = page(device) } end
 		return files:content(path)
-	end, reached = function(device)
+	end, get_root_writers = function(device)
 		local one = begin(device)
 		if not one then return nil end
 		local search = o.search({ at = AT, name = one.name, folder = one.folder }, one.notebooks)
-		local begins = { search = function(side) return search_carried.Search(side).write(search, "search") end, [AT] = function(side) return folder_carried.Folder(side).write(one.folder, AT) end, tiles = function(side) return tiles_carried.Tiles(side).write(o.tiles, "tiles") end, colors = function(side) return text_colors_carried.TextColors(side).write(o.colors, "colors") end, boards = function(side) return board_views_carried.BoardViews(side).write(o.boards(side), "boards") end, documents = function(side) return rendered_texts_carried.RenderedTexts(side).write(one.documents, "documents") end, helping = function(side) return text_helping_carried.TextHelping(side).write(o.helping, "helping") end } --: is(begins, reaching.Beginnings)
+		local begins = { search = function(side) return search_carried.Search(side).write(search, "search") end, [AT] = function(side) return folder_carried.Folder(side).write(one.folder, AT) end, tiles = function(side) return tiles_carried.Tiles(side).write(o.tiles, "tiles") end, colors = function(side) return text_colors_carried.TextColors(side).write(o.colors, "colors") end, boards = function(side) return board_views_carried.BoardViews(side).write(o.boards(side), "boards") end, documents = function(side) return rendered_texts_carried.RenderedTexts(side).write(one.documents, "documents") end, helping = function(side) return text_helping_carried.TextHelping(side).write(o.helping, "helping") end } --: is(begins, reaching.RootWriters)
 		local own_files, removed, edits = one.files, one.removed, one.edits
 		if edits then begins.edits = function(side) return picture_edits_carried.PictureEdits(side).write(edits, "edits") end end
 		look_for_page(o.look(), function(path)
@@ -163,7 +163,7 @@ function M.serve(o)
 	end, only_reads = function(device)
 		local one = begin(device)
 		return not one or not one.can_change
-	end, things = function() return {} end, stamp = "" })
+	end, get_shared_objects = function() return {} end, stamp = "" })
 	return handing, why
 end
 

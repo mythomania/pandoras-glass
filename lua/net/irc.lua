@@ -23,10 +23,10 @@ local M = {}
 --: Reply = { name = String, names = List(String) }
 --: Speech = { about = services.Service, takes = Map(String, List(Parameter)), replies = Map(String, Reply) }
 --: Who = { nick = String, user = String, name = String, password = Optional(String) }
---: Tools = { now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}) }
---: extends(Tools, keeping.Tools)
+--: Tools = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}) }
+--: extends(Tools, keeping.EventLoop)
 --: Message = { from = String, command = String, parameters = List(String) }
---: Command = { text = String, ended = Function({ services.Outcome }, {}) }
+--: Command = { text = String, ended = Function({ services.CallOutcome }, {}) }
 -- drop: false if it's too late, as it was sent.
 --: Session = { send = Function({ Command }, {}), drop = Function({ Command }, { Boolean }), close = Function({}, {}) }
 
@@ -97,7 +97,7 @@ function M.read(text)
 	end
 	local operations = {}
 	--: is(operations, List(services.Operation))
-	local reply = { is = "record", fields = { { name = "reply", type = { is = "text" }, is_required = true }, { name = "parameters", type = { is = "list", of = { is = "text" } }, is_required = true } }, others = { is = "text" } }
+	local reply = { is = "record", fields = { { name = "reply", data_type = { is = "text" }, is_required = true }, { name = "parameters", data_type = { is = "list", element_type = { is = "text" } }, is_required = true } }, additional_fields_type = { is = "text" } }
 	--: is(reply, types.Type)
 	for name, parameters in pairs(takes) do
 		if not OWN[name] then
@@ -106,14 +106,14 @@ function M.read(text)
 			for _, one in ipairs(parameters) do
 				local own = { is = "text" }
 				--: is(own, types.Type)
-				if one.mark ~= "" then own = { is = "list", of = { is = "text" } } end
-				fields[#fields + 1] = { name = one.name, type = own, is_required = one.is_required }
+				if one.mark ~= "" then own = { is = "list", element_type = { is = "text" } } end
+				fields[#fields + 1] = { name = one.name, data_type = own, is_required = one.is_required }
 			end
-			operations[#operations + 1] = { name = name, about = abouts[name] or "", takes = { is = "record", fields = fields, others = nil }, gives = { is = "list", of = reply }, effect = ONLY_LOOKS[name] and "none" or EFFECTS[name] or "unknown", is_in_parts = false, is_old = false }
+			operations[#operations + 1] = { name = name, about = abouts[name] or "", takes = { is = "record", fields = fields, additional_fields_type = nil }, gives = { is = "list", element_type = reply }, effect = ONLY_LOOKS[name] and "none" or EFFECTS[name] or "unknown", is_in_parts = false, is_old = false }
 		end
 	end
 	table.sort(operations, function(a, b) return a.name < b.name end)
-	return { about = { name = "IRC", about = "", operations = operations, names = {}, gaps = {} }, takes = takes, replies = replies }
+	return { about = { name = "IRC", description = "", operations = operations, names = {}, gaps = {} }, takes = takes, replies = replies }
 end
 
 function M.command(speech, name, arguments)
@@ -175,11 +175,11 @@ end
 
 local function open(tools, reach, speech, who, happened)
 	--: is(tools, Tools)
-	--: is(reach, streams.Reach)
+	--: is(reach, streams.Connector)
 	--: is(speech, Speech)
 	--: is(who, Who)
-	--: is(happened, Function({ services.Happening }, {}))
-	--: Done = Function({ Optional(Session), Optional(String), Optional(services.Outcome) }, {})
+	--: is(happened, Function({ services.ServiceEvent }, {}))
+	--: Done = Function({ Optional(Session), Optional(String), Optional(services.CallOutcome) }, {})
 	--: returns(Function({ Done, Function({ String }, {}) }, { Function({}, {}) }))
 	return function(done, lost)
 		--: is(done, Done)
@@ -193,17 +193,17 @@ local function open(tools, reach, speech, who, happened)
 		local due
 		local function finish(why, outcome)
 			--: is(why, String)
-			--: is(outcome, Optional(services.Outcome))
+			--: is(outcome, Optional(services.CallOutcome))
 			--: returns()
 			if is_over then return end
 			is_over = true
-			tools.wake(due, nil)
+			tools.schedule(due, nil)
 			local own = link
 			if own then own:close() end
 			local reason, current = farewell or why, now
 			now = nil
-			if current then current.ended({ is = "unclear", why = reason }) end
-			for _, one in ipairs(queue) do one.ended({ is = "not now", why = reason, after_ms = nil }) end
+			if current then current.ended({ is = "unclear", error_message = reason }) end
+			for _, one in ipairs(queue) do one.ended({ is = "not now", error_message = reason, after_ms = nil }) end
 			queue = {}
 			if is_open then lost(reason) else done(nil, reason, outcome) end
 		end
@@ -218,7 +218,7 @@ local function open(tools, reach, speech, who, happened)
 			if is_asked or now or not is_open then return finish("no answer for " .. SILENT_MS / 1000 .. " s") end
 			is_asked = true
 			send("PING :still")
-			tools.wake(due, tools.now_ms() + SILENT_MS)
+			tools.schedule(due, tools.now_ms() + SILENT_MS)
 		end
 		local function begin()
 			if now or is_over or not is_open then return end
@@ -227,7 +227,7 @@ local function open(tools, reach, speech, who, happened)
 			count = count + 1
 			now, answers, trouble = following, {}, nil
 			send(following.text .. "\r\nPING :" .. count)
-			tools.wake(due, tools.now_ms() + SILENT_MS)
+			tools.schedule(due, tools.now_ms() + SILENT_MS)
 		end
 
 		local function heard(line)
@@ -263,8 +263,8 @@ local function open(tools, reach, speech, who, happened)
 					--: is(value, Json)
 					if own then
 						-- RFC 2812, section 5: "Please wait a while and try again."
-						if own.name == "RPL_TRYAGAIN" or own.name == "ERR_UNAVAILRESOURCE" then current.ended({ is = "not now", why = trouble_why, after_ms = nil })
-						else current.ended({ is = "refused", code = own.name, why = trouble_why, value = value }) end
+						if own.name == "RPL_TRYAGAIN" or own.name == "ERR_UNAVAILRESOURCE" then current.ended({ is = "not now", error_message = trouble_why, after_ms = nil })
+						else current.ended({ is = "refused", code = own.name, error_message = trouble_why, value = value }) end
 					else current.ended({ is = "answer", value = value, notes = {} }) end
 					begin()
 				end
@@ -296,25 +296,25 @@ local function open(tools, reach, speech, who, happened)
 					if is_error and command ~= "422" then
 						local why = last
 						-- A name that is taken now may be free later.
-						if command == "433" or command == "436" or command == "437" then return finish(why, { is = "not now", why = why, after_ms = nil }) end
-						return finish(why, { is = "refused", code = known.name, why = why, value = value })
+						if command == "433" or command == "436" or command == "437" then return finish(why, { is = "not now", error_message = why, after_ms = nil }) end
+						return finish(why, { is = "refused", code = known.name, error_message = why, value = value })
 					end
 					return
 				end
-				if not now then return happened({ is = "changed", what = known.name, value = value }) end
+				if not now then return happened({ is = "changed", event_name = known.name, value = value }) end
 				answers[#answers + 1] = value
 				if is_error and not trouble then trouble, trouble_why = known, last end
 				return
 			end
 			local from = message.from:match("^[^!]*") or ""
 			if command == "NICK" and from == nick then nick = parameters[1] or nick end
-			happened({ is = "changed", what = command, value = { is = "object", fields = { from = message.from, parameters = listed(parameters) } } })
+			happened({ is = "changed", event_name = command, value = { is = "object", fields = { from = message.from, parameters = listed(parameters) } } })
 		end
 		local function got(piece)
 			--: is(piece, String)
 			--: returns()
 			buffer, is_asked = buffer .. piece, false
-			tools.wake(due, tools.now_ms() + (now and SILENT_MS or is_open and ASK_MS or SILENT_MS))
+			tools.schedule(due, tools.now_ms() + (now and SILENT_MS or is_open and ASK_MS or SILENT_MS))
 			while not is_over do
 				local line, stop = buffer:match("^([^\n]*)\n()")
 				if not line or not stop then
@@ -328,15 +328,15 @@ local function open(tools, reach, speech, who, happened)
 		end
 		local cancel = reach.open(function(stream, why)
 			if not stream then return finish(why or "it can't be reached") end
-			link = streams.link(stream, { got = got, ended = function(reason) finish(reason == "closed" and "the server ended the connection" or reason) end })
+			link = streams.link(stream, { on_data = got, on_ended = function(reason) finish(reason == "closed" and "the server ended the connection" or reason) end })
 			if who.password then send(M.command(speech, "PASS", { password = who.password })) end
 			send(M.command(speech, "NICK", { nickname = who.nick }))
 			send(M.command(speech, "USER", { user = who.user, mode = "0", unused = "*", realname = who.name }))
-			tools.wake(due, tools.now_ms() + SILENT_MS)
+			tools.schedule(due, tools.now_ms() + SILENT_MS)
 		end)
 		return function()
 			is_over = true
-			tools.wake(due, nil)
+			tools.schedule(due, nil)
 			cancel()
 			local own = link
 			if own then own:close() end
@@ -346,20 +346,20 @@ end
 
 function M.connect(tools, reach, speech, who)
 	--: is(tools, Tools)
-	--: is(reach, streams.Reach)
+	--: is(reach, streams.Connector)
 	--: is(speech, Speech)
 	--: is(who, Who)
 	--: returns(services.Connection)
 	local tell = function() end
-	--: is(tell, Function({ services.Happening }, {}))
+	--: is(tell, Function({ services.ServiceEvent }, {}))
 	local function happened(happening)
-		--: is(happening, services.Happening)
+		--: is(happening, services.ServiceEvent)
 		--: returns()
 		tell(happening)
 	end
-	local kept = keeping.keep(tools, open(tools, reach, speech, who, happened))
+	local kept = keeping.create_reconnecting_session(tools, open(tools, reach, speech, who, happened))
 	tell = kept.happened
-	return { about = speech.about, call = function(name, arguments, hearing)
+	return { service_description = speech.about, call = function(name, arguments, hearing)
 		--: is(name, String)
 		--: is(arguments, services.Arguments)
 		--: is(hearing, services.Hearing)
@@ -367,11 +367,11 @@ function M.connect(tools, reach, speech, who)
 		local drop = function() return true end
 		--: is(drop, Function({}, { Boolean }))
 		local function ended(outcome)
-			--: is(outcome, services.Outcome)
+			--: is(outcome, services.CallOutcome)
 			--: returns()
-			if not is_over then is_over = true hearing.ended(outcome) end
+			if not is_over then is_over = true hearing.on_ended(outcome) end
 		end
-		local problems = services.checked(speech.about, name, arguments)
+		local problems = services.check_arguments(speech.about, name, arguments)
 		local text, why = nil, nil
 		--: is(text, Optional(String)); is(why, Optional(String))
 		if not problems then
@@ -380,7 +380,7 @@ function M.connect(tools, reach, speech, who)
 		end
 		local own_text = text
 		if problems or not own_text then
-			tools.wake(function() ended({ is = "wrong", problems = problems or { why or "" } }) end, tools.now_ms())
+			tools.schedule(function() ended({ is = "wrong", problems = problems or { why or "" } }) end, tools.now_ms())
 		else
 			kept.with(function(session)
 				if is_over then return end
@@ -391,11 +391,11 @@ function M.connect(tools, reach, speech, who)
 			end, function(reason, again_ms, outcome)
 				--: is(reason, String)
 				--: is(again_ms, Number)
-				--: is(outcome, Optional(services.Outcome))
-				ended(outcome or { is = "not now", why = reason, after_ms = again_ms })
+				--: is(outcome, Optional(services.CallOutcome))
+				ended(outcome or { is = "not now", error_message = reason, after_ms = again_ms })
 			end)
 		end
-		return { stop = function() ended({ is = "stopped", was_sent = not drop() }) end }
+		return { cancel = function() ended({ is = "stopped", was_sent = not drop() }) end }
 	end, follow = kept.follow, close = function() kept.close(function(session) session.close() end) end }
 end
 

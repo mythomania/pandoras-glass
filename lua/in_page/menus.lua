@@ -20,17 +20,17 @@ local timers = require("ui.timer")
 local M = {}
 
 --: local Element = browsers.Element
---: local Thing = things.Thing
---: Options = { browser = browsers.Window, matcher = matching.Matcher, root = Element, signal = browsers.AbortSignal, asking = asking.Asking, timers = timers.Timers, page = Function({}, { things.Page }), options = markup.Options, is_busy = Function({}, { Boolean }), settle = Function({}, {}), other = Optional(Function({ Number, Number }, {})) }
+--: local Thing = things.PageElement
+--: Options = { browser = browsers.Window, matcher = matching.Matcher, root = Element, signal = browsers.AbortSignal, asking = asking.Asking, timers = timers.Timers, page = Function({}, { things.Page }), options = markup.MarkupOptions, is_busy = Function({}, { Boolean }), settle = Function({}, {}), other = Optional(Function({ Number, Number }, {})) }
 --: Opened = { menu = menus.Menu, owner = Thing }
---: Menus = { update = Function({}, {}), is_any = Function({}, { Boolean }), is_open = Function({}, { Boolean }), menu_at = Function({ Element }, { Optional(menus.Menu) }), item_at = Function({ Optional(browsers.EventTarget) }, { Optional(controls.Is) }), open = Function({ Thing, String, String, Optional(Number), Optional(Number) }, {}),
+--: Menus = { update = Function({}, {}), is_any = Function({}, { Boolean }), is_open = Function({}, { Boolean }), menu_at = Function({ Element }, { Optional(menus.Menu) }), item_at = Function({ Optional(browsers.EventTarget) }, { Optional(controls.ControlProperties) }), open = Function({ Thing, String, String, Optional(Number), Optional(Number) }, {}),
 --:   button_key = Function({ Thing, String, String, controls.Key }, { Boolean }), left_from = Function({ Optional(Element) }, { Optional(String) }), pressed = Function({ browsers.PointerEvent }, { Boolean }), is_held = Function({}, { Boolean }) }
 -- What opens a menu there. node: what it belongs to. choose(): selects that before.
 --: Way = { node = Element, choose = Function({}, {}), open = Function({}, {}) }
 -- The finger that is down, or was a moment ago. held: what it has opened the menu of.
 --: Hold = { x = Number, y = Number, held = Optional(Element), timer = Optional(browsers.Timer) }
 -- The item that the pointer is on, and where the pointer was last.
---: Over = { node = Optional(Element), is = Optional(controls.Is), x = Number, y = Number }
+--: Over = { node = Optional(Element), is = Optional(controls.ControlProperties), x = Number, y = Number }
 
 -- Safari on iPhones and iPads sends no contextmenu for a long press (bugs.webkit.org/show_bug.cgi?id=213953), so it is noticed here: after the time and within the distance (CSS pixels) of the system itself there, UILongPressGestureRecognizer's.
 -- React Aria waits as long. Elsewhere the browser does it, after the time that the person has set.
@@ -44,7 +44,7 @@ local function items_of(items)
 	local out = {} --: is(out, List(menus.Item))
 	for i, one in ipairs(items) do
 		local inner = one.items
-		out[i] = { states = one.states, key = one.key, name = one.text, run = one.press, disabled = one.off, checked = one.checked, line = one.line, items = inner and function() return items_of(inner()) end or nil }
+		out[i] = { states = one.states, key = one.key, name = one.text, run = one.press, disabled = one.is_disabled, checked_state = one.checked_state, line = one.line, items = inner and function() return items_of(inner()) end or nil }
 	end
 	return out
 end
@@ -73,14 +73,14 @@ function M.new(o)
 		--: returns(menus.Menu)
 		local known = opened[id]
 		if known then known.owner = owner else
-			local own = { owner = owner, menu = menus.new({ name = "", asking = o.asking, timers = o.timers, rtl = is_rtl, items = function()
+			local own = { owner = owner, menu = menus.new({ name = "", item_queries = o.asking, timers = o.timers, rtl = is_rtl, items = function()
 				local one = opened[id]
 				return items_now(one and one.owner)
 			end }) } --: is(own, Opened)
 			known = own
 			opened[id] = own
 		end
-		local wanted, node = markup.thing(o.page(), owner, o.options, before)[2], document.getElementById(id)
+		local wanted, node = markup.nodes_from_page_element(o.page(), owner, o.options, before)[2], document.getElementById(id)
 		if node and wanted and wanted.kind == "element" then matcher.match(node, wanted) else end
 		return known.menu
 	end
@@ -102,7 +102,7 @@ function M.new(o)
 		if held then
 			-- A mouse gives what the menu is about the focus as it goes down, a finger only when it comes up, which then does nothing else. Coming up also closes the menu, so it can be the second time.
 			held.focus({ preventScroll = true })
-			menu.asks = true
+			menu.is_focus_requested = true
 			active = document.activeElement
 		end
 		local _, x, y = menu:opened()
@@ -148,9 +148,9 @@ function M.new(o)
 				if own and own.key == item.key then button = one end
 			end
 			local inner = button and button.nextElementSibling
-			if item.items and inner then show(inner.id, menu:sub(item)) end
-			if menu.asks and menu.active == item.key then
-				menu.asks = false
+			if item.items and inner then show(inner.id, menu:get_submenu(item)) end
+			if menu.is_focus_requested and menu.active == item.key then
+				menu.is_focus_requested = false
 				if button then button.focus({}) end
 			end
 		end
@@ -166,15 +166,15 @@ function M.new(o)
 			return one and one.menu
 		end
 		local menu, own = menu_at(above), item_of(node.previousElementSibling)
-		if menu and own then for _, item in ipairs(menu.items()) do if item.key == own.key then return menu:sub(item) end end end
+		if menu and own then for _, item in ipairs(menu.items()) do if item.key == own.key then return menu:get_submenu(item) end end end
 		return nil
 	end
 
 	local function item_at(target)
 		--: is(target, Optional(browsers.EventTarget))
-		--: returns(Optional(controls.Is))
+		--: returns(Optional(controls.ControlProperties))
 		local at, own = origin(target), item_of(target)
-		if not at or not own or own.off then return nil end
+		if not at or not own or own.is_disabled then return nil end
 		local above = at.node.closest("menu")
 		local menu = above and menu_at(above)
 		if menu then for _, item in ipairs(menu.items()) do if item.key == own.key then return menu:item(item) end end end
@@ -185,7 +185,7 @@ function M.new(o)
 		--: is(owner, Thing); is(id, String); is(before, String); is(x, Optional(Number)); is(y, Optional(Number))
 		--: returns()
 		local menu = menu_of("menu:" .. id, owner, before)
-		if x and y then menu:show_at(x, y) else menu:show() end
+		if x and y then menu:show_at(x, y) else menu:show_menu() end
 	end
 
 	-- What opens the menu there of what target belongs to, if that has one.
@@ -196,13 +196,13 @@ function M.new(o)
 		while at do
 			local node, from = at.node, at.from
 			if from.is == "row" then
-				local all, id, before = from.table, from.id, from.before
+				local all, id, before = from.table, from.id, from.id_prefix
 				local list, whole = all.list, node.closest("table")
 				if list and all.menu then
-					return { node = node, choose = function() if not list.o.choice:has(id) then list.o.choice:only({ id }) end end, open = function() open(all, whole and whole.id or "", before, x, y) end }
+					return { node = node, choose = function() if not list.list_options.choice:is_key_selected(id) then list.list_options.choice:select_only({ id }) end end, open = function() open(all, whole and whole.id or "", before, x, y) end }
 				end
 			elseif from.is == "thing" then
-				local thing, before = from.thing, from.before --: is(thing, Thing)
+				local thing, before = from.page_element, from.id_prefix --: is(thing, Thing)
 				if thing.kind == "field" then return nil elseif thing.kind == "group" then
 					if thing.menu then return { node = node, choose = function() end, open = function() open(thing, node.id, before, x, y) end } end
 				else end
@@ -298,12 +298,12 @@ function M.new(o)
 			end
 		end
 		if #above == 0 and not over.is then return end
-		local is = nil --: is(is, Optional(controls.Is))
+		local is = nil --: is(is, Optional(controls.ControlProperties))
 		if #above > 0 then is = item_at(e.target) end
 		local at = is and origin(e.target)
 		local node, was = at and at.node, over.is
 		if node ~= over.node and was then
-			local left = was.left
+			local left = was.on_pointer_leave
 			if left then left() end
 		end
 		over.node, over.is = node, is
@@ -311,7 +311,7 @@ function M.new(o)
 		if node and entered then
 			-- What was moved by something else may lie there without having been entered.
 			local before, box = origin(document.elementFromPoint(from_x, from_y)), node.getBoundingClientRect()
-			entered({ x = e.clientX, y = e.clientY, in_x = e.clientX - box.left, in_y = e.clientY - box.top, above = above, there = before ~= nil and before.node == node })
+			entered({ x = e.clientX, y = e.clientY, in_x = e.clientX - box.left, in_y = e.clientY - box.top, open_overlay_boxes = above, was_over_element = before ~= nil and before.node == node })
 		end
 		settle()
 	end, {})
@@ -322,10 +322,10 @@ function M.new(o)
 		if o.is_busy() or not node or node.localName ~= "menu" then return end
 		local is_open, at = node.matches(":popover-open"), origin(node.previousElementSibling)
 		local from = at and at.from
-		if is_open and from and from.is == "thing" then menu_of(node.id, from.thing, from.before) else end
+		if is_open and from and from.is == "thing" then menu_of(node.id, from.page_element, from.id_prefix) else end
 		local menu = menu_at(node)
 		-- The finger that opened it came up beside it. It is shown again, if it isn't yet.
-		if menu and is_open and not menu.open then menu:show() elseif menu and not is_open and not (hold and hold.held) then menu:hide() end
+		if menu and is_open and not menu.open then menu:show_menu() elseif menu and not is_open and not (hold and hold.held) then menu:hide() end
 		settle()
 	end, seen)
 

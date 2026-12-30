@@ -25,7 +25,7 @@ local M = {}
 --: local Json = json.Json
 --: local Component = schema.Fields
 --: Property = { value = Json, parameters = schema.Fields }
---: Moment = { clock = Number, is_day = Boolean, zone = Optional(zones.Zone) }
+--: DateOrDateTime = { clock = Number, is_day = Boolean, zone = Optional(zones.Zone) }
 --: ZonesOf = Function({ String }, { Optional(zones.Zone) })
 
 local NONE = {}
@@ -37,7 +37,7 @@ local function object(fields)
 	return { is = "object", fields = fields }
 end
 
-function M.all(component, name)
+function M.list_properties(component, name)
 	--: is(component, Component)
 	--: is(name, String)
 	--: returns(List(Property))
@@ -50,10 +50,10 @@ function M.all(component, name)
 	end
 	return all
 end
-function M.first(component, name)
+function M.find_property(component, name)
 	--: is(component, Component); is(name, String)
 	--: returns(Optional(Property))
-	return M.all(component, name)[1]
+	return M.list_properties(component, name)[1]
 end
 
 local function plain(value)
@@ -72,7 +72,7 @@ function M.text(component, name)
 	--: is(component, Component)
 	--: is(name, String)
 	--: returns(String)
-	local own = M.first(component, name)
+	local own = M.find_property(component, name)
 	return own and plain(own.value) or ""
 end
 function M.texts(component, name)
@@ -81,7 +81,7 @@ function M.texts(component, name)
 	--: returns(List(String))
 	local all = {}
 	--: is(all, List(String))
-	for _, one in ipairs(M.all(component, name)) do
+	for _, one in ipairs(M.list_properties(component, name)) do
 		for _, each in ipairs(schema.items(one.value) or { one.value }) do
 			local text = plain(each)
 			if text ~= "" then all[#all + 1] = text end
@@ -128,7 +128,7 @@ function M.put_all(component, name, properties)
 	end
 	if #items == 0 then component[name] = nil else component[name] = { is = "list", items = items } end
 end
-function M.put(component, name, property)
+function M.set_property(component, name, property)
 	--: is(component, Component)
 	--: is(name, String)
 	--: is(property, Optional(Property))
@@ -141,11 +141,11 @@ function M.put_text(component, name, text)
 	--: is(name, String)
 	--: is(text, String)
 	--: returns()
-	local before = M.first(component, name)
-	M.put(component, name, text ~= "" and { value = text, parameters = before and before.parameters or NONE } or nil)
+	local before = M.find_property(component, name)
+	M.set_property(component, name, text ~= "" and { value = text, parameters = before and before.parameters or NONE } or nil)
 end
 
-function M.inner(component, name)
+function M.list_components(component, name)
 	--: is(component, Component)
 	--: is(name, String)
 	--: returns(List(Component))
@@ -203,19 +203,19 @@ local function clock_of(text)
 end
 M.clock_of = clock_of
 
-function M.written(clock, is_day)
+function M.date_time_text_from_clock(clock, is_day)
 	--: is(clock, Number)
 	--: is(is_day, Boolean)
 	--: returns(String)
-	local day, hour, minute, second = days.parts(clock)
+	local day, hour, minute, second = days.date_and_time_from_clock(clock)
 	local text = ("%04d%02d%02d"):format(day.year, day.month, day.day)
 	return is_day and text or text .. ("T%02d%02d%02d"):format(hour, minute, second)
 end
 
 function M.moment(moment)
-	--: is(moment, Moment)
+	--: is(moment, DateOrDateTime)
 	--: returns(Property)
-	local text, zone = M.written(moment.clock, moment.is_day), moment.zone
+	local text, zone = M.date_time_text_from_clock(moment.clock, moment.is_day), moment.zone
 	if moment.is_day then return M.property(text, { VALUE = "DATE" }) end
 	if not zone then return M.property(text, nil) end
 	if zone.name == "UTC" then return M.property(text .. "Z", nil) end
@@ -223,7 +223,7 @@ function M.moment(moment)
 end
 
 function M.unix_seconds(moment, here)
-	--: is(moment, Moment)
+	--: is(moment, DateOrDateTime)
 	--: is(here, zones.Zone)
 	--: returns(Number)
 	return zones.unix_seconds(moment.zone or here, moment.clock)
@@ -238,11 +238,11 @@ local function offset_of(text)
 end
 
 -- The words of an RRULE.
-function M.words(property)
+function M.rule_parts_from_property(property)
 	--: is(property, Property)
-	--: returns(rules.Words)
+	--: returns(rules.RecurrenceRuleParts)
 	local words = {}
-	--: is(words, rules.Words)
+	--: is(words, rules.RecurrenceRuleParts)
 	for name, value in pairs(schema.fields(property.value) or NONE) do words[name] = plain(value) end
 	return words
 end
@@ -255,7 +255,7 @@ local function described(name, component)
 	--: returns(Optional(zones.Zone))
 	local parts, first_offset = {}, nil
 	--: is(parts, List(Component)); is(first_offset, Optional(Number))
-	for _, kind in ipairs({ "STANDARD", "DAYLIGHT" }) do for _, one in ipairs(M.inner(component, kind)) do parts[#parts + 1] = one end end
+	for _, kind in ipairs({ "STANDARD", "DAYLIGHT" }) do for _, one in ipairs(M.list_components(component, kind)) do parts[#parts + 1] = one end end
 	local onsets, until_, earliest = {}, nil, nil
 	--: is(onsets, List(Onset)); is(until_, Optional(Number)); is(earliest, Optional(Number))
 	for _, one in ipairs(parts) do
@@ -270,8 +270,8 @@ local function described(name, component)
 		for _, one in ipairs(parts) do
 			local start, from, to = clock_of(M.text(one, "DTSTART")), offset_of(M.text(one, "TZOFFSETFROM")), offset_of(M.text(one, "TZOFFSETTO"))
 			if start and from and to then
-				local rule = M.first(one, "RRULE")
-				local own = rule and rules.read(M.words(rule), function(text)
+				local rule = M.find_property(one, "RRULE")
+				local own = rule and rules.read(M.rule_parts_from_property(rule), function(text)
 					local clock, _, is_utc = clock_of(text)
 					return clock and is_utc and clock + from or clock
 				end)
@@ -304,7 +304,7 @@ end
 function M.moments(zones_of, calendar)
 	--: is(zones_of, ZonesOf)
 	--: is(calendar, Component)
-	--: returns(Function({ Property }, { List(Moment) }))
+	--: returns(Function({ Property }, { List(DateOrDateTime) }))
 	local known = {}
 	--: is(known, Map(String, zones.Zone))
 	local function zone(name)
@@ -314,7 +314,7 @@ function M.moments(zones_of, calendar)
 		-- Some put something before it: "/freeassociation.sourceforge.net/Europe/Berlin".
 		own = own or zones_of(name) or zones_of(name:match("^/.*/([^/]+/[^/]+)$") or "")
 		if not own then
-			for _, one in ipairs(M.inner(calendar, "VTIMEZONE")) do if M.text(one, "TZID") == name then own = own or described(name, one) end end
+			for _, one in ipairs(M.list_components(calendar, "VTIMEZONE")) do if M.text(one, "TZID") == name then own = own or described(name, one) end end
 		end
 		if own then known[name] = own end
 		return own
@@ -322,7 +322,7 @@ function M.moments(zones_of, calendar)
 	return function(property)
 		--: is(property, Property)
 		local all, id = {}, M.parameter(property, "TZID")
-		--: is(all, List(Moment))
+		--: is(all, List(DateOrDateTime))
 		for _, one in ipairs(schema.items(property.value) or { property.value }) do
 			-- A period, as an RDATE can be: only when it begins.
 			local clock, is_day, is_utc = clock_of(plain(one):match("^[^/]*") or "")
@@ -364,21 +364,21 @@ end
 function M.zone(zone)
 	--: is(zone, zones.Zone)
 	--: returns(Optional(Component))
-	local rule = zone.rule and zones.rule(zone.rule)
+	local rule = zone.posix_tz_string and zones.parse_posix_tz(zone.posix_tz_string)
 	if not rule then return nil end
 	local own = {}
 	--: is(own, Component)
-	M.put(own, "TZID", M.property(zone.name, nil))
+	M.set_property(own, "TZID", M.property(zone.name, nil))
 	local function half(to, from)
-		--: is(to, zones.Half)
-		--: is(from, zones.Half)
+		--: is(to, zones.Observance)
+		--: is(from, zones.Observance)
 		--: returns(Component)
-		local part, begins = {}, to.begins
+		local part, begins = {}, to.start_rule
 		--: is(part, Component)
-		M.put(part, "TZOFFSETFROM", M.property(offset_text(from.offset_seconds), nil))
-		M.put(part, "TZOFFSETTO", M.property(offset_text(to.offset_seconds), nil))
+		M.set_property(part, "TZOFFSETFROM", M.property(offset_text(from.offset_seconds), nil))
+		M.set_property(part, "TZOFFSETTO", M.property(offset_text(to.offset_seconds), nil))
 		if not begins then
-			M.put(part, "DTSTART", M.property("19700101T000000", nil))
+			M.set_property(part, "DTSTART", M.property("19700101T000000", nil))
 			return part
 		end
 		local clock = begins.clock_seconds
@@ -389,9 +389,9 @@ function M.zone(zone)
 		simple.months, simple.weekdays = { begins.month }, { weekday }
 		-- The first that fits, from 1970 on.
 		local first = repeats.clocks(simple, clock, 86400, 800 * 86400)[1] or clock
-		M.put(part, "DTSTART", M.property(M.written(first, false), nil))
+		M.set_property(part, "DTSTART", M.property(M.date_time_text_from_clock(first, false), nil))
 		local words = { FREQ = "YEARLY", BYMONTH = ("%d"):format(begins.month), BYDAY = begins.nth .. (WEEKDAYS[begins.weekday] or "SU") }
-		M.put(part, "RRULE", M.rule(words))
+		M.set_property(part, "RRULE", M.property_from_rule_parts(words))
 		return part
 	end
 	local summer = rule.summer
@@ -399,8 +399,8 @@ function M.zone(zone)
 	M.put_inner(own, "STANDARD", { half(rule.standard, summer or rule.standard) })
 	return own
 end
-function M.rule(words)
-	--: is(words, rules.Words)
+function M.property_from_rule_parts(words)
+	--: is(words, rules.RecurrenceRuleParts)
 	--: returns(Property)
 	local own = {}
 	--: is(own, schema.Fields)

@@ -60,13 +60,13 @@ function M.insert(parent, node, before)
 	end
 end
 
-function M.add(parent, node)
+function M.append_child(parent, node)
 	--: is(parent, Element); is(node, Node)
 	--: returns()
 	M.insert(parent, node, nil)
 end
 
-function M.all(element, name)
+function M.list_elements_by_name(element, name)
 	--: is(element, Element); is(name, Optional(String))
 	--: returns(List(Element))
 	local found = {}
@@ -85,7 +85,7 @@ function M.all(element, name)
 	return found
 end
 
-function M.words(element)
+function M.get_text_content(element)
 	--: is(element, Element)
 	--: returns(String)
 	local out = {}

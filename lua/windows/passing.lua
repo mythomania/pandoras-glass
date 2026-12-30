@@ -12,8 +12,8 @@ local memories = require("bind.memory")
 local selections = require("window.selections")
 local win = require("c.win")
 
---: local Offered = selections.Offered
---: local Given = selections.Given
+--: local Offered = selections.DataSource
+--: local Given = selections.DataOffer
 --: local Event = desks.Event
 --: local Out = formats_of.Out
 --: Later = Function({ Function({}, {}) }, {})
@@ -69,7 +69,7 @@ return function(c, memory, log)
 		return { types = types, read = function(mime, fn)
 			if not types[mime] then return later(function() fn(nil) end) end
 			offered.write(mime, function(bytes) later(function() fn(bytes) end) end)
-		end, take = nothing, done = nothing }
+		end, accept_type = nothing, finish_reading = nothing }
 	end
 
 	local function given_of(numbers, is_dragged, later)
@@ -83,7 +83,7 @@ return function(c, memory, log)
 			local ask = known and c.win_ask(known.format, is_dragged and 1 or 0)
 			if not known or not ask then return later(function() fn(nil) end) end
 			reads[ask] = function(bytes) later(function() fn(bytes and known.from(bytes)) end) end
-		end, take = nothing, done = nothing }
+		end, accept_type = nothing, finish_reading = nothing }
 	end
 
 	local function heard(event)
@@ -110,7 +110,7 @@ return function(c, memory, log)
 			local offer, ended = dragged, drag_ended
 			dragged, drag_ended = nil, nothing
 			ended(numbers[1] == 1)
-			local tell = offer and offer.offered.ended
+			local tell = offer and offer.offered.on_offer_ended
 			if tell then tell(numbers[1] == 1, false) end
 		end
 	end
@@ -153,8 +153,8 @@ return function(c, memory, log)
 				for number in event.text:gmatch("%d+") do numbers[#numbers + 1] = tonumber(number) end
 				local offer = dragged
 				local given = offer and event.numbers[4] == 1 and own_given(offer.offered, later) or given_of(numbers, true, later)
-				given.take = function(mime) c.win_drag_take(mime and 1 or 0) end
-				given.done = function() c.win_drag_done() end
+				given.accept_type = function(mime) c.win_drag_take(mime and 1 or 0) end
+				given.finish_reading = function() c.win_drag_done() end
 				over = given
 			end
 			local given = over

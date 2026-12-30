@@ -23,7 +23,7 @@ local REST_MS, LONGEST_REST_MS = 2000, 60000
 -- As in writing.tree_colors_work.
 local MOST, MOST_MISSING = 60000, 1024
 
---: Options = { places = Optional(unpacking.Places), files = on_disk.Files, memory = memories.Memory, root = String, wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), start = Function({ processes.Work }, { Optional(processes.Process), Optional(String) }), languages = Function({}, { List(languages.Language) }), log = Function({ String }, {}) }
+--: Options = { unpack_grammars = Optional(unpacking.Places), files = on_disk.Files, memory = memories.Memory, root = String, schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), start = Function({ processes.SandboxedProcessOptions }, { Optional(processes.Process), Optional(String) }), languages = Function({}, { List(languages.Language) }), log = Function({ String }, {}) }
 -- How many unclosed strings are looked for with each change, and how far before the part that is shown such a one can begin (bytes): at first, how many times as far each time, and at most.
 local ROUNDS, BACK, BACK_BY, MOST_BACK = 8, 4096, 8, 2 ^ 18
 
@@ -44,7 +44,7 @@ return function(o)
 	local function can_be_used(language)
 		--: is(language, languages.Language)
 		--: returns(Boolean)
-		return language.grammar ~= nil and o.files.kind(language.grammar.file) == "file"
+		return language.grammar ~= nil and o.files.find_file_type(language.grammar.file) == "file"
 	end
 
 	-- The language of the text first, then all that can be in it. more: names of further ones; around: what the text is in besides, or nil.
@@ -57,7 +57,7 @@ return function(o)
 			--: is(names, List(String))
 			--: returns()
 			for _, name in ipairs(names) do
-				local inner = languages.called(all, name)
+				local inner = languages.find_by_name(all, name)
 				if inner and not taken[inner.name] and can_be_used(inner) then taken[inner.name], wanted[#wanted + 1] = true, inner end
 			end
 		end
@@ -83,7 +83,7 @@ return function(o)
 				local parts = {} --: is(parts, List(String))
 				for _, path in ipairs(grammar.queries) do parts[#parts + 1] = o.files.read_file(path) end
 				if #parts == 0 then o.log("there is nothing that says how " .. one.label .. " is colored") end
-				local inner, marks = o.files.read_file(grammar.inner) or "", broken_code.with(table.concat(parts, "\n"), grammar.first_wins)
+				local inner, marks = o.files.read_file(grammar.inner) or "", broken_code.add_error_patterns(table.concat(parts, "\n"), grammar.first_wins)
 				local names = " " .. one.name .. " " .. table.concat(one.also, " "):lower() .. " " .. (one.name == around and "around " or "")
 				titles[#titles + 1] = one.label
 				for _, line in ipairs({ where[grammar.file] or grammar.file, grammar.symbol, grammar.is_shipped and "1" or "0", grammar.first_wins and "1" or "0", names, tostring(#marks), tostring(#inner) }) do
@@ -98,8 +98,8 @@ return function(o)
 
 	local function open(name, read, around)
 		--: is(name, String); is(read, Function({ Number }, { Optional(String) })); is(around, Optional(String))
-		--: returns(Optional(colorers.Colored))
-		local wanted = languages.called(o.languages(), name)
+		--: returns(Optional(colorers.HighlightingSession))
+		local wanted = languages.find_by_name(o.languages(), name)
 		if not wanted or not can_be_used(wanted) then return nil end
 		local language = wanted --: is(language, languages.Language)
 		-- run: nil while the text is given up on
@@ -136,10 +136,10 @@ return function(o)
 		-- Whoever has taken the process over can say anything, so all of it is looked at.
 		local function read_marks(now, found, from, to)
 			--: is(now, Run); is(found, Number); is(from, Number); is(to, Number)
-			--: returns(Optional(List(colorers.Mark)))
+			--: returns(Optional(List(colorers.HighlightedRange)))
 			if found < 0 or found > MOST then return nil end
 			local room, marks, at = o.memory.UInt32s(math.max(1, found * 3)), {}, from
-			--: is(marks, List(colorers.Mark))
+			--: is(marks, List(colorers.HighlightedRange))
 			if found > 0 and not now.process:read(0, room:bytes()) then return nil end
 			for i = 0, found - 1 do
 				local a, b, id = room:get(i * 3), room:get(i * 3 + 1), room:get(i * 3 + 2)
@@ -158,7 +158,7 @@ return function(o)
 			local room, all, before = o.memory.Bytes(length), o.languages(), #more
 			if not now.process:read(at, room) then return false end
 			for one in room:text(0, length):gmatch("%S+") do
-				local inner = languages.called(all, one)
+				local inner = languages.find_by_name(all, one)
 				if inner and not now.taken[inner.name] and can_be_used(inner) then now.taken[inner.name], more[#more + 1] = true, inner.name end
 			end
 			return #more > before
@@ -172,20 +172,20 @@ return function(o)
 			for _, patch in ipairs(now.patches) do
 				local by, is_touched = 0, false
 				for _, edit in ipairs(now.edits) do
-					if edit.at + edit.removed < patch.from + by then by = by + #edit.added - edit.removed
-					elseif edit.at <= patch.to + by then
+					if edit.start_byte + edit.removed < patch.from + by then by = by + #edit.added - edit.removed
+					elseif edit.start_byte <= patch.to + by then
 						is_touched = true
 						break
 					end
 				end
-				if is_touched then now.own[#now.own + 1] = { at = patch.at, removed = #patch.is, added = patch.was }
+				if is_touched then now.own[#now.own + 1] = { start_byte = patch.at, removed = #patch.is, added = patch.was }
 				else kept[#kept + 1] = { at = patch.at + by, was = patch.was, is = patch.is, from = patch.from + by, to = patch.to + by } end
 			end
 			now.patches = kept
 		end
 		-- Whether something has to be asked again before the marks are told, because of a string that isn't closed.
 		local function mends(now, marks, from, to)
-			--: is(now, Run); is(marks, List(colorers.Mark)); is(from, Number); is(to, Number)
+			--: is(now, Run); is(marks, List(colorers.HighlightedRange)); is(from, Number); is(to, Number)
 			--: returns(Boolean)
 			local quotes = language.grammar and language.grammar.short_strings
 			if not quotes or now.rounds >= ROUNDS then return false end
@@ -196,11 +196,11 @@ return function(o)
 				now.back = now.back == 0 and BACK or now.back * BACK_BY
 				return true
 			end
-			local patch = unclosed.find(text, marks, quotes) or unclosed.loose(text, marks, quotes, from, to)
+			local patch = unclosed.find_patch(text, marks, quotes) or unclosed.loose(text, marks, quotes, from, to)
 			if not patch then return false end
 			-- Tried already, and it's still no string.
 			for _, one in ipairs(now.patches) do if one.from == patch.from then return false end end
-			now.patches[#now.patches + 1], now.own[#now.own + 1] = patch, { at = patch.at, removed = #patch.was, added = patch.is }
+			now.patches[#now.patches + 1], now.own[#now.own + 1] = patch, { start_byte = patch.at, removed = #patch.was, added = patch.is }
 			now.rounds, now.back = now.rounds + 1, 0
 			return true
 		end
@@ -217,7 +217,7 @@ return function(o)
 			local edits = now.own --: is(edits, List(colorers.Edit))
 			for _, edit in ipairs(now.edits) do edits[#edits + 1] = edit end
 			for i, edit in ipairs(edits) do
-				parts[i], added[i] = number_bytes(edit.at) .. number_bytes(edit.removed) .. number_bytes(#edit.added), edit.added
+				parts[i], added[i] = number_bytes(edit.start_byte) .. number_bytes(edit.removed) .. number_bytes(#edit.added), edit.added
 				size = size + 12 + #edit.added
 			end
 			local number = #edits
@@ -241,7 +241,7 @@ return function(o)
 				now.rounds, now.back = 0, 0
 				marks = unclosed.widen(marks, now.patches, to)
 				-- They are of the text as it was when it was asked. The edits since then stay for the next time.
-				if latest and not latest.is_new then latest.told(#now.edits > 0 and colorers.moved(marks, now.edits) or marks, has_more) end
+				if latest and not latest.is_new then latest.told(#now.edits > 0 and colorers.apply_edits(marks, now.edits) or marks, has_more) end
 				if now.is_over then return end
 				if has_more then
 					finish()
@@ -312,7 +312,7 @@ return function(o)
 		end
 		function begin()
 			--: returns()
-			local places = o.places
+			local places = o.unpack_grammars
 			local wanted, taken = wanted_of(language, more, around)
 			if not places then return start(wanted, taken, {}) end
 			local files = {} --: is(files, List(String))
@@ -338,15 +338,15 @@ return function(o)
 				for _, edit in ipairs(new) do
 					local by = #edit.added - edit.removed
 					if now then now.edits[#now.edits + 1], now.length = edit, now.length + by end
-					if part and part.from_byte > edit.at then part.from_byte = math.max(edit.at, part.from_byte + by) end
-					if part and part.to_byte >= edit.at then part.to_byte = math.max(edit.at, part.to_byte + by) end
+					if part and part.from_byte > edit.start_byte then part.from_byte = math.max(edit.start_byte, part.from_byte + by) end
+					if part and part.to_byte >= edit.start_byte then part.to_byte = math.max(edit.start_byte, part.to_byte + by) end
 				end
 				if now then return go_on(now) end
 				if part then part.is_new = true end
 				-- Not at once: read() may already give what the next change will be about.
 				if not is_waiting then
 					is_waiting = true
-					o.wake(try_again, math.max(rests_until, o.now_ms() + 1))
+					o.schedule(try_again, math.max(rests_until, o.now_ms() + 1))
 				end
 			end,
 			ask = function(from, to, told)
@@ -357,7 +357,7 @@ return function(o)
 			close = function()
 				is_closed = true
 				finish()
-				o.wake(try_again, nil)
+				o.schedule(try_again, nil)
 			end,
 		}
 	end

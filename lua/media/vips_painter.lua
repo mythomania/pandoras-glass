@@ -288,7 +288,7 @@ local function plan_of(memory, step)
 end
 
 return function(tools, memory, library)
-	--: is(tools, results.Tools)
+	--: is(tools, results.EventLoop)
 	--: is(memory, memories.Memory)
 	--: is(library, libraries.Library)
 
@@ -389,7 +389,7 @@ return function(tools, memory, library)
 
 	return { name = "libvips", most_off = MOST_OFF, why_not = why_not, paint = function(step, told)
 		local refused = why_not(step)
-		if refused then return results.later(tools, told, results.failed(refused)) end
+		if refused then return results.deliver_later(tools, told, results.failed(refused)) end
 		local stopping = { is_stopped = false, number = 0 } --: is(stopping, Stopping)
 		local function tell(why)
 			--: is(why, String)
@@ -402,13 +402,13 @@ return function(tools, memory, library)
 				if trouble then return tell("libvips: " .. trouble.text) end
 				local bytes = answers and answers[1]
 				local image = type(bytes) == "string" and images.of_text(memory, step.frame, bytes) or nil
-				told(image and results.done(image) or results.failed("libvips made something of another size"))
+				told(image and results.success(image) or results.failed("libvips made something of another size"))
 			end)
 		end)
 		return { stop = function()
 			if stopping.is_stopped then return end
 			stopping.is_stopped = true
-			library:stop(stopping.number)
+			library:cancel_call(stopping.number)
 		end }
 	end }
 end

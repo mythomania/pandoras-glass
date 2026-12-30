@@ -22,7 +22,7 @@ local M = {}
 --: local Json = json.Json
 --: local Fields = schema.Fields
 --: local Type = types.Type
---: Read = { about = services.Service, routes = routes.Routes, signs_as = Optional(String), failure = Function({ http.Head, String }, { Optional(services.Outcome) }) }
+--: Read = { about = services.Service, routes = routes.Routes, signs_as = Optional(String), failure = Function({ http.Head, String }, { Optional(services.CallOutcome) }) }
 
 local fields_of, items_of, text_of, sorted = schema.fields, schema.items, schema.text, schema.sorted
 local NONE = {}
@@ -48,7 +48,7 @@ end
 local function any_fields(others)
 	--: is(others, Type)
 	--: returns(Type)
-	return { is = "record", fields = {}, others = others }
+	return { is = "record", fields = {}, additional_fields_type = others }
 end
 
 local function plain(text)
@@ -122,15 +122,15 @@ function M.read(document)
 				for _, one in ipairs(list) do found[#found + 1] = text_of((fields_of(one) or NONE).value) end
 				choices = found
 			end
-			return { is = "text", choices = choices, pattern = text_of(traits(shape)["smithy.api#pattern"]), least = schema.number(limits.min), most = schema.number(limits.max) }
+			return { is = "text", choices = choices, pattern = text_of(traits(shape)["smithy.api#pattern"]), min_length = schema.number(limits.min), max_length = schema.number(limits.max) }
 		elseif kind == "blob" then return { is = "text", format = "base64" }
 		elseif kind == "boolean" then return { is = "boolean" }
 		elseif kind == "integer" or kind == "long" or kind == "short" or kind == "byte" or kind == "bigInteger" or kind == "intEnum" then
-			return { is = "number", is_whole = true, format = kind == "long" and "int64" or nil, least = schema.number(range.min), most = schema.number(range.max) }
-		elseif kind == "float" or kind == "double" or kind == "bigDecimal" then return { is = "number", is_whole = false, least = schema.number(range.min), most = schema.number(range.max) }
+			return { is = "number", is_integer = true, format = kind == "long" and "int64" or nil, min_value = schema.number(range.min), max_value = schema.number(range.max) }
+		elseif kind == "float" or kind == "double" or kind == "bigDecimal" then return { is = "number", is_integer = false, min_value = schema.number(range.min), max_value = schema.number(range.max) }
 		elseif kind == "timestamp" then
 			local format = text_of(traits(member)["smithy.api#timestampFormat"] or traits(shape)["smithy.api#timestampFormat"])
-			if format == "epoch-seconds" or not format and not writes_xml then return { is = "number", is_whole = false, format = "epoch-seconds" } end
+			if format == "epoch-seconds" or not format and not writes_xml then return { is = "number", is_integer = false, format = "epoch-seconds" } end
 			return { is = "text", format = format or "date-time" }
 		elseif kind == "document" then return types.anything("a document") end
 		gaps[#gaps + 1] = { place = short(id), what = "an unknown kind: " .. kind }
@@ -148,8 +148,8 @@ function M.read(document)
 		for _, name in ipairs(sorted(members)) do
 			local member = fields_of(members[name]) or NONE
 			local marks = traits(member)
-			local field = { name = protocol == "restJson1" and text_of(marks["smithy.api#jsonName"]) or name, type = type_of(target(members[name]), member), is_required = marks["smithy.api#required"] ~= nil,
-				about = plain(text_of(marks["smithy.api#documentation"])), usual = marks["smithy.api#default"] }
+			local field = { name = protocol == "restJson1" and text_of(marks["smithy.api#jsonName"]) or name, data_type = type_of(target(members[name]), member), is_required = marks["smithy.api#required"] ~= nil,
+				description = plain(text_of(marks["smithy.api#documentation"])), default_value = marks["smithy.api#default"] }
 			--: is(field, types.Field)
 			if writes_xml then
 				local inner = fields_of(shapes[target(members[name])]) or NONE
@@ -172,15 +172,15 @@ function M.read(document)
 			local id = table.remove(waiting) or ""
 			local shape = fields_of(shapes[id]) or NONE
 			local kind, name = text_of(shape.type), short(id)
-			if kind == "list" or kind == "set" then names[name] = { is = "list", of = type_of(target(shape.member), fields_of(shape.member) or NONE) }
+			if kind == "list" or kind == "set" then names[name] = { is = "list", element_type = type_of(target(shape.member), fields_of(shape.member) or NONE) }
 			elseif kind == "map" then
 				local of = type_of(target(shape.value), fields_of(shape.value) or NONE)
 				if writes_xml then
 					local key_name = text_of(traits(fields_of(shape.key) or NONE)["smithy.api#xmlName"]) or "key"
 					local value_name = text_of(traits(fields_of(shape.value) or NONE)["smithy.api#xmlName"]) or "value"
 					-- XML has no records with free names, but a list of entries.
-					names[name] = { is = "list", of = { is = "record", fields = { { name = key_name, type = types.text(), is_required = true }, { name = value_name, type = of, is_required = true } } } }
-				else names[name] = { is = "record", fields = {}, others = of } end
+					names[name] = { is = "list", element_type = { is = "record", fields = { { name = key_name, data_type = types.text(), is_required = true }, { name = value_name, data_type = of, is_required = true } } } }
+				else names[name] = { is = "record", fields = {}, additional_fields_type = of } end
 			elseif kind == "enum" then
 				local choices = {}
 				--: is(choices, List(String))
@@ -188,7 +188,7 @@ function M.read(document)
 				for _, one in ipairs(sorted(members)) do choices[#choices + 1] = text_of(traits(fields_of(members[one]) or NONE)["smithy.api#enumValue"]) or one end
 				-- What a service adds later is no mistake in an answer, but only the ones here can be known.
 				names[name] = { is = "text", choices = choices }
-			else names[name] = { is = "record", fields = record_of(id), others = types.anything("a newer version can have more") } end
+			else names[name] = { is = "record", fields = record_of(id), additional_fields_type = types.anything("a newer version can have more") } end
 		end
 	end
 
@@ -234,7 +234,7 @@ function M.read(document)
 		--: is(all_keys, List(String))
 		if (fields_of(marks["aws.protocols#httpChecksum"]) or NONE).requestChecksumRequired == true then all_keys[1] = "checksum" end
 		route.keys = { all_keys }
-		local gives = { is = "record", fields = gives_fields, others = types.anything("a newer version can have more") }
+		local gives = { is = "record", fields = gives_fields, additional_fields_type = types.anything("a newer version can have more") }
 		--: is(gives, Type)
 		local reply = { status = "2XX", media = writes_xml and "text/xml" or "application/json", type = gives, headers = {} }
 		--: is(reply, routes.Reply)
@@ -271,7 +271,7 @@ function M.read(document)
 				local query, header, prefix = text_of(how["smithy.api#httpQuery"]), text_of(how["smithy.api#httpHeader"]), text_of(how["smithy.api#httpPrefixHeaders"])
 				local is_time = text_of((fields_of(shapes[target({ is = "object", fields = member })]) or NONE).type) == "timestamp" or target({ is = "object", fields = member }) == "smithy.api#Timestamp"
 				if is_time and (header or query or how["smithy.api#httpLabel"] ~= nil) and how["smithy.api#timestampFormat"] == nil then
-					field.type = time(header and "http-date" or "date-time")
+					field.data_type = time(header and "http-date" or "date-time")
 				end
 				if how["smithy.api#httpLabel"] ~= nil then place("path", member_name)
 				elseif query then place("query", query)
@@ -279,17 +279,17 @@ function M.read(document)
 				elseif prefix then
 					place("headers", prefix)
 					-- A map, whatever the bodies are written in.
-					field.type = any_fields(types.text())
+					field.data_type = any_fields(types.text())
 				elseif how["smithy.api#httpQueryParams"] ~= nil then
 					place("query", field.name)
-					field.type = any_fields(types.anything("a text or a list of texts"))
+					field.data_type = any_fields(types.anything("a text or a list of texts"))
 				elseif how["smithy.api#httpPayload"] ~= nil then
 					payload = field
-					if is_blob(member) then field.type = BYTES end
+					if is_blob(member) then field.data_type = BYTES end
 				else in_body[#in_body + 1] = field end
 			end
 			if payload then
-				local own = payload.type
+				local own = payload.data_type
 				local kind = types.as_record(types.flat(own, names)) or own.is == "named"
 				local called = payload.xml and payload.xml.name or payload.name
 				local shape_id = target(input_members[payload.name])
@@ -297,7 +297,7 @@ function M.read(document)
 				route.body = { field = payload.name, media = not kind and "application/octet-stream" or is_xml and "application/xml" or "application/json", type = own,
 					xml = { name = text_of(traits(fields_of(input_members[payload.name]) or NONE)["smithy.api#xmlName"]) or shape_name or called, space = space } }
 			elseif #in_body > 0 then
-				route.body = { media = is_xml and "application/xml" or "application/json", type = { is = "record", fields = in_body, others = nil },
+				route.body = { media = is_xml and "application/xml" or "application/json", type = { is = "record", fields = in_body, additional_fields_type = nil },
 					xml = { name = text_of(traits(fields_of(shapes[input_id]) or NONE)["smithy.api#xmlName"]) or short(input_id), space = space } }
 			end
 			for _, field in ipairs(gives_fields) do
@@ -308,25 +308,25 @@ function M.read(document)
 					local header, prefix = text_of(how["smithy.api#httpHeader"]), text_of(how["smithy.api#httpPrefixHeaders"])
 					if header then
 						reply.headers[#reply.headers + 1] = { field = field.name, name = header, is = "header", style = "simple", is_exploded = false }
-						local is_time = field.type.is == "number" and field.type.format == "epoch-seconds"
-						if is_time then field.type = time("http-date") end
+						local is_time = field.data_type.is == "number" and field.data_type.format == "epoch-seconds"
+						if is_time then field.data_type = time("http-date") end
 					elseif prefix then
 						reply.headers[#reply.headers + 1] = { field = field.name, name = prefix, is = "headers", style = "simple", is_exploded = false }
-						field.type = any_fields(types.text())
+						field.data_type = any_fields(types.text())
 					elseif how["smithy.api#httpPayload"] ~= nil then
 						reply.field = field.name
 						if is_blob(member) then
-							field.type = BYTES
+							field.data_type = BYTES
 							is_in_parts = true
 						end
 						-- The body is that field, and not the whole record.
-						reply.type = field.type
+						reply.type = field.data_type
 					end
 				end
 			end
 		elseif is_query then
 			local is_ec2 = protocol == "ec2Query"
-			route.body = { media = "application/x-www-form-urlencoded", type = { is = "record", fields = takes, others = nil }, write = function(value)
+			route.body = { media = "application/x-www-form-urlencoded", type = { is = "record", fields = takes, additional_fields_type = nil }, write = function(value)
 				local parts = { "Action=" .. http.escape(name), "Version=" .. http.escape(version) }
 				--: is(parts, List(String))
 				local function add(before, one, type_)
@@ -348,20 +348,20 @@ function M.read(document)
 							if item ~= nil then
 								local is_list = items_of(item) ~= nil
 								if is_list and not is_ec2 and not (marked and marked.is_flat) then where = where .. "." .. (marked and marked.item or "member") end
-								add(where, item, field and field.type or types.anything(""))
+								add(where, item, field and field.data_type or types.anything(""))
 							end
 						end
 					elseif items then
-						for i, item in ipairs(items) do add(before .. "." .. i, item, listed and listed.of or types.anything("")) end
+						for i, item in ipairs(items) do add(before .. "." .. i, item, listed and listed.element_type or types.anything("")) end
 					else parts[#parts + 1] = http.escape(before) .. "=" .. http.escape(xml_values.word(one)) end
 				end
-				add("", value, { is = "record", fields = takes, others = nil })
+				add("", value, { is = "record", fields = takes, additional_fields_type = nil })
 				return table.concat(parts, "&")
 			end }
 			if not is_ec2 then reply.inside = name .. "Result" end
 		else
 			route.headers = { { "X-Amz-Target", short(service_id) .. "." .. name } }
-			route.body = { media = "application/x-amz-json-" .. (protocol:gsub("^awsJson", ""):gsub("_", ".")), type = { is = "record", fields = takes, others = nil }, write = json.write }
+			route.body = { media = "application/x-amz-json-" .. (protocol:gsub("^awsJson", ""):gsub("_", ".")), type = { is = "record", fields = takes, additional_fields_type = nil }, write = json.write }
 		end
 		-- The payload is the answer's body, but what the operation gives is the whole record.
 		route.answers = { reply }
@@ -372,7 +372,7 @@ function M.read(document)
 		end
 		list[name] = route
 		local method_effect = route.method == "GET" and "none" or route.method == "HEAD" and "none" or route.method == "PUT" and "once" or route.method == "DELETE" and "once" or "unknown"
-		operations[#operations + 1] = { name = name, about = plain(text_of(marks["smithy.api#documentation"])), takes = { is = "record", fields = takes, others = nil }, gives = gives,
+		operations[#operations + 1] = { name = name, about = plain(text_of(marks["smithy.api#documentation"])), takes = { is = "record", fields = takes, additional_fields_type = nil }, gives = gives,
 			effect = marks["smithy.api#readonly"] ~= nil and "none" or marks["smithy.api#idempotent"] ~= nil and "once" or is_rest and method_effect or "unknown",
 			is_in_parts = is_in_parts, is_old = marks["smithy.api#deprecated"] ~= nil }
 	end
@@ -388,7 +388,7 @@ function M.read(document)
 	local function failure(head, body)
 		--: is(head, http.Head)
 		--: is(body, String)
-		--: returns(Optional(services.Outcome))
+		--: returns(Optional(services.CallOutcome))
 		local code, why = head.headers["x-amzn-errortype"], ""
 		local value = { is = "null" }
 		--: is(value, Json)
@@ -415,11 +415,11 @@ function M.read(document)
 		if not code then return nil end
 		-- "namespace#Code:http://..."
 		local name = code:gsub(":.*", ""):gsub("^.*#", "")
-		if is_passing[name] then return { is = "not now", why = name .. ": " .. why, after_ms = nil } end
-		return { is = "refused", code = name, why = why, value = value }
+		if is_passing[name] then return { is = "not now", error_message = name .. ": " .. why, after_ms = nil } end
+		return { is = "refused", code = name, error_message = why, value = value }
 	end
 	local title = text_of(own_traits["smithy.api#title"])
-	return { about = { name = title or short(service_id), about = plain(text_of(own_traits["smithy.api#documentation"])), operations = operations, names = names, gaps = gaps }, routes = list,
+	return { about = { name = title or short(service_id), description = plain(text_of(own_traits["smithy.api#documentation"])), operations = operations, names = names, gaps = gaps }, routes = list,
 		signs_as = text_of((fields_of(own_traits["aws.auth#sigv4"]) or NONE).name), failure = failure }
 end
 

@@ -14,9 +14,9 @@ local reaching_here = require("pdog.reach")
 local thing = require("pdog.thing")
 
 --: extends(on_disk.Outline, listed.Known)
---: extends(on_disk.Glance, listed.Glance)
---: Disk = { outline = Function({ String, Function({ Optional(on_disk.Outline), String }, {}) }, {}), glance = Function({ String, Number, Function({ Optional(on_disk.Glance), String }, {}) }, {}) }
---: Options = { disk = Disk, reached = reaching.Reached, reach = reaching_here.Reach, types = described.Types, path_of = Function({ String }, { Optional(String) }) }
+--: extends(on_disk.FolderSummary, listed.Glance)
+--: Disk = { outline = Function({ String, Function({ Optional(on_disk.Outline), String }, {}) }, {}), read_folder_summary = Function({ String, Number, Function({ Optional(on_disk.FolderSummary), String }, {}) }, {}) }
+--: Options = { disk = Disk, reached = reaching.Reached, reach = reaching_here.ResourceClient, types = described.Types, path_of = Function({ String }, { Optional(String) }) }
 --: Here = { list = Function({ String, Optional(listed.Listed), Function({ Optional(listed.Listed), String }, {}), Optional(Boolean) }, {}), glance = Function({ String, Number, Function({ Optional(listed.Glance) }, {}) }, {}) }
 
 return function(o)
@@ -24,8 +24,8 @@ return function(o)
 	-- The same as what comes of a list at its address, also for the hash in it.
 	local function thing_of(folder_at, name, entry)
 		--: is(folder_at, String); is(name, String); is(entry, folders.Entry)
-		--: returns(Optional(thing.Thing))
-		local text = o.reached:put(thing.in_folder(o.reach, folder_at, name), function(side, way) return folder_carried.Entry(side).write(entry, way) end)
+		--: returns(Optional(thing.Resource))
+		local text = o.reached:publish_resource(thing.in_folder(o.reach, folder_at, name), function(side, way) return folder_carried.Entry(side).write(entry, way) end)
 		local value = text and json.read_any(text)
 		return value ~= nil and thing.read(o.types, "folders.folder.Entry", value) or nil
 	end
@@ -36,13 +36,13 @@ return function(o)
 			if not own then return told(nil, why) end
 			told(listed.new(own, function(i)
 				local name, entry = own.names[i], own.entry(i)
-				return name and entry and thing_of(thing.place(folder_at), name, entry) or nil
+				return name and entry and thing_of(thing.strip_version(folder_at), name, entry) or nil
 			end, before, with_hidden), "")
 		end)
 	end, glance = function(folder_at, most, told)
 		local path = o.path_of(folder_at)
 		if not path then return told(nil) end
-		o.disk.glance(path, most, function(own) told(own) end)
+		o.disk.read_folder_summary(path, most, function(own) told(own) end)
 	end } --: is(here, Here)
 	return here
 end

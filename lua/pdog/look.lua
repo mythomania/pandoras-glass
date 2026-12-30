@@ -20,8 +20,8 @@ local M = {}
 
 --: Options = { first = declared.Fields, settings = own_settings.Settings, usual_font = Optional(Function({ Boolean }, { Optional(String) })) }
 --: Looks = {
---:     seen = Function({ Optional(String), Optional(String), Optional(Number) }, { seens.Seen }),
---:     seen_in = Optional(Function({ Optional(String), Optional(String), Optional(Number), List(String), Boolean }, { seens.Seen })),
+--:     get_theme = Function({ Optional(String), Optional(String), Optional(Number) }, { seens.Theme }),
+--:     seen_in = Optional(Function({ Optional(String), Optional(String), Optional(Number), List(String), Boolean }, { seens.Theme })),
 --:     is_dark = Function({}, { Boolean }),
 --:     blurs = Function({ Boolean }, {}),
 --:     by_desktop = Function({ Boolean }, {}),
@@ -29,7 +29,7 @@ local M = {}
 --:     follow = Function({ Function({}, {}) }, { Function({}, {}) }),
 --:     holds = Function({ List(String) }, { Optional(String) }),
 --:     note = Function({ List(String), String }, { Optional(String) }),
---:     changes = look_changes.Changing,
+--:     changes = look_changes.AppearanceEditor,
 --: }
 
 function M.new(o)
@@ -65,7 +65,7 @@ function M.new(o)
 		if at == 0 or not surface or surface ~= "window" and surface ~= "search_window" and not surface:find("^%d+$") then return nil end
 		local where = surface == "search_window" and "behind the search window" or "behind windows"
 		if last == "kind" then
-			local kind = effects.kind(said)
+			local kind = effects.find_effect_type(said)
 			if not kind then return nil end
 			if not kind.css and kind.id ~= "noise" then return "Not used " .. where .. "." end
 			if kind.id ~= "blur" then return "Only used in web pages when " .. where .. "." end
@@ -74,11 +74,11 @@ function M.new(o)
 		if last == "radius" then return "Only used in web pages when " .. where .. ": the desktop decides how strong the blur is." end
 		return (last == "method" or last == "passes") and "Not used " .. where .. "." or nil
 	end
-	return { seen = look.seen, seen_in = look.seen_in, is_dark = look.is_dark, blurs = look.blurs, by_desktop = look.by_desktop, redress = look.redress, holds = holds, note = note, follow = function(f)
+	return { get_theme = look.get_theme, seen_in = look.seen_in, is_dark = look.is_dark, blurs = look.blurs, by_desktop = look.by_desktop, redress = look.redress, holds = holds, note = note, follow = function(f)
 		--: is(f, Function({}, {}))
 		followers[f] = true
 		return function() followers[f] = nil end
-	end, changes = look_changes.new({ look = look, again = settings.again, fields = settings.fields, write = settings.change }) }
+	end, changes = look_changes.new({ appearance_layers = look, refresh_settings = settings.again, fields = settings.fields, write = settings.change }) }
 end
 
 return M

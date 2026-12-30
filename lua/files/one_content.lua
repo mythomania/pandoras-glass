@@ -10,11 +10,11 @@ local property = require("finding.property")
 local results = require("results")
 local unpacked = require("files.unpacked")
 
---: local Running = results.Running
---: Packer = { piece = Function({ String, results.Told(String) }, { Running }), finish = Function({ results.Told(String) }, { Running }), close = Function({}, {}) }
+--: local Running = results.Operation
+--: Packer = { piece = Function({ String, results.ResultCallback(String) }, { Running }), finish = Function({ results.ResultCallback(String) }, { Running }), close = Function({}, {}) }
 --: Seen = { size_bytes = Optional(Number), changed_at_unix_seconds = Optional(Number), properties = List(property.Property), start = Function({}, { unpacked.Stream }), pack = Optional(Function({}, { Packer })) }
---: Look = Function({ results.Steps, files.File, Function({ results.Trouble }, {}), Function({ Seen }, {}) }, {})
---: Options = { tools = results.Tools, name = String, recognize = Function({ files.File, results.Told(Boolean) }, { Running }), look = Function({ results.Steps, files.File, Function({ results.Trouble }, {}), Function({ Seen }, {}) }, {}) }
+--: Look = Function({ results.OperationSequence, files.File, Function({ results.ErrorResult }, {}), Function({ Seen }, {}) }, {})
+--: Options = { tools = results.EventLoop, name = String, recognize = Function({ files.File, results.ResultCallback(Boolean) }, { Running }), look = Function({ results.OperationSequence, files.File, Function({ results.ErrorResult }, {}), Function({ Seen }, {}) }, {}) }
 
 local function new(options)
 	--: is(options, Options)
@@ -33,20 +33,20 @@ local function new(options)
 		local content = { is_same_as = function(other)
 			local other_outer = outer_of[other]
 			return other_outer ~= nil and outer.is_same_as(other_outer)
-		end, size_bytes = seen.size_bytes, changed_at_unix_seconds = seen.changed_at_unix_seconds, is_program = nil, unpacks_before_bytes = outer.unpacks_before_bytes or 0, loses_if_changed = outer.loses_if_changed,
+		end, size_bytes = seen.size_bytes, changed_at_unix_seconds = seen.changed_at_unix_seconds, is_program = nil, unpacks_before_bytes = outer.unpacks_before_bytes or 0, data_losses_on_change = outer.data_losses_on_change,
 			read_part = read_part, read = function() error("it's set below") end } --: is(content, files.File)
 		outer_of[content] = outer
 		content.read = function(told) return files.read_whole(content, told) end
-		if #seen.properties > 0 then content.list_properties = function(told) return results.later(tools, told, results.done(seen.properties)) end end
+		if #seen.properties > 0 then content.list_properties = function(told) return results.deliver_later(tools, told, results.success(seen.properties)) end end
 		local function replaced(steps, told)
-			--: is(steps, results.Steps)
-			--: is(told, results.Told(files.File))
-			--: returns(results.Told(files.File))
+			--: is(steps, results.OperationSequence)
+			--: is(told, results.ResultCallback(files.File))
+			--: returns(results.ResultCallback(files.File))
 			return function(result)
 				--: is(result, results.Result(files.File))
 				if result.is ~= "done" then return told(result) end
 				local new = result.value
-				options.look(steps, new, function(trouble) told({ is = "unclear", why = "it was written, but can't be read back: " .. results.why(trouble) }) end, function(now) told(results.done(content_of(new, now))) end)
+				options.look(steps, new, function(trouble) told({ is = "unclear", error_message = "it was written, but can't be read back: " .. results.error_message_from_result(trouble) }) end, function(now) told(results.success(content_of(new, now))) end)
 			end
 		end
 		if pack and (outer_replace or outer_in_pieces) then
@@ -54,61 +54,61 @@ local function new(options)
 			if outer_in_pieces and pieces then
 				content.is_size_needed_first = false
 				content.replace_in_pieces = function(coming, told)
-					local steps = results.steps()
-					steps.now(outer_in_pieces({ size_bytes = nil }, function(begun)
+					local steps = results.create_operation_sequence()
+					steps.set_current_operation(outer_in_pieces({ size_bytes = nil }, function(begun)
 						if begun.is ~= "done" then return told(begun) end
 						local writing, packer, came = begun.value, pack(), 0
 						local own_writing = { write = function(text, wrote)
-							local own = results.steps()
+							local own = results.create_operation_sequence()
 							came = came + #text
-							own.now(packer.piece(text, function(packed) if packed.is == "done" then own.now(writing.write(packed.value, wrote)) else wrote(packed) end end))
-							return own.running
+							own.set_current_operation(packer.piece(text, function(packed) if packed.is == "done" then own.set_current_operation(writing.write(packed.value, wrote)) else wrote(packed) end end))
+							return own.operation
 						end, finish = function(finished)
-							if coming.size_bytes and came ~= coming.size_bytes then return results.later(tools, finished, results.failed(("received %.0f bytes instead of %.0f"):format(came, coming.size_bytes))) end
+							if coming.size_bytes and came ~= coming.size_bytes then return results.deliver_later(tools, finished, results.failed(("received %.0f bytes instead of %.0f"):format(came, coming.size_bytes))) end
 							local own = results.steps_with_progress()
-							own.now(packer.finish(function(packed)
+							own.set_current_operation(packer.finish(function(packed)
 								if packed.is ~= "done" then return finished(packed) end
-								own.now(writing.write(packed.value, function(written)
+								own.set_current_operation(writing.write(packed.value, function(written)
 									if written.is ~= "done" then return finished(written) end
-									own.now(writing.finish(replaced(own, finished)))
+									own.set_current_operation(writing.finish(replaced(own, finished)))
 								end))
 							end))
-							return own.running
-						end, give_up = function(gone)
+							return own.operation
+						end, cancel = function(gone)
 							packer.close()
-							return writing.give_up(gone)
+							return writing.cancel(gone)
 						end } --: is(own_writing, files.Writing)
-						told(results.done(own_writing))
+						told(results.success(own_writing))
 					end))
-					return steps.running
+					return steps.operation
 				end
 			end
 			content.replace = function(text, told)
 				local in_pieces = content.replace_in_pieces
 				if in_pieces then return files.write_whole(function(begun) return in_pieces({ size_bytes = #text }, begun) end, text, files.PIECE, told) end
 				local steps, packer = results.steps_with_progress(), pack()
-				steps.now(packer.piece(text, function(first)
+				steps.set_current_operation(packer.piece(text, function(first)
 					if first.is ~= "done" then return told(first) end
-					steps.now(packer.finish(function(last)
+					steps.set_current_operation(packer.finish(function(last)
 						if last.is ~= "done" then return told(last) end
 						local all = first.value .. last.value
-						if outer_replace then return steps.now(outer_replace(all, replaced(steps, told))) end
-						if outer_in_pieces then steps.now(files.write_whole(function(begun) return outer_in_pieces({ size_bytes = #all }, begun) end, all, files.PIECE, replaced(steps, told))) end
+						if outer_replace then return steps.set_current_operation(outer_replace(all, replaced(steps, told))) end
+						if outer_in_pieces then steps.set_current_operation(files.write_whole(function(begun) return outer_in_pieces({ size_bytes = #all }, begun) end, all, files.PIECE, replaced(steps, told))) end
 					end))
 				end))
-				return steps.running
+				return steps.operation
 			end
 		end
 		return content
 	end
 
 	return { name = options.name, recognize = options.recognize, look_inside = function(file, told)
-		local steps = results.steps()
+		local steps = results.create_operation_sequence()
 		options.look(steps, file, told, function(seen)
 			local found = { is = "one content", file = content_of(file, seen) } --: is(found, insides.Inside)
-			told(results.done(found))
+			told(results.success(found))
 		end)
-		return steps.running
+		return steps.operation
 	end }
 end
 

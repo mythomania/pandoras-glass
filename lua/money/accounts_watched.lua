@@ -8,11 +8,11 @@ local days = require("times.days")
 local days_watched = require("times.days_watched")
 
 --: Account_read_balances = { does = "accounts.Account.read_balances", on = accounts.Account, result = Optional(results.Result(List(accounts.Balance))) }
---: Account_list_bookings = { does = "accounts.Account.list_bookings", on = accounts.Account, part = Number, result = Optional(results.Result(watching.SomeOf(accounts.Booking))) }
+--: Account_list_bookings = { does = "accounts.Account.list_bookings", on = accounts.Account, part = Number, result = Optional(results.Result(watching.ObservedListPage(accounts.Booking))) }
 --: Account_find_one = { does = "accounts.Account.find_one", on = accounts.Account, given = String, result = Optional(results.Result(Optional(accounts.Booking))) }
---: Accounts_list_accounts = { does = "accounts.Accounts.list_accounts", on = accounts.Accounts, result = Optional(results.Result(watching.SeenWithLosses(List(accounts.Account)))) }
+--: Accounts_list_accounts = { does = "accounts.Accounts.list_accounts", on = accounts.Accounts, result = Optional(results.Result(watching.ObservedWithDataLosses(List(accounts.Account)))) }
 --: Call = OneOf(Account_read_balances, Account_list_bookings, Account_find_one, Accounts_list_accounts)
---: Watcher = { began = watching.Began(Call) }
+--: Watcher = { began = watching.CallStartedCallback(Call) }
 --: Visitor = { Account = Optional(Function({ accounts.Account }, {})), Accounts = Optional(Function({ accounts.Accounts }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
@@ -27,7 +27,7 @@ local function amount_watcher(watcher)
 end
 local function kind_amount_Amount(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(amount.Amount, amount.Amount))
+	--: returns(watching.ValueWrapper(amount.Amount, amount.Amount))
 	return amount_watched.kinds.Amount(amount_watcher(watcher))
 end
 
@@ -38,14 +38,14 @@ local function days_watcher(watcher)
 end
 local function kind_days_Day(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(days.Day, days.Day))
+	--: returns(watching.ValueWrapper(days.Day, days.Day))
 	return days_watched.kinds.Day(days_watcher(watcher))
 end
 
 function kinds.Said(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(accounts.Said, accounts.Said))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(accounts.Said, accounts.Said))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Said(value)
 	--: is(value, accounts.Said)
@@ -55,8 +55,8 @@ end
 
 function kinds.Booking(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(accounts.Booking, accounts.Booking))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(accounts.Booking, accounts.Booking))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Booking(value)
 	--: is(value, accounts.Booking)
@@ -66,8 +66,8 @@ end
 
 function kinds.Balance(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(accounts.Balance, accounts.Balance))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(accounts.Balance, accounts.Balance))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Balance(value)
 	--: is(value, accounts.Balance)
@@ -77,7 +77,7 @@ end
 
 function kinds.Account(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(accounts.Account, accounts.Account))
+	--: returns(watching.ValueWrapper(accounts.Account, accounts.Account))
 	local function unwrap(value)
 		--: is(value, accounts.Account)
 		--: returns(accounts.Account)
@@ -93,17 +93,17 @@ function kinds.Account(watcher)
 		local function on() return kept[1] or value end
 		local wrapped = {
 			name = value.name,
-			read_balances = watching.called(own_read_balances, watching.list(kinds.Balance(watcher)), watcher.began, function(result)
+			read_balances = watching.wrap_async_function(own_read_balances, watching.list(kinds.Balance(watcher)), watcher.began, function(result)
 				local call = { does = "accounts.Account.read_balances", on = on(), result = result } --: is(call, Account_read_balances)
 				return call
 			end),
-			list_bookings = watching.listed(own_list_bookings, kinds.Booking(watcher), watcher.began, function(part, result)
+			list_bookings = watching.wrap_list_function(own_list_bookings, kinds.Booking(watcher), watcher.began, function(part, result)
 				local call = { does = "accounts.Account.list_bookings", on = on(), part = part, result = result } --: is(call, Account_list_bookings)
 				return call
 			end, 1),
 			find_one = function(given, told)
-			local given_noted = watching.text.note(given)
-			return watching.called(function(own_told) return own_find_one(watching.text.unwrap(given), own_told) end, watching.optional(kinds.Booking(watcher)), watcher.began, function(result)
+			local given_noted = watching.text.create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_find_one(watching.text.unwrap(given), own_told) end, watching.optional(kinds.Booking(watcher)), watcher.began, function(result)
 				local call = { does = "accounts.Account.find_one", on = on(), given = given_noted, result = result } --: is(call, Account_find_one)
 				return call
 			end)(told)
@@ -113,7 +113,7 @@ function kinds.Account(watcher)
 		Account_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Account(value)
 	--: is(value, accounts.Account)
@@ -130,7 +130,7 @@ end
 
 function kinds.Accounts(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(accounts.Accounts, accounts.Accounts))
+	--: returns(watching.ValueWrapper(accounts.Accounts, accounts.Accounts))
 	local function unwrap(value)
 		--: is(value, accounts.Accounts)
 		--: returns(accounts.Accounts)
@@ -143,7 +143,7 @@ function kinds.Accounts(watcher)
 		local kept = {} --: is(kept, List(accounts.Accounts))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			list_accounts = watching.called(own_list_accounts, watching.with_losses(watching.list(kinds.Account(watcher))), watcher.began, function(result)
+			list_accounts = watching.wrap_async_function(own_list_accounts, watching.with_losses(watching.list(kinds.Account(watcher))), watcher.began, function(result)
 				local call = { does = "accounts.Accounts.list_accounts", on = on(), result = result } --: is(call, Accounts_list_accounts)
 				return call
 			end),
@@ -152,7 +152,7 @@ function kinds.Accounts(watcher)
 		Accounts_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Accounts(_)
 	--: is(_, accounts.Accounts)

@@ -12,8 +12,8 @@ local results = require("results")
 
 local M = {}
 
---: Copies = { tools = results.Tools, place = places.Place, folder = folders.Folder, count = Number }
---: Options = { tools = results.Tools, place = places.Place, folder = folders.Folder }
+--: Copies = { tools = results.EventLoop, place = places.Place, folder = folders.Folder, count = Number }
+--: Options = { tools = results.EventLoop, place = places.Place, folder = folders.Folder }
 --: Copy = { place = places.Place, name = String, path = String, remove = Function({}, {}) }
 
 local NAME, MOST_TRIES = "copy", 1000
@@ -27,19 +27,19 @@ end
 function M.copy(copies, file, told)
 	--: is(copies, Copies)
 	--: is(file, files.File)
-	--: is(told, results.Told(Copy))
-	--: returns(results.Running)
+	--: is(told, results.ResultCallback(Copy))
+	--: returns(results.Operation)
 	local steps, tries, add_folder = results.steps_with_progress(), 0, copies.folder.add_folder
-	if not add_folder then return results.later(copies.tools, told, results.failed("nothing can be added there")) end
+	if not add_folder then return results.deliver_later(copies.tools, told, results.failed("nothing can be added there")) end
 	local add = add_folder
 	local function make()
 		--: returns()
 		copies.count, tries = copies.count + 1, tries + 1
 		local name = ("copy%d"):format(copies.count)
-		steps.now(add(name, function(added)
+		steps.set_current_operation(add(name, function(added)
 			if added.is == "failed" and tries < MOST_TRIES and not steps.is_stopped() then return make() end
 			if added.is ~= "done" then return told(added) end
-			local own, place, is_removed = added.value, copies.place:only(name, "read"), false
+			local own, place, is_removed = added.value, copies.place:create_restricted_child(name, "read"), false
 			local function remove(next_)
 				--: is(next_, Function({}, {}))
 				--: returns()
@@ -51,15 +51,15 @@ function M.copy(copies, file, told)
 			local copying = pieces.copy(file, pieces.in_folder({ folder = own, name = NAME }), function(result)
 				if result.is ~= "done" then return remove(function() told(result) end) end
 				local copy = { place = place, name = NAME, path = place.path .. "/" .. NAME, remove = function() remove(function() end) end } --: is(copy, Copy)
-				told(results.done(copy))
+				told(results.success(copy))
 			end)
 			local follow = copying.follow_progress
-			if follow then follow(steps.tell_progress) end
-			steps.now(copying)
+			if follow then follow(steps.report_progress) end
+			steps.set_current_operation(copying)
 		end))
 	end
 	make()
-	return steps.running
+	return steps.operation
 end
 
 return M

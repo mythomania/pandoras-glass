@@ -30,10 +30,10 @@ local texts = require("unicode.texts")
 local M = {}
 
 --: Entry = { item = palettes.Item, fit = Optional(Number), opens = Optional(String), copies = Optional(String) }
---: Ask = Function({ String, Function({ List(Entry) }, {}), Function({ Optional(String) }, {}), Function({}, {}) }, { Optional(results.Running) })
---: Asked = { ask = Ask }
---: Tools = { copy = Function({ String }, {}) }
---: Source = { is_at_once = Optional(Boolean), id = String, label = String, scope = List(String), asked = OneOf("always", "when named"), open = Function({ Tools }, { Optional(Asked), Optional(String) }) }
+--: SearchFunction = Function({ String, Function({ List(Entry) }, {}), Function({ Optional(String) }, {}), Function({}, {}) }, { Optional(results.Operation) })
+--: Asked = { ask = SearchFunction }
+--: SearchSourceDependencies = { copy = Function({ String }, {}) }
+--: Source = { is_at_once = Optional(Boolean), id = String, label = String, scope = List(String), activation_condition = OneOf("always", "when named"), open = Function({ SearchSourceDependencies }, { Optional(Asked), Optional(String) }) }
 --: Use = { weight = Number, at = Number }
 --: Uses = { clock = Number, uses = Map(String, Use) }
 --: State = { typed = Map(String, Uses), order = List(String), all = Uses }
@@ -46,14 +46,14 @@ M.TEXTS = TEXTS
 
 -- Asks something that can be searched (finding.Findable) and adds up to `most` of what it finds, each as entry_of makes it. ended(why) as a source's. -> a Running
 function M.found(findable, conditions, most, entry_of, add, ended)
-	--: is(findable, finding.Findable(T)); is(conditions, List(property.Condition)); is(most, Number); is(entry_of, Function({ T }, { Entry }))
+	--: is(findable, finding.SearchableSource(T)); is(conditions, List(property.Condition)); is(most, Number); is(entry_of, Function({ T }, { Entry }))
 	--: is(add, Function({ List(Entry) }, {})); is(ended, Function({ Optional(String) }, {}))
-	--: returns(results.Running)
-	local count, running, is_stopped = 0, nil, false --: is(running, Optional(results.Running))
+	--: returns(results.Operation)
+	local count, running, is_stopped = 0, nil, false --: is(running, Optional(results.Operation))
 	local function hear(part)
-		--: is(part, results.Result(results.Part(T)))
+		--: is(part, results.Result(results.ListPage(T)))
 		if is_stopped then return end
-		if part.is ~= "done" then return ended(results.why(part)) end
+		if part.is ~= "done" then return ended(results.error_message_from_result(part)) end
 		local out = {} --: is(out, List(Entry))
 		for _, one in ipairs(part.value.items) do
 			if count >= most then break end
@@ -64,25 +64,25 @@ function M.found(findable, conditions, most, entry_of, add, ended)
 		local more = part.value.list_more
 		if more and count < most then running = more(hear) else ended(nil) end
 	end
-	--: is(hear, results.Told(results.Part(T)))
-	running = findable.find(conditions, hear)
-	return { stop = function()
+	--: is(hear, results.ResultCallback(results.ListPage(T)))
+	running = findable.find_items(conditions, hear)
+	return { cancel = function()
 		local now = running
 		is_stopped = true
-		if now then now.stop() end
+		if now then now.cancel() end
 	end }
 end
 
 function M.of_reading(id, label, scope, load)
-	--: is(id, String); is(label, String); is(scope, List(String)); is(load, Function({}, { readings.Reading }))
+	--: is(id, String); is(label, String); is(scope, List(String)); is(load, Function({}, { readings.AnswerProvider }))
 	--: returns(Source)
-	return { id = id, label = label, scope = scope, asked = "always", is_at_once = true, open = function(tools)
+	return { id = id, label = label, scope = scope, activation_condition = "always", is_at_once = true, open = function(tools)
 		local reading = load()
 		return { ask = function(words, add, ended)
 			local out = {} --: is(out, List(Entry))
 			for i, one in ipairs(reading.read(words)) do
 				local text = one.text
-				out[i] = { item = { is_first = true, key = id .. " " .. text, label = text, note = one.note .. " · Enter to copy", run = function() tools.copy(text) end }, fit = nil, copies = text }
+				out[i] = { item = { is_first = true, key = id .. " " .. text, label = text, secondary_text = one.secondary_text .. " · Enter to copy", run = function() tools.copy(text) end }, fit = nil, copies = text }
 			end
 			add(out)
 			ended()
@@ -118,7 +118,7 @@ function M.addressed(all, text)
 	end
 	local out = {} --: is(out, List(Source))
 	if not next(named) then
-		for _, source in ipairs(all) do if source.asked == "always" then out[#out + 1] = source end end
+		for _, source in ipairs(all) do if source.activation_condition == "always" then out[#out + 1] = source end end
 		return out, text, false
 	end
 	for _, source in ipairs(all) do
@@ -157,7 +157,7 @@ local function count_in(uses, id)
 	uses.uses[id] = now
 end
 
-function M.chosen(state, changed)
+function M.create_choice_history(state, changed)
 	--: is(state, State); is(changed, Function({}, {}))
 	--: returns(Chosen)
 	local things = 0

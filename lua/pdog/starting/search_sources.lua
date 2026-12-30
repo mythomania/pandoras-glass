@@ -28,7 +28,7 @@ return function(o_)
 	-- Each reading is loaded when a text is first read by it.
 	local function reading_sources()
 		local out = {}
-		for _, one in ipairs({ { id = "calculator", load = function() return require("readings.calculation").reading end }, { id = "units", load = function() return require("readings.units").reading end } }) do
+		for _, one in ipairs({ { id = "calculator", load = function() return require("readings.calculation").answer_provider end }, { id = "units", load = function() return require("readings.units").answer_provider end } }) do
 			local said = shipped.sources[one.id]
 			if said then out[#out + 1] = searched.of_reading(one.id, said.label, said.scope, one.load) end
 		end
@@ -38,7 +38,7 @@ return function(o_)
 	local function note_sources(o)
 		--: is(o, NoteOptions)
 		--: returns(List(searched.Source))
-		local out, notes, tasks, tools = {}, shipped.sources.notes, shipped.sources.tasks, { now_ms = sys.now_ms, unix_time = sys.unix_time, wake = sys.wake, random = sys.random } --: is(out, List(searched.Source)); is(tools, boards.Tools)
+		local out, notes, tasks, tools = {}, shipped.sources.notes, shipped.sources.tasks, { now_ms = sys.now_ms, unix_time = sys.unix_time, schedule = sys.schedule, random = sys.random } --: is(out, List(searched.Source)); is(tools, boards.BoardReaderDependencies)
 		if notes then out[#out + 1] = notes_source.new({ id = "notes", label = notes.label, scope = notes.scope, folders = o.folders, look = o.look, has_texts = o.has_texts, path_of = o.path_of, read = o.read, open = o.open }) end
 		if tasks then
 			local tasks_of = note_files.tasks(tools, require("notes.day_names").clock(sys.unix_time, zone.offset_seconds), require("boards.canvas").reader(tools))

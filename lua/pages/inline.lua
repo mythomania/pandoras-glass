@@ -55,7 +55,7 @@ local EPS = 1 / 64
 --: Para = { cps = List(Number), offs = List(Number), text = String, spans = List(Span), items = List(Item), item_at = List(Item), adv = Map(Number, Number), unsafe = Map(Number, Boolean), brk = List(Number), gb = List(Boolean), levels = bidi.Para, opens = Map(Number, List(InlineBox)), closes = Map(Number, List(InlineBox)), start = Number, is_ended = Boolean }
 
 -- x: of its left edge. y: of its baseline. first, last: its code points. from, to: its bytes in the whole text.
---: TextBit = { x = Number, y = Number, w = Number, style = Style, element = Optional(Element), font = fonts.Font, size = Number, drawn = layouts.Drawn, rtl = Boolean, para = Para, first = Number, last = Number, from = Number, to = Number }
+--: TextBit = { x = Number, y = Number, w = Number, style = Style, element = Optional(Element), font = fonts.Font, size = Number, drawn = layouts.DrawableLine, rtl = Boolean, para = Para, first = Number, last = Number, from = Number, to = Number }
 -- x, y: the top left corner of its margin box.
 --: AtomBit = { x = Number, y = Number, w = Number, h = Number, atom = Atom, element = Optional(Element), from = Number }
 -- An element's part of a line: its border box. has_start, has_end: whether its first and last edge are here.
@@ -189,7 +189,7 @@ function M.read(pieces, root, options)
 	for _, piece in ipairs(pieces) do
 		if piece.is == "text" then
 			local style = piece.style
-			local text = casing.changed(piece.text, style.transform, options.language(piece.element), before)
+			local text = casing.apply(piece.text, style.transform, options.language(piece.element), before)
 			before = piece.text:match("[%z\1-\127\194-\244][\128-\191]*$") or before
 			local has_collapse, keeps_lines = collapses(style), style.white_space ~= "normal" and style.white_space ~= "nowrap"
 			is_opaque = piece.is_opaque
@@ -312,8 +312,8 @@ function M.read(pieces, root, options)
 		local base = root.isolates ~= "plaintext" and (root.is_rtl and "rtl" or "ltr") or nil
 		para.levels = bidi.paragraph(own, base)
 		-- Pieces of one span, level, script and face.
-		for _, level in ipairs(bidi.stretches(para.levels, #own)) do
-			for _, run in ipairs(scripts.runs(own, level.first, level.last)) do
+		for _, level in ipairs(bidi.get_level_runs(para.levels, #own)) do
+			for _, run in ipairs(scripts.split_into_runs(own, level.first, level.last)) do
 				local from = run.first
 				while from <= run.last do
 					local span, to = para.spans[from], from
@@ -334,7 +334,7 @@ function M.read(pieces, root, options)
 							ends[#letters] = para.gb[k] or false
 						end
 						for _, stretch in ipairs(span.font.list:itemize(letters, resolved, ends, span.language)) do
-							local item = { first = from + stretch.first - 1, last = from + stretch.last - 1, span = span, face = stretch.face, level = level.level, script = run.script, glyphs = {} }
+							local item = { first = from + stretch.first_code_point_index - 1, last = from + stretch.last_code_point_index - 1, span = span, face = stretch.face, level = level.level, script = run.script, glyphs = {} }
 							--: is(item, Item)
 							para.items[#para.items + 1] = item
 							for k = item.first, item.last do para.item_at[k] = item end
@@ -547,7 +547,7 @@ function M.read(pieces, root, options)
 		local row = {}
 		--: is(row, List({ item = Item, first = Number, last = Number, rtl = Boolean }))
 		do
-			for _, level in ipairs(e >= s and bidi.runs(para.levels, s, e) or {}) do
+			for _, level in ipairs(e >= s and bidi.get_visual_runs(para.levels, s, e) or {}) do
 				local rtl = level.level % 2 == 1
 				local parts = {}
 				--: is(parts, List({ item = Item, first = Number, last = Number }))
@@ -770,11 +770,11 @@ function M.read(pieces, root, options)
 					local lead = floor(gap / 2)
 					reach_to(around, up + lead - shift, down + gap - lead + shift)
 				end
-				local run = { face = face, glyphs = one.glyphs, rtl = one.rtl, x = 0, first = 0, last = one.last - one.first, base = 0 }
-				--: is(run, layouts.Run)
+				local run = { face = face, glyphs = one.glyphs, rtl = one.rtl, x = 0, first_code_point_index = 0, last_code_point_index = one.last - one.first, base = 0 }
+				--: is(run, layouts.GlyphRun)
 				local text_last = one.last
 				while text_last > one.first and dropped(text_last) do text_last = text_last - 1 end
-				local bit = { x = left + one.x, y = shift, w = one.w, style = span.style, element = span.element, font = span.font, size = span.size, drawn = { runs = { run }, ascent = 0, ink = nil, cps = para.cps, first = one.first, fonts = span.font.list, language = span.language }, rtl = one.rtl, para = para, first = one.first,
+				local bit = { x = left + one.x, y = shift, w = one.w, style = span.style, element = span.element, font = span.font, size = span.size, drawn = { glyph_runs = { run }, ascent = 0, ink = nil, cps = para.cps, first_code_point_index = one.first, fonts = span.font.list, language = span.language }, rtl = one.rtl, para = para, first = one.first,
 					last = text_last, from = para.start + (para.offs[one.first] or 0), to = para.start + (para.offs[text_last + 1] or #para.text) }
 				--: is(bit, TextBit)
 				texts[#texts + 1] = bit
@@ -1052,7 +1052,7 @@ local function letters(bit)
 	if known then return known end
 	local para, out, x = bit.para, {}, bit.x
 	--: is(out, List(Letter))
-	local run = bit.drawn.runs[1]
+	local run = bit.drawn.glyph_runs[1]
 	local starts = {}
 	--: is(starts, List({ cp = Number, x0 = Number, x1 = Number }))
 	for _, glyph in ipairs(run and run.glyphs or {}) do
@@ -1084,7 +1084,7 @@ local function letters(bit)
 	return out
 end
 
-function M.place(laid, x, y)
+function M.find_byte_at_point(laid, x, y)
 	--: is(laid, Laid); is(x, Number); is(y, Number)
 	--: returns(Number)
 	local line = laid.lines[1]
@@ -1111,7 +1111,7 @@ function M.place(laid, x, y)
 end
 
 --: Stretch = { x0 = Number, x1 = Number }
-function M.rects(laid, from, to)
+function M.get_range_rectangles(laid, from, to)
 	--: is(laid, Laid); is(from, Number); is(to, Number)
 	--: returns(List(Rect))
 	local out = {}

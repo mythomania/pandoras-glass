@@ -17,8 +17,8 @@ local M = {}
 
 -- base: the digest of the content that the draft is based on
 --: Draft = { text = String, base = String }
---: Options = { tools = results.Tools, look = file_at.Look, field = fields.Field }
---: Drafted = { look = file_at.Look, text = Function({}, { Optional(String) }), set = Function({ String, String }, { Function({}, {}) }), clear = Function({}, {}), compare = Function({ results.Told(String) }, { results.Running }), rebase = Function({ results.Told(Boolean) }, { results.Running }), out = Function({}, { Optional(json.Json) }), back = Function({ Optional(json.Json) }, {}) }
+--: Options = { tools = results.EventLoop, look = file_at.Look, field = fields.Field }
+--: Drafted = { look = file_at.Look, text = Function({}, { Optional(String) }), set = Function({ String, String }, { Function({}, {}) }), clear = Function({}, {}), compare = Function({ results.ResultCallback(String) }, { results.Operation }), rebase = Function({ results.ResultCallback(Boolean) }, { results.Operation }), out = Function({}, { Optional(json.Json) }), back = Function({ Optional(json.Json) }, {}) }
 
 local CHANGED = "another app changed the file"
 
@@ -32,37 +32,37 @@ function M.new(o)
 		--: returns()
 		draft = new
 		local text = new and new.text or ""
-		if o.field:text() ~= text then o.field.on:start_over(text) end
+		if o.field:text() ~= text then o.field.edited_text:start_over(text) end
 	end
 	local function read_real(told)
-		--: is(told, results.Told(String))
-		--: returns(results.Running)
-		local steps = results.steps()
-		steps.now(o.look(function(found)
+		--: is(told, results.ResultCallback(String))
+		--: returns(results.Operation)
+		local steps = results.create_operation_sequence()
+		steps.set_current_operation(o.look(function(found)
 			if found.is ~= "done" then return told(found) end
-			steps.now(found.value.read(told))
+			steps.set_current_operation(found.value.read(told))
 		end))
-		return steps.running
+		return steps.operation
 	end
 	local function file_of(real, own)
 		--: is(real, files.File); is(own, Draft)
 		--: returns(files.File)
 		local text, replace = own.text, real.replace
-		local out = { is_same_as = function() return false end, size_bytes = #text, changed_at_unix_seconds = nil, version = nil, is_program = nil, unpacks_before_bytes = nil, loses_if_changed = real.loses_if_changed,
-			read = function(told) return results.later(tools, told, results.done(text)) end,
-			read_part = function(range, told) return results.later(tools, told, results.done(text:sub(range.from_byte + 1, range.from_byte + range.count_bytes))) end,
+		local out = { is_same_as = function() return false end, size_bytes = #text, changed_at_unix_seconds = nil, version = nil, is_program = nil, unpacks_before_bytes = nil, data_losses_on_change = real.data_losses_on_change,
+			read = function(told) return results.deliver_later(tools, told, results.success(text)) end,
+			read_part = function(range, told) return results.deliver_later(tools, told, results.success(text:sub(range.from_byte + 1, range.from_byte + range.count_bytes))) end,
 			replace = replace and function(content, told)
-				local steps = results.steps()
-				steps.now(real.read(function(read)
+				local steps = results.create_operation_sequence()
+				steps.set_current_operation(real.read(function(read)
 					if read.is ~= "done" then return told(read) end
 					if not text_files.is_digest_of(own.base, read.value) then return told(results.failed(CHANGED)) end
-					steps.now(replace(content, function(replaced)
+					steps.set_current_operation(replace(content, function(replaced)
 						if replaced.is ~= "done" then return told(replaced) end
 						if draft == own then now_draft(nil) end
 						told(replaced)
 					end))
 				end))
-				return steps.running
+				return steps.operation
 			end or nil } --: is(out, files.File)
 		return out
 	end
@@ -70,7 +70,7 @@ function M.new(o)
 		return o.look(function(found)
 			local own = draft
 			if found.is ~= "done" or not own then return told(found) end
-			told(results.done(file_of(found.value, own)))
+			told(results.success(file_of(found.value, own)))
 		end)
 	end, text = function() return draft and draft.text end, set = function(text, base)
 		local before = draft
@@ -80,14 +80,14 @@ function M.new(o)
 		return read_real(function(read)
 			if read.is ~= "done" then return told(read) end
 			local own = draft
-			told(results.done(own and text_files.is_digest_of(own.base, read.value) and "base" or own and read.value == own.text and "draft" or "other"))
+			told(results.success(own and text_files.is_digest_of(own.base, read.value) and "base" or own and read.value == own.text and "draft" or "other"))
 		end)
 	end, rebase = function(told)
 		return read_real(function(read)
 			if read.is ~= "done" then return told(read) end
 			local own = draft
 			if own then draft = { text = own.text, base = text_files.digest(read.value) } end
-			told(results.done(true))
+			told(results.success(true))
 		end)
 	end, out = function()
 		local own = draft

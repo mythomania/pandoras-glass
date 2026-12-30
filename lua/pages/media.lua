@@ -29,19 +29,19 @@ local function px(words, setting)
 	--: returns(Optional(Number))
 	local sum = values.length(words, { negative = true })
 	if not sum then return nil end
-	return values.at(sum, { font = setting.text_px, root = setting.text_px, w = setting.w, h = setting.h, zero = 0.5 }).px
+	return values.resolve_length(sum, { font = setting.text_px, root = setting.text_px, w = setting.w, h = setting.h, zero = 0.5 }).px
 end
 
 local function number(words)
 	--: is(words, List(Word))
 	--: returns(Optional(Number))
 	local first, second, third = words[1], words[2], words[3]
-	if not first or first.kind ~= "number" and first.kind ~= "dimension" then return nil end
+	if not first or first.token_type ~= "number" and first.token_type ~= "dimension" then return nil end
 	if #words == 1 then
-		if first.kind == "number" then return first.number end
+		if first.token_type == "number" then return first.number end
 		return first.unit == "dppx" and first.number or first.unit == "x" and first.number or first.unit == "dpi" and first.number / 96 or first.unit == "dpcm" and first.number * 2.54 / 96 or nil
 	end
-	if #words == 3 and second and second.kind == "/" and third and third.kind == "number" and third.number ~= 0 then return first.number / third.number end
+	if #words == 3 and second and second.token_type == "/" and third and third.token_type == "number" and third.number ~= 0 then return first.number / third.number end
 	return nil
 end
 
@@ -102,20 +102,20 @@ local function feature(words, setting, widths)
 	--: is(parts, List(List(Word))); is(ops, List(String)); is(part, List(Word))
 	local last_op_at = 0
 	for i, word in ipairs(words) do
-		if word.kind == ":" or word.kind == "<" or word.kind == ">" or word.kind == "=" then
+		if word.token_type == ":" or word.token_type == "<" or word.token_type == ">" or word.token_type == "=" then
 			local before = ops[#ops]
-			if word.kind == "=" and last_op_at == i - 1 and before and (before == "<" or before == ">") then ops[#ops] = before .. "="
+			if word.token_type == "=" and last_op_at == i - 1 and before and (before == "<" or before == ">") then ops[#ops] = before .. "="
 			else
-				parts[#parts + 1], part, ops[#ops + 1] = part, {}, word.kind
+				parts[#parts + 1], part, ops[#ops + 1] = part, {}, word.token_type
 			end
 			last_op_at = i
-		elseif word.kind ~= "space" then part[#part + 1] = word end
+		elseif word.token_type ~= "space" then part[#part + 1] = word end
 	end
 	parts[#parts + 1] = part
 	local name_at = 0
 	for i, one in ipairs(parts) do
 		local word = one[1]
-		if name_at == 0 and word and #one == 1 and word.kind == "ident" then name_at = i end
+		if name_at == 0 and word and #one == 1 and word.token_type == "ident" then name_at = i end
 	end
 	local name = values.word(parts[name_at] or {})
 	if not name then return "maybe" end
@@ -164,8 +164,8 @@ local function in_brackets(words, at, setting, widths)
 	--: returns(Answer, Number)
 	local word = words[at]
 	if not word then return "maybe", at + 1 end
-	if word.kind ~= "(" then
-		if word.kind == "function" then
+	if word.token_type ~= "(" then
+		if word.token_type == "function" then
 			local _, after = css.group(words, at)
 			return "maybe", after
 		end
@@ -174,7 +174,7 @@ local function in_brackets(words, at, setting, widths)
 	local inside, after = css.group(words, at)
 	inside = css.trimmed(inside)
 	local first = inside[1]
-	if first and (first.kind == "(" or first.kind == "function" or first.kind == "ident" and first.text:lower() == "not") then return condition(inside, setting, widths), after end
+	if first and (first.token_type == "(" or first.token_type == "function" or first.token_type == "ident" and first.text:lower() == "not") then return condition(inside, setting, widths), after end
 	return feature(inside, setting, widths), after
 end
 
@@ -186,8 +186,8 @@ function condition(words, setting, widths)
 	while i <= #words do
 		local word = words[i]
 		if not word then break end
-		local name = word.kind == "ident" and word.text:lower() or ""
-		if word.kind == "space" then i = i + 1
+		local name = word.token_type == "ident" and word.text:lower() or ""
+		if word.token_type == "space" then i = i + 1
 		elseif name == "not" then is_not, i = true, i + 1
 		elseif name == "and" or name == "or" then op, i = name, i + 1
 		else
@@ -219,12 +219,12 @@ local function matches(words, setting, widths)
 		while i <= #query do
 			local word = query[i]
 			if not word then break end
-			local name = word.kind == "ident" and word.text:lower() or ""
-			if word.kind == "(" or word.kind == "function" then break
+			local name = word.token_type == "ident" and word.text:lower() or ""
+			if word.token_type == "(" or word.token_type == "function" then break
 			elseif name == "not" then
 				-- "not (…)" is a condition of its own; "not screen and (…)" is about all of it.
 				local after = query[i + 2]
-				if after and after.kind == "(" then break end
+				if after and after.token_type == "(" then break end
 				is_not = true
 			elseif name ~= "" and name ~= "only" and name ~= "and" then kind = name end
 			i = i + 1
@@ -254,7 +254,7 @@ function M.matches(words, setting)
 	return matches(words, setting, nil)
 end
 
-function M.widths(words, setting, into)
+function M.collect_width_breakpoints(words, setting, into)
 	--: is(words, List(Word)); is(setting, Setting); is(into, List(Number))
 	--: returns()
 	matches(words, setting, into)

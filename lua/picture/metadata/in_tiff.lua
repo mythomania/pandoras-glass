@@ -18,12 +18,12 @@ function M.read(s, found)
 	--: is(s, String); is(found, founds.Found)
 	--: returns()
 	found.is_lossless = true
-	founds.add(found, "exif", "EXIF", s)
+	founds.add_block(found, "exif", "EXIF", s)
 	local tiff = tiffs.open(s, true)
 	local function first(number)
 		--: is(number, Number)
 		--: returns(Optional(Number))
-		local tag = tiffs.find(tiff, "Image", number)
+		local tag = tiffs.find_tag(tiff, "Image", number)
 		return tag and tiffs.numbers(tiff, tag)[1] or nil
 	end
 	found.width, found.height, found.bits = first(256), first(257), first(258)
@@ -34,22 +34,22 @@ function M.read(s, found)
 		for _, tag in ipairs(list.tags) do
 			founds.attempt_part(found, "Tag " .. tag.number, function()
 				local kind = tag.number
-				if kind == XMP then founds.add(found, "xmp", "XMP", bytes.part(s, tag.at, tag.size))
-				elseif kind == IPTC then founds.add(found, "iptc", "IPTC", bytes.part(s, tag.at, tag.size))
-				elseif kind == PHOTOSHOP then founds.resources(found, bytes.part(s, tag.at, tag.size))
-				elseif kind == LAYERS then founds.add(found, "other", "Photoshop layers", bytes.part(s, tag.at, tag.size))
-				elseif kind == PROFILE and list.name == "Image" then founds.add(found, "icc", "Color profile", bytes.part(s, tag.at, tag.size)) end
+				if kind == XMP then founds.add_block(found, "xmp", "XMP", bytes.read_byte_range(s, tag.at, tag.size))
+				elseif kind == IPTC then founds.add_block(found, "iptc", "IPTC", bytes.read_byte_range(s, tag.at, tag.size))
+				elseif kind == PHOTOSHOP then founds.resources(found, bytes.read_byte_range(s, tag.at, tag.size))
+				elseif kind == LAYERS then founds.add_block(found, "other", "Photoshop layers", bytes.read_byte_range(s, tag.at, tag.size))
+				elseif kind == PROFILE and list.name == "Image" then founds.add_block(found, "icc", "Color profile", bytes.read_byte_range(s, tag.at, tag.size)) end
 			end)
 		end
 	end
 end
 
-function M.without(s)
+function M.remove_metadata(s)
 	--: is(s, String)
 	--: returns(String)
 	local tiff = tiffs.open(s, true)
 	if tiff.problems[1] then error(tiff.problems[1], 0) end
-	return bytes.patched(s, tiffs.without(tiff, function(_, tag) return not NEEDED[tag.number] end))
+	return bytes.patched(s, tiffs.create_removal_patches(tiff, function(_, tag) return not NEEDED[tag.number] end))
 end
 
 return M

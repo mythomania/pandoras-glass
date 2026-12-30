@@ -104,18 +104,18 @@ Request.__index = Request
 local function new_request() return setmetatable({ is_cancelled = false }, Request) end
 function Request:cancel() self.is_cancelled = true end
 
---: Options = { files = files.Files, memory = memories.Memory, root = String, socket = waiting.Waiting, start = Function({ processes.Work }, { Optional(processes.Process), Optional(String) }), now_ms = Function({}, { Number }), libraries = Optional(libraries_of.Libraries) }
---: From = { path = Optional(String), bytes = Optional(String), enlarged = Optional(Number) }
---: extends(From, source.From)
+--: VideoOpenerOptions = { files = files.Files, memory = memories.Memory, root = String, socket = waiting.WaitableEventLoop, start = Function({ processes.SandboxedProcessOptions }, { Optional(processes.Process), Optional(String) }), now_ms = Function({}, { Number }), libraries = Optional(libraries_of.Libraries) }
+--: VideoSource = { path = Optional(String), bytes = Optional(String), enlarged = Optional(Number) }
+--: extends(VideoSource, source.MediaSource)
 --: Size = { width = Number, height = Number }
---: Pictures = { width = Number, height = Number, rate = Optional(Number), turned = Number, codec = String, count = Optional(Number) }
+--: Pictures = { width = Number, height = Number, rate = Optional(Number), rotation_degrees_clockwise = Number, codec = String, count = Optional(Number) }
 --: Sound = { rate = Number, channels = Number, language = String, title = String, codec = String, length = Optional(Number), is_measured = Boolean }
 --: Text = { language = String, title = String, codec = String, is_text = Boolean }
 --: Drawn = { px = memories.UInt32s, w = Number, h = Number, left = Number, top = Number, width = Number, height = Number }
 --: extends(Drawn, raster.Image)
---: Line = { at = Number, length = Optional(Number), text = String, parts = List(styled.Part), place = Number, event = String, pictures = List(Drawn) }
---: Chapter = { at = Number, title = String }
---: Problem = { at = Optional(Number), why = String }
+--: Line = { start_seconds = Number, length = Optional(Number), text = String, parts = List(styled.Part), place = Number, event = String, pictures = List(Drawn) }
+--: Chapter = { start_seconds = Number, title = String }
+--: Problem = { position_seconds = Optional(Number), error_message = String }
 -- tick: `at` in the unit of the file.
 --: Picture = { px = memories.UInt32s, w = Number, h = Number, at = Number, length = Optional(Number), tick = Number, has_alpha = Boolean, planes = Optional(planes.Planes) }
 --: extends(Picture, raster.Image)
@@ -177,7 +177,7 @@ local function heard(self, worker, question, answer, why)
 	if problems > worker.problems then
 		self.problem_count = self.problem_count + problems - worker.problems
 		if #self.problems < MOST_PROBLEMS then
-			local problem = { at = tick ~= -1 and tick * worker.num / worker.den - self.start or nil, why = answer.text }
+			local problem = { position_seconds = tick ~= -1 and tick * worker.num / worker.den - self.start or nil, error_message = answer.text }
 			--: is(problem, Problem)
 			self.problems[#self.problems + 1] = problem
 		end
@@ -226,7 +226,7 @@ function go_on(self, worker)
 	if not process then
 		local work = { directory = opts.root .. "/lua/", module = "film/work", libraries = { self.library }, film = file, readable = {},
 			limits = LIMITS, start_ms = START_MS }
-		--: is(work, processes.Work)
+		--: is(work, processes.SandboxedProcessOptions)
 		process, why = opts.start(work)
 		if not process then return finish(self, worker, question, nil, why) end
 		worker.process, worker.problems, worker.is_told = process, 0, worker.word == "about" or worker.word == "index"
@@ -249,7 +249,7 @@ local function ask(self, worker, request, word, numbers, most_ms, answered)
 	--: is(question, Question)
 	worker.questions[#worker.questions + 1] = question
 	-- Never before whoever asks has the request.
-	self.opts.socket.wake(function() go_on(self, worker) end, 0)
+	self.opts.socket.schedule(function() go_on(self, worker) end, 0)
 end
 
 local function worker_for(word, track, num, den)
@@ -312,7 +312,7 @@ local function show(self, worker, request, word, tick, size, done, takes_planes)
 		if not process:read(0, px:bytes()) then return done(nil, "the frame can't be read") end
 		if is == 1 then multiply(px, w * h) end
 		if format then
-			own = { words = px, turned = (self.pictures and self.pictures.turned or 0) / 90, w = format.w, h = format.h, depth = format.depth, shift = format.shift, step = format.step, shift_x = format.shift_x,
+			own = { sample_data = px, clockwise_quarter_turns = (self.pictures and self.pictures.rotation_degrees_clockwise or 0) / 90, w = format.w, h = format.h, depth = format.depth, shift = format.shift, chroma_sample_stride = format.chroma_sample_stride, shift_x = format.shift_x,
 				shift_y = format.shift_y, siting_x = format.siting_x, siting_y = format.siting_y, matrix = format.matrix, is_full = format.is_full }
 		end
 		local at, length = numbers[2] or 0, numbers[3] or -1
@@ -409,7 +409,7 @@ local function with_index(self, request, done)
 	if not looker or not pictures then error("this film has no pictures") end
 	if self.ticks then
 		-- `done` is never called before whoever asks has the request.
-		self.opts.socket.wake(function()
+		self.opts.socket.schedule(function()
 			if not request.is_cancelled then done(self.ticks) end
 		end, 0)
 		return
@@ -492,7 +492,7 @@ end
 --:   per = Number,
 --:   rate = Number,
 --:   is_complete = Boolean,
---:   is_whole = Boolean,
+--:   covers_full_track = Boolean,
 --:   decoded = Number,
 --: }
 --: Measured = Function({ Optional(Peaks), Optional(String) }, {})
@@ -522,7 +522,7 @@ function Film:peaks(n, told)
 			end
 			local is_complete = numbers[4] == 1
 			if is_complete then stop(worker) end
-			told({ pairs = room:text(0, 2 * count), clipped = room:text(2 * count, bits), fine = room:text(2 * count + bits, 4 * count), count = count, per = per, rate = rate, is_complete = is_complete, is_whole = is_complete or numbers[4] == 2, decoded = numbers[6] or count })
+			told({ pairs = room:text(0, 2 * count), clipped = room:text(2 * count, bits), fine = room:text(2 * count + bits, 4 * count), count = count, per = per, rate = rate, is_complete = is_complete, covers_full_track = is_complete or numbers[4] == 2, decoded = numbers[6] or count })
 			if not is_complete and not request.is_cancelled then some() end
 		end)
 	end
@@ -559,7 +559,7 @@ local function read_lines(room, texts, start, worker, nothing)
 		if not tick or not ticks or not event or not how_many then return nil end
 		local one = how_many == 0 and styled.styled(event, styles) or { text = "", parts = {}, place = 2, event = "" }
 		--: is(one, styled.Styled)
-		local line = { at = tick * worker.num / worker.den - start, length = ticks >= 0 and ticks * worker.num / worker.den or nil,
+		local line = { start_seconds = tick * worker.num / worker.den - start, length = ticks >= 0 and ticks * worker.num / worker.den or nil,
 			text = one.text, parts = one.parts, place = one.place, event = event, pictures = {} }
 		--: is(line, Line)
 		for _ = 1, how_many do
@@ -609,7 +609,7 @@ local function paint(self, room, list, request, done)
 				local at = y * w
 				for i = at, at + w - 1 do px:set(i, colors:get(room:get(from + i))) end
 				y = y + 1
-				if y % 16 == 0 and y < h and opts.now_ms() >= until_ then return opts.socket.wake(some, 0) end
+				if y % 16 == 0 and y < h and opts.now_ms() >= until_ then return opts.socket.schedule(some, 0) end
 			end
 			number, y = number + 1, 0
 		end
@@ -645,7 +645,7 @@ function Film:lines(n, from, to, done)
 		local list = {}
 		--: is(list, List(Line))
 		for _, line in ipairs(all) do
-			if line.at < to and (not line.length or line.at + line.length > from) then list[#list + 1] = line end
+			if line.start_seconds < to and (not line.length or line.start_seconds + line.length > from) then list[#list + 1] = line end
 		end
 		paint(self, room, unpainted or {}, request, function() done(list) end)
 	end)
@@ -668,13 +668,13 @@ function Film:room(count)
 	local first = self.given[1]
 	if first and first:size() == count then
 		local again = table.remove(self.given) or first
-		rewritten.note(again)
+		rewritten.mark_changed(again)
 		return again
 	end
 	return self.opts.memory.UInt32s(count)
 end
 
-function Film:rest()
+function Film:stop_idle_processes()
 	self.given = {}
 	for _, all in ipairs({ { self.asking, self.looking or self.asking, self.covering or self.asking, self.indexing or self.asking }, self.listening, self.reading }) do
 		for _, worker in ipairs(all) do
@@ -742,7 +742,7 @@ local function read_about(self, all)
 	local function problem(why)
 		--: is(why, String)
 		--: returns()
-		local one = { at = nil, why = why }
+		local one = { position_seconds = nil, error_message = why }
 		--: is(one, Problem)
 		self.problems[#self.problems + 1] = one
 		self.problem_count = self.problem_count + 1
@@ -765,7 +765,7 @@ local function read_about(self, all)
 			end
 			if fits(w, h) then
 				self.looking = worker
-				self.pictures = { width = w, height = h, rate = rate_num > 0 and rate_den > 0 and rate_num / rate_den or nil, turned = turned,
+				self.pictures = { width = w, height = h, rate = rate_num > 0 and rate_den > 0 and rate_num / rate_den or nil, rotation_degrees_clockwise = turned,
 					codec = codec, count = nil }
 				self.length = self.length or length
 			else
@@ -797,12 +797,12 @@ local function read_about(self, all)
 			self.reading[#self.reading + 1] = track("lines", number, num, den)
 		elseif kind == "chapter" then
 			local at = seconds(reader:number(), reader:number(), reader:number())
-			local chapter = { at = (at or 0) - self.start, title = reader:text() }
+			local chapter = { start_seconds = (at or 0) - self.start, title = reader:text() }
 			--: is(chapter, Chapter)
 			self.chapters[#self.chapters + 1] = chapter
 		elseif kind == "about" then
 			local key = reader:text()
-			self.about[key] = reader:text()
+			self.metadata_tags[key] = reader:text()
 		else
 			error("the decoder returned invalid data", 0)
 		end
@@ -814,30 +814,30 @@ local function read_about(self, all)
 	end
 end
 
---: Opened = Function({ Optional(Film), Optional(String) }, {})
+--: VideoOpenedCallback = Function({ Optional(Film), Optional(String) }, {})
 
 local function films(opts)
-	--: is(opts, Options)
-	--: returns(Function({ From, Opened }, {}))
+	--: is(opts, VideoOpenerOptions)
+	--: returns(Function({ VideoSource, VideoOpenedCallback }, {}))
 	local memory = opts.memory
 	local function full_of(libraries)
 		--: is(libraries, Optional(libraries_of.Libraries))
 		--: returns(Optional(String), Optional(String))
 		if not libraries then return "ffmpeg" end
-		return libraries.full()
+		return libraries.find_full_library()
 	end
 	local function open(from, done)
-		--: is(from, From)
-		--: is(done, Opened)
+		--: is(from, VideoSource)
+		--: is(done, VideoOpenedCallback)
 		--: returns()
 		local file, trouble = source(opts.files, from)
 		if not file then
-			opts.socket.wake(function() done(nil, trouble) end, 0)
+			opts.socket.schedule(function() done(nil, trouble) end, 0)
 			return
 		end
 		-- With the small library first, as most of what is opened is sound or no film at all. Without the full one, whatever the small one can do has to be enough.
 		local full, missing = full_of(opts.libraries)
-		local small = opts.libraries and opts.libraries.small
+		local small = opts.libraries and opts.libraries.minimal_library
 		local function open_with(library)
 			--: is(library, String)
 			--: returns()
@@ -845,10 +845,10 @@ local function films(opts)
 			-- is in it, which then finds the pictures. looking, covering, indexing, listening, reading: for the pictures, the cover, the
 			-- index, each sound and each of the texts. ticks: when each picture is seen.
 			local self = setmetatable({ opts = opts, library = library, file = file, is_closed = false, start = 0, length = nil, format = "", given = {}, pictures = nil, sounds = {}, texts = {},
-				chapters = {}, about = {}, has_cover = false, cover_size = nil, problems = {}, problem_count = 0, asking = worker_for("about", -1, 1, 1),
+				chapters = {}, metadata_tags = {}, has_cover = false, cover_size = nil, problems = {}, problem_count = 0, asking = worker_for("about", -1, 1, 1),
 				looking = nil, covering = nil, indexing = nil, listening = {}, reading = {}, measuring = {}, ticks = nil }, Film)
 			--: is(self.length, Optional(Number)); is(self.pictures, Optional(Pictures)); is(self.sounds, List(Sound))
-			--: is(self.texts, List(Text)); is(self.chapters, List(Chapter)); is(self.about, Map(String, String)); is(self.problems, List(Problem))
+			--: is(self.texts, List(Text)); is(self.chapters, List(Chapter)); is(self.metadata_tags, Map(String, String)); is(self.problems, List(Problem))
 			--: is(self.cover_size, Optional(Size)); is(self.looking, Optional(Worker)); is(self.covering, Optional(Worker))
 			--: is(self.indexing, Optional(Worker)); is(self.listening, List(Worker)); is(self.reading, List(Worker)); is(self.measuring, Map(Number, Worker)); is(self.ticks, Optional(memories.Doubles))
 			local asking = self.asking
@@ -892,7 +892,7 @@ local function films(opts)
 		local first = small or full
 		if first then return open_with(first) end
 		file:close()
-		opts.socket.wake(function() done(nil, missing) end, 0)
+		opts.socket.schedule(function() done(nil, missing) end, 0)
 	end
 	return open
 end

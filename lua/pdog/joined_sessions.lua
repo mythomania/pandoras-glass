@@ -86,7 +86,7 @@ function M.led(places)
 	end
 end
 
-function M.kept_at(text, led)
+function M.update_reference_paths(text, led)
 	--: is(text, String); is(led, Function({ String }, { String }))
 	--: returns(String)
 	local worked, found_there = pcall(function()
@@ -278,7 +278,7 @@ function M.join(there, came, tools)
 			end
 			local title = path and path:match("([^/]+)/*$") or "Untitled.txt"
 			-- What can't be read is given to the person as it is.
-			local draft, why = tools.make_draft(title, written and require("text.pieces").whole(written.saved.content) or bytes)
+			local draft, why = tools.make_draft(title, written and require("text.pieces").get_text(written.saved.content) or bytes)
 			if not draft then error("the unsaved changes of " .. title .. " can't be kept: " .. (why or ""), 0) end
 			local id = maker:sub(1, 6) .. "." .. tools.random_hex(8)
 			records[#records + 1] = object({ id = id, path = draft, token = "", state = "there", used = tools.day_now, was = list({}) })

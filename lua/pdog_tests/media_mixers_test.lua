@@ -20,7 +20,7 @@ local function given(world, rate, channels, seconds, at)
 		for n = 0, count - 1 do
 			for channel = 1, channels do if (from + n) / rate < seconds then out.values:set(n * channels + channel - 1, at((from + n) / rate, channel)) end end
 		end
-		return results.later(world.tools, told, results.done(out))
+		return results.deliver_later(world.tools, told, results.success(out))
 	end } }
 end
 local function mix(world, mixer, sound, from, count, channels, rate)

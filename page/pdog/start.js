@@ -16,7 +16,7 @@ const bridge = {
 	addressed: (/** @type {unknown} */ pictures) => pictures,
 	document_in: (/** @type {any} */ view, /** @type {string} */ name) => view.documents?.(name),
 	difference: (/** @type {import("../ui/field.js").Field} */ field) => field.difference(),
-	read_only: (/** @type {any} */ { key, look, letters, field }) => ({ kind: "text", key, look, letters, text: field.text(), coloring: field.coloring }),
+	read_only: (/** @type {any} */ { key, style_rule, letters, field }) => ({ kind: "text", key, style_rule, letters, text: field.text(), coloring: field.coloring }),
 	is_text: (/** @type {EventTarget | undefined} */ node) => node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement,
 	is_read_only: (/** @type {EventTarget | undefined} */ node) => (node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement) && node.readOnly,
 	show_line(/** @type {HTMLTextAreaElement} */ node, /** @type {number} */ line) {
@@ -32,8 +32,8 @@ const bridge = {
 const parts = {
 	bytes: { bytes_of, text_of }, is_old_wanted, bridge, picture_of,
 	// Texts are as large as the fonts of the settings make them; the browser has the rest.
-	person_of: (/** @type {() => import("./seen.js").Seen} */ seen) => ({ rtl: false, has_weights: true, style: (/** @type {number} */ size) => ({ size: size * (seen().font?.size ?? 1) }) }),
-	colorer: (/** @type {import("../in_page/program.js").Color} */ color) => ({ open: (/** @type {string} */ language, /** @type {unknown} */ _, /** @type {string | undefined} */ around) => ({ ask: (/** @type {string} */ text, /** @type {any} */ told) => color({ language, around, text }, told) }) }),
+	person_of: (/** @type {() => import("./seen.js").Theme} */ seen) => ({ rtl: false, has_weights: true, style: (/** @type {number} */ size) => ({ size: size * (seen().font?.size ?? 1) }) }),
+	colorer: (/** @type {import("../in_page/program.js").Color} */ color) => ({ open: (/** @type {string} */ language, /** @type {unknown} */ _, /** @type {string | undefined} */ around) => ({ ask: (/** @type {string} */ text, /** @type {any} */ told) => color({ language, host_language: around, text }, told) }) }),
 	help_with: (/** @type {import("../ui/field.js").Field} */ field, /** @type {any} */ helping) => field.help_with(helping),
 	canvas_shown: (/** @type {() => unknown} */ is, /** @type {(w: number, h: number) => void} */ wants, /** @type {(node: HTMLCanvasElement) => void} */ put) => ({ is, put, wants }),
 	put_there: (/** @type {(node: HTMLElement) => void} */ put) => ({ is: () => ({ role: "document" }), put, wants() {} }),

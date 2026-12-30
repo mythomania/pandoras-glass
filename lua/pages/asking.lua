@@ -38,7 +38,7 @@ function M.list(items)
 	return { is = "list", items = items }
 end
 
-function M.at(value, ...)
+function M.find_nested_value(value, ...)
 	--: is(value, Optional(Json))
 	--: is(..., String)
 	--: returns(Optional(Json))
@@ -52,19 +52,19 @@ end
 function M.text(value, ...)
 	--: is(value, Optional(Json)); is(..., String)
 	--: returns(Optional(String))
-	local found = M.at(value, ...)
+	local found = M.find_nested_value(value, ...)
 	return type(found) == "string" and found or nil
 end
 function M.number(value, ...)
 	--: is(value, Optional(Json)); is(..., String)
 	--: returns(Optional(Number))
-	local found = M.at(value, ...)
+	local found = M.find_nested_value(value, ...)
 	return type(found) == "number" and found or nil
 end
 function M.items(value, ...)
 	--: is(value, Optional(Json)); is(..., String)
 	--: returns(List(Json))
-	local found = M.at(value, ...)
+	local found = M.find_nested_value(value, ...)
 	if type(found) == "table" and found.is == "list" then return found.items end
 	return {}
 end
@@ -89,7 +89,7 @@ function M.start(options, arguments, hearing)
 		if not id or not told then return hearing.heard(message) end
 		waiting[id] = nil
 		local why = M.text(message, "error", "message")
-		if why then told(nil, why) else told(M.at(message, "result") or M.object({})) end
+		if why then told(nil, why) else told(M.find_nested_value(message, "result") or M.object({})) end
 	end
 	local run, why = options.program:run(words.call(options.program.name, {}, list), { directory = options.place, environment = options.environment, input = true, on_pipes_of_its_own = true, network = nil, notes_files = nil }, {
 		output = function(bytes)
@@ -104,8 +104,8 @@ function M.start(options, arguments, hearing)
 			end
 			parts[#parts + 1] = bytes:sub(from)
 		end,
-		said = function(bytes) said = (said .. bytes):sub(-MOST_SAID) end,
-		ended = function(ending)
+		on_stderr = function(bytes) said = (said .. bytes):sub(-MOST_SAID) end,
+		on_exit = function(ending)
 			waiting = {}
 			local last = said:match("([^\n]+)%s*$")
 			hearing.ended((ending.signal and "ended by signal " .. ending.signal or "ended with " .. (ending.code or 0)) .. (last and ": " .. last or ""))

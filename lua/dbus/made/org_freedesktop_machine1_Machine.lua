@@ -22,15 +22,15 @@ local NAME = "org.freedesktop.machine1.Machine"
 -- Each may be missing: many programs leave out what they don't have, and what isn't of the type that was described is left out here.
 --: Properties = { Name = Optional(String),
 --:     Id = Optional(String),
---:     Timestamp = Optional(wire.Whole),
---:     TimestampMonotonic = Optional(wire.Whole),
+--:     Timestamp = Optional(wire.Integer64),
+--:     TimestampMonotonic = Optional(wire.Integer64),
 --:     Service = Optional(String),
 --:     Unit = Optional(String),
 --:     Subgroup = Optional(String),
 --:     Leader = Optional(Number),
---:     LeaderPIDFDId = Optional(wire.Whole),
+--:     LeaderPIDFDId = Optional(wire.Integer64),
 --:     Supervisor = Optional(Number),
---:     SupervisorPIDFDId = Optional(wire.Whole),
+--:     SupervisorPIDFDId = Optional(wire.Integer64),
 --:     Class = Optional(String),
 --:     RootDirectory = Optional(String),
 --:     NetworkInterfaces = Optional(List(Number)),
@@ -66,7 +66,7 @@ end
 function reading.aDssE(from)
 	--: is(from, wire.Reader)
 	--: returns(Map(String, String))
-	local map = wire.map(from, calls.reading.s, calls.reading.s)
+	local map = wire.map(from, calls.readers.s, calls.readers.s)
 	--: is(map, Map(String, String))
 	return map
 end
@@ -74,7 +74,7 @@ end
 function reading.ai(from)
 	--: is(from, wire.Reader)
 	--: returns(List(Number))
-	local list = wire.items(from, 4, calls.reading.i)
+	local list = wire.items(from, 4, calls.readers.i)
 	--: is(list, List(Number))
 	return list
 end
@@ -87,35 +87,35 @@ function writing.as(to, value)
 end
 
 function call.Terminate(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "Terminate", signature = "", within = options.within, no_start = options.no_start,
-		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.nothing, done)
+	return calls.call(object, { interface = NAME, member = "Terminate", signature = "", timeout_ms = options.timeout_ms, no_start = options.no_start,
+		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.read_empty_reply, done)
 end
 
 function call.Kill(object, whom, signal, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(whom, String)
 	--: is(signal, Number)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "Kill", signature = "si", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "Kill", signature = "si", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(whom)
 		to:i(signal)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.GetAddresses(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(GetAddressesAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "GetAddresses", signature = "", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "GetAddresses", signature = "", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "a(iay)", function(from)
 		--: is(from, wire.Reader)
 		local all = { addresses = reading.aSiayE(from) }
@@ -125,11 +125,11 @@ function call.GetAddresses(object, options, done)
 end
 
 function call.GetSSHInfo(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(GetSSHInfoAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "GetSSHInfo", signature = "", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "GetSSHInfo", signature = "", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "ss", function(from)
 		--: is(from, wire.Reader)
 		local all = { ssh_address = from:s(), ssh_private_key_path = from:s() }
@@ -139,11 +139,11 @@ function call.GetSSHInfo(object, options, done)
 end
 
 function call.GetOSRelease(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(GetOSReleaseAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "GetOSRelease", signature = "", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "GetOSRelease", signature = "", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "a{ss}", function(from)
 		--: is(from, wire.Reader)
 		local all = { fields = reading.aDssE(from) }
@@ -153,11 +153,11 @@ function call.GetOSRelease(object, options, done)
 end
 
 function call.GetUIDShift(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(GetUIDShiftAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "GetUIDShift", signature = "", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "GetUIDShift", signature = "", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "u", function(from)
 		--: is(from, wire.Reader)
 		local all = { shift = from:u() }
@@ -167,11 +167,11 @@ function call.GetUIDShift(object, options, done)
 end
 
 function call.OpenPTY(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(OpenPTYAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "OpenPTY", signature = "", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "OpenPTY", signature = "", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "hs", function(from)
 		--: is(from, wire.Reader)
 		local all = { pty = from:h(), pty_path = from:s() }
@@ -181,11 +181,11 @@ function call.OpenPTY(object, options, done)
 end
 
 function call.OpenLogin(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(OpenLoginAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "OpenLogin", signature = "", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "OpenLogin", signature = "", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "hs", function(from)
 		--: is(from, wire.Reader)
 		local all = { pty = from:h(), pty_path = from:s() }
@@ -195,15 +195,15 @@ function call.OpenLogin(object, options, done)
 end
 
 function call.OpenShell(object, user, path, args, environment, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(user, String)
 	--: is(path, String)
 	--: is(args, List(String))
 	--: is(environment, List(String))
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(OpenShellAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "OpenShell", signature = "ssasas", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "OpenShell", signature = "ssasas", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(user)
@@ -219,94 +219,94 @@ function call.OpenShell(object, user, path, args, environment, options, done)
 end
 
 function call.BindMount(object, source, destination, read_only, mkdir, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(source, String)
 	--: is(destination, String)
 	--: is(read_only, Boolean)
 	--: is(mkdir, Boolean)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "BindMount", signature = "ssbb", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "BindMount", signature = "ssbb", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(source)
 		to:s(destination)
 		to:b(read_only)
 		to:b(mkdir)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.CopyFrom(object, source, destination, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(source, String)
 	--: is(destination, String)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "CopyFrom", signature = "ss", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "CopyFrom", signature = "ss", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(source)
 		to:s(destination)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.CopyTo(object, source, destination, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(source, String)
 	--: is(destination, String)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "CopyTo", signature = "ss", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "CopyTo", signature = "ss", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(source)
 		to:s(destination)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.CopyFromWithFlags(object, source, destination, flags, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(source, String)
 	--: is(destination, String)
-	--: is(flags, wire.Whole)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(flags, wire.Integer64)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "CopyFromWithFlags", signature = "sst", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "CopyFromWithFlags", signature = "sst", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(source)
 		to:s(destination)
 		to:t(flags)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.CopyToWithFlags(object, source, destination, flags, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(source, String)
 	--: is(destination, String)
-	--: is(flags, wire.Whole)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(flags, wire.Integer64)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "CopyToWithFlags", signature = "sst", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "CopyToWithFlags", signature = "sst", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(source)
 		to:s(destination)
 		to:t(flags)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.OpenRootDirectory(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(OpenRootDirectoryAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "OpenRootDirectory", signature = "", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "OpenRootDirectory", signature = "", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "h", function(from)
 		--: is(from, wire.Reader)
 		local all = { fd = from:h() }
@@ -316,155 +316,155 @@ function call.OpenRootDirectory(object, options, done)
 end
 
 function read.Name(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Name", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "Name", "s", calls.readers.s, options, done)
 end
 
 function read.Id(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Id", "ay", calls.reading.ay, options, done)
+	return calls.read(object, NAME, "Id", "ay", calls.readers.ay, options, done)
 end
 
 function read.Timestamp(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Timestamp", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "Timestamp", "t", calls.readers.t, options, done)
 end
 
 function read.TimestampMonotonic(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "TimestampMonotonic", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "TimestampMonotonic", "t", calls.readers.t, options, done)
 end
 
 function read.Service(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Service", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "Service", "s", calls.readers.s, options, done)
 end
 
 function read.Unit(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Unit", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "Unit", "s", calls.readers.s, options, done)
 end
 
 function read.Subgroup(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Subgroup", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "Subgroup", "s", calls.readers.s, options, done)
 end
 
 function read.Leader(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Leader", "u", calls.reading.u, options, done)
+	return calls.read(object, NAME, "Leader", "u", calls.readers.u, options, done)
 end
 
 function read.LeaderPIDFDId(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "LeaderPIDFDId", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "LeaderPIDFDId", "t", calls.readers.t, options, done)
 end
 
 function read.Supervisor(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Supervisor", "u", calls.reading.u, options, done)
+	return calls.read(object, NAME, "Supervisor", "u", calls.readers.u, options, done)
 end
 
 function read.SupervisorPIDFDId(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "SupervisorPIDFDId", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "SupervisorPIDFDId", "t", calls.readers.t, options, done)
 end
 
 function read.Class(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Class", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "Class", "s", calls.readers.s, options, done)
 end
 
 function read.RootDirectory(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "RootDirectory", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "RootDirectory", "s", calls.readers.s, options, done)
 end
 
 function read.NetworkInterfaces(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(Number)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "NetworkInterfaces", "ai", reading.ai, options, done)
 end
 
 function read.VSockCID(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "VSockCID", "u", calls.reading.u, options, done)
+	return calls.read(object, NAME, "VSockCID", "u", calls.readers.u, options, done)
 end
 
 function read.SSHAddress(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "SSHAddress", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "SSHAddress", "s", calls.readers.s, options, done)
 end
 
 function read.SSHPrivateKeyPath(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "SSHPrivateKeyPath", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "SSHPrivateKeyPath", "s", calls.readers.s, options, done)
 end
 
 function read.State(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "State", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "State", "s", calls.readers.s, options, done)
 end
 
 function read.UID(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "UID", "u", calls.reading.u, options, done)
+	return calls.read(object, NAME, "UID", "u", calls.readers.u, options, done)
 end
 
 local ROWS = {
@@ -603,13 +603,13 @@ end
 
 -- All of its properties, now and whenever some change (dbus.live).
 local function follow(object, options, tell)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
-	--: returns(live.Live)
+	--: returns(live.MirrorSubscription)
 	local none = {}
 	--: is(none, Properties)
-	return live.kept(object, NAME, options, none, read_onto, tell)
+	return live.mirror_typed_properties(object, NAME, options, none, read_onto, tell)
 end
 
 return { call = call, read = read, NAME = NAME, follow = follow }

@@ -27,7 +27,7 @@ local yaml = require("kernel.yaml")
 --: Attributes = { by_name = Map(String, Attribute), by_number = Map(Number, Attribute) }
 --: Operation = { name = String, doc = String, does = Boolean, dumps = Boolean, notifies = Boolean, needs_right = Boolean, request = Number, reply = Number,
 --:     set = String, header = String, takes = List(String), group = String }
---: Message = { type = Number, flags = Number, number = Number, body = String }
+--: Message = { message_type = Number, flags = Number, number = Number, body = String }
 --: Family = { name = String, protocol = Number, version = Number, operations = Map(String, Operation), groups = Map(String, Number),
 --:     by_reply = Map(Number, Operation), by_notice = Map(Number, Operation), by_request = Map(Number, Operation), sets = Map(String, Attributes), definitions = Map(String, Node), subs = Map(String, Node), is_generic = Boolean,
 --:     ask = Method({ String, String, Map(String, Value), Number, Number }, { Optional(String), Optional(String) }),
@@ -89,8 +89,8 @@ local function unpack_(bytes, at, size, is_big, is_signed)
 	if is_signed and size < 8 and low >= 2 ^ (8 * size - 1) then return low - 2 ^ (8 * size) end
 	if is_signed and size == 8 and high >= HALF / 2 then high = high - HALF end
 	if high >= 2 ^ 21 or high < -2 ^ 21 then
-		local whole = { kind = "whole", high = high, low = low }
-		--: is(whole, values.Whole)
+		local whole = { kind = "whole", high_32_bits = high, low_32_bits = low }
+		--: is(whole, values.Int64)
 		return whole
 	end
 	return high * HALF + low
@@ -208,7 +208,7 @@ local function numbered(self, node, value)
 	if type(value) == "string" then
 		local own = by_name[value] or tonumber(value)
 		return own and ((is_flags or word(node, "enum-as-flags") == "true") and by_name[value] and 2 ^ own or own)
-	elseif value.kind == "whole" then return value.high * HALF + value.low
+	elseif value.kind == "whole" then return value.high_32_bits * HALF + value.low_32_bits
 	elseif value.kind == "items" then
 		local sum = 0
 		for _, one in ipairs(value.items) do
@@ -504,7 +504,7 @@ function Family:ask(name, how, fields, number, kind)
 		.. pack(number, 4, false) .. pack(0, 4, false) .. body
 end
 
-function Family:answer(type_, bytes, is_notice)
+function Family:decode_message(type_, bytes, is_notice)
 	--: is(self, Family); is(type_, Number); is(bytes, String); is(is_notice, Boolean)
 	--: returns(Optional(String), OneOf(String, Fields))
 	local command, from = type_, 1
@@ -536,7 +536,7 @@ function M.split(bytes)
 		end
 		local length = whole(0, 4)
 		if length < 16 or at + length - 1 > #bytes then break end
-		out[#out + 1] = { type = whole(4, 2), flags = whole(6, 2), number = whole(8, 4), body = bytes:sub(at + 16, at + length - 1) }
+		out[#out + 1] = { message_type = whole(4, 2), flags = whole(6, 2), number = whole(8, 4), body = bytes:sub(at + 16, at + length - 1) }
 		at = at + math.ceil(length / 4) * 4
 	end
 	return out

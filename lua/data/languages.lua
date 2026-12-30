@@ -23,25 +23,25 @@ local M = {}
 local function json_inline(node)
 	--: is(node, Node)
 	local out = {} --: is(out, List(String))
-	if node.kind == "record" or node.kind == "list" then
+	if node.node_type == "record" or node.node_type == "list" then
 		for i, one in ipairs(node.items) do
 			local own, why = json_inline(one)
 			if not own then return nil, why end
-			out[i] = node.kind == "record" and parts.quoted(one.entry.name or "") .. ": " .. own or own
+			out[i] = node.node_type == "record" and parts.quoted(one.entry.name or "") .. ": " .. own or own
 		end
-		if node.kind == "list" then return "[" .. table.concat(out, ", ") .. "]", nil end
+		if node.node_type == "list" then return "[" .. table.concat(out, ", ") .. "]", nil end
 		return #out == 0 and "{}" or "{ " .. table.concat(out, ", ") .. " }", nil
-	elseif node.kind == "nothing" then return "null", nil
-	elseif node.kind == "yes or no" then return node.value:lower(), nil
-	elseif node.kind == "same" then
-		local other = node.same
+	elseif node.node_type == "nothing" then return "null", nil
+	elseif node.node_type == "yes or no" then return node.value:lower(), nil
+	elseif node.node_type == "same" then
+		local other = node.alias_target
 		if not other then return nil, "JSON has no aliases: *" .. node.value .. "." end
 		return json_inline(other)
-	elseif node.kind == "number" then
+	elseif node.node_type == "number" then
 		local source = node.value:gsub("_", ""):gsub("^%+", "")
 		if source:find("^%-?0$") or source:find("^%-?[1-9]%d*$") or source:find("^%-?%d+%.%d+$") and not source:find("^%-?0%d") or source:find("^%-?[1-9]%d*%.?%d*[eE][-+]?%d+$") and not source:find("%.[eE]") then return source, nil end
 		return nil, "JSON has no number like " .. node.value .. "."
-	elseif node.kind == "mistake" then return nil, node.entry.why or "" end
+	elseif node.node_type == "mistake" then return nil, node.entry.error_message or "" end
 	return parts.quoted(node.value), nil
 end
 --: is(json_inline, Inline)
@@ -58,7 +58,7 @@ local function open_to_others(own, inline)
 		for _, nodes in ipairs({ toml.nodes, yaml.nodes }) do
 			local read = nodes(pasted)
 			local top = read and read.root.items[1]
-			if not top or not tree.is_holder(top) or #top.items == 0 or needs_names and top.kind ~= "record" then continue end
+			if not top or not tree.is_holder(top) or #top.items == 0 or needs_names and top.node_type ~= "record" then continue end
 			local new = {} --: is(new, List(language.New))
 			for i, one in ipairs(needs_names and top.items or { top }) do
 				local source, no = inline(one)
@@ -74,7 +74,7 @@ end
 
 -- YAML, TOML and INI are quick up to here if they can be read in parts.
 local MOST = 4 * 2 ^ 20
---: Format = { id = String, label = String, language = Language, is_large = Function({ pieces.Pieces }, { Boolean }) }
+--: Format = { id = String, label = String, language = Language, is_large = Function({ pieces.PieceTree }, { Boolean }) }
 local formats = {} --: is(formats, List(Format))
 local by_ending, by_name = {}, {}
 --: is(by_ending, Map(String, Format)); is(by_name, Map(String, Format))
@@ -82,10 +82,10 @@ local function add(id, most_bytes, language_, endings, names)
 	--: is(id, String); is(most_bytes, Number); is(language_, Language); is(endings, String); is(names, String)
 	--: returns(Format)
 	local label = id
-	for _, one in ipairs(format_names.all) do if one.id == id then label = one.label end end
+	for _, one in ipairs(format_names.formats) do if one.id == id then label = one.label end end
 	local own = { id = id, label = label, language = language_, is_large = function(content)
 		local size = content.bytes
-		return size > most_bytes and (size > MOST or not split.is_cut(language_, pieces.whole(content)))
+		return size > most_bytes and (size > MOST or not split.can_split_text(language_, pieces.get_text(content)))
 	end } --: is(own, Format)
 	formats[#formats + 1] = own
 	for one in endings:gmatch("%S+") do by_ending[one] = own end
@@ -111,7 +111,7 @@ add("unit", INI, new_ini({ comments = "#;", sections = true, equals = "=", separ
 add("properties", INI, new_ini({ comments = "#!", sections = false, equals = "=", separators = "=:", is_shell = false, continues = true, is_indented = false }), "properties", "")
 local env = add("env", INI, new_ini({ comments = "#", sections = false, equals = "=", separators = "=", is_shell = true, continues = false, is_indented = false }), "env", "")
 
-function M.of(name)
+function M.find_format_by_file_name(name)
 	--: is(name, String)
 	--: returns(Optional(Format))
 	name = (name:match("[^/]*$") or name):lower()

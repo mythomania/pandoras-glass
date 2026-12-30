@@ -26,10 +26,10 @@ local M = {}
 local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 
 --: Options = {
---:   open = Function({ films.From, films.Opened }, {}),
+--:   open = Function({ films.VideoSource, films.VideoOpenedCallback }, {}),
 --:   files = on_disk.Files,
 --:   memory = memories.Memory,
---:   place_of = indexed.PlaceOf,
+--:   place_of = indexed.GetStorageProperties,
 --:   cache = Optional(String),
 --:   most_bytes = Function({}, { Number }),
 --:   unix_time = Function({}, { Number }),
@@ -71,7 +71,7 @@ local LEFT = 0.9
 local A_DAY = 86400
 
 -- What ui.toolbar's Slider draws of them, in a file of `length` seconds.
-function M.wave(peaks, length)
+function M.waveform_from_peaks(peaks, length)
 	--: is(peaks, films.Peaks); is(length, Number)
 	--: returns(toolbars.Wave)
 	local wave = { pairs = peaks.pairs, count = peaks.count, share = length > 0 and peaks.count * peaks.per / peaks.rate / length or 1 } --: is(wave, toolbars.Wave)
@@ -239,7 +239,7 @@ function M.new(o)
 		if head ~= HEAD or of ~= path or its ~= stamp or not each or not a_second or not pairs or not from then return nil end
 		local bits = ceil(pairs / 8)
 		if each < 1 or a_second < 1 or pairs > 4096 or #bytes - from + 1 ~= 6 * pairs + bits then return nil end
-		local found = { pairs = bytes:sub(from, from + 2 * pairs - 1), clipped = bytes:sub(from + 2 * pairs, from + 2 * pairs + bits - 1), fine = bytes:sub(from + 2 * pairs + bits), count = pairs, per = each, rate = a_second, is_complete = true, is_whole = true, decoded = pairs } --: is(found, films.Peaks)
+		local found = { pairs = bytes:sub(from, from + 2 * pairs - 1), clipped = bytes:sub(from + 2 * pairs, from + 2 * pairs + bits - 1), fine = bytes:sub(from + 2 * pairs + bits), count = pairs, per = each, rate = a_second, is_complete = true, covers_full_track = true, decoded = pairs } --: is(found, films.Peaks)
 		local before, now = all()[name], o.unix_time()
 		if not before or now - before.seen_at >= A_DAY then note(name, { bytes = #bytes, seen_at = now }) end
 		return found
@@ -306,7 +306,7 @@ function M.new(o)
 				if is_over then return end
 				-- A measuring that was begun anew is coarser at first than what is known from the one before.
 				local known = entry.peaks
-				local is_more = peaks and (peaks.is_complete or not known or not known.is_whole or peaks.is_whole and peaks.decoded > known.decoded)
+				local is_more = peaks and (peaks.is_complete or not known or not known.covers_full_track or peaks.covers_full_track and peaks.decoded > known.decoded)
 				if peaks and is_more then entry.peaks = peaks end
 				if not peaks or peaks.is_complete then
 					is_over, give_way = true, nil
@@ -315,11 +315,11 @@ function M.new(o)
 					return settle()
 				end
 				if is_more then tell(entry) end
-				if peaks.is_whole and waiting[1] and give_way then give_way() end
+				if peaks.covers_full_track and waiting[1] and give_way then give_way() end
 			end)
 			give_way = function()
 				local known = entry.peaks
-				if is_over or not known or not known.is_whole then return end
+				if is_over or not known or not known.covers_full_track then return end
 				is_over, give_way, is_busy = true, nil, false
 				request:cancel()
 				film:close()
@@ -381,7 +381,7 @@ function M.new(o)
 	local own = { of = of, wave = function(path, length, hear)
 		local peaks, entry = of(path, hear), entries[path]
 		if not peaks or not entry then return nil end
-		if entry.wave_of ~= peaks or entry.wave_length ~= length then entry.wave, entry.wave_of, entry.wave_length = M.wave(peaks, length), peaks, length end
+		if entry.wave_of ~= peaks or entry.wave_length ~= length then entry.wave, entry.wave_of, entry.wave_length = M.waveform_from_peaks(peaks, length), peaks, length end
 		return entry.wave
 	end } --: is(own, Service)
 	return own

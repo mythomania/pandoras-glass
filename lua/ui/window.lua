@@ -45,7 +45,7 @@ local ceil, floor, huge, max, min = math.ceil, math.floor, math.huge, math.max, 
 local M = {}
 
 --: Wanted = { title = String, width = Number, height = Number, min_width = Optional(Number), min_height = Optional(Number), size = Optional(Function({ Optional(Number), Optional(Number) }, { Number, Number })), fit = Optional(Function({ Number, Number }, { Number, Number })), session = Optional(windows.Session), bare = Optional(Boolean), floats = Optional(Boolean) }
---: System = { now_ms = Function({}, { Number }), open_window = Function({ windows.Options, Optional(places.Where) }, { Optional(windows.Window), Optional(String) }), problem_with_window = Optional(Function({ places.Where }, { Optional(String) })), before_waiting = Optional(Function({ Boolean }, { Optional(Function({ Number }, { Boolean })) })), collect_for = Optional(Function({ Number }, { Boolean })) }
+--: System = { now_ms = Function({}, { Number }), open_window = Function({ windows.WindowOptions, Optional(places.WindowRole) }, { Optional(windows.Window), Optional(String) }), problem_with_window = Optional(Function({ places.WindowRole }, { Optional(String) })), create_idle_garbage_collector = Optional(Function({ Boolean }, { Optional(Function({ Number }, { Boolean })) })), collect_garbage_for_ms = Optional(Function({ Number }, { Boolean })) }
 -- frame(program, close, title): the program with a title bar, for compositors that draw none. A press on an element there of the
 --   role "title bar" moves the window.
 -- edge(program, is_free, has_none): the program with what tells it from another window behind it (ui.edged), for one that is bare; nil: it needs none. is_free: its corners are its own, as it touches
@@ -66,7 +66,7 @@ local M = {}
 -- copied(): what Ctrl+C copies where no text is selected, or nil. takes(given, is_dragged): as which type it would take that, or nil. Of what is dragged it's asked
 --   again whenever that moves. over(is_over): something that it takes is held over it. take(given, x, y): it was dropped there, or pasted, then without a point, and given.done() is
 --   to be called once it's read.
---: Passing = { under = Optional(Function({ List(String), Number, Number }, {})), lifted = Function({ List(String) }, { Optional(selections.Offered), Optional(String) }), copied = Function({}, { Optional(selections.Offered) }), takes = Function({ selections.Given, Boolean }, { Optional(String) }), over = Function({ Boolean }, {}), take = Function({ selections.Given, Optional(Number), Optional(Number) }, {}) }
+--: DataTransferCallbacks = { on_drag_moved = Optional(Function({ List(String), Number, Number }, {})), find_draggable_content = Function({ List(String) }, { Optional(selections.DataSource), Optional(String) }), create_clipboard_data_source = Function({}, { Optional(selections.DataSource) }), find_accepted_media_type = Function({ selections.DataOffer, Boolean }, { Optional(String) }), on_drag_over_changed = Function({ Boolean }, {}), on_drop_or_paste = Function({ selections.DataOffer, Optional(Number), Optional(Number) }, {}) }
 -- What somebody adds to a window from outside, such as a menu around the pointer, what stands beside the thing, or what the keys do.
 -- Inside: what it has of the window. copy_text(which, text): to the "clipboard" or the "primary" selection, so that the clipboard history hears of it. at(x, y): the paths of what lies there, from the inside out, in logical pixels. box(is_it), boxes(is_it): where that lies; the outermost one, or all of them. field(): whether a text is being typed.
 --   drawn(): how often the window was drawn by now. list(): what it shows, or nil before that
@@ -80,16 +80,16 @@ local M = {}
 --   over(overlay): what lies over everything in the window, such as a lens; nil: nothing. One at a time. is_over(): whether there is one that uses the pointer
 -- Overlay: uses_pointer. cursor(wanted) -> the pointer's, if the window would have it so. after(e): each key that nobody in the window had a use for; whether it had. event(e): each event before anybody else gets it -> the one that the window gets instead, or nil: none. wrap(list, changed) -> what is shown instead of the window's list, and where that is other than
 --   before, in device pixels. is_stale(): whether it has to be drawn again although the list is the same
---: Overlay = { uses_pointer = Boolean, after = Function({ windows.Key }, { Boolean }), cursor = Function({ String }, { String }), event = Function({ windows.Event }, { Optional(windows.Event) }), wrap = Function({ display.DisplayList, List(regions.Rect) }, { display.DisplayList, List(regions.Rect) }), is_stale = Function({}, { Boolean }) }
+--: Overlay = { uses_pointer = Boolean, on_unhandled_key = Function({ windows.Key }, { Boolean }), cursor = Function({ String }, { String }), event = Function({ windows.Event }, { Optional(windows.Event) }), wrap = Function({ display.DisplayList, List(regions.Rect) }, { display.DisplayList, List(regions.Rect) }), is_stale = Function({}, { Boolean }) }
 --: Box = { x = Number, y = Number, w = Number, h = Number }
---: Heard = Function({ selections.Offered }, { selections.Offered })
+--: Heard = Function({ selections.DataSource }, { selections.DataSource })
 --: Uses = { next = List(Function({ windows.Window }, {})) }
 --   scale_at(x, y): Is.scale of what is at that point, in device pixels; nil: nothing there has one
---: Inside = { scale_at = Function({ Number, Number }, { Optional(Number) }), win = windows.Window, ui = tree.UI, input = inputs.Input, now_ms = Function({}, { Number }), at = Function({ Number, Number }, { List(String) }), box = Function({ Function({ String }, { Boolean }) }, { Optional(Box) }), boxes = Function({ Function({ String }, { Boolean }) }, { List(Box) }), copy_text = Function({ String, String }, {}), cursor = Function({ String }, {}), drawn = Function({}, { Number }), list = Function({}, { Optional(display.DisplayList) }), drag = Function({ selections.Offered, Optional(popups.Popup) }, { Boolean }), over = Function({ Optional(Overlay) }, {}), is_over = Function({}, { Boolean }), paste = Function({ selections.Given }, { Boolean }), wanted_cursor = Function({}, { String }), send = Function({ windows.Event }, {}) }
+--: WindowContext = { scale_at = Function({ Number, Number }, { Optional(Number) }), win = windows.Window, ui = tree.UI, input = inputs.Input, now_ms = Function({}, { Number }), list_element_paths_at = Function({ Number, Number }, { List(String) }), box = Function({ Function({ String }, { Boolean }) }, { Optional(Box) }), boxes = Function({ Function({ String }, { Boolean }) }, { List(Box) }), copy_text = Function({ String, String }, {}), cursor = Function({ String }, {}), get_draw_count = Function({}, { Number }), list = Function({}, { Optional(display.DisplayList) }), drag = Function({ selections.DataSource, Optional(popups.Popup) }, { Boolean }), set_overlay = Function({ Optional(Overlay) }, {}), has_pointer_overlay = Function({}, { Boolean }), paste = Function({ selections.DataOffer }, { Boolean }), wanted_cursor = Function({}, { String }), dispatch_event = Function({ windows.Event }, {}) }
 -- holes(): where the content is fainter (ui.faded).
---: With = { holes = Optional(Function({}, { List(faded.Hole) })), hide = Optional(Function({}, {})), event = Function({ windows.Event }, { Boolean }), after = Function({ windows.Event }, {}), show = Function({}, {}), is_drawn = Function({}, { Boolean }), next_ms = Function({}, { Optional(Number) }), close = Function({}, {}), field = Function({}, { Optional(fields.Field), Number, Number, Optional(popups.Popup) }), backs = Optional(Function({}, { List(behinds.Back) })) }
+--: WindowExtension = { holes = Optional(Function({}, { List(faded.Hole) })), hide = Optional(Function({}, {})), event = Function({ windows.Event }, { Boolean }), on_unhandled_event = Function({ windows.Event }, {}), draw_if_changed = Function({}, {}), is_drawn = Function({}, { Boolean }), next_ms = Function({}, { Optional(Number) }), close = Function({}, {}), field = Function({}, { Optional(fields.Field), Number, Number, Optional(popups.Popup) }), backs = Optional(Function({}, { List(behinds.BackdropArea) })) }
 --: Size = { w = Number, h = Number }
---: Options = { takes_keys = Optional(Boolean), with = Optional(Function({ Inside }, { With })), size = Optional(Function({ Optional(Number), Optional(Number) }, { Number, Number })), first = Optional(Size), session = Optional(windows.Session), shape = Optional(Function({}, { Optional(Number) })), min_w = Optional(Number), min_h = Optional(Number), bare = Optional(Boolean), edge = Optional(Function({ elements.Element, Boolean, Boolean }, { elements.Element })), behind = Optional(Function({ Boolean, Boolean }, { Optional(Number) })), floats = Optional(Boolean), menu = Optional(Menu), passing = Optional(Passing), title = String, person = elements.Person, kept = keeping.Kept, root = Function({ String }, { elements.Element }), frame = Function({ elements.Element, Function({}, {}), String }, { elements.Element }), paused = Function({}, {}), used = Optional(Function({}, {})), closed = Function({ Optional(String) }, {}), log = Function({ String }, {}) }
+--: UiWindowOptions = { takes_keys = Optional(Boolean), create_extension = Optional(Function({ WindowContext }, { WindowExtension })), size = Optional(Function({ Optional(Number), Optional(Number) }, { Number, Number })), initial_size = Optional(Size), session = Optional(windows.Session), shape = Optional(Function({}, { Optional(Number) })), min_w = Optional(Number), min_h = Optional(Number), bare = Optional(Boolean), wrap_in_border = Optional(Function({ elements.Element, Boolean, Boolean }, { elements.Element })), get_blur_corner_radius_px = Optional(Function({ Boolean, Boolean }, { Optional(Number) })), floats = Optional(Boolean), menu = Optional(Menu), passing = Optional(DataTransferCallbacks), title = String, person = elements.Person, ui_state = keeping.Kept, root = Function({ String }, { elements.Element }), frame = Function({ elements.Element, Function({}, {}), String }, { elements.Element }), paused = Function({}, {}), on_events_handled = Optional(Function({}, {})), on_closed = Function({ Optional(String) }, {}), log = Function({ String }, {}) }
 
 -- How far a wheel step scrolls, logical pixels.
 local STEP = 108
@@ -126,7 +126,7 @@ local function along_of(list, x, y, w, h)
 	if w <= 0 or h <= 0 then return nil end
 	local by = 1 / max(1, w / ALONG, h / ALONG)
 	local small = display.new()
-	small:group(list, { within = { x = x, y = y, w = w, h = h }, map = { by, 0, 0, by, -x * by, -y * by } })
+	small:group(list, { clip_rect = { x = x, y = y, w = w, h = h }, map = { by, 0, 0, by, -x * by, -y * by } })
 	return { w = ceil(w * by), h = ceil(h * by), list = small }
 end
 
@@ -139,7 +139,7 @@ local function update_of(e)
 	for _, part in ipairs(composed and composed.segments or {}) do
 		clauses[#clauses + 1] = { start = part.start, finish = part.finish, style = part.style }
 	end
-	local update = { commit = e.commit, delete = deleted and { before = deleted.before, after = deleted.after },
+	local update = { commit = e.commit, delete = deleted and { before_length = deleted.before_length_bytes, after_length = deleted.after_length_bytes },
 		preedit = composed and { text = composed.text, cursor_begin = composed.cursor_begin, segments = clauses } }
 	--: is(update, editor.Update)
 	return update
@@ -154,7 +154,7 @@ local function field_of(on)
 		multiline = on.multiline, purpose = on.purpose }
 end
 
---: Waiting = { hear = selections.Hear, until_ms = Number }
+--: Waiting = { hear = selections.DataOfferCallback, until_ms = Number }
 -- inside: what somebody adds to it from outside has of it. show(): draws if there is something to draw. handle(events). waits: whether it has nothing left to draw.
 -- Stands: how the window stood when its content was replaced: x, y: where the pointer was in it, in device pixels; nil: not over it.
 --: Stands = { has_keyboard = Boolean, x = Optional(Number), y = Optional(Number) }
@@ -164,26 +164,26 @@ end
 --: Native = {
 --:   opens_behind = Optional(Boolean),
 --:   win = windows.Window,
---:   o = Options,
+--:   o = UiWindowOptions,
 --:   stands = Stands,
 --:   count = Number,
 --:   is_closing = Boolean,
---:   place = Optional(placed.Place),
+--:   place = Optional(placed.WindowPlacement),
 --: }
 --: Heir = { shown = Shown, until_ms = Number }
 -- behind: the other contents of the window, which aren't shown: each is what open_one gave for it. o: the options of the one that is shown.
 -- rest(): something else is shown in its window from now on. wake(stands): it's shown again.
---: Shown = { behind = Optional(List(Shown)), o = Options, rest = Function({}, {}), wake = Function({ Stands }, {}), is_over = Boolean, native = Native, stands = Function({}, { Stands }), inside = Optional(Inside), ui = tree.UI, win = windows.Window, copied = Function({ selections.Hear }, {}), show = Function({}, {}), handle = Function({ List(windows.Event), Function({ windows.Event }, { Boolean }) }, { Boolean }), waits = Function({}, { Boolean }), closed = Function({}, {}), close = Function({}, {}), set_title = Function({ String }, {}), next_ms = Function({}, { Optional(Number) }) }
+--: Shown = { behind = Optional(List(Shown)), o = UiWindowOptions, rest = Function({}, {}), wake = Function({ Stands }, {}), is_over = Boolean, native = Native, stands = Function({}, { Stands }), inside = Optional(WindowContext), ui = tree.UI, win = windows.Window, copied = Function({ selections.DataOfferCallback }, {}), show = Function({}, {}), handle = Function({ List(windows.Event), Function({ windows.Event }, { Boolean }) }, { Boolean }), waits = Function({}, { Boolean }), closed = Function({}, {}), close = Function({}, {}), set_title = Function({ String }, {}), next_ms = Function({}, { Optional(Number) }) }
 -- What whoever opened it has of it.
 -- size(), forget(), go_to(): as window.window's own_size, forget and go_to. reshape(within, cannot): as its reshape. come_forward(): in front of the others, in the name of who last used one of these windows, as far as the desktop lets it. pass_on(): what comes forward because of what is going on now does so in the name of this one, also when it's closed first
 -- add(options): something else is in the same window as well, and is what the window shows; what was shown stays, behind it. come(): the window shows this one of its contents. is_front(): whether it does. Closing one of several leaves the window open,
 --   and when it was the one shown, another one is.
 -- replace(options): something else is in the same window from now on, which takes the size that options.first or else options.size asks for if it holds nothing else. What was in it is closed (options.closed), and its Opened does nothing to the window any more. One that isn't shown is replaced where it is, and the window goes on showing what it shows. nil and why: the window was closed, or something else has replaced this already
---: Opened = { add = Function({ Options }, { Optional(Opened), Optional(String) }), come = Function({}, {}), is_front = Function({}, { Boolean }), replace = Function({ Options }, { Optional(Opened), Optional(String) }), close = Function({}, {}), go_to = Function({}, {}), reshape = Function({ windows.Within, Function({}, {}) }, {}), size = Function({}, { Number, Number }), forget = Function({}, {}), come_forward = Function({}, {}), pass_on = Function({}, {}), put = Function({ places.Where }, { Boolean, Optional(String) }), set_title = Function({ String }, {}), copy = Function({ selections.Offered }, {}), copied = Function({ selections.Hear }, {}) }
+--: WindowContentHandle = { add_content = Function({ UiWindowOptions }, { Optional(WindowContentHandle), Optional(String) }), come = Function({}, {}), is_content_shown = Function({}, { Boolean }), replace = Function({ UiWindowOptions }, { Optional(WindowContentHandle), Optional(String) }), close = Function({}, {}), switch_to_window = Function({}, {}), move_and_resize = Function({ windows.WindowRectCallback, Function({}, {}) }, {}), size = Function({}, { Number, Number }), forget = Function({}, {}), request_activation = Function({}, {}), allow_next_window_activation = Function({}, {}), put = Function({ places.WindowRole }, { Boolean, Optional(String) }), set_title = Function({ String }, {}), copy = Function({ selections.DataSource }, {}), read_clipboard = Function({ selections.DataOfferCallback }, {}) }
 
 -- The only way from here to the clipboard, so that all copies are heard of. Selected text ("primary") isn't.
 local function offer_from(win, heard, which, offered)
-	--: is(win, windows.Window); is(heard, Optional(Heard)); is(which, String); is(offered, selections.Offered)
+	--: is(win, windows.Window); is(heard, Optional(Heard)); is(which, String); is(offered, selections.DataSource)
 	--: returns()
 	win:offer(which, heard and which == "clipboard" and heard(offered) or offered)
 end
@@ -194,8 +194,8 @@ local function open_one(system, o, where, heard, uses, native)
 	--: is(uses, Uses)
 	--: is(heard, Optional(Heard))
 	--: is(system, System)
-	--: is(o, Options)
-	--: is(where, Optional(places.Where))
+	--: is(o, UiWindowOptions)
+	--: is(where, Optional(places.WindowRole))
 	--: returns(Optional(Shown), Optional(String))
 	local first_w, first_h = 720, 640
 	--: is(first_w, Number)
@@ -229,19 +229,19 @@ local function open_one(system, o, where, heard, uses, native)
 		size = size and function(w, h)
 			first_w, first_h = size(w, h)
 			room_w, room_h = w, h
-			local first = o.first
+			local first = o.initial_size
 			if first then return first.w, first.h end
 			return first_w, first_h
-		end or nil, session = session and { spot = session.spot, id = session.id, place = session.place, began = function(id)
+		end or nil, session = session and { initial_position = session.initial_position, id = session.id, saved_placement = session.saved_placement, on_session_id_received = function(id)
 			local now = held and held.o.session or session
-			now.began(id)
-		end, moved = function(place)
+			now.on_session_id_received(id)
+		end, on_placement_changed = function(place)
 			local now = held and held.o.session or session
 			if held then held.place = place end
-			now.moved(place)
-		end, restored = function(workspace)
+			now.on_placement_changed(place)
+		end, on_placement_restored = function(workspace)
 			local now = held and held.o.session or session
-			now.restored(workspace)
+			now.on_placement_restored(workspace)
 		end } or nil, fit = o.shape and fit or nil, bare = o.bare, floats = o.floats }, where) end
 	if not opened then return nil, why end
 	local win, open, frame, title = opened, true, changes.new(), o.title
@@ -251,7 +251,7 @@ local function open_one(system, o, where, heard, uses, native)
 	local function tell_place()
 		--: returns()
 		local place, to = lasting.place, o.session
-		if place and to then to.moved(place) end
+		if place and to then to.on_placement_changed(place) end
 	end
 	held = lasting
 	lasting.count = lasting.count + 1
@@ -267,22 +267,22 @@ local function open_one(system, o, where, heard, uses, native)
 	local function root(given)
 		--: is(given, String)
 		frame:read("")
-		local edge = o.bare and o.edge
+		local edge = o.bare and o.wrap_in_border
 		if edge then
-			local program = elements.part("program", o.root)
+			local program = elements.create_part("program", o.root)
 			program.key = nil
 			return edge(program, is_free(), win.csd)
 		end
 		if win.csd and not o.bare then
-			local program = elements.part("program", o.root)
+			local program = elements.create_part("program", o.root)
 			program.key = nil
 			return o.frame(program, close, title)
 		end
 		return o.root(given)
 	end
 	local passing = o.passing
-	local with = nil --: is(with, Optional(With))
-	local ui = tree.new({ opens = true, person = o.person, kept = o.kept, root = root,
+	local with = nil --: is(with, Optional(WindowExtension))
+	local ui = tree.new({ opens = true, person = o.person, kept = o.ui_state, root = root,
 		w = win.w / win.scale, h = win.h / win.scale, scale = win.scale })
 	-- over_is_new: it's another overlay than when the window was drawn last, or there is none any more
 	local overlay, over_is_new = nil, false --: is(overlay, Optional(Overlay)); is(over_is_new, Boolean)
@@ -293,11 +293,11 @@ local function open_one(system, o, where, heard, uses, native)
 		set = function(which, text) offer_from(win, heard, which, selections.text(text)) end,
 		get = function(which, fn) win:get_clipboard(which, fn) end,
 		offer = function(which, offered) offer_from(win, heard, which, offered) end,
-		given = function(which) return win:given(which) end,
+		given = function(which) return win:get_data_offer(which) end,
 	}, passing and function(what)
 		--: is(what, inputs.Dragged)
 		if what.text then return win:drag(selections.text(what.text), nil) end
-		local offered, path = passing.lifted(what.paths)
+		local offered, path = passing.find_draggable_content(what.paths)
 		if not offered then return false end
 		local node = path and path ~= "" and ui.hub.by_path[path]
 		local x, y, w, h = 0, 0, ui.w, ui.h
@@ -309,7 +309,7 @@ local function open_one(system, o, where, heard, uses, native)
 		--: is(y, Number)
 		--: returns(List(String))
 		local paths = {} --: is(paths, List(String))
-		for i, node in ipairs(input:at(x, y)) do paths[i] = node.path end
+		for i, node in ipairs(input:list_nodes_at(x, y)) do paths[i] = node.path end
 		return paths
 	end
 	local menu = nil
@@ -339,9 +339,9 @@ local function open_one(system, o, where, heard, uses, native)
 	end
 	local has_keyboard, waiting = false, {} --: is(waiting, List(Waiting))
 	local function copied(hear)
-		--: is(hear, selections.Hear)
+		--: is(hear, selections.DataOfferCallback)
 		--: returns()
-		if has_keyboard then return hear(win:given("clipboard")) end
+		if has_keyboard then return hear(win:get_data_offer("clipboard")) end
 		local one = { hear = hear, until_ms = system.now_ms() + KEYBOARD_MS } --: is(one, Waiting)
 		waiting[#waiting + 1] = one
 	end
@@ -370,46 +370,46 @@ local function open_one(system, o, where, heard, uses, native)
 	local function key_for_all(e)
 		--: is(e, windows.Key)
 		--: returns(Boolean)
-		if not passing or e.alt or e.super or not (e.ctrl or e.shift) then return false end
+		if not passing or e.alt or e.is_super_pressed or not (e.ctrl or e.shift) then return false end
 		local field = input:field()
 		if e.ctrl and (e.key == "c" and not e.shift or e.key == "insert") then
-			if field and field.on:selected_text() then return false end
-			local offered = passing.copied()
+			if field and field.edited_text:selected_text() then return false end
+			local offered = passing.create_clipboard_data_source()
 			if offered then offer_from(win, heard, "clipboard", offered) end
 			return offered ~= nil
 		elseif e.ctrl and e.key == "v" or e.shift and not e.ctrl and e.key == "insert" then
-			local given = win:given("clipboard")
-			if not given or field and selections.text_type(given.types) or not passing.takes(given, false) then return false end
-			passing.take(given)
+			local given = win:get_data_offer("clipboard")
+			if not given or field and selections.text_type(given.types) or not passing.find_accepted_media_type(given, false) then return false end
+			passing.on_drop_or_paste(given)
 			return true
 		end
 		return false
 	end
 	local function dragged(e)
 		--: is(e, windows.Dragged)
-		if not passing or e.popup then return e.what == "drop" and e.given.done() end
-		if e.what == "leave" then
+		if not passing or e.popup then return e.drag_phase == "drop" and e.data_offer.finish_reading() end
+		if e.drag_phase == "leave" then
 			input:let_go()
-			return passing.over(false)
+			return passing.on_drag_over_changed(false)
 		end
-		local x, y, under = e.x / win.scale, e.y / win.scale, passing.under
+		local x, y, under = e.x / win.scale, e.y / win.scale, passing.on_drag_moved
 		if under then under(paths_at(x, y), x, y) end
-		local as = passing.takes(e.given, true)
+		local as = passing.find_accepted_media_type(e.data_offer, true)
 		-- A text takes texts, but not files, even if those have a name as text.
-		local text = (not as or as == selections.text_type(e.given.types)) and input:hold(x, y, e.given) or nil
+		local text = (not as or as == selections.text_type(e.data_offer.types)) and input:hold(x, y, e.data_offer) or nil
 		if text then
-			passing.over(false)
-			if e.what == "drop" then return input:drop(x, y, e.given) end
-			return e.given.take(text)
+			passing.on_drag_over_changed(false)
+			if e.drag_phase == "drop" then return input:drop(x, y, e.data_offer) end
+			return e.data_offer.accept_type(text)
 		end
 		input:let_go()
-		if e.what == "drop" then
-			passing.over(false)
-			if as then return passing.take(e.given, x, y) end
-			return e.given.done()
+		if e.drag_phase == "drop" then
+			passing.on_drag_over_changed(false)
+			if as then return passing.on_drop_or_paste(e.data_offer, x, y) end
+			return e.data_offer.finish_reading()
 		end
-		e.given.take(as)
-		passing.over(as ~= nil)
+		e.data_offer.accept_type(as)
+		passing.on_drag_over_changed(as ~= nil)
 	end
 	-- has_pointer: the pointer is in this window, and not in something beside it (ui.near), which then says the shape itself.
 	local shape, has_pointer = "", false
@@ -432,13 +432,13 @@ local function open_one(system, o, where, heard, uses, native)
 		--: returns()
 		local x, y, name = e.x / win.scale, e.y / win.scale, BUTTONS[e.button]
 		if not name then return end
-		if (win.csd or win.own_edges) and e.down then
+		if (win.csd or win.own_edges) and e.is_pressed then
 			local edge = name == "left" and not win.maximized and edge_at(x, y, ui.w, ui.h)
 			if edge then
 				pulled = #edge == 1 and edge or ""
 				return win:begin_resize(edge, o.shape and o.shape() or nil)
 			end
-			local under = input:at(x, y)[1]
+			local under = input:list_nodes_at(x, y)[1]
 			local is = under and under.el.is
 			if is and is.role == "title bar" then
 				local before = title_pressed
@@ -451,11 +451,11 @@ local function open_one(system, o, where, heard, uses, native)
 				return
 			end
 		end
-		if e.down then
+		if e.is_pressed then
 			local is_open = input:down(x, y, name, { device = "mouse", shift = e.shift, ctrl = e.ctrl, alt = e.alt, time = e.time })
 			if name == "right" and not is_open then
 				open_menu(e.x, e.y)
-				if with then with.after(e) end
+				if with then with.on_unhandled_event(e) end
 			end
 		else input:up(x, y, name) end
 	end
@@ -471,14 +471,14 @@ local function open_one(system, o, where, heard, uses, native)
 		-- Several events can come between two frames. Who has the focus is what the one before has led to, and not what was drawn last.
 		local is_typed = e.type == "key" or e.type == "ime"
 		local hearing = uses.next
-		local is_use = e.type == "key" or e.type == "pointer_button" and e.down
+		local is_use = e.type == "key" or e.type == "pointer_button" and e.is_pressed
 		if is_use and #hearing > 0 then
 			uses.next = {}
 			for _, one in ipairs(hearing) do one(win) end
 		end
 		if is_typed then ui:update() end
 		if e.type == "pointer_button" then
-			if e.down and not e.popup then input:by_pointer() end
+			if e.is_pressed and not e.popup then input:by_pointer() end
 		else
 			-- Only a press says that somebody goes on with the pointer.
 		end
@@ -492,14 +492,14 @@ local function open_one(system, o, where, heard, uses, native)
 		elseif e.type == "resize" then
 			ui:resize(win.w / win.scale, win.h / win.scale, win.scale)
 		elseif e.type == "decoration" then
-			frame:wrote("")
+			frame:record_change("")
 		elseif e.type == "focus" then
 			ui:set_active(e.focused)
 			has_keyboard = e.focused
 			if has_keyboard then
 				local all = waiting
 				waiting = {}
-				for _, one in ipairs(all) do if system.now_ms() < one.until_ms then one.hear(win:given("clipboard")) end end
+				for _, one in ipairs(all) do if system.now_ms() < one.until_ms then one.hear(win:get_data_offer("clipboard")) end end
 			end
 			if not e.focused then o.paused() end
 		elseif e.type == "pointer_move" then
@@ -520,17 +520,17 @@ local function open_one(system, o, where, heard, uses, native)
 			if shift and dx == 0 then dx, dy = dy, 0 end
 			input:wheel(e.x / win.scale, e.y / win.scale, dy, dx, ctrl)
 		elseif e.type == "key" then
-			local key = { key = e.key, text = e.text, shift = e.shift, ctrl = e.ctrl, alt = e.alt, super = e.super, again = e["repeat"] or false, time = e.time }
+			local key = { key = e.key, text = e.text, shift = e.shift, ctrl = e.ctrl, alt = e.alt, super = e.is_super_pressed, is_repeat = e["repeat"] or false, time = e.time }
 			--: is(key, controls.Key)
 			if not input:keeps(key) and key_for_all(e) then return end
 			local is_taken = input:key(key)
-			if not is_taken and (e.key == "menu" or e.key == "f10" and e.shift) and not key.again then open_menu(win.w / 2, win.h / 2) end
+			if not is_taken and (e.key == "menu" or e.key == "f10" and e.shift) and not key.is_repeat then open_menu(win.w / 2, win.h / 2) end
 			local above = overlay
-			if not is_taken and not (above and above.after(e)) and with then with.after(e) end
+			if not is_taken and not (above and above.on_unhandled_key(e)) and with then with.on_unhandled_event(e) end
 		elseif e.type == "ime" then
 			local field = input:field()
 			if field then
-				typing.of(field):ime(update_of(e))
+				typing.get_editor(field):ime(update_of(e))
 				field:touched()
 			end
 		else
@@ -546,19 +546,19 @@ local function open_one(system, o, where, heard, uses, native)
 	local function show()
 		if menu and menu.gone then close_menu() end
 		if menu then menu:show() end
-		if with then with.show() end
+		if with then with.draw_if_changed() end
 		resize()
 		ui:update()
 		local shape = o.shape
-		if shape then win:keep_shape(lasting.count == 1 and shape() ~= nil) end
-		local behind = o.behind
+		if shape then win:set_aspect_ratio_lock(lasting.count == 1 and shape() ~= nil) end
+		local behind = o.get_blur_corner_radius_px
 		if behind then
 			local round = behind(win.can_blur, is_free())
 			-- It counts from the next drawing on.
 			if win:blur(round and ui.w or nil, ui.h, round or 0) then ui.hub.stale = true end
 		end
 		local backs = with and with.backs
-		if backs and below:put(backs()) then backs_are_new = true end
+		if backs and below:update_areas(backs()) then backs_are_new = true end
 		local holes = with and with.holes
 		if holes and fainter:put(holes()) then backs_are_new = true end
 		if is_stale() and win:ready() then
@@ -576,7 +576,7 @@ local function open_one(system, o, where, heard, uses, native)
 				list, changed = below:wrap(list, changed, win.w / win.scale, win.h / win.scale, win.scale)
 				list, changed = fainter:wrap(list, changed, win.w / win.scale, win.h / win.scale, win.scale)
 				backs_are_new = false
-				win:show(list, changed)
+				win:present_frame(list, changed)
 				drawn = drawn + 1
 				-- Another element may lie under the pointer now.
 				input:hover()
@@ -590,7 +590,7 @@ local function open_one(system, o, where, heard, uses, native)
 			local other, left, top, on = with.field()
 			if other then field, x, y, popup = other, left, top, on end
 		end
-		local told = field and field.on.can_change and field_of(typing.of(field):text_input(x * win.scale, y * win.scale, win.scale)) or nil
+		local told = field and field.edited_text.can_change and field_of(typing.get_editor(field):text_input(x * win.scale, y * win.scale, win.scale)) or nil
 		if told then told.popup = popup end
 		-- A field that was just made has no place until it's drawn, and is told then.
 		if not told or math.abs(told.rect.x) < math.huge and math.abs(told.rect.y) < math.huge then win:set_text_input(told) end
@@ -599,27 +599,27 @@ local function open_one(system, o, where, heard, uses, native)
 			if new == title then return end
 			title = new
 			if is_front then win:set_title(new) end
-			frame:wrote("")
+			frame:record_change("")
 		end, next_ms = function()
 			local one, other = menu and menu:next_ms(), with and with.next_ms()
 			return one and other and min(one, other) or one or other
 		end, closed = function()
 			close_menu()
 			if with then with.close() end
-			o.closed(win.dead)
+			o.on_closed(win.dead)
 			ui:close()
 		end,
 		-- goes_on(e): somebody else has it.
 		handle = function(events, goes_on)
 			for _, e in ipairs(events) do if not goes_on(e) then handle(e) end end
-			if #events > 0 and o.used then o.used() end
+			if #events > 0 and o.on_events_handled then o.on_events_handled() end
 			return open
 		end,
 		-- What hovering changed is drawn with the next frame, which an event announces.
 		waits = function() return not (is_stale() and win:ready()) and (not menu or menu:is_drawn()) and (not with or with.is_drawn()) end }
 	--: is(shown, Shown)
-	local inside = { win = win, ui = ui, input = input, now_ms = system.now_ms, at = paths_at, scale_at = function(x, y)
-			for _, node in ipairs(input:at(x, y)) do
+	local inside = { win = win, ui = ui, input = input, now_ms = system.now_ms, list_element_paths_at = paths_at, scale_at = function(x, y)
+			for _, node in ipairs(input:list_nodes_at(x, y)) do
 				local is = node.el.is
 				if is and is.scale then return is.scale() end
 			end
@@ -643,20 +643,20 @@ local function open_one(system, o, where, heard, uses, native)
 			if wanted == shape then return end
 			shape = wanted
 			win:set_cursor(wanted)
-		end, drawn = function() return drawn end, list = function() return seen end, drag = function(offered, popup)
+		end, get_draw_count = function() return drawn end, list = function() return seen end, drag = function(offered, popup)
 			return win:drag(offered, seen and along_of(seen, 0, 0, ui.w, ui.h) or nil, popup)
-		end, over = function(new) overlay, over_is_new = new, true end, is_over = function() return overlay ~= nil and overlay.uses_pointer end, paste = function(given)
+		end, set_overlay = function(new) overlay, over_is_new = new, true end, has_pointer_overlay = function() return overlay ~= nil and overlay.uses_pointer end, paste = function(given)
 			if input:paste(given) then return true end
-			if not passing or not passing.takes(given, false) then return false end
-			passing.take(given)
+			if not passing or not passing.find_accepted_media_type(given, false) then return false end
+			passing.on_drop_or_paste(given)
 			return true
-		end, wanted_cursor = function() return shape end, send = function(e)
+		end, wanted_cursor = function() return shape end, dispatch_event = function(e)
 			handle(e)
-			if o.used then o.used() end
+			if o.on_events_handled then o.on_events_handled() end
 		end }
-	--: is(inside, Inside)
+	--: is(inside, WindowContext)
 	shown.inside = inside
-	local add = o.with
+	local add = o.create_extension
 	if add then with = add(inside) end
 	local function stand(before)
 		--: is(before, Stands)
@@ -709,7 +709,7 @@ function M.new(system, reader, heard_copy)
 end
 
 function Windows:problem_with(where)
-	--: is(where, places.Where)
+	--: is(where, places.WindowRole)
 	--: returns(Optional(String))
 	local one = self.all[1]
 	if one then return one.win:problem_with(where) end
@@ -739,26 +739,26 @@ end
 -- of: the content, if it isn't the one that the window shows now.
 local function opened_of(self, shown, title, of)
 	--: is(self, Windows); is(shown, Shown); is(title, String); is(of, Optional(Shown))
-	--: returns(Opened)
+	--: returns(WindowContentHandle)
 	local mine = of or shown
 	local ui, content, win = mine.ui, mine.set_title, shown.win
 	local function is_in()
 		--: returns(Boolean)
 		return shown.ui == ui
 	end
-	return { close = mine.close, go_to = function() win:go_to() end, reshape = function(within, cannot)
+	return { close = mine.close, switch_to_window = function() win:switch_to_window() end, move_and_resize = function(within, cannot)
 		-- The size is the window's, not that of one of several contents.
-		if is_in() and shown.native.count == 1 then win:reshape(within, cannot) else cannot() end
-	end, size = function() return win:own_size() end, forget = function() if is_in() then win:forget() end end, come_forward = function()
+		if is_in() and shown.native.count == 1 then win:move_and_resize(within, cannot) else cannot() end
+	end, size = function() return win:own_size() end, forget = function() if is_in() then win:forget() end end, request_activation = function()
 		local from = self.used or win
 		local token = self.passed
 		if not token and from ~= win then token = from:ask_to_show() end
-		if token then win:come_forward(token) end
-	end, pass_on = function() self.passed = win:ask_to_show() end, put = function(there) return win:put(there) end, set_title = function(new)
+		if token then win:request_activation(token) end
+	end, allow_next_window_activation = function() self.passed = win:ask_to_show() end, put = function(there) return win:set_window_role(there) end, set_title = function(new)
 		if not is_in() then return end
 		content(new)
 		if self.reader then self.reader:set_title(ui, new) end
-	end, copy = function(offered) offer_from(win, self.heard, "clipboard", offered) end, copied = mine.copied, replace = function(o)
+	end, copy = function(offered) offer_from(win, self.heard, "clipboard", offered) end, read_clipboard = mine.copied, replace = function(o)
 		if shown.is_over then return nil, "the window was closed" end
 		if not is_in() then
 			-- Among those that aren't shown: the new one is there instead, and the window goes on showing what it shows.
@@ -796,16 +796,16 @@ local function opened_of(self, shown, title, of)
 		closed()
 		shown.native.count = shown.native.count - 1
 		-- Alone in the window, the new content gets the size that it asks for, as in a window of its own: options.first before options.size, as there.
-		local size, first = o.size, o.first
+		local size, first = o.size, o.initial_size
 		if (size or first) and shown.native.count == 1 then
 			local now_w, now_h = win:own_size()
 			local w, h = now_w, now_h
 			if first then w, h = first.w, first.h elseif size then w, h = size(win:room()) end
-			if w ~= now_w or h ~= now_h then win:reshape(function() return { x = 0, y = 0, w = w, h = h } end, function() end) end
+			if w ~= now_w or h ~= now_h then win:move_and_resize(function() return { x = 0, y = 0, w = w, h = h } end, function() end) end
 		end
 		self.has_freed = true
 		return opened_of(self, shown, o.title, nil), nil
-	end, add = function(o)
+	end, add_content = function(o)
 		if shown.is_over then return nil, "the window was closed" end
 		local stands = shown.stands()
 		shown.native.stands = stands
@@ -823,10 +823,10 @@ local function opened_of(self, shown, title, of)
 		put_in(shown, new)
 		-- The window was moved before this was in it: the place is the window's.
 		local place, session = shown.native.place, o.session
-		if place and session then session.moved(place) end
+		if place and session then session.on_placement_changed(place) end
 		if self.reader then self.reader:add(new.ui, o.title) end
 		return opened_of(self, shown, o.title, nil), nil
-	end, is_front = is_in, come = function()
+	end, is_content_shown = is_in, come = function()
 		local behind = shown.behind
 		if shown.is_over or is_in() or not behind then return end
 		for i, one in ipairs(behind) do
@@ -843,9 +843,9 @@ local function opened_of(self, shown, title, of)
 end
 
 function Windows:open(o, where)
-	--: is(o, Options)
-	--: is(where, Optional(places.Where))
-	--: returns(Optional(Opened), Optional(String))
+	--: is(o, UiWindowOptions)
+	--: is(where, Optional(places.WindowRole))
+	--: returns(Optional(WindowContentHandle), Optional(String))
 	if self.are_all_closed then return nil, "the app is ending" end
 	local shown, why = open_one(self.system, o, where, self.heard, self.uses, nil)
 	if not shown then return nil, why end
@@ -885,7 +885,7 @@ end
 
 -- Before the program writes down where its windows are, for the last time.
 function Windows:tell_places()
-	for _, one in ipairs(self.all) do one.win:tell_place() end
+	for _, one in ipairs(self.all) do one.win:report_placement_change() end
 end
 
 function Windows:close_all()
@@ -893,9 +893,9 @@ function Windows:close_all()
 	for _, one in ipairs(self.all) do one.close() end
 end
 
-function Windows:insides()
-	--: returns(List(Inside))
-	local list = {} --: is(list, List(Inside))
+function Windows:list_window_contexts()
+	--: returns(List(WindowContext))
+	local list = {} --: is(list, List(WindowContext))
 	for _, one in ipairs(self.all) do
 		local inside = one.inside
 		if inside then list[#list + 1] = inside end
@@ -925,18 +925,18 @@ local function goes_on(self, shown, e)
 		self.heir = nil
 		return false
 	end
-	inside.send(e)
+	inside.dispatch_event(e)
 	return true
 end
 
 -- Whether there is a window; run() goes on for one that was opened after it was over.
-function Windows:is_open()
+function Windows:has_open_windows()
 	--: returns(Boolean)
 	return #self.all > 0
 end
 
 -- Something large isn't needed any more, as after closing a window: its memory is given back before the next wait.
-function Windows:freed() self.has_freed = true end
+function Windows:request_memory_release() self.has_freed = true end
 
 function Windows:run()
 	-- used_ms: when something last happened. clean_ms: when memory was last given back. is_clean: whether memory was given back since.
@@ -962,9 +962,9 @@ function Windows:run()
 				wait = wait < 0 and left or min(wait, left)
 			end
 		end
-		local before_waiting = self.system.before_waiting
+		local before_waiting = self.system.create_idle_garbage_collector
 		if self.has_freed then self.has_freed, has_closed, is_clean = false, true, false end
-		local collect_for = self.system.collect_for
+		local collect_for = self.system.collect_garbage_for_ms
 		if collect_for and not is_clean and now - clean_ms >= LONGEST_MS and now - used_ms < PAUSE_MS and wait ~= 0 then
 			-- At most half of the time that is left, so that what comes next isn't late.
 			local before = now
@@ -1003,7 +1003,7 @@ function Windows:run()
 				-- An event before this one has put something else into the window, which has the rest.
 				local new = shown.handle ~= handle and shown.inside
 				if new then
-					new.send(e)
+					new.dispatch_event(e)
 					return true
 				end
 				return goes_on(self, shown, e)

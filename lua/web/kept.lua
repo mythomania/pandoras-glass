@@ -7,9 +7,9 @@ local results = require("results")
 local M = {}
 
 function M.both(call, told)
-	--: is(call, Function({ results.Told(T) }, { results.Running }))
+	--: is(call, Function({ results.ResultCallback(T) }, { results.Operation }))
 	--: is(told, Function({ results.Result(T), Boolean }, {}))
-	--: returns(results.Running)
+	--: returns(results.Operation)
 	return call(function(result) told(result, false) end)
 end
 

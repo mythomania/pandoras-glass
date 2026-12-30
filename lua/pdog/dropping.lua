@@ -17,9 +17,9 @@ local thing = require("pdog.thing")
 
 local M = {}
 
---: local Thing = thing.Thing
+--: local Thing = thing.Resource
 --: Options = { keys = Map(String, String), can_link = Boolean, holds = Optional(Function({ String }, { Boolean })), trashes = Optional(Function({ String }, { Boolean })) }
---: Drops = { carry = Function({ List(Thing), String, Boolean }, {}), verb = Function({ selections.Given, Optional(Thing) }, { Optional(String) }), text = Function({ selections.Given, Optional(Thing) }, { String }) }
+--: Drops = { set_dragged_items = Function({ List(Thing), String, Boolean }, {}), verb = Function({ selections.DataOffer, Optional(Thing) }, { Optional(String) }), text = Function({ selections.DataOffer, Optional(Thing) }, { String }) }
 
 local SAID = { copy = "Copy to", move = "Move to", link = "Create link in" }
 --: is(SAID, Map(String, String))
@@ -33,7 +33,7 @@ function M.new(o)
 	local usual, from, can_move_own = "move", nil, true --: is(usual, String); is(can_move_own, Boolean); is(from, Optional(String))
 
 	local function asked(given)
-		--: is(given, selections.Given)
+		--: is(given, selections.DataOffer)
 		--: returns(Optional(String))
 		local keys = given.keys
 		local held = keys and keys()
@@ -46,13 +46,13 @@ function M.new(o)
 	end
 
 	local function verb(given, folder)
-		--: is(given, selections.Given); is(folder, Optional(Thing))
+		--: is(given, selections.DataOffer); is(folder, Optional(Thing))
 		--: returns(Optional(String))
 		if not folder then return nil end
 		local holds = o.holds
-		if holds and holds(folder.at) then return "put" end
+		if holds and holds(folder.address) then return "put" end
 		local trashes = o.trashes
-		if trashes and trashes(folder.at) then return (given.types[handed.OWN] or given.types[FILES]) and "trash" or nil end
+		if trashes and trashes(folder.address) then return (given.types[handed.OWN] or given.types[FILES]) and "trash" or nil end
 		local is_own, wanted = given.types[handed.OWN] == true, asked(given)
 		if wanted == "link" and not (o.can_link and (is_own or given.types[FILES])) then wanted = nil end
 		if is_own then return not can_move_own and "copy" or wanted or usual end
@@ -62,10 +62,10 @@ function M.new(o)
 		return wanted or "copy"
 	end
 
-	return { carry = function(things, does, can_move)
+	return { set_dragged_items = function(things, does, can_move)
 		usual, from, can_move_own = does, nil, can_move
 		for i, one in ipairs(things) do
-			local place = thing.place_of(one.at)
+			local place = thing.split_entry_address(one.address)
 			if i > 1 and place ~= from then
 				from = nil
 				break
@@ -77,7 +77,7 @@ function M.new(o)
 		if not folder or not does then return "" end
 		if does == "put" then return given.types[ON_SHELF] and "" or "Put on shelf" end
 		if does == "trash" then return "Move to trash" end
-		if does == "move" and given.types[handed.OWN] and from and from == thing.place(folder.at) then return "" end
+		if does == "move" and given.types[handed.OWN] and from and from == thing.strip_version(folder.address) then return "" end
 		return (SAID[does] or "") .. " “" .. folder.name .. "”"
 	end }
 end

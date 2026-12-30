@@ -25,18 +25,18 @@ local PICTURES = { png = "image/png", jpg = "image/jpeg", jpeg = "image/jpeg", g
 --: is(PICTURES, Map(String, String))
 
 function M.offer(all, verb, path_of, shown, read, files_of)
-	--: is(files_of, Optional(Function({ List(thing.Thing), Function({ Optional(List(String)) }, {}) }, {})))
-	--: is(all, List(thing.Thing))
+	--: is(files_of, Optional(Function({ List(thing.Resource), Function({ Optional(List(String)) }, {}) }, {})))
+	--: is(all, List(thing.Resource))
 	--: is(verb, String)
 	--: is(path_of, Function({ String }, { Optional(String) }))
 	--: is(shown, Function({ String }, { String }))
 	--: is(read, Function({ String }, { Optional(String), Optional(String) }))
-	--: returns(selections.Offered)
+	--: returns(selections.DataSource)
 	local at, addresses, paths, loose = {}, {}, {}, {}
-	--: is(at, List(Json)); is(addresses, List(String)); is(paths, List(String)); is(loose, List(thing.Thing))
+	--: is(at, List(Json)); is(addresses, List(String)); is(paths, List(String)); is(loose, List(thing.Resource))
 	for i, one in ipairs(all) do
-		at[i] = one.seen
-		local path = path_of(one.at)
+		at[i] = one.versioned_address
+		local path = path_of(one.address)
 		if path then addresses[#addresses + 1], paths[#paths + 1] = percent.file(path), shown(path) elseif files_of then loose[#loose + 1] = one end
 	end
 	-- The addresses of all of them as files, of which some may have to be made first.
@@ -54,7 +54,7 @@ function M.offer(all, verb, path_of, shown, read, files_of)
 	end
 	local own = json.write_any({ is = "object", fields = { verb = verb, at = { is = "list", items = at } } })
 	local first = all[1]
-	local picture, picture_path = first and #all == 1 and PICTURES[texts.fold(first.name:match("%.([^.]+)$") or "")] or nil, first and path_of(first.at)
+	local picture, picture_path = first and #all == 1 and PICTURES[texts.fold(first.name:match("%.([^.]+)$") or "")] or nil, first and path_of(first.address)
 	local types = { M.OWN } --: is(types, List(String))
 	if #addresses > 0 or #loose > 0 then types = { M.OWN, "text/uri-list", "x-special/gnome-copied-files" } end
 	if picture and picture_path then types[#types + 1] = picture end
@@ -62,7 +62,7 @@ function M.offer(all, verb, path_of, shown, read, files_of)
 	for _, mime in ipairs(text and text.types or {}) do types[#types + 1] = mime end
 	local keeps, plain = { M.OWN }, text and text.types[1] --: is(keeps, List(String))
 	if plain then keeps[#keeps + 1] = plain end
-	return { can_move = verb == "carry" and #addresses > 0, types = types, keeps = keeps, write = function(mime, give)
+	return { can_move = verb == "carry" and #addresses > 0, types = types, types_to_store = keeps, write = function(mime, give)
 		if mime == M.OWN then give(own)
 		elseif mime == "text/uri-list" then as_files(function(files) give(files and table.concat(files, "\r\n") .. "\r\n") end)
 		elseif mime == "x-special/gnome-copied-files" then as_files(function(files) give(files and (verb == "take" and "cut" or "copy") .. "\n" .. table.concat(files, "\n")) end)
@@ -73,11 +73,11 @@ function M.offer(all, verb, path_of, shown, read, files_of)
 end
 
 function M.instead(offered, given, address)
-	--: is(offered, selections.Offered)
+	--: is(offered, selections.DataSource)
 	--: is(given, way.Given)
 	--: is(address, Function({ String, String }, { Optional(String) }))
-	--: returns(selections.Offered)
-	return { types = { M.OWN, "text/uri-list", given.type }, keeps = { M.OWN, given.type }, write = function(mime, give)
+	--: returns(selections.DataSource)
+	return { types = { M.OWN, "text/uri-list", given.type }, types_to_store = { M.OWN, given.type }, write = function(mime, give)
 		if mime == M.OWN then return offered.write(mime, give) end
 		given.write(function(content)
 			if not content or mime == given.type then return give(content) end

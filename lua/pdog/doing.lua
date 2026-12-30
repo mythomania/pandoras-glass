@@ -49,27 +49,27 @@ local way = require("pdog.way")
 local M = {}
 
 --: local Json = json.Json
---: local Thing = thing.Thing
+--: local Thing = thing.Resource
 --: local Change = way.Change
 -- told(nil), or told(why)
 --: Told = Function({ Optional(String) }, {})
 --: Put = Function({ Optional(String), String }, {})
 -- why not all of it, what is missing, and what a folder that isn't finished is called meanwhile; nil: there's nothing of it
---: Copied = Function({ Optional(String), List(results.Loss), Optional(String) }, {})
---: local Noted = trashes.Noted
+--: Copied = Function({ Optional(String), List(results.DataLoss), Optional(String) }, {})
+--: local Noted = trashes.TrashInfo
 --: BackPlace = {
 --:   thing = Thing,
 --:   folder_at = String,
 --:   name = String,
 --: }
---: Files = { trashed = Function({ String }, { Optional(Noted) }), inside_at = Function({ String }, { Optional(String) }), carry = Function({ Thing, String, String, String, Copied }, { Optional(results.Running) }), key = Function({ String }, { String }), is_in_trash = Function({ String }, { Boolean }), put_in_trash = Function({ Thing, Put, Optional(Noted) }, {}), put_back = Function({ Thing, String, String, Told }, {}), keep_in_trash = Function({ String, String, Told }, {}), copy = Function({ Thing, String, String, Copied }, { Optional(results.Running) }), pack = Optional(Function({ List(Thing), String, String, String, Copied }, { Optional(results.Running) })) }
+--: Files = { trashed = Function({ String }, { Optional(Noted) }), inside_at = Function({ String }, { Optional(String) }), carry = Function({ Thing, String, String, String, Copied }, { Optional(results.Operation) }), key = Function({ String }, { String }), is_in_trash = Function({ String }, { Boolean }), put_in_trash = Function({ Thing, Put, Optional(Noted) }, {}), put_back = Function({ Thing, String, String, Told }, {}), keep_in_trash = Function({ String, String, Told }, {}), copy = Function({ Thing, String, String, Copied }, { Optional(results.Operation) }), pack = Optional(Function({ List(Thing), String, String, String, Copied }, { Optional(results.Operation) })) }
 --: Done = Function({ Optional(Change), String }, {})
---: New = { name = String, is_folder = Boolean, write = Function({ String, Told }, {}) }
+--: NewItem = { name = String, is_folder = Boolean, write = Function({ String, Told }, {}) }
 --: Mover = Function({ List(Thing), String, Done }, {})
 --: Added = Function({ Optional(Change), String, String }, {})
---: Options = { files = Files, reach = reaching.Reach, types = described.Types, is_wanted = Function({ String }, { Boolean }), moved = Function({ String, String, String }, {}), changed = Function({ String }, {}), another = Function({ String }, {}), path_of = Optional(Function({ String }, { Optional(String) })), many = Optional(way.Manys), move_all = Optional(Function({ String, String, List(folders.ToMove), Function({ List(folders.MovedItem), String }, {}) }, {})) }
+--: Options = { files = Files, resource_client = reaching.ResourceClient, types = described.Types, is_user_facing_function = Function({ String }, { Boolean }), on_resource_moved = Function({ String, String, String }, {}), on_folder_content_changed = Function({ String }, {}), another = Function({ String }, {}), path_of = Optional(Function({ String }, { Optional(String) })), many = Optional(way.Manys), move_all = Optional(Function({ String, String, List(folders.ToMove), Function({ List(folders.MovedItem), String }, {}) }, {})) }
 --: Content = OneOf(String, Function({ String, String, Told }, {}))
---: Doing = { link = Function({ List(Thing), String, Done }, {}), unpack = Function({ Thing, Done }, { results.Running }), pack = Function({ List(Thing), String, String, String, Done }, { results.Running }), actions_of = Function({ List(Thing), Done, Optional(Mover) }, { List(invoking.Action) }), move = Function({ List(Thing), String, String, Done }, { results.Running }), copy = Function({ List(Thing), String, Done }, { results.Running }), remove = Function({ List(Thing), Done }, {}), add = Function({ String, Content, String, Added, Optional(List(property.Text)) }, {}), note_files_written = Function({ String, List(way.Brought), Done }, {}), add_all = Function({ List(New), String, Added }, {}), put_in_trash = Function({ String, String, Told }, {}), put_back = Function({ List(BackPlace), Done }, {}), again = Function({ Json }, { Optional(Change) }) }
+--: UndoableActions = { link = Function({ List(Thing), String, Done }, {}), unpack = Function({ Thing, Done }, { results.Operation }), pack = Function({ List(Thing), String, String, String, Done }, { results.Operation }), actions_of = Function({ List(Thing), Done, Optional(Mover) }, { List(invoking.Action) }), move = Function({ List(Thing), String, String, Done }, { results.Operation }), copy = Function({ List(Thing), String, Done }, { results.Operation }), remove = Function({ List(Thing), Done }, {}), create_file = Function({ String, Content, String, Added, Optional(List(property.Text)) }, {}), note_files_written = Function({ String, List(way.Brought), Done }, {}), add_all = Function({ List(NewItem), String, Added }, {}), put_in_trash = Function({ String, String, Told }, {}), put_back = Function({ List(BackPlace), Done }, {}), again = Function({ Json }, { Optional(Change) }) }
 -- One thing that was moved, and where it is now.
 -- is_back: it was already moved back when undoing the others failed. told_by: its version after the last move; nil: unknown.
 -- noted: it was moved out of the trash, which had noted this of it: moving it back puts it into the trash again as it was, wherever the trash then has it.
@@ -114,12 +114,12 @@ local function called(verb, things, count)
 	local first = things[1]
 	return verb .. " " .. (first and #things == 1 and "“" .. first.name .. "”" or (count or #things) .. " items")
 end
-M.called = called
+M.describe_action = called
 
 function M.new(o)
 	--: is(o, Options)
-	--: returns(Doing)
-	local reach, types, files = o.reach, o.types, o.files
+	--: returns(UndoableActions)
+	local reach, types, files = o.resource_client, o.types, o.files
 
 	-- The same folder can have several addresses.
 	local function is_same(a, b)
@@ -134,9 +134,9 @@ function M.new(o)
 		--: is(told, Function({ Optional(Json), String }, {}))
 		--: returns()
 		if at:find("#", 1, true) then return told(object({ at = at }), "") end
-		reach.find(at, function(found)
-			if found.is ~= "done" then return told(nil, results.why(found)) end
-			told(object({ at = found.value.at }), "")
+		reach.find_resource(at, function(found)
+			if found.is ~= "done" then return told(nil, results.error_message_from_result(found)) end
+			told(object({ at = found.value.address }), "")
 		end)
 	end
 
@@ -153,7 +153,7 @@ function M.new(o)
 			--: is(free, String); is(number, Number)
 			--: returns()
 			reach.call(folder_at, "find_one", free, function(found)
-				if found.is ~= "done" then return told(nil, results.why(found)) end
+				if found.is ~= "done" then return told(nil, results.error_message_from_result(found)) end
 				if values.is_nil(found.value.value) then return told(free, "") end
 				try(before .. " " .. number + 1 .. after, number + 1)
 			end)
@@ -165,7 +165,7 @@ function M.new(o)
 	local function why_not(folder_at, name, why, told)
 		--: is(folder_at, String); is(name, String); is(why, String); is(told, Told)
 		--: returns()
-		reach.find(thing.in_folder(reach, folder_at, name), function(there) told(there.is == "done" and "“" .. name .. "” already exists." or why) end)
+		reach.find_resource(thing.in_folder(reach, folder_at, name), function(there) told(there.is == "done" and "“" .. name .. "” already exists." or why) end)
 	end
 
 	-- The thing that is at an address now, and the address with its version.
@@ -173,11 +173,11 @@ function M.new(o)
 		--: is(at, String)
 		--: is(told, Function({ Optional(Thing), String }, {}))
 		--: returns()
-		reach.find(at, function(found)
-			if found.is ~= "done" then return told(nil, results.why(found)) end
-			local one = thing.read(types, found.value.type, found.value.value)
+		reach.find_resource(at, function(found)
+			if found.is ~= "done" then return told(nil, results.error_message_from_result(found)) end
+			local one = thing.read(types, found.value.type_name, found.value.value)
 			if not one then return told(nil, "This type of item isn't supported.") end
-			one.at, one.seen = thing.place(at), found.value.at
+			one.address, one.versioned_address = thing.strip_version(at), found.value.address
 			told(one, "")
 		end)
 	end
@@ -186,9 +186,9 @@ function M.new(o)
 	local function version_of(one, told)
 		--: is(one, Thing); is(told, Function({ String }, {}))
 		--: returns()
-		local told_by = thing.told_by(one)
-		if not told_by or not thing.part(types, one, "folders.folder.Folder") then return told(one.seen) end
-		look(thing.place(one.at), function(now) told(now and thing.told_by(now) == told_by and now.seen or one.seen) end)
+		local told_by = thing.find_entity_tag(one)
+		if not told_by or not thing.find_part_of_type(types, one, "folders.folder.Folder") then return told(one.versioned_address) end
+		look(thing.strip_version(one.address), function(now) told(now and thing.find_entity_tag(now) == told_by and now.versioned_address or one.versioned_address) end)
 	end
 
 	-- Why an action on the displayed thing failed: `why`, or that something else is there now.
@@ -197,8 +197,8 @@ function M.new(o)
 		--: returns()
 		look(seen, function(same)
 			if same then return told(why) end
-			local at = thing.place(seen)
-			reach.find(at, function(found)
+			local at = thing.strip_version(seen)
+			reach.find_resource(at, function(found)
 				-- It can't be checked right now, for example without a connection.
 				if found.is ~= "done" and found.is ~= "failed" then return told(why) end
 				o.another(at)
@@ -211,7 +211,7 @@ function M.new(o)
 	local function why_into(folder_at, why, told)
 		--: is(folder_at, String); is(why, String); is(told, Told)
 		--: returns()
-		local _, name = thing.place_of(thing.place(folder_at))
+		local _, name = thing.split_entry_address(thing.strip_version(folder_at))
 		if not name or not folder_at:find("#", 1, true) then return told(why) end
 		why_with(folder_at, name, why, told)
 	end
@@ -226,8 +226,8 @@ function M.new(o)
 		local is_in_trash = files.is_in_trash(at)
 		look(at, function(one, _)
 			if not one then return told(nil, "“" .. called .. (is_in_trash and "” is no longer in the trash." or "” no longer exists.")) end
-			local now, is_folder = thing.told_by(one), thing.part(types, one, "folders.folder.Folder") ~= nil
-			local is_file = not is_folder and thing.part(types, one, "files.file.File") ~= nil
+			local now, is_folder = thing.find_entity_tag(one), thing.find_part_of_type(types, one, "folders.folder.Folder") ~= nil
+			local is_file = not is_folder and thing.find_part_of_type(types, one, "files.file.File") ~= nil
 			-- Some servers have nothing to tell items apart by, and then don't for the one that is there now either.
 			if not told_by and (now or is_in_trash) then return told(nil, "Can't tell whether “" .. called .. "” is still the same item.") end
 			if is_in_trash then
@@ -237,34 +237,34 @@ function M.new(o)
 				if not is_file or told_bys.is_of_file(told_by) == false then return told(nil, "“" .. called .. "” was replaced by another item.") end
 				if is_own then return told(nil, "“" .. called .. "” has changed on disk. To remove it, move it to the trash.") end
 			end
-			told(one.seen, "")
+			told(one.versioned_address, "")
 		end)
 	end
 
 	local function losses_text(verb, losses)
-		--: is(verb, String); is(losses, List(results.Loss))
+		--: is(verb, String); is(losses, List(results.DataLoss))
 		--: returns(Optional(String))
 		local first = losses[1]
-		return first and (#losses == 1 and "1 item" or #losses .. " items") .. " couldn't be " .. verb .. ": " .. first.what .. " (" .. first.why .. ")" or nil
+		return first and (#losses == 1 and "1 item" or #losses .. " items") .. " couldn't be " .. verb .. ": " .. first.lost_item_description .. " (" .. first.reason .. ")" or nil
 	end
 
 	-- seen: the address with the version. The item is called `name` in the folder. steps: of what it's a part of; nil: nobody follows or stops it.
 	local function relocate(seen, folder_at, name, to_folder_at, to_name, steps, told)
-		--: is(steps, Optional(results.ProgressingSteps))
+		--: is(steps, Optional(results.OperationSequenceWithProgress))
 		--: is(seen, String); is(folder_at, String); is(name, String); is(to_folder_at, String); is(to_name, String)
 		--: is(told, Moved)
 		--: returns()
-		local at, to_place = thing.in_folder(reach, folder_at, name), thing.place(to_folder_at)
+		local at, to_place = thing.in_folder(reach, folder_at, name), thing.strip_version(to_folder_at)
 		local function fail(why) told(why, nil, nil) end
 		--: is(fail, Told)
 		local function moved_there(lost)
 			--: is(lost, Optional(String))
 			--: returns()
 			local to_at = thing.in_folder(reach, to_place, to_name)
-			o.moved(at, to_at, to_name)
-			o.changed(folder_at)
-			o.changed(to_place)
-			look(to_at, function(one) told(nil, one and thing.told_by(one), lost) end)
+			o.on_resource_moved(at, to_at, to_name)
+			o.on_folder_content_changed(folder_at)
+			o.on_folder_content_changed(to_place)
+			look(to_at, function(one) told(nil, one and thing.find_entity_tag(one), lost) end)
 		end
 		given_as(to_folder_at, function(folder, why)
 			if folder == nil then return fail(why) end
@@ -286,7 +286,7 @@ function M.new(o)
 			end
 			reach.call(seen, "move_to", object({ folder = folder, name = to_name }), function(moved)
 				if moved.is == "done" then return moved_there(nil) end
-				local why = results.why(moved)
+				local why = results.error_message_from_result(moved)
 				look(seen, function(one)
 					local running = one and files.carry(one, to_place, to_name, why, function(wrong, losses)
 						if steps and steps.is_stopped() and wrong then return fail("Moving was stopped.") end
@@ -295,8 +295,8 @@ function M.new(o)
 					end)
 					if not running then return failed(why) end
 					local follow = running.follow_progress
-					if follow and steps then follow(steps.tell_progress) end
-					if steps then steps.now(running) end
+					if follow and steps then follow(steps.report_progress) end
+					if steps then steps.set_current_operation(running) end
 				end)
 			end)
 		end)
@@ -317,13 +317,13 @@ function M.new(o)
 		look(seen, function(one, trouble)
 			if not one then return fail(trouble) end
 			files.put_in_trash(one, function(to_at, why)
-				local to_folder_at, to_name = thing.place_of(to_at or "")
+				local to_folder_at, to_name = thing.split_entry_address(to_at or "")
 				if not to_at or not to_folder_at or not to_name then return fail(why) end
-				o.moved(at, to_at, name)
-				o.changed(folder_at)
-				o.changed(to_folder_at)
+				o.on_resource_moved(at, to_at, name)
+				o.on_folder_content_changed(folder_at)
+				o.on_folder_content_changed(to_folder_at)
 				-- It's the item that was looked at, or put_in_trash would have failed. What has the name by now can be another one.
-				local step = { folder_at = folder_at, name = name, to_folder_at = to_folder_at, to_name = to_name, told_by = thing.told_by(one) } --: is(step, Step)
+				local step = { folder_at = folder_at, name = name, to_folder_at = to_folder_at, to_name = to_name, told_by = thing.find_entity_tag(one) } --: is(step, Step)
 				told(step, "")
 			end, as)
 		end)
@@ -434,9 +434,9 @@ function M.new(o)
 
 	-- Steps for each of several things, whose own progress isn't told, since how many of them are done is.
 	local function counting(steps)
-		--: is(steps, results.ProgressingSteps)
-		--: returns(results.ProgressingSteps)
-		local out = { now = steps.now, running = steps.running, is_stopped = steps.is_stopped, tell_progress = function() end } --: is(out, results.ProgressingSteps)
+		--: is(steps, results.OperationSequenceWithProgress)
+		--: returns(results.OperationSequenceWithProgress)
+		local out = { set_current_operation = steps.set_current_operation, operation = steps.operation, is_stopped = steps.is_stopped, report_progress = function() end } --: is(out, results.OperationSequenceWithProgress)
 		return out
 	end
 
@@ -462,12 +462,12 @@ function M.new(o)
 				for i, one in ipairs(done) do
 					local item = items[i]
 					at = at + 1
-					if item then o.moved(thing.in_folder(reach, from_at, item.name), thing.in_folder(reach, to_at, one.name), one.name) end
+					if item then o.on_resource_moved(thing.in_folder(reach, from_at, item.name), thing.in_folder(reach, to_at, one.name), one.name) end
 					moved(at, one)
 				end
 				if #done > 0 then
-					o.changed(from_at)
-					o.changed(to_at)
+					o.on_folder_content_changed(from_at)
+					o.on_folder_content_changed(to_at)
 				end
 				if why ~= "" then return told(why) end
 				if #done < #items then return told("Moving ended unexpectedly.") end
@@ -501,7 +501,7 @@ function M.new(o)
 			local first = back_count
 			in_batches(to_at, from_at, function(i)
 				local name = names[first + i]
-				return name and { name = new_names[name] or name, mark = marks[name] or "file", to_name = name } or nil
+				return name and { name = new_names[name] or name, version_tag = marks[name] or "file", to_name = name } or nil
 			end, function() back_count = back_count + 1 end, stopped, ended)
 		end, forth = function(told)
 			local function ended(why) told(why or back_count > 0 and way.STOPPED or nil) end
@@ -510,7 +510,7 @@ function M.new(o)
 			local first = back_count
 			in_batches(from_at, to_at, function(i)
 				local name = i <= first and names[first + 1 - i] or nil
-				return name and { name = name, mark = marks[name] or "file", to_name = "" } or nil
+				return name and { name = name, version_tag = marks[name] or "file", to_name = "" } or nil
 			end, function(i, now)
 				local name = names[first + 1 - i]
 				if name then new_names[name] = now.name ~= name and now.name or nil end
@@ -523,64 +523,64 @@ function M.new(o)
 	-- If already the first can't be moved this way, they are moved one by one, which can also copy to another disk. So are those of the trash, each of which has to be the same item when it's undone.
 	local function move_many(all, many, to_folder_at, verb, told)
 		--: is(all, List(Thing)); is(many, way.Many); is(to_folder_at, String); is(verb, String); is(told, Done)
-		--: returns(results.Running)
-		local steps, from_at, to_at = results.steps_with_progress(), thing.place(many.folder_at), thing.place(to_folder_at)
+		--: returns(results.Operation)
+		local steps, from_at, to_at = results.steps_with_progress(), thing.strip_version(many.folder_at), thing.strip_version(to_folder_at)
 		if is_same(from_at, to_at) then
 			told(nil, "")
-			return steps.running
+			return steps.operation
 		end
 		local names, new_names, marks = {}, {}, {} --: is(names, List(String)); is(new_names, Map(String, String)); is(marks, Map(String, String))
 		local is_of_trash = files.is_in_trash(many.at(1)) or files.is_in_trash(thing.in_folder(reach, to_at, many.name(1)))
-		in_batches(from_at, to_at, function(i) return not is_of_trash and i <= many.count and { name = many.name(i), mark = many.status(i), to_name = "" } or nil end, function(i, now)
+		in_batches(from_at, to_at, function(i) return not is_of_trash and i <= many.count and { name = many.name(i), version_tag = many.status(i), to_name = "" } or nil end, function(i, now)
 			local name = many.name(i)
 			names[#names + 1] = name
 			if now.name ~= name then new_names[name] = now.name end
-			if now.mark:match("^%a+") ~= "file" then marks[name] = now.mark end
-			if i % BATCH == 0 or i == many.count then steps.tell_progress({ done = i, total = many.count, unit = "files" }) end
+			if now.version_tag:match("^%a+") ~= "file" then marks[name] = now.version_tag end
+			if i % BATCH == 0 or i == many.count then steps.report_progress({ completed_count = i, total = many.count, unit = "files" }) end
 		end, steps.is_stopped, function(why)
 			local change = #names > 0 and moves_of_many(called(verb, all, #names), from_at, to_at, names, new_names, marks, 0) or nil
 			if steps.is_stopped() then return told(change, "Moving was stopped.") end
 			local whole = o.many and o.many.whole
 			if change or not why and not is_of_trash or not whole then return told(change, why or "") end
-			local stop = whole(all, function(each) steps.now(move(each, to_folder_at, verb, told)) end)
-			steps.now({ stop = function()
+			local stop = whole(all, function(each) steps.set_current_operation(move(each, to_folder_at, verb, told)) end)
+			steps.set_current_operation({ cancel = function()
 				stop()
 				told(nil, "Moving was stopped.")
 			end })
 		end)
-		return steps.running
+		return steps.operation
 	end
 
 	function move(all, to_folder_at, verb, told)
 		--: is(all, List(Thing)); is(to_folder_at, String); is(verb, String)
 		--: is(told, Done)
-		--: returns(results.Running)
+		--: returns(results.Operation)
 		local many = o.many and o.many.of(all)
 		if many then return move_many(all, many, to_folder_at, verb, told) end
-		local steps, moved, to_place, running, notes = {}, {}, thing.place(to_folder_at), results.steps_with_progress(), {}
+		local steps, moved, to_place, running, notes = {}, {}, thing.strip_version(to_folder_at), results.steps_with_progress(), {}
 		--: is(steps, List(Step)); is(moved, List(Thing)); is(notes, List(String))
 		local inner = #all == 1 and running or counting(running)
 		in_turn(#all, function(i, done)
 			local one = all[i]
 			if not one then return done(nil) end
-			local folder_at, name = thing.place_of(one.at)
+			local folder_at, name = thing.split_entry_address(one.address)
 			if not folder_at or not name then return done(one.name .. " isn't in a folder.") end
 			if is_same(folder_at, to_place) then return done(nil) end
 			if running.is_stopped() then return done("Moving was stopped.") end
-			local noted = files.trashed(one.at)
-			free_name(to_place, name, thing.part(types, one, "folders.folder.Folder") ~= nil, function(free, why)
+			local noted = files.trashed(one.address)
+			free_name(to_place, name, thing.find_part_of_type(types, one, "folders.folder.Folder") ~= nil, function(free, why)
 				if not free then return done(why) end
 				version_of(one, function(seen) relocate(seen, folder_at, name, to_place, free, inner, function(trouble, told_by, lost)
 					if trouble then return done(trouble) end
 					if lost then notes[#notes + 1] = "“" .. name .. "” was moved, but " .. lost end
 					steps[#steps + 1] = { folder_at = folder_at, name = name, to_folder_at = to_place, to_name = free, told_by = told_by, noted = noted }
 					moved[#moved + 1] = one
-					if #all > 1 then running.tell_progress({ done = i, total = #all, unit = "files" }) end
+					if #all > 1 then running.report_progress({ completed_count = i, total = #all, unit = "files" }) end
 					done(nil)
 				end) end)
 			end)
 		end, function(why) told(#steps > 0 and moves(called(verb, moved), steps) or nil, why or notes[1] or "") end)
-		return running.running
+		return running.operation
 	end
 
 	local function put_back(all, told)
@@ -590,16 +590,16 @@ function M.new(o)
 		in_turn(#all, function(i, done)
 			local place = all[i]
 			if not place then return done(nil) end
-			local one, to_place = place.thing, thing.place(place.folder_at)
-			local folder_at, name = thing.place_of(one.at)
+			local one, to_place = place.thing, thing.strip_version(place.folder_at)
+			local folder_at, name = thing.split_entry_address(one.address)
 			if not folder_at or not name then return done(one.name .. " isn't in a folder.") end
-			local noted = files.trashed(one.at)
-			free_name(to_place, place.name, thing.part(types, one, "folders.folder.Folder") ~= nil, function(free, why)
+			local noted = files.trashed(one.address)
+			free_name(to_place, place.name, thing.find_part_of_type(types, one, "folders.folder.Folder") ~= nil, function(free, why)
 				if not free then return done(why) end
 				version_of(one, function(seen) relocate(seen, folder_at, name, to_place, free, nil, function(trouble, told_by)
 					if trouble then return done(trouble) end
 					steps[#steps + 1] = { folder_at = folder_at, name = name, to_folder_at = to_place, to_name = free, told_by = told_by, noted = noted }
-					moved[#moved + 1] = { at = one.at, seen = one.seen, type = one.type, name = free, value = one.value, can = one.can }
+					moved[#moved + 1] = { address = one.address, versioned_address = one.versioned_address, type_name = one.type_name, name = free, value = one.value, can = one.can }
 					done(nil)
 				end) end)
 			end)
@@ -615,10 +615,10 @@ function M.new(o)
 		in_turn(#all, function(i, done)
 			local one = all[i]
 			if not one then return done(nil) end
-			local folder_at, name = thing.place_of(one.at)
+			local folder_at, name = thing.split_entry_address(one.address)
 			if not folder_at or not name then return done("Only items in a folder can be moved to the trash.") end
 			-- It's there already.
-			if files.is_in_trash(one.at) then return done(nil) end
+			if files.is_in_trash(one.address) then return done(nil) end
 			version_of(one, function(seen) throw_away(seen, folder_at, name, function(step, why)
 				if not step then return done(why) end
 				steps[#steps + 1], moved[#moved + 1] = step, one
@@ -661,7 +661,7 @@ function M.new(o)
 				local name = names[i] or ""
 				find_again(folder_of(i), name, told_by[i] ~= "" and told_by[i] or nil, true, name, function(seen, why)
 					if not seen then return done(why) end
-					all[#all + 1] = { at = thing.place(seen), seen = seen, type = "", name = name, value = {}, can = {} }
+					all[#all + 1] = { address = thing.strip_version(seen), versioned_address = seen, type_name = "", name = name, value = {}, can = {} }
 					done(nil)
 				end)
 			end, function(why)
@@ -682,40 +682,40 @@ function M.new(o)
 		--: returns()
 		local names, marks, places, changed = {}, {}, {}, {} --: is(names, List(String)); is(marks, List(String)); is(places, List(String)); is(changed, Set(String))
 		for i, one in ipairs(all) do
-			local place = thing.place(one.folder_at)
+			local place = thing.strip_version(one.folder_at)
 			names[i], places[i] = one.name, place
 			if not changed[place] then
 				changed[place] = true
-				o.changed(place)
+				o.on_folder_content_changed(place)
 			end
 		end
 		in_turn(#all, function(i, done)
 			look(thing.in_folder(reach, places[i] or "", names[i] or ""), function(there)
-				marks[#marks + 1] = there and thing.told_by(there) or ""
+				marks[#marks + 1] = there and thing.find_entity_tag(there) or ""
 				done(nil)
 			end)
 		end, function() told(#all > 0 and added(text, places[1] or "", names, marks, nil, places) or nil, "") end)
 	end
 
 	local function add_all(all, folder_at, told)
-		--: is(all, List(New)); is(folder_at, String)
+		--: is(all, List(NewItem)); is(folder_at, String)
 		--: is(told, Added)
 		--: returns()
-		local place, names, marks, last_at = thing.place(folder_at), {}, {}, "" --: is(names, List(String)); is(marks, List(String))
+		local place, names, marks, last_at = thing.strip_version(folder_at), {}, {}, "" --: is(names, List(String)); is(marks, List(String))
 		in_turn(#all, function(i, done)
 			local one = all[i]
 			if not one then return done(nil) end
 			free_name(place, one.name, one.is_folder, function(free, why)
 				if not free then return done(why) end
 				one.write(free, function(trouble)
-					o.changed(place)
+					o.on_folder_content_changed(place)
 					local at = thing.in_folder(reach, place, free)
 					look(at, function(there)
 						-- What of a folder is there, so that it can be undone.
 						if trouble and not (there and one.is_folder) then return done(trouble) end
 						last_at = at
 						names[#names + 1] = free
-						marks[#marks + 1] = there and thing.told_by(there) or ""
+						marks[#marks + 1] = there and thing.find_entity_tag(there) or ""
 						done(trouble)
 					end)
 				end)
@@ -732,18 +732,18 @@ function M.new(o)
 		--: is(name, String); is(content, Content); is(folder_at, String)
 		--: is(told, Added); is(properties, Optional(List(property.Text)))
 		--: returns()
-		folder_at = thing.place(folder_at)
+		folder_at = thing.strip_version(folder_at)
 		add_all({ { name = name, is_folder = false, write = function(free, written)
 			if type(content) ~= "string" then return content(folder_at, free, written) end
 			reach.call(folder_at, "add_file", object({ name = free, content = content }), function(result)
-				if result.is ~= "done" then return why_into(folder_at, results.why(result), written) end
+				if result.is ~= "done" then return why_into(folder_at, results.error_message_from_result(result), written) end
 				local all = properties or {}
 				if #all == 0 then return written(nil) end
-				look(thing.in_folder(reach, thing.place(folder_at), free), function(new)
+				look(thing.in_folder(reach, thing.strip_version(folder_at), free), function(new)
 					in_turn(#all, function(i, done)
-						local one, file = all[i], new and thing.part(types, new, "files.file.File")
+						local one, file = all[i], new and thing.find_part_of_type(types, new, "files.file.File")
 						if not one or not file or not file.can.set_property then return done(nil) end
-						reach.call(file.at, "set_property", object({ is = "text", name = one.name, text = one.text }), function() done(nil) end)
+						reach.call(file.address, "set_property", object({ is = "text", name = one.name, text = one.text }), function() done(nil) end)
 					end, written)
 				end)
 			end)
@@ -755,14 +755,14 @@ function M.new(o)
 		--: is(one, Thing); is(folder_at, String)
 		--: is(told, Function({ Optional(String), Optional(String) }, {}))
 		--: returns()
-		local file = thing.part(types, one, "files.file.File")
+		local file = thing.find_part_of_type(types, one, "files.file.File")
 		if not file then return told("Only files can be copied between these places.", nil) end
-		reach.call(file.at, "read", nil, function(read)
+		reach.call(file.address, "read", nil, function(read)
 			local content = read.is == "done" and read.value.value or nil
 			if type(content) ~= "string" then return told("Can't read the file.", nil) end
 			add(one.name, content, folder_at, function(change, why, at)
 				if not change then return told(why, nil) end
-				local _, name = thing.place_of(at)
+				local _, name = thing.split_entry_address(at)
 				told(nil, name or one.name)
 			end)
 		end)
@@ -770,10 +770,10 @@ function M.new(o)
 
 	-- told(why, name): both if it was copied only partly.
 	local function copy_one(steps, one, folder_at, told)
-		--: is(steps, results.ProgressingSteps); is(one, Thing); is(folder_at, String)
+		--: is(steps, results.OperationSequenceWithProgress); is(one, Thing); is(folder_at, String)
 		--: is(told, Function({ Optional(String), Optional(String) }, {}))
 		--: returns()
-		local is_folder, place = thing.part(types, one, "folders.folder.Folder") ~= nil, thing.place(folder_at)
+		local is_folder, place = thing.find_part_of_type(types, one, "folders.folder.Folder") ~= nil, thing.strip_version(folder_at)
 		free_name(place, one.name, is_folder, function(free, trouble)
 			if not free then return told(trouble, nil) end
 			local running = files.copy(one, folder_at, free, function(why, losses, unfinished)
@@ -784,8 +784,8 @@ function M.new(o)
 			end)
 			if not running then return copy_content(one, folder_at, told) end
 			local follow = running.follow_progress
-			if follow then follow(steps.tell_progress) end
-			steps.now(running)
+			if follow then follow(steps.report_progress) end
+			steps.set_current_operation(running)
 		end)
 	end
 
@@ -793,7 +793,7 @@ function M.new(o)
 	local function copy_as(all, folder_at, text, told)
 		--: is(all, List(Thing)); is(folder_at, String); is(text, Optional(String))
 		--: is(told, Done)
-		--: returns(results.Running)
+		--: returns(results.Operation)
 		local steps, names, marks = results.steps_with_progress(), {}, {} --: is(names, List(String)); is(marks, List(String))
 		local inner = #all == 1 and steps or counting(steps)
 		in_turn(#all, function(i, done)
@@ -803,35 +803,35 @@ function M.new(o)
 			copy_one(inner, one, folder_at, function(why, name)
 				local text = why and (steps.is_stopped() and "Copying was stopped." or one.name .. ": " .. why) or nil
 				if not name then return done(text) end
-				local place = thing.place(folder_at)
-				o.changed(place)
+				local place = thing.strip_version(folder_at)
+				o.on_folder_content_changed(place)
 				names[#names + 1] = name
-				if #all > 1 then steps.tell_progress({ done = i, total = #all, unit = "files" }) end
+				if #all > 1 then steps.report_progress({ completed_count = i, total = #all, unit = "files" }) end
 				look(thing.in_folder(reach, place, name), function(there)
-					marks[#marks + 1] = there and thing.told_by(there) or ""
+					marks[#marks + 1] = there and thing.find_entity_tag(there) or ""
 					done(text)
 				end)
 			end)
 		end, function(why)
-			o.changed(thing.place(folder_at))
-			told(#names > 0 and added(text or called("copy", all), thing.place(folder_at), names, marks, nil) or nil, why or "")
+			o.on_folder_content_changed(thing.strip_version(folder_at))
+			told(#names > 0 and added(text or called("copy", all), thing.strip_version(folder_at), names, marks, nil) or nil, why or "")
 		end)
-		return steps.running
+		return steps.operation
 	end
 	local function copy(all, folder_at, told)
 		--: is(all, List(Thing)); is(folder_at, String); is(told, Done)
-		--: returns(results.Running)
+		--: returns(results.Operation)
 		return copy_as(all, folder_at, nil, told)
 	end
 
 	local function unpack(one, told)
 		--: is(one, Thing); is(told, Done)
-		--: returns(results.Running)
+		--: returns(results.Operation)
 		local steps = results.steps_with_progress()
-		local folder_at, inside_at = thing.place_of(one.at), files.inside_at(thing.place(one.at))
+		local folder_at, inside_at = thing.split_entry_address(one.address), files.inside_at(thing.strip_version(one.address))
 		if not folder_at or not inside_at then
 			told(nil, "“" .. one.name .. "” can't be extracted here.")
-			return steps.running
+			return steps.operation
 		end
 		thing.list(reach, types, inside_at, function(all, why)
 			if not all then return told(nil, why) end
@@ -840,36 +840,36 @@ function M.new(o)
 			if #all ~= 1 then
 				-- "photos.tar.gz" is a "photos.tar" that was packed once more.
 				local stem = one.name:match("^(.+)%.[^.]+$") or one.name
-				what = { { at = inside_at, seen = inside_at, type = "folders.folder.Folder", name = stem:match("^(.+)%.tar$") or stem, value = {}, can = {} } }
+				what = { { address = inside_at, versioned_address = inside_at, type_name = "folders.folder.Folder", name = stem:match("^(.+)%.tar$") or stem, value = {}, can = {} } }
 			end
 			local running = copy_as(what, folder_at, called("extract", { one }), function(change, trouble) told(change, trouble == "Copying was stopped." and "Extracting was stopped." or trouble) end)
 			local follow = running.follow_progress
-			if follow then follow(steps.tell_progress) end
-			steps.now(running)
+			if follow then follow(steps.report_progress) end
+			steps.set_current_operation(running)
 		end)
-		return steps.running
+		return steps.operation
 	end
 
 	local function pack(all, folder_at, name, format, told)
 		--: is(all, List(Thing)); is(folder_at, String); is(name, String); is(format, String); is(told, Done)
-		--: returns(results.Running)
-		local steps, place, make = results.steps_with_progress(), thing.place(folder_at), files.pack
+		--: returns(results.Operation)
+		local steps, place, make = results.steps_with_progress(), thing.strip_version(folder_at), files.pack
 		free_name(place, name, false, function(free, trouble)
 			if not free then return told(nil, trouble) end
 			if steps.is_stopped() then return told(nil, "Compressing was stopped.") end
 			local running = make and make(all, folder_at, free, format, function(why, losses)
 				if why then return told(nil, steps.is_stopped() and "Compressing was stopped." or "Can't compress: " .. why) end
-				o.changed(place)
+				o.on_folder_content_changed(place)
 				look(thing.in_folder(reach, place, free), function(there)
-					told(added(called("compress", all, nil), place, { free }, { there and thing.told_by(there) or "" }, nil), losses_text("compressed", losses) or "")
+					told(added(called("compress", all, nil), place, { free }, { there and thing.find_entity_tag(there) or "" }, nil), losses_text("compressed", losses) or "")
 				end)
 			end)
 			if not running then return told(nil, "Only files and folders on this computer can be compressed.") end
 			local follow = running.follow_progress
-			if follow then follow(steps.tell_progress) end
-			steps.now(running)
+			if follow then follow(steps.report_progress) end
+			steps.set_current_operation(running)
 		end)
-		return steps.running
+		return steps.operation
 	end
 
 	local function put_in_trash(at, content, told)
@@ -881,22 +881,22 @@ function M.new(o)
 
 	-- A function's parameters as the needs of an action; nil if there is one that the user can't be asked for.
 	local function needs_of(takes, one)
-		--: is(takes, Optional(described.Kind))
+		--: is(takes, Optional(described.TypeExpression))
 		--: is(one, Thing)
 		--: returns(Optional(List(invoking.Param)))
 		local out = {} --: is(out, List(invoking.Param))
 		if not takes then return out end
 		-- A password is asked for as a text that isn't shown while it's typed.
-		if takes.is == "text" then return { { name = "", wants = takes.holds == "a password" and "password" or "text" } } end
+		if takes.is == "text" then return { { name = "", value_type = takes.sensitivity == "a password" and "password" or "text" } } end
 		if takes.is ~= "type" then return nil end
 		local record = types[takes.name]
 		if not record or record.is ~= "record" then return nil end
-		if #record.functions > 0 then return { { name = "", wants = takes.name } } end
+		if #record.functions > 0 then return { { name = "", value_type = takes.name } } end
 		for _, field in ipairs(record.fields) do
-			local kind = field.kind
+			local kind = field.data_type
 			if kind.is == "text" then
-				if one.value[field.name] == nil then out[#out + 1] = { name = field.name, wants = "text" } end
-			elseif kind.is == "type" then out[#out + 1] = { name = field.name, wants = kind.name }
+				if one.value[field.name] == nil then out[#out + 1] = { name = field.name, value_type = "text" } end
+			elseif kind.is == "type" then out[#out + 1] = { name = field.name, value_type = kind.name }
 			else return nil end
 		end
 		return out
@@ -914,11 +914,11 @@ function M.new(o)
 			find_again(folder_at, from, told_by, false, from, function(seen, trouble)
 				if not seen then return told(trouble) end
 				reach.call(seen, "rename", to, function(result)
-					if result.is ~= "done" then return why_not(folder_at, to, results.why(result), function(why) why_with(seen, from, why or "", told) end) end
-					o.moved(at, to_at, to)
-					o.changed(folder_at)
+					if result.is ~= "done" then return why_not(folder_at, to, results.error_message_from_result(result), function(why) why_with(seen, from, why or "", told) end) end
+					o.on_resource_moved(at, to_at, to)
+					o.on_folder_content_changed(folder_at)
 					look(to_at, function(one)
-						told_by = one and thing.told_by(one)
+						told_by = one and thing.find_entity_tag(one)
 						told(nil)
 					end)
 				end)
@@ -936,20 +936,20 @@ function M.new(o)
 			find_again(at, name, told_by, true, name, function(seen, trouble)
 				if not seen then return told(trouble) end
 				reach.call(seen, "remove_if_empty", nil, function(result)
-					o.changed(at)
+					o.on_folder_content_changed(at)
 					if result.is == "done" then return told(nil) end
 					thing.list(reach, types, own, function(all)
 						if all and #all > 0 then return told("The folder isn't empty.") end
-						why_with(seen, name, results.why(result), function(why) told(why) end)
+						why_with(seen, name, results.error_message_from_result(result), function(why) told(why) end)
 					end)
 				end)
 			end)
 		end, forth = function(told)
 			reach.call(at, "add_folder", name, function(result)
-				o.changed(at)
-				if result.is ~= "done" then return told(results.why(result)) end
+				o.on_folder_content_changed(at)
+				if result.is ~= "done" then return told(results.error_message_from_result(result)) end
 				look(thing.in_folder(reach, at, name), function(one)
-					told_by = one and thing.told_by(one)
+					told_by = one and thing.find_entity_tag(one)
 					told(nil)
 				end)
 			end)
@@ -961,8 +961,8 @@ function M.new(o)
 		--: is(told, Function({ Optional(NewLink), Optional(String) }, {}))
 		--: returns()
 		reach.call(folder_at, "add_link", object({ name = name, leads_to = leads_to }), function(result)
-			if result.is ~= "done" then return why_not(folder_at, name, results.why(result), function(why) told(nil, why) end) end
-			look(thing.in_folder(reach, folder_at, name), function(there) told({ name = name, leads_to = leads_to, told_by = there and thing.told_by(there) or "" }, nil) end)
+			if result.is ~= "done" then return why_not(folder_at, name, results.error_message_from_result(result), function(why) told(nil, why) end) end
+			look(thing.in_folder(reach, folder_at, name), function(there) told({ name = name, leads_to = leads_to, told_by = there and thing.find_entity_tag(there) or "" }, nil) end)
 		end)
 	end
 	-- links: what is or was created in the folder. told_by: "": unknown.
@@ -993,10 +993,10 @@ function M.new(o)
 					if not seen or not one then return done(nil) end
 					reach.call(seen, "remove", nil, function(result)
 						if result.is == "done" then return done(nil) end
-						why_with(seen, one.name, results.why(result), done)
+						why_with(seen, one.name, results.error_message_from_result(result), done)
 					end)
 				end, function(trouble)
-					o.changed(folder_at)
+					o.on_folder_content_changed(folder_at)
 					told(trouble)
 				end)
 			end)
@@ -1009,7 +1009,7 @@ function M.new(o)
 					done(why)
 				end)
 			end, function(why)
-				o.changed(folder_at)
+				o.on_folder_content_changed(folder_at)
 				told(why)
 			end)
 		end }
@@ -1019,13 +1019,13 @@ function M.new(o)
 	local function link(all, to_folder_at, told)
 		--: is(all, List(Thing)); is(to_folder_at, String); is(told, Done)
 		--: returns()
-		local place, links, path_of = thing.place(to_folder_at), {}, o.path_of --: is(links, List(NewLink))
+		local place, links, path_of = thing.strip_version(to_folder_at), {}, o.path_of --: is(links, List(NewLink))
 		in_turn(#all, function(i, done)
 			local one = all[i]
 			if not one then return done(nil) end
-			local path = path_of and path_of(one.at)
+			local path = path_of and path_of(one.address)
 			if not path then return done("Can't create a link to “" .. one.name .. "”: it isn't on this computer's disk.") end
-			free_name(place, one.name, thing.part(types, one, "folders.folder.Folder") ~= nil, function(free, why)
+			free_name(place, one.name, thing.find_part_of_type(types, one, "folders.folder.Folder") ~= nil, function(free, why)
 				if not free then return done(why) end
 				add_link(place, free, path, function(made, trouble)
 					links[#links + 1] = made
@@ -1033,7 +1033,7 @@ function M.new(o)
 				end)
 			end)
 		end, function(why)
-			o.changed(place)
+			o.on_folder_content_changed(place)
 			local first = links[1]
 			told(first and linked("create " .. (#links == 1 and "link “" .. first.name .. "”" or #links .. " links"), place, links) or nil, why or "")
 		end)
@@ -1101,23 +1101,23 @@ function M.new(o)
 		--: is(one, Thing); is(name, String); is(given, Json); is(tell, Done)
 		--: is(finish, Function({}, {}))
 		--: returns()
-		local folder_at, old = thing.place_of(one.at)
+		local folder_at, old = thing.split_entry_address(one.address)
 		if name == "rename" and folder_at and old and type(given) == "string" then
 			local to_at = thing.in_folder(reach, folder_at, given)
-			o.moved(one.at, to_at, given)
-			o.changed(folder_at)
+			o.on_resource_moved(one.address, to_at, given)
+			o.on_folder_content_changed(folder_at)
 			return look(to_at, function(now)
-				tell(renamed(folder_at, old, given, now and thing.told_by(now)), "")
+				tell(renamed(folder_at, old, given, now and thing.find_entity_tag(now)), "")
 				finish()
 			end)
 		elseif name == "add_folder" and type(given) == "string" then
-			o.changed(one.at)
-			return look(thing.in_folder(reach, one.at, given), function(now)
-				tell(new_folder(one.at, given, now and thing.told_by(now)), "")
+			o.on_folder_content_changed(one.address)
+			return look(thing.in_folder(reach, one.address, given), function(now)
+				tell(new_folder(one.address, given, now and thing.find_entity_tag(now)), "")
 				finish()
 			end)
 		end
-		o.changed(folder_at or one.at)
+		o.on_folder_content_changed(folder_at or one.address)
 		finish()
 	end
 
@@ -1131,14 +1131,14 @@ function M.new(o)
 		local record = first and thing.record(types, first)
 		if not first or not record then return out end
 		for _, can in ipairs(record.functions) do
-			local name, is_wanted = can.name, o.is_wanted(can.name) and can.way == "called"
+			local name, is_wanted = can.name, o.is_user_facing_function(can.name) and can.response_type == "called"
 			for _, one in ipairs(all) do is_wanted = is_wanted and one.can[name] == true end
-			local needs = is_wanted and needs_of(can.takes, first) or nil
+			local needs = is_wanted and needs_of(can.parameter_type, first) or nil
 			-- A name or other text can't apply to several things.
-			if needs and #all > 1 then for _, need in ipairs(needs) do if need.wants == "text" or need.wants == "password" then needs = nil break end end end
+			if needs and #all > 1 then for _, need in ipairs(needs) do if need.value_type == "text" or need.value_type == "password" then needs = nil break end end end
 			if needs then
 				local asked = needs
-				out[#out + 1] = { id = name, needs = asked, run = function(args, context)
+				out[#out + 1] = { id = name, required_parameters = asked, run = function(args, context)
 					local function finish(change, why)
 						--: is(change, Optional(Change)); is(why, String)
 						tell(change, why)
@@ -1158,7 +1158,7 @@ function M.new(o)
 						if #asked > 0 and given == nil then
 							local fields = {} --: is(fields, Map(String, Json))
 							for _, need in ipairs(asked) do fields[need.name] = args[need.name] end
-							local takes = can.takes
+							local takes = can.parameter_type
 							local type_ = takes and takes.is == "type" and types[takes.name] or nil
 							if type_ and type_.is == "record" then
 								for _, field in ipairs(type_.fields) do if fields[field.name] == nil then fields[field.name] = one.value[field.name] end end
@@ -1166,7 +1166,7 @@ function M.new(o)
 							given = object(fields)
 						end
 						version_of(one, function(seen) reach.call(seen, name, given, function(result)
-							if result.is ~= "done" then return why_with(seen, one.name, results.why(result), told) end
+							if result.is ~= "done" then return why_with(seen, one.name, results.error_message_from_result(result), told) end
 							done(one, name, given or "", tell, function() told(nil) end)
 						end) end)
 					end, function(why) finish(nil, why or "") end)
@@ -1176,7 +1176,7 @@ function M.new(o)
 		return out
 	end
 
-	return { link = link, unpack = unpack, pack = pack, actions_of = actions_of, move = move, copy = copy, remove = remove, add = add, note_files_written = note_files_written, add_all = add_all, put_in_trash = put_in_trash, put_back = put_back, again = again }
+	return { link = link, unpack = unpack, pack = pack, actions_of = actions_of, move = move, copy = copy, remove = remove, create_file = add, note_files_written = note_files_written, add_all = add_all, put_in_trash = put_in_trash, put_back = put_back, again = again }
 end
 
 return M

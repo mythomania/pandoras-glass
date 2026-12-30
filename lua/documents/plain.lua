@@ -18,7 +18,7 @@ local function language_of(language)
 	--: returns(source.Language)
 	return { read = function(parts)
 		--: is(parts, List(String))
-		local reading, text = source.reading(), parts[1] or ""
+		local reading, text = source.create_parsed_document(), parts[1] or ""
 		if text:find("\0", 1, true) then return nil, "this isn't a text" end
 		local function add(from, to)
 			--: is(from, Number); is(to, Number)
@@ -33,10 +33,10 @@ local function language_of(language)
 			-- What separates it from the one before is its own.
 			local start = from
 			while start > 0 and text:find("^[\r\n]", start) do start = start - 1 end
-			if not language then reading.blocks_at[block] = { part = 1, from_source = start, to_source = to, before = "" } end
+			if not language then reading.blocks_at[block] = { part = 1, source_start_byte = start, source_end_byte = to, line_prefix = "" } end
 		end
 		if language then add(0, #text) return reading, nil end
-		reading.begin_at = { part = 1, from_source = 0, to_source = 0, before = "" }
+		reading.begin_at = { part = 1, source_start_byte = 0, source_end_byte = 0, line_prefix = "" }
 		local at = 1
 		while true do
 			local from = text:find("[^\r\n]", at)
@@ -59,44 +59,44 @@ local function language_of(language)
 end
 
 local function reader(tools, formats, are_code)
-	--: is(tools, results.Tools); is(formats, List(documents.Format)); is(are_code, Boolean)
-	--: returns(documents.Reader)
+	--: is(tools, results.EventLoop); is(formats, List(documents.Format)); is(are_code, Boolean)
+	--: returns(documents.DocumentReader)
 	return { formats = formats, read = function(original, told)
 		--: is(original, documents.Original)
-		--: is(told, results.Told(results.WithLosses(documents.Document)))
+		--: is(told, results.ResultCallback(results.WithDataLosses(documents.Document)))
 		local language, none = language_of(are_code and original.format.name or nil), {}
-		--: is(none, List(results.Loss))
+		--: is(none, List(results.DataLoss))
 		local reading, why = language.read({ original.content })
-		if not reading then return results.later(tools, told, results.failed(why or "")) end
-		return results.later(tools, told, results.with_losses(source.document(tools, original.format, language, { content = original.content, parts = { original.content }, reading = reading, pack = source.pack_text(tools), finish = function() end, is_text = true }), none))
+		if not reading then return results.deliver_later(tools, told, results.failed(why or "")) end
+		return results.deliver_later(tools, told, results.with_losses(source.document(tools, original.format, language, { content = original.content, part_texts = { original.content }, parsed_document = reading, pack = source.pack_text(tools), finish = function() end, is_text = true }), none))
 	end }
 end
 
 function M.reader(tools)
-	--: is(tools, results.Tools)
-	--: returns(documents.Reader)
+	--: is(tools, results.EventLoop)
+	--: returns(documents.DocumentReader)
 	return reader(tools, { M.FORMAT }, false)
 end
 function M.code_reader(tools, formats)
-	--: is(tools, results.Tools); is(formats, List(documents.Format))
-	--: returns(documents.Reader)
+	--: is(tools, results.EventLoop); is(formats, List(documents.Format))
+	--: returns(documents.DocumentReader)
 	return reader(tools, formats, true)
 end
 
 function M.writer(tools)
-	--: is(tools, results.Tools)
+	--: is(tools, results.EventLoop)
 	--: returns(documents.Writer)
 	return { formats = { M.FORMAT }, write = function(new, told)
 		--: is(new, documents.New)
-		--: is(told, results.Told(results.WithLosses(String)))
+		--: is(told, results.ResultCallback(results.WithDataLosses(String)))
 		local losses, texts = {}, {}
-		--: is(losses, List(results.Loss)); is(texts, List(String))
+		--: is(losses, List(results.DataLoss)); is(texts, List(String))
 		for _, one in ipairs(documents.texts(new.blocks)) do
 			texts[#texts + 1] = one.text
-			for _, mark in ipairs(one.marks) do losses[#losses + 1] = { what = "the " .. mark.is, content = one.text:sub(mark.from_byte + 1, mark.to_byte), why = "a text alone has no marks" } end
-			if one.is == "heading" then losses[#losses + 1] = { what = "that something is a heading", content = one.text, why = "a text alone has none" } else continue end
+			for _, mark in ipairs(one.marks) do losses[#losses + 1] = { lost_item_description = "the " .. mark.is, content = one.text:sub(mark.from_byte + 1, mark.to_byte), reason = "a text alone has no marks" } end
+			if one.is == "heading" then losses[#losses + 1] = { lost_item_description = "that something is a heading", content = one.text, reason = "a text alone has none" } else continue end
 		end
-		return results.later(tools, told, results.with_losses(table.concat(texts, "\n\n") .. "\n", losses))
+		return results.deliver_later(tools, told, results.with_losses(table.concat(texts, "\n\n") .. "\n", losses))
 	end }
 end
 

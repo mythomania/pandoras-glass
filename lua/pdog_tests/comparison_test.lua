@@ -14,7 +14,7 @@ local function numbered(n) local out = {} for i = 1, n do out[i] = "line " .. i 
 local function compared(before, after)
 	local on = edits.new({ text = after, multiline = true, now_ms = function() return 0 end })
 	on:select(0, 0)
-	return on, comparisons.new(on, pieces.of(before), EXACT, function() end)
+	return on, comparisons.new(on, pieces.from_text(before), EXACT, function() end)
 end
 
 function T.changes_are_found_and_reverted()

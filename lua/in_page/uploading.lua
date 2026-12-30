@@ -17,14 +17,14 @@ local transfer = require("in_page.transfer")
 local M = {}
 
 --: local Json = json.Json
---: local Own = thing_windows.Own
+--: local Own = thing_windows.ResourceWindow
 --: local Came = transfer.Came
 -- nil: it worked; or why not.
 --: local Told = Function({ Optional(String) }, {})
 --: State = { is_stopped = Boolean }
 --: Running = { from = Own, state = State }
---: Options = { browser = browsers.Window, bytes = asking.Bytes, reach = reaching.Reach, doing = doings.Doing, now_ms = Function({}, { Number }) }
---: Uploading = { add_from = Function({ selections.Given, String, Own, String }, { Boolean }), stop = Function({ Own }, { Boolean }) }
+--: Options = { browser = browsers.Window, bytes = asking.Bytes, reach = reaching.ResourceClient, doing = doings.UndoableActions, now_ms = Function({}, { Number }) }
+--: Uploading = { add_from = Function({ selections.DataOffer, String, Own, String }, { Boolean }), stop = Function({ Own }, { Boolean }) }
 
 -- Bytes. The computer takes 32 MB with a request, and a text can be longer in it than here.
 local AT_ONCE, PIECE = 1024 * 1024, 4 * 1024 * 1024
@@ -52,7 +52,7 @@ function M.new(o)
 	local function call(at, name, given, told)
 		--: is(at, String); is(name, String); is(given, Optional(Json)); is(told, Function({ Optional(Json), Optional(String) }, {}))
 		--: returns()
-		reach.call(at, name, given, function(got) if got.is == "done" then told(got.value.value, nil) else told(nil, results.why(got)) end end)
+		reach.call(at, name, given, function(got) if got.is == "done" then told(got.value.value, nil) else told(nil, results.error_message_from_result(got)) end end)
 	end
 	-- As a text, which is what goes to the computer.
 	local function read(blob, told)
@@ -77,7 +77,7 @@ function M.new(o)
 			done = done + count
 			if now_ms() - said >= PROGRESS_MS then
 				said = now_ms()
-				from.say("Uploading " .. what .. ": " .. math.floor(100 * done / math.max(1, total)) .. "%. Press Esc to cancel.")
+				from.show_message("Uploading " .. what .. ": " .. math.floor(100 * done / math.max(1, total)) .. "%. Press Esc to cancel.")
 			end
 			go_on()
 		end
@@ -127,7 +127,7 @@ function M.new(o)
 			if not list then return told("It can't be read.") end
 			call(at, "add_folder", name, function(_, why)
 				if why then return told(why) end
-				local own_at = thing.in_folder(reach, thing.place(at), name)
+				local own_at = thing.in_folder(reach, thing.strip_version(at), name)
 				list(function(all, trouble)
 					if not all then return told(trouble) end
 					for _, one in ipairs(all) do
@@ -145,7 +145,7 @@ function M.new(o)
 				end)
 			end)
 		end
-		local new = {} --: is(new, List(doings.New))
+		local new = {} --: is(new, List(doings.NewItem))
 		for i, one in ipairs(files) do
 			local file = one.file
 			if file then total = total + file.size end
@@ -153,9 +153,9 @@ function M.new(o)
 		end
 		o.doing.add_all(new, folder_at, function(change, why)
 			end_of(state)
-			if why == "" then from.say("") end
+			if why == "" then from.show_message("") end
 			if change then change.offers_name = true end
-			from.did(change, why)
+			from.on_action_finished(change, why)
 		end)
 	end
 

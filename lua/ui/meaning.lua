@@ -23,7 +23,7 @@ local huge = math.huge
 -- In logical pixels of the UI.
 --: Box = { x = Number, y = Number, w = Number, h = Number }
 -- box: nil if it isn't visible. count: the number of children; many: the children are items of a view, most of which aren't created.
---: About = { is = controls.Is, focused = Boolean, box = Optional(Box), count = Number, many = Boolean }
+--: About = { is = controls.ControlProperties, focused = Boolean, box = Optional(Box), count = Number, many = Boolean }
 
 -- Roles whose name covers all of their content (ARIA's "children presentational", and menu items).
 local WHOLE = { button = true, checkbox = true, radio = true, option = true, menuitem = true, menuitemcheckbox = true,
@@ -84,7 +84,7 @@ end
 -- The `is` in a description, without creating the element.
 local function is_in(el)
 	--: is(el, elements.Element)
-	--: returns(Optional(controls.Is))
+	--: returns(Optional(controls.ControlProperties))
 	for _ = 1, 10 do
 		if el.is then return el.is end
 		if el.kind == "part" then
@@ -105,7 +105,7 @@ local function unmade(self, id)
 	local node = above and self.ui.hub.by_path[above]
 	local view = node and view_of(node)
 	if not node or not view or not last then return nil, nil, nil end
-	local key = tree.key_of(last)
+	local key = tree.key_from_path_component(last)
 	local _, there = view.source.index_of(key)
 	if not there then return nil, nil, nil end
 	return node, view, key
@@ -198,7 +198,7 @@ function Meaning:about(id)
 		local said, box = own.cells.cell(own.key, own.column), box_of(own.node)
 		if not said then return nil end
 		local at, is = said.box, { role = "gridcell", name = said.name, selected = said.is_chosen }
-		--: is(is, controls.Is)
+		--: is(is, controls.ControlProperties)
 		local about = { is = is, focused = self:focus() == id, box = box and at and { x = box.x + at.x, y = box.y + at.y, w = at.w, h = at.h } or nil, count = 0, many = false }
 		--: is(about, About)
 		return about
@@ -214,9 +214,9 @@ function Meaning:about(id)
 	if not node then
 		local _, view, key = unmade(self, id)
 		if not view or not key then return nil end
-		local is = changes.aside(function()
+		local is = changes.run_untracked(function()
 			local said = is_in(view.item(key)) or { role = view.is and (view.is.role == "grid" or view.is.role == "treegrid") and "row" or "option", name = view.source.name(key) }
-			--: is(said, controls.Is)
+			--: is(said, controls.ControlProperties)
 			return said
 		end)
 		local about = { is = is, focused = focused, box = nil, count = 0, many = false }
@@ -225,18 +225,18 @@ function Meaning:about(id)
 	end
 	if id == "" then
 		local is = { role = "window" }
-		--: is(is, controls.Is)
+		--: is(is, controls.ControlProperties)
 		return { is = is, focused = false, box = { x = 0, y = 0, w = self.ui.w, h = self.ui.h }, count = #below(node), many = false }
 	end
 	local said = node
 	if is_item(node) then said = tree.speaker(node) or node end
 	local el, view = said.el, view_of(said)
 	local is = el.is or { role = "text", name = el.kind == "text" and el.text or nil }
-	--: is(is, controls.Is)
+	--: is(is, controls.ControlProperties)
 	local cells = is.cells
 	if cells then return { is = is, focused = focused, box = box_of(node), many = true, count = (cells.count_rows() or 0) * #(is.columns or {}) } end
 	return { is = is, focused = focused, box = box_of(node), many = view ~= nil,
-		count = view and changes.aside(function() return view.source.count() end) or #(inner_of(said) or below(said)) }
+		count = view and changes.run_untracked(function() return view.source.count() end) or #(inner_of(said) or below(said)) }
 end
 
 function Meaning:child(id, i)
@@ -253,8 +253,8 @@ function Meaning:child(id, i)
 		return key and cell_id(id, (i - 1) % #columns + 1, key) or nil
 	end
 	if view then
-		local key = changes.aside(function() return view.source.key_at(i) or "" end)
-		return key ~= "" and node.path .. "/" .. tree.step(key) or nil
+		local key = changes.run_untracked(function() return view.source.key_at(i) or "" end)
+		return key ~= "" and node.path .. "/" .. tree.path_component_from_key(key) or nil
 	end
 	local inner = inner_of(node)
 	if inner then
@@ -309,7 +309,7 @@ function Meaning:focus()
 		local key, column = cells.active()
 		if key and column then return cell_id(path, column, key) end
 	end
-	if path and is and is.active and node and node.seen then return path .. "/" .. tree.step(is.active) end
+	if path and is and is.active and node and node.seen then return path .. "/" .. tree.path_component_from_key(is.active) end
 	return path
 end
 

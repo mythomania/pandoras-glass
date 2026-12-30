@@ -22,7 +22,7 @@ local function clock() return require("notes.day_names").clock(function() return
 local function real_clock(world) return require("notes.day_names").clock(world.tools.unix_time, function() return 3600 end) end
 
 local function add(world, notebook, title, blocks, properties)
-	return world.value(function(told) return notebooks.add(notebook, { is = "new note", title = title, blocks = blocks, properties = properties or {} }, told) end).notes[1]
+	return world.value(function(told) return notebooks.add_note(notebook, { is = "new note", title = title, blocks = blocks, properties = properties or {} }, told) end).notes[1]
 end
 local function change(world, notebook, edits) return world.value(function(told) return notebook.change(edits, told) end) end
 local function all_notes(world, notebook, wanted) return world.value(function(told) return results.list_all(function(hear) return notebook.find(wanted or {}, hear) end, told) end) end
@@ -214,13 +214,13 @@ function CHECKS.adds_and_finds(world, own, eq)
 	eq(values(pears, own.first or "origin"), "garden: back", "a property")
 	eq(titles(world, book), "Apples, Pears", "both")
 	eq(titles(world, book, { { is = "text is", name = "tag", text = "winter" } }), "Apples", "by a tag")
-	eq(titles(world, book, property.typed("keep long")), "Apples", "by words")
+	eq(titles(world, book, property.conditions_from_search_text("keep long")), "Apples", "by words")
 	local page = read(world, pears)
 	assert(plain(page):find("Williams and *not bold* [[nor a link]] #nor_a_tag.", 1, true), plain(page))
 	eq(#page.links, own.tags_are_links and 1 or 0, "links")
 	eq(titles(world, own.again()), "Apples, Pears", "another program")
 	eq(values(called(world, own.again(), "Pears"), own.first or "origin"), "garden: back", "there too")
-	eq(world.ask(function(told) return notebooks.add(book, { is = "new note", title = "Pears", blocks = {}, properties = {} }, told) end).is, own.has_same_titles and "done" or "failed", "a title that is there")
+	eq(world.ask(function(told) return notebooks.add_note(book, { is = "new note", title = "Pears", blocks = {}, properties = {} }, told) end).is, own.has_same_titles and "done" or "failed", "a title that is there")
 end
 
 function CHECKS.links_lead_somewhere(world, own, eq)
@@ -379,7 +379,7 @@ function CHECKS.nothing_is_lost(world, own, eq)
 	for i, own_book in ipairs({ book, other }) do own_book.write_down("written down by " .. i, function(result) done[i] = result end) end
 	world.run(function() return done[1] and done[2] end, function() return "both to be written down" end)
 	eq(done[1].is .. done[2].is, "donedone", "both are written: " .. (done[1].why or "") .. (done[2].why or ""))
-	for i = 1, 2 do eq(#all_notes(world, book, property.typed("written down by " .. i)), 1, "it's there: " .. i) end
+	for i = 1, 2 do eq(#all_notes(world, book, property.conditions_from_search_text("written down by " .. i)), 1, "it's there: " .. i) end
 	assert(plain(page_of(world, book, "Two")):find("from somebody else", 1, true), "theirs is there")
 end
 
@@ -468,7 +468,7 @@ function CHECKS.writing_down(world, own, eq)
 	eq(#page.links, 0, "no link")
 	eq(values(page.note, "tag"), "", "no tag")
 	assert(plain(read(world, second)):find("Second thought", 1, true), "the second")
-	eq(#all_notes(world, own.again(), property.typed("pears")), 1, "found")
+	eq(#all_notes(world, own.again(), property.conditions_from_search_text("pears")), 1, "found")
 end
 
 function CHECKS.days(world, own, eq)
@@ -590,7 +590,7 @@ function CHECKS_OF.canvases(world, own, eq)
 	local content = '{\n\t"nodes":[\n\t\t{"id":"a","type":"file","file":"in/Pears.md","subpath":"#Sorts","x":0,"y":0,"width":1,"height":1,"its":[1.0]},\n\t\t{"id":"b","type":"text","text":"\\u00e4 \\"see\\" [[Pears#Sorts|the]] and\\n[[Pears]]","x":5,"y":0,"width":1,"height":1},\n\t\t{"id":"c","type":"file","file":"pic.png","x":0,"y":9,"width":1,"height":1}\n\t],\n\t"edges":[{"id":"e","fromNode":"a","toNode":"b"}]\n}'
 	own.put("Plan.canvas", content)
 	eq(titles(world, book), "Pears, Plan", "both are notes")
-	eq(titles(world, book, property.typed("see")), "Plan", "found by what is written on it")
+	eq(titles(world, book, property.conditions_from_search_text("see")), "Plan", "found by what is written on it")
 	local page = page_of(world, book, "Plan")
 	eq(#page.board.board.items, 4, "the board")
 	local kinds = {}
@@ -874,13 +874,13 @@ end
 
 -- The first one isn't there now, so the second one gets it.
 function CHECKS_OF.writing_down_somewhere(world, own, eq)
-	local away = { name = "away", write_down = function(_, told) return results.later(world.tools, told, { is = "not now", why = "no network" }) end }
-	local unclear = { name = "unclear", write_down = function(_, told) return results.later(world.tools, told, { is = "unclear", why = "who knows" }) end }
+	local away = { name = "away", write_down = function(_, told) return results.deliver_later(world.tools, told, { is = "not now", why = "no network" }) end }
+	local unclear = { name = "unclear", write_down = function(_, told) return results.deliver_later(world.tools, told, { is = "unclear", why = "who knows" }) end }
 	local note = world.value(function(told) return notebooks.write_down({ away, own.notebook }, "a thought", told) end)
 	assert(plain(read(world, note)):find("a thought", 1, true), "written")
 	eq(world.ask(function(told) return notebooks.write_down({ unclear, own.notebook }, "another", told) end).is, "unclear", "not twice")
 	eq(world.ask(function(told) return notebooks.write_down({ away }, "another", told) end).is, "not now", "none")
-	eq(#all_notes(world, own.notebook, property.typed("another")), 0, "nowhere")
+	eq(#all_notes(world, own.notebook, property.conditions_from_search_text("another")), 0, "nowhere")
 	own.put("To do.md", "- [ ] sow \240\159\147\133 2026-12-27\n- [x] reap\n")
 	local list = world.value(notebooks.task_list(own.notebook).list_tasks).value
 	eq(#list .. list[1].title .. list[1].due.day.day .. tostring(list[2].is_done), "2sow27true", "tasks as in any list")

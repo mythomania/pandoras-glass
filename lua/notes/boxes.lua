@@ -75,12 +75,12 @@ function M.read(box, parts, take_tag)
 		labels[#labels + 1] = taken
 		return tostring(name):sub(ends) == "" and "" or gap .. tostring(name):sub(ends)
 	end)
-	return { block = box.block, title = noted.said(rest:gsub("%s+", " "):match("^ ?(.-) ?$") or "", parts), due = due and { is = "day", day = due } or nil, priority = priority, labels = labels, is_done = box.is_done,
+	return { block = box.block, title = noted.plain_text_from_line(rest:gsub("%s+", " "):match("^ ?(.-) ?$") or "", parts), due = due and { is = "day", day = due } or nil, priority = priority, labels = labels, is_done = box.is_done,
 		done_at_unix_seconds = done and days.number(done) * 86400 or nil, comes_back = again, can_finish = not again, from_source = box.from_source, to_source = box.to_source }
 end
 
-function M.changed(content, task, doing, own, take_tag, clock)
-	--: is(content, String); is(task, keepings.RawTask); is(doing, keepings.Doing); is(own, markdown.Own); is(take_tag, Take); is(clock, day_names.Clock)
+function M.apply_task_change(content, task, doing, own, take_tag, clock)
+	--: is(content, String); is(task, keepings.RawTask); is(doing, keepings.Doing); is(own, markdown.MarkdownSerializerExtension); is(take_tag, Take); is(clock, day_names.Clock)
 	--: returns(Optional(String), Optional(String))
 	local line = content:sub(task.from_source + 1, task.to_source)
 	local before, text = line:match("^(.-%[)[ xX]%][ \t]+(.*)$")
@@ -95,7 +95,7 @@ function M.changed(content, task, doing, own, take_tag, clock)
 	elseif doing.is == "finish" then
 		if not task.is_done then
 			box = "x"
-			if uses_dates then text = text .. " ✅ " .. date_written((clock.at(clock.now()))) end
+			if uses_dates then text = text .. " ✅ " .. date_written((clock.local_time_from_unix_seconds(clock.now_unix_seconds()))) end
 		end
 	elseif doing.is == "reopen" then
 		box = " "
@@ -123,7 +123,7 @@ function M.changed(content, task, doing, own, take_tag, clock)
 		end
 		if title and (title:find("[\r\n]") or not title:find("%S")) then return nil, "a task has to be a single line of text" end
 		if title or labels then
-			head = title and noted.typed(title, own) or noted.typed(task.title, own)
+			head = title and noted.markdown_from_plain_text(title, own) or noted.markdown_from_plain_text(task.title, own)
 			for _, one in ipairs(labels or task.labels) do head = head .. " #" .. one end
 		end
 		if priority or changes.is_without_priority then

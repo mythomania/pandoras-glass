@@ -26,7 +26,7 @@ local memories = require("bind.memory")
 local message = require("locked.message")
 
 --: Libraries = { ffmpeg = ffmpeg.Library }
---: System = { film = Optional(child.Film), place = child.Place, now_ms = Function({}, { Number }), memory = memories.Memory, libraries = Libraries }
+--: System = { film = Optional(child.Film), shared_memory = child.SharedMemoryWriter, now_ms = Function({}, { Number }), memory = memories.Memory, libraries = Libraries }
 
 -- Earlier than any time in a film. 2^53 are the whole numbers that a Number has.
 local ALWAYS = -2 ^ 53 + 1
@@ -81,7 +81,7 @@ function M.new(sys)
 		local parts, bytes = {}, sys.memory.Bytes(math.min(count, 2 ^ 16))
 		--: is(parts, List(String))
 		while count > 0 and at >= 0 and at < 2 ^ 53 do
-			local got = film_file.read(at, bytes:part(0, math.min(count, bytes:size())))
+			local got = film_file.read(at, bytes:subarray(0, math.min(count, bytes:size())))
 			if not got then error("the file can't be read", 0) end
 			if got == 0 then break end
 			parts[#parts + 1] = bytes:text(0, got)

@@ -42,19 +42,19 @@ local M = {}
 --: local TextBlock = documents.TextBlock
 --: local Mark = documents.Mark
 --: local Document = documents.Document
---: Piece = { from_byte = Number, to_byte = Number, part = Number, from_source = Number, to_source = Number, is_exact = Boolean, run = String }
---: MarkPlace = { part = Number, from_source = Number, inner_from = Number, inner_to = Number, to_source = Number }
---: TextPlace = { pieces = List(Piece), part = Number, empty_at = Optional(Number), kind = String, before = String }
---: BlockPlace = { part = Number, from_source = Number, to_source = Number, before = String }
---: Edit = { part = Number, from_source = Number, to_source = Number, text = String, kind = Optional(String) }
---: Reading = { blocks = List(Block), title = Optional(String), author_names = List(String), texts = Map(TextBlock, TextPlace), marks = Map(Mark, MarkPlace), blocks_at = Map(Block, BlockPlace), begin_at = Optional(BlockPlace), goes_with = Map(Mark, List(MarkPlace)), ids = Map(Number, Map(String, Number)) }
---: Pack = Function({ List(String), Set(Number), results.Told(String) }, { results.Running })
---: Language = { read = Function({ List(String) }, { Optional(Reading), Optional(String) }), escape = Function({ String, TextPlace, Piece }, { Optional(String), Optional(String) }), fresh = Function({ String, TextPlace }, { Optional(String), Optional(String) }), mark = Function({ List(String), TextBlock, TextPlace, Mark, Reading }, { Optional(List(Edit)), Optional(String) }), unmark = Function({ List(String), TextBlock, TextPlace, Mark, Reading, Boolean }, { Optional(List(Edit)), Optional(String) }), blocks = Function({ List(Block), Optional(BlockPlace) }, { Optional(String), Optional(String) }), suggest = Optional(Function({ List(String), TextBlock, TextPlace, documents.NewText, documents.Suggestion }, { Optional(List(Edit)), Optional(String) })), mend = Function({ List(String), List(Edit) }, { List(Edit) }) }
---: Held = { content = String, parts = List(String), reading = Reading, pack = Pack, finish = Function({ Document, Reading }, {}), is_text = Boolean }
+--: Piece = { from_byte = Number, to_byte = Number, part = Number, source_start_byte = Number, source_end_byte = Number, is_exact = Boolean, run = String }
+--: MarkPlace = { part = Number, source_start_byte = Number, inner_from = Number, inner_to = Number, source_end_byte = Number }
+--: TextPlace = { source_segments = List(Piece), part = Number, empty_at = Optional(Number), syntax_context = String, before = String }
+--: BlockPlace = { part = Number, source_start_byte = Number, source_end_byte = Number, line_prefix = String }
+--: Edit = { part_index = Number, source_start_byte = Number, source_end_byte = Number, text = String, kind = Optional(String) }
+--: ParsedDocument = { blocks = List(Block), title = Optional(String), author_names = List(String), texts = Map(TextBlock, TextPlace), marks = Map(Mark, MarkPlace), blocks_at = Map(Block, BlockPlace), begin_at = Optional(BlockPlace), goes_with = Map(Mark, List(MarkPlace)), ids = Map(Number, Map(String, Number)) }
+--: Pack = Function({ List(String), Set(Number), results.ResultCallback(String) }, { results.Operation })
+--: Language = { read = Function({ List(String) }, { Optional(ParsedDocument), Optional(String) }), escape = Function({ String, TextPlace, Piece }, { Optional(String), Optional(String) }), fresh = Function({ String, TextPlace }, { Optional(String), Optional(String) }), mark = Function({ List(String), TextBlock, TextPlace, Mark, ParsedDocument }, { Optional(List(Edit)), Optional(String) }), unmark = Function({ List(String), TextBlock, TextPlace, Mark, ParsedDocument, Boolean }, { Optional(List(Edit)), Optional(String) }), blocks = Function({ List(Block), Optional(BlockPlace) }, { Optional(String), Optional(String) }), suggest = Optional(Function({ List(String), TextBlock, TextPlace, documents.NewText, documents.Suggestion }, { Optional(List(Edit)), Optional(String) })), mend = Function({ List(String), List(Edit) }, { List(Edit) }) }
+--: Held = { content = String, part_texts = List(String), parsed_document = ParsedDocument, pack = Pack, finish = Function({ Document, ParsedDocument }, {}), is_text = Boolean }
 --: Builder = { add = Function({ String, Number, Number, Boolean, String }, {}), mark = Function({ Mark, Number, Number, Number, Number }, {}), length = Function({}, { Number }), text = Function({}, { String }), marks = List(Mark), pieces = List(Piece), place = Function({ String, Optional(Number), String }, { TextPlace }), trim = Function({ String }, {}) }
 
-function M.reading()
-	--: returns(Reading)
+function M.create_parsed_document()
+	--: returns(ParsedDocument)
 	return { blocks = {}, title = nil, author_names = {}, texts = {}, marks = {}, blocks_at = {}, begin_at = nil, goes_with = {}, ids = {} }
 end
 
@@ -67,24 +67,24 @@ function M.texts(part, places)
 		--: is(text, String)
 		if text == "" then return end
 		local last = pieces[#pieces]
-		if last and last.is_exact and is_exact and last.to_source == from_source and last.run == run then
-			last.to_source, last.to_byte = to_source, last.to_byte + #text
+		if last and last.is_exact and is_exact and last.source_end_byte == from_source and last.run == run then
+			last.source_end_byte, last.to_byte = to_source, last.to_byte + #text
 			texts[#texts] = (texts[#texts] or "") .. text
 		else
-			pieces[#pieces + 1] = { from_byte = length, to_byte = length + #text, part = part, from_source = from_source, to_source = to_source, is_exact = is_exact, run = run }
+			pieces[#pieces + 1] = { from_byte = length, to_byte = length + #text, part = part, source_start_byte = from_source, source_end_byte = to_source, is_exact = is_exact, run = run }
 			texts[#texts + 1] = text
 		end
 		length = length + #text
 	end, mark = function(mark, from_source, inner_from, inner_to, to_source)
 		marks[#marks + 1] = mark
-		places[mark] = { part = part, from_source = from_source, inner_from = inner_from, inner_to = inner_to, to_source = to_source }
+		places[mark] = { part = part, source_start_byte = from_source, inner_from = inner_from, inner_to = inner_to, source_end_byte = to_source }
 	end, trim = function(sign)
 		--: is(sign, String)
 		local last = pieces[#pieces]
 		if not last or texts[#texts] ~= sign or last.is_exact then
 			if not last or not last.is_exact or (texts[#texts] or ""):sub(-1) ~= sign then return end
 			texts[#texts] = (texts[#texts] or ""):sub(1, -2)
-			last.to_byte, last.to_source, length = last.to_byte - 1, last.to_source - 1, length - 1
+			last.to_byte, last.source_end_byte, length = last.to_byte - 1, last.source_end_byte - 1, length - 1
 			if last.to_byte == last.from_byte then
 				table.remove(pieces)
 				table.remove(texts)
@@ -98,11 +98,11 @@ function M.texts(part, places)
 			if mark.to_byte > length then mark.to_byte = length end
 			if mark.from_byte > length then mark.from_byte = length end
 		end
-	end, place = function(kind, empty_at, before) return { pieces = pieces, part = part, empty_at = empty_at, kind = kind, before = before } end }
+	end, place = function(kind, empty_at, before) return { source_segments = pieces, part = part, empty_at = empty_at, syntax_context = kind, before = before } end }
 end
 
 local LOOKS = { "emphasized", "strong", "struck", "underlined", "raised", "lowered", "highlighted" } --: is(LOOKS, List(documents.LookOf))
-function M.looks(own)
+function M.create_style_tracker(own)
 	--: is(own, Builder)
 	--: returns(Function({ Set(String) }, {}))
 	-- Since where each of them is on.
@@ -114,7 +114,7 @@ function M.looks(own)
 			local from_byte = active[look]
 			if from_byte and not looks[look] then
 				active[look] = nil
-				if own.length() > from_byte then own.marks[#own.marks + 1] = { is = "look", from_byte = from_byte, to_byte = own.length(), look = look } end
+				if own.length() > from_byte then own.marks[#own.marks + 1] = { is = "look", from_byte = from_byte, to_byte = own.length(), text_style = look } end
 			end
 		end
 		local code = active.code
@@ -132,81 +132,81 @@ function M.covered(place, from_byte, to_byte)
 	--: returns(List(Piece))
 	local all = {}
 	--: is(all, List(Piece))
-	for _, piece in ipairs(place.pieces) do
+	for _, piece in ipairs(place.source_segments) do
 		local from, to = math.max(from_byte, piece.from_byte), math.min(to_byte, piece.to_byte)
 		if from < to then
 			local is_exact = piece.is_exact
-			all[#all + 1] = { from_byte = from, to_byte = to, part = piece.part, is_exact = is_exact, run = piece.run, from_source = is_exact and piece.from_source + from - piece.from_byte or piece.from_source,
-				to_source = is_exact and piece.from_source + to - piece.from_byte or piece.to_source }
+			all[#all + 1] = { from_byte = from, to_byte = to, part = piece.part, is_exact = is_exact, run = piece.run, source_start_byte = is_exact and piece.source_start_byte + from - piece.from_byte or piece.source_start_byte,
+				source_end_byte = is_exact and piece.source_start_byte + to - piece.from_byte or piece.source_end_byte }
 		end
 	end
 	return all
 end
 
-function M.where(place, at_byte)
+function M.find_source_position(place, at_byte)
 	--: is(place, TextPlace); is(at_byte, Number)
 	--: returns(Optional(Number), Optional(Piece))
 	local found = nil
 	--: is(found, Optional(Piece))
-	for _, piece in ipairs(place.pieces) do
+	for _, piece in ipairs(place.source_segments) do
 		if not found and piece.from_byte <= at_byte and at_byte <= piece.to_byte then found = piece end
 	end
 	if not found then return nil, nil end
-	if at_byte == found.to_byte then return found.to_source, found end
-	if at_byte == found.from_byte then return found.from_source, found end
+	if at_byte == found.to_byte then return found.source_end_byte, found end
+	if at_byte == found.from_byte then return found.source_start_byte, found end
 	if not found.is_exact then return nil, nil end
-	return found.from_source + at_byte - found.from_byte, found
+	return found.source_start_byte + at_byte - found.from_byte, found
 end
 
-function M.around(_, block, place, mark, reading, opening, closing)
-	--: is(block, TextBlock); is(place, TextPlace); is(mark, Mark); is(reading, Reading); is(opening, String); is(closing, String)
+function M.create_wrapping_edits(_, block, place, mark, reading, opening, closing)
+	--: is(block, TextBlock); is(place, TextPlace); is(mark, Mark); is(reading, ParsedDocument); is(opening, String); is(closing, String)
 	--: is(_, List(String))
 	--: returns(Optional(List(Edit)), Optional(String))
 	local from_byte, to_byte = mark.from_byte, mark.to_byte
 	if from_byte == to_byte then
-		local at, piece = M.where(place, from_byte)
+		local at, piece = M.find_source_position(place, from_byte)
 		at = at or place.empty_at
 		if not at then return nil, "nothing can be inserted there" end
-		return { { part = piece and piece.part or place.part, from_source = at, to_source = at, text = opening .. closing } }, nil
+		return { { part_index = piece and piece.part or place.part, source_start_byte = at, source_end_byte = at, text = opening .. closing } }, nil
 	end
 	local pieces = M.covered(place, from_byte, to_byte)
 	local first, last = pieces[1], pieces[#pieces]
 	if not first or not last then return nil, "there is no text" end
-	local from, to = first.from_source, last.to_source
+	local from, to = first.source_start_byte, last.source_end_byte
 	-- What is on all or a part of it stays in it whole.
 	for _, other in ipairs(block.marks) do
 		local at = reading.marks[other]
 		if at and other.from_byte < other.to_byte then
 			local is_inside, is_outside = other.from_byte >= from_byte and other.to_byte <= to_byte, other.from_byte <= from_byte and other.to_byte >= to_byte
-			if is_inside then from, to = math.min(from, at.from_source), math.max(to, at.to_source)
+			if is_inside then from, to = math.min(from, at.source_start_byte), math.max(to, at.source_end_byte)
 			elseif not is_outside and other.from_byte < to_byte and other.to_byte > from_byte then return nil, "it would begin or end in the middle of something else that is marked" end
 		end
 	end
-	return { { part = first.part, from_source = from, to_source = from, text = opening }, { part = first.part, from_source = to, to_source = to, text = closing } }, nil
+	return { { part_index = first.part, source_start_byte = from, source_end_byte = from, text = opening }, { part_index = first.part, source_start_byte = to, source_end_byte = to, text = closing } }, nil
 end
 
 function M.instead(parts, block, place, mark, reading, text)
 	--: is(text, String)
-	--: is(parts, List(String)); is(block, TextBlock); is(place, TextPlace); is(mark, Mark); is(reading, Reading)
+	--: is(parts, List(String)); is(block, TextBlock); is(place, TextPlace); is(mark, Mark); is(reading, ParsedDocument)
 	--: returns(Optional(List(Edit)), Optional(String))
-	if mark.from_byte == mark.to_byte then return M.around(parts, block, place, mark, reading, text, "") end
-	local edits, why = M.around(parts, block, place, mark, reading, "", "")
+	if mark.from_byte == mark.to_byte then return M.create_wrapping_edits(parts, block, place, mark, reading, text, "") end
+	local edits, why = M.create_wrapping_edits(parts, block, place, mark, reading, "", "")
 	local first, last = edits and edits[1], edits and edits[2]
 	if not first or not last then return nil, why end
-	return { { part = first.part, from_source = first.from_source, to_source = last.to_source, text = text } }, nil
+	return { { part_index = first.part_index, source_start_byte = first.source_start_byte, source_end_byte = last.source_end_byte, text = text } }, nil
 end
 
 function M.unwrapped(_, _, _, mark, reading, has_text_kept)
-	--: is(mark, Mark); is(reading, Reading); is(has_text_kept, Boolean)
+	--: is(mark, Mark); is(reading, ParsedDocument); is(has_text_kept, Boolean)
 	--: is(_, List(String)); is(_, TextBlock); is(_, TextPlace)
 	--: returns(Optional(List(Edit)), Optional(String))
 	local at = reading.marks[mark]
 	if not at then return nil, "it can't be taken away here" end
 	local edits = {}
 	--: is(edits, List(Edit))
-	if not has_text_kept then edits[1] = { part = at.part, from_source = at.from_source, to_source = at.to_source, text = "" }
-	else edits[1], edits[2] = { part = at.part, from_source = at.from_source, to_source = at.inner_from, text = "" }, { part = at.part, from_source = at.inner_to, to_source = at.to_source, text = "" } end
-	for _, one in ipairs(reading.goes_with[mark] or {}) do edits[#edits + 1] = { part = one.part, from_source = one.from_source, to_source = one.to_source, text = "" } end
+	if not has_text_kept then edits[1] = { part_index = at.part, source_start_byte = at.source_start_byte, source_end_byte = at.source_end_byte, text = "" }
+	else edits[1], edits[2] = { part_index = at.part, source_start_byte = at.source_start_byte, source_end_byte = at.inner_from, text = "" }, { part_index = at.part, source_start_byte = at.inner_to, source_end_byte = at.source_end_byte, text = "" } end
+	for _, one in ipairs(reading.goes_with[mark] or {}) do edits[#edits + 1] = { part_index = one.part, source_start_byte = one.source_start_byte, source_end_byte = one.source_end_byte, text = "" } end
 	return edits, nil
 end
 
@@ -230,7 +230,7 @@ local function same_ends(old, new)
 end
 
 local function new_text(language, reading, block, place, change, losses)
-	--: is(language, Language); is(reading, Reading); is(block, TextBlock); is(place, TextPlace); is(change, documents.NewText); is(losses, List(results.Loss))
+	--: is(language, Language); is(reading, ParsedDocument); is(block, TextBlock); is(place, TextPlace); is(change, documents.NewText); is(losses, List(results.DataLoss))
 	--: returns(Optional(List(Edit)), Optional(String))
 	local old = block.text:sub(change.from_byte + 1, change.to_byte)
 	local first, last = same_ends(old, change.text)
@@ -239,31 +239,31 @@ local function new_text(language, reading, block, place, change, losses)
 	--: is(edits, List(Edit))
 	if from_byte == to_byte then
 		if text == "" then return edits, nil end
-		local at, piece = M.where(place, from_byte)
+		local at, piece = M.find_source_position(place, from_byte)
 		if at and piece then
 			local written, why = language.escape(text, place, piece)
 			if not written then return nil, why end
-			edits[1] = { part = piece.part, from_source = at, to_source = at, text = written, kind = place.kind }
+			edits[1] = { part_index = piece.part, source_start_byte = at, source_end_byte = at, text = written, kind = place.syntax_context }
 			return edits, nil
 		end
 		local empty_at = place.empty_at
-		if not empty_at or #place.pieces > 0 then return nil, "no text can be put there" end
+		if not empty_at or #place.source_segments > 0 then return nil, "no text can be put there" end
 		local written, why = language.fresh(text, place)
 		if not written then return nil, why end
-		edits[1] = { part = place.part, from_source = empty_at, to_source = empty_at, text = written, kind = place.kind }
+		edits[1] = { part_index = place.part, source_start_byte = empty_at, source_end_byte = empty_at, text = written, kind = place.syntax_context }
 		return edits, nil
 	end
 	local is_first = true
-	for _, piece in ipairs(place.pieces) do
+	for _, piece in ipairs(place.source_segments) do
 		local from, to = math.max(from_byte, piece.from_byte), math.min(to_byte, piece.to_byte)
 		if from < to then
 			local left, right = "", ""
-			local from_source, to_source = piece.from_source, piece.to_source
-			if piece.is_exact then from_source, to_source = piece.from_source + from - piece.from_byte, piece.from_source + to - piece.from_byte
+			local from_source, to_source = piece.source_start_byte, piece.source_end_byte
+			if piece.is_exact then from_source, to_source = piece.source_start_byte + from - piece.from_byte, piece.source_start_byte + to - piece.from_byte
 			else left, right = block.text:sub(piece.from_byte + 1, from), block.text:sub(to + 1, piece.to_byte) end
 			local written, why = language.escape(left .. (is_first and text or "") .. right, place, piece)
 			if not written then return nil, why end
-			edits[#edits + 1] = { part = piece.part, from_source = from_source, to_source = to_source, text = written, kind = place.kind }
+			edits[#edits + 1] = { part_index = piece.part, source_start_byte = from_source, source_end_byte = to_source, text = written, kind = place.syntax_context }
 			is_first = false
 		end
 	end
@@ -273,10 +273,10 @@ local function new_text(language, reading, block, place, change, losses)
 		if is_plain and is_whole and (mark.from_byte > from_byte or text == "") then
 			local at = reading.marks[mark]
 			if at then
-				edits[#edits + 1] = { part = at.part, from_source = at.from_source, to_source = at.inner_from, text = "" }
-				edits[#edits + 1] = { part = at.part, from_source = at.inner_to, to_source = at.to_source, text = "" }
+				edits[#edits + 1] = { part_index = at.part, source_start_byte = at.source_start_byte, source_end_byte = at.inner_from, text = "" }
+				edits[#edits + 1] = { part_index = at.part, source_start_byte = at.inner_to, source_end_byte = at.source_end_byte, text = "" }
 			end
-			if text ~= "" then losses[#losses + 1] = { what = mark.is == "look" and "that something is " .. mark.look or "the " .. mark.is, content = block.text:sub(mark.from_byte + 1, mark.to_byte), why = "the new text looks like the first letter that it replaced" } end
+			if text ~= "" then losses[#losses + 1] = { lost_item_description = mark.is == "look" and "that something is " .. mark.text_style or "the " .. mark.is, content = block.text:sub(mark.from_byte + 1, mark.to_byte), reason = "the new text looks like the first letter that it replaced" } end
 		end
 	end
 	return edits, nil
@@ -289,9 +289,9 @@ function M.apply(parts, edits)
 	--: is(changed, Set(Number)); is(by_part, Map(Number, List(Edit))); is(order, Map(Edit, Number))
 	for i, edit in ipairs(edits) do
 		order[edit] = i
-		local own = by_part[edit.part] or {}
+		local own = by_part[edit.part_index] or {}
 		own[#own + 1] = edit
-		by_part[edit.part] = own
+		by_part[edit.part_index] = own
 	end
 	local all = {}
 	--: is(all, List(String))
@@ -299,17 +299,17 @@ function M.apply(parts, edits)
 		local own = by_part[number]
 		if own then
 			table.sort(own, function(a, b)
-				if a.from_source ~= b.from_source then return a.from_source < b.from_source end
-				if a.to_source ~= b.to_source then return a.to_source < b.to_source end
+				if a.source_start_byte ~= b.source_start_byte then return a.source_start_byte < b.source_start_byte end
+				if a.source_end_byte ~= b.source_end_byte then return a.source_end_byte < b.source_end_byte end
 				return (order[a] or 0) < (order[b] or 0)
 			end)
 			local out, at = {}, 0
 			--: is(out, List(String))
 			for _, edit in ipairs(own) do
-				if edit.from_source < at then return nil, "two of these edits overlap" end
-				out[#out + 1] = text:sub(at + 1, edit.from_source)
+				if edit.source_start_byte < at then return nil, "two of these edits overlap" end
+				out[#out + 1] = text:sub(at + 1, edit.source_start_byte)
 				out[#out + 1] = edit.text
-				at = edit.to_source
+				at = edit.source_end_byte
 			end
 			out[#out + 1] = text:sub(at + 1)
 			all[number] = table.concat(out)
@@ -338,7 +338,7 @@ end
 
 -- Why isn't said in the words of the text, as reasons are for everyone to see.
 local function difference(expected, reading)
-	--: is(expected, List(Said)); is(reading, Reading)
+	--: is(expected, List(Said)); is(reading, ParsedDocument)
 	--: returns(Optional(String))
 	local texts, at = documents.texts(reading.blocks), 1
 	for i, one in ipairs(expected) do
@@ -360,19 +360,19 @@ local function same_mark(a, b)
 	--: is(a, Mark); is(b, Mark)
 	--: returns(Boolean)
 	if a.is ~= b.is then return false end
-	if a.is == "look" and b.is == "look" then return a.look == b.look else return true end
+	if a.is == "look" and b.is == "look" then return a.text_style == b.text_style else return true end
 end
 
 function M.document(tools, format, language, held)
-	--: is(tools, results.Tools); is(format, documents.Format); is(language, Language); is(held, Held)
+	--: is(tools, results.EventLoop); is(format, documents.Format); is(language, Language); is(held, Held)
 	--: returns(Document)
-	local reading, parts = held.reading, held.parts
+	local reading, parts = held.parsed_document, held.part_texts
 	local foreign = "this isn't a part of this document, or of how it was before"
 
 	-- Edits, what the texts say then, and what is lost; or why not.
 	--: Plan = { edits = List(Edit), expected = List(Said), marked = List(documents.Marking), unmarked = List(documents.Unmarking) }
 	local function plan_of(changes, suggestion, losses)
-		--: is(changes, List(documents.Change)); is(suggestion, Optional(documents.Suggestion)); is(losses, List(results.Loss))
+		--: is(changes, List(documents.Change)); is(suggestion, Optional(documents.Suggestion)); is(losses, List(results.DataLoss))
 		--: returns(Optional(Plan), Optional(String))
 		local edits, turned, is_marked, gone, added, marked, extra = {}, {}, {}, {}, {}, {}, {}
 		--: is(edits, List(Edit)); is(turned, Map(TextBlock, List(Turned))); is(is_marked, Set(TextBlock)); is(gone, Set(TextBlock)); is(added, Map(Block, List(TextBlock))); is(marked, List(documents.Marking))
@@ -431,7 +431,7 @@ function M.document(tools, format, language, held)
 				local at = reading.blocks_at[change.block]
 				if not at then return "this block isn't in this document, or it can't be taken out of what it's in" end
 				for _, one in ipairs(documents.texts({ change.block })) do gone[one] = true end
-				return take({ { part = at.part, from_source = at.from_source, to_source = at.to_source, text = "" } }, nil)
+				return take({ { part_index = at.part, source_start_byte = at.source_start_byte, source_end_byte = at.source_end_byte, text = "" } }, nil)
 			elseif change.is == "addition" then
 				local after = change.after
 				local at = reading.begin_at
@@ -440,7 +440,7 @@ function M.document(tools, format, language, held)
 				local written, why = language.blocks(change.blocks, after and at or nil)
 				if not written then return why or "" end
 				if after then added[after] = documents.texts(change.blocks) else at_first = documents.texts(change.blocks) end
-				return take({ { part = at.part, from_source = at.to_source, to_source = at.to_source, text = written } }, nil)
+				return take({ { part_index = at.part, source_start_byte = at.source_end_byte, source_end_byte = at.source_end_byte, text = written } }, nil)
 			else
 				local block, mark = change.block, change.mark
 				local place = reading.texts[block]
@@ -497,7 +497,7 @@ function M.document(tools, format, language, held)
 						end
 						if new then expect(new) end
 					end
-				else walk(documents.inner(block)) end
+				else walk(documents.get_child_blocks(block)) end
 				local more = added[block]
 				if more then expect(more) end
 			end
@@ -508,18 +508,18 @@ function M.document(tools, format, language, held)
 	end
 
 	local function change(changes, suggestion, told)
-		--: is(changes, List(documents.Change)); is(suggestion, Optional(documents.Suggestion)); is(told, results.Told(results.WithLosses(Document)))
-		--: returns(results.Running)
+		--: is(changes, List(documents.Change)); is(suggestion, Optional(documents.Suggestion)); is(told, results.ResultCallback(results.WithDataLosses(Document)))
+		--: returns(results.Operation)
 		local losses = {}
-		--: is(losses, List(results.Loss))
+		--: is(losses, List(results.DataLoss))
 		local plan, why = plan_of(changes, suggestion, losses)
-		if not plan then return results.later(tools, told, results.failed(why or "")) end
+		if not plan then return results.deliver_later(tools, told, results.failed(why or "")) end
 		local new_parts, trouble, changed = M.apply(parts, language.mend(parts, plan.edits))
-		if not new_parts or not changed then return results.later(tools, told, results.failed(trouble or "")) end
+		if not new_parts or not changed then return results.deliver_later(tools, told, results.failed(trouble or "")) end
 		local again, unread = language.read(new_parts)
-		if not again then return results.later(tools, told, results.failed("it couldn't be read any more: " .. (unread or ""))) end
+		if not again then return results.deliver_later(tools, told, results.failed("it couldn't be read any more: " .. (unread or ""))) end
 		local problem = difference(plan.expected, again)
-		if problem then return results.later(tools, told, results.failed("it wouldn't mean that here: " .. problem)) end
+		if problem then return results.deliver_later(tools, told, results.failed("it wouldn't mean that here: " .. problem)) end
 		-- What is read now has the same texts in the same order as what was expected.
 		local texts, at = documents.texts(again.blocks), 1
 		for _, one in ipairs(plan.expected) do
@@ -535,17 +535,17 @@ function M.document(tools, format, language, held)
 					return false
 				end
 				for _, marking in ipairs(plan.marked) do
-					if marking.block == block and not has(marking.mark, false) then return results.later(tools, told, results.failed("it wouldn't mean that here: the mark isn't read as one")) end
+					if marking.block == block and not has(marking.mark, false) then return results.deliver_later(tools, told, results.failed("it wouldn't mean that here: the mark isn't read as one")) end
 				end
 				for _, unmarking in ipairs(plan.unmarked) do
 					-- One at a place can have others there.
-					if unmarking.block == block and unmarking.mark.from_byte < unmarking.mark.to_byte and has(unmarking.mark, true) then return results.later(tools, told, results.failed("it wouldn't mean that here: the mark is still there")) end
+					if unmarking.block == block and unmarking.mark.from_byte < unmarking.mark.to_byte and has(unmarking.mark, true) then return results.deliver_later(tools, told, results.failed("it wouldn't mean that here: the mark is still there")) end
 				end
 			end
 		end
 		return held.pack(new_parts, changed, function(packed)
 			if packed.is ~= "done" then return told(packed) end
-			told(results.with_losses(M.document(tools, format, language, { content = packed.value, parts = new_parts, reading = again, pack = held.pack, finish = held.finish, is_text = held.is_text }), losses))
+			told(results.with_losses(M.document(tools, format, language, { content = packed.value, part_texts = new_parts, parsed_document = again, pack = held.pack, finish = held.finish, is_text = held.is_text }), losses))
 		end)
 	end
 
@@ -559,20 +559,20 @@ function M.document(tools, format, language, held)
 		end or nil, read_picture = nil, find_in_source = held.is_text and function(passage, told)
 			--: is(passage, documents.Passage)
 			local place, problem = reading.texts[passage.block], documents.problem_of_span(passage.block, passage.from_byte, passage.to_byte)
-			if not place or problem then return results.later(tools, told, results.failed(problem or foreign)) end
+			if not place or problem then return results.deliver_later(tools, told, results.failed(problem or foreign)) end
 			local pieces = M.covered(place, passage.from_byte, passage.to_byte)
 			local first, last = pieces[1], pieces[#pieces]
 			local span = { from_byte = 0, to_byte = 0 }
 			--: is(span, documents.Span)
 			if first and last then
-				span.from_byte, span.to_byte = first.from_source, last.to_source
-				return results.later(tools, told, results.done(span))
+				span.from_byte, span.to_byte = first.source_start_byte, last.source_end_byte
+				return results.deliver_later(tools, told, results.success(span))
 			end
-			local at = M.where(place, passage.from_byte) or place.empty_at
-			if not at then return results.later(tools, told, results.failed("this has no place of its own")) end
+			local at = M.find_source_position(place, passage.from_byte) or place.empty_at
+			if not at then return results.deliver_later(tools, told, results.failed("this has no place of its own")) end
 			span.from_byte, span.to_byte = at, at
-			return results.later(tools, told, results.done(span))
-		end or nil, leads_to = nil }
+			return results.deliver_later(tools, told, results.success(span))
+		end or nil, link_targets = nil }
 	--: is(own, Document)
 	held.finish(own, reading)
 	return own
@@ -580,15 +580,15 @@ end
 
 --: End = { to = Number, block = TextBlock }
 
-function M.leads_to(reading, place_of)
-	--: is(reading, Reading); is(place_of, Function({ Number, String }, { Optional(Number), Optional(String) }))
+function M.find_link_targets(reading, place_of)
+	--: is(reading, ParsedDocument); is(place_of, Function({ Number, String }, { Optional(Number), Optional(String) }))
 	--: returns(List(documents.Lead))
 	local out, ends = {}, {} --: is(out, List(documents.Lead)); is(ends, Map(Number, List(End)))
 	local blocks = documents.texts(reading.blocks)
 	for _, block in ipairs(blocks) do
 		local place = reading.texts[block]
-		local last = place and place.pieces[#place.pieces]
-		local to = last and last.to_source or place and place.empty_at
+		local last = place and place.source_segments[#place.source_segments]
+		local to = last and last.source_end_byte or place and place.empty_at
 		if place and to then
 			local those = ends[place.part] or {}
 			local own = { to = to, block = block } --: is(own, End)
@@ -627,9 +627,9 @@ function M.place_here(part, address)
 	return part, percent.decoded(name)
 end
 function M.pack_text(tools)
-	--: is(tools, results.Tools)
+	--: is(tools, results.EventLoop)
 	--: returns(Pack)
-	return function(parts, _, told) return results.later(tools, told, results.done(parts[1] or "")) end
+	return function(parts, _, told) return results.deliver_later(tools, told, results.success(parts[1] or "")) end
 end
 
 return M

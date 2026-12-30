@@ -46,13 +46,13 @@ local floor, ceil, min, max, sqrt, atan2, abs, pi = math.floor, math.ceil, math.
 --: local Affine = harfbuzz.Affine
 --: local Pixels = memories.UInt32s
 --: Image = { px = Pixels, w = Number, h = Number }
---: Stops = List({ Number, Number })
---: Linear = { kind = "linear", x0 = Number, y0 = Number, x1 = Number, y1 = Number, stops = Stops, repeats = Optional(Boolean) }
---: Radial = { kind = "radial", x = Number, y = Number, rx = Number, ry = Number, stops = Stops, repeats = Optional(Boolean) }
---: Conic = { kind = "conic", x = Number, y = Number, angle = Number, stops = Stops }
---: Picture = { kind = "picture", image = Image, x = Number, y = Number, w = Number, h = Number, tiled = Optional(Boolean), cut = Optional(List(Number)), sides = Optional(List(Number)), scaling = Optional(scalings.Scaling) }
+--: ColorStops = List({ Number, Number })
+--: Linear = { kind = "linear", x0 = Number, y0 = Number, x1 = Number, y1 = Number, color_stops = ColorStops, is_repeating = Optional(Boolean) }
+--: Radial = { kind = "radial", x = Number, y = Number, rx = Number, ry = Number, color_stops = ColorStops, is_repeating = Optional(Boolean) }
+--: Conic = { kind = "conic", x = Number, y = Number, angle = Number, color_stops = ColorStops }
+--: Picture = { kind = "picture", image = Image, x = Number, y = Number, w = Number, h = Number, tiled = Optional(Boolean), nine_slice_insets = Optional(List(Number)), nine_slice_border_widths = Optional(List(Number)), scaling = Optional(scalings.Scaling) }
 --: local Stepped = scaled.Stepped
---: Film = { kind = "planes", of = planes.Planes, next_planes = Optional(planes.Planes), x = Number, y = Number, w = Number, h = Number, scaling = Optional(scalings.Scaling) }
+--: Film = { kind = "planes", planes = planes.Planes, next_planes = Optional(planes.Planes), x = Number, y = Number, w = Number, h = Number, scaling = Optional(scalings.Scaling) }
 --: Paint = OneOf(Linear, Radial, Conic, Picture, Stepped, Film)
 -- is_opaque: whether all pixels of the last row are opaque; nil: unknown.
 --: Source = { is_opaque = Optional(Boolean), row = Method({ Number, Pixels, Number, Number }, {}) }
@@ -86,7 +86,7 @@ end
 -- count: the number of colors per unit.
 local function colors_of(memory, stops, count)
 	--: is(memory, memories.Memory)
-	--: is(stops, Stops)
+	--: is(stops, ColorStops)
 	--: is(count, Number)
 	--: returns(Optional(Table))
 	local parts = {}
@@ -122,7 +122,7 @@ end
 -- long: the length of a unit in device pixels.
 function Paints:table(paint, stops, long)
 	--: is(paint, Paint)
-	--: is(stops, Stops)
+	--: is(stops, ColorStops)
 	--: is(long, Number)
 	--: returns(Optional(Table))
 	local count = 256
@@ -441,7 +441,7 @@ function Paints:laid(p, by)
 	--: is(p, Picture)
 	--: is(by, Affine)
 	--: returns(Optional(Laid))
-	local image, cut, sides = p.image, p.cut or {}, p.sides or {}
+	local image, cut, sides = p.image, p.nine_slice_insets or {}, p.nine_slice_border_widths or {}
 	local top, right, bottom, left = cut[1] or 0, cut[2] or 0, cut[3] or 0, cut[4] or 0
 	local wt, wr, wb, wl = sides[1] or 0, sides[2] or 0, sides[3] or 0, sides[4] or 0
 	-- Backgrounds 3, 6.2: the part between the corners is scaled like the edge that it
@@ -495,7 +495,7 @@ end
 local function of_scaled(p)
 	--: is(p, Picture)
 	--: returns(Optional(scaled.Whole))
-	if not p.scaling or p.tiled or p.cut then return nil end
+	if not p.scaling or p.tiled or p.nine_slice_insets then return nil end
 	return { kind = "picture", image = p.image, x = p.x, y = p.y, w = p.w, h = p.h, scaling = p.scaling }
 end
 
@@ -507,12 +507,12 @@ local function of_planes(p, by, where, convert)
 	--: is(p, Film); is(by, Affine); is(where, Where); is(convert, Convert)
 	--: returns(Optional(scaled.Whole), Optional(Number), Optional(Number))
 	if p.w <= 0 or p.h <= 0 then return nil end
-	local scaling, is_across = p.scaling or scalings.linear, p.of.turned % 2 == 1
-	local wide, high = is_across and p.of.h or p.of.w, is_across and p.of.w or p.of.h
+	local scaling, is_across = p.scaling or scalings.linear, p.planes.clockwise_quarter_turns % 2 == 1
+	local wide, high = is_across and p.planes.h or p.planes.w, is_across and p.planes.w or p.planes.h
 	-- Pixels of the film per screen pixel.
 	local across, down = sqrt(by.a * by.a + by.c * by.c) * wide / p.w, sqrt(by.b * by.b + by.d * by.d) * high / p.h
 	local w, h, left, top = 0, 0, nil, 0 --: is(left, Optional(Number))
-	w, h = planes.fit(p.of, min(across, down) / 2 ^ scaling.finer)
+	w, h = planes.fit(p.planes, min(across, down) / 2 ^ scaling.finer)
 	-- As large as on the screen at once, if the conversion averages as this scaling does. Not while the size changes all the time.
 	if scaling == scalings.linear and not where.is_bending and by.a > 0 and by.d > 0 and by.b == 0 and by.c == 0 and min(across, down) >= 1 and max(across, down) <= planes.MOST then
 		local x, y, own_w, own_h = (p.x - by.e) / by.a, (p.y - by.f) / by.d, p.w / by.a, p.h / by.d
@@ -537,10 +537,10 @@ function Paints:converted(p, by, where)
 	--: is(p, Film); is(by, Affine); is(where, Where)
 	--: returns(Optional(scaled.Whole))
 	local whole = of_planes(p, by, where, function(w, h)
-		local known = self.films[p.of]
+		local known = self.films[p.planes]
 		if known and known.w == w and known.h == h then return known end
-		local image = planes.image(self.memory, p.of, w, h)
-		self.films[p.of] = image
+		local image = planes.image(self.memory, p.planes, w, h)
+		self.films[p.planes] = image
 		return image
 	end)
 	return whole
@@ -564,21 +564,21 @@ function Paints:plan(p, by, where)
 	if p.kind == "linear" then
 		local dx, dy = p.x1 - p.x0, p.y1 - p.y0
 		local long = dx * dx + dy * dy
-		local t = self:table(p, p.stops, sqrt(long) * scale)
+		local t = self:table(p, p.color_stops, sqrt(long) * scale)
 		if not t then return nil end
 		-- If the length is 0, everything has the last color (Images 3, 3.4.3).
 		if long == 0 then dx, dy, long = 0, 0, 1 end
 		local from = p.x1 == p.x0 and p.y1 == p.y0 and 1e9 or ((by.e - p.x0) * dx + (by.f - p.y0) * dy) / long
 		return { kind = "linear", t = t, from = from, dx = (by.a * dx + by.b * dy) / long, dy = (by.c * dx + by.d * dy) / long,
-			repeats = p.repeats or false }
+			repeats = p.is_repeating or false }
 	elseif p.kind == "radial" then
 		local rx, ry = max(1e-6, p.rx), max(1e-6, p.ry)
-		local t = self:table(p, p.stops, max(rx, ry) * scale)
+		local t = self:table(p, p.color_stops, max(rx, ry) * scale)
 		if not t then return nil end
 		return { kind = "radial", t = t, by = { a = by.a / rx, b = by.b / ry, c = by.c / rx, d = by.d / ry, e = (by.e - p.x) / rx,
-			f = (by.f - p.y) / ry }, repeats = p.repeats or false }
+			f = (by.f - p.y) / ry }, repeats = p.is_repeating or false }
 	elseif p.kind == "conic" then
-		local t = self:table(p, p.stops, 2000)
+		local t = self:table(p, p.color_stops, 2000)
 		if not t then return nil end
 		return { kind = "conic", t = t, by = { a = by.a, b = by.b, c = by.c, d = by.d, e = by.e - p.x, f = by.f - p.y }, angle = p.angle }
 	else

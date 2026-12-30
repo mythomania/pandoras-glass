@@ -81,7 +81,7 @@ function M.locked(sockets, log)
 		return pid, why
 	end }, { __index = c })
 	local start = require("locked.process")({ start = require("linux.locked")({ c = noting, memory = M.memory, architecture = M.architecture, root = root, socket = sockets,
-		read_file = function(path) return (M.files.read_file(path)) end, now_ms = M.now_ms }), wake = sockets.wake, now_ms = M.now_ms, log = log })
+		read_file = function(path) return (M.files.read_file(path)) end, now_ms = M.now_ms }), schedule = sockets.wake, now_ms = M.now_ms, log = log })
 	return function(work)
 		local process, why = start(work)
 		if process then pids[process] = last end

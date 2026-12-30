@@ -14,7 +14,7 @@ local flat = require("model.flat")
 local gltf = require("model.gltf")
 local memories = require("bind.memory")
 
---: System = { film = Optional(child.Film), place = child.Place, memory = memories.Memory }
+--: System = { film = Optional(child.Film), place = child.SharedMemoryWriter, memory = memories.Memory }
 
 -- How many numbers, and how many bytes, are written at once.
 local NUMBERS, BYTES = 2 ^ 16, 2 ^ 20
@@ -41,7 +41,7 @@ return function(sys)
 			local done = 0
 			while done < #text do
 				local count = math.min(#text - done, BYTES - filled)
-				room:put(filled, done == 0 and count == #text and text or text:sub(done + 1, done + count))
+				room:write_string(filled, done == 0 and count == #text and text or text:sub(done + 1, done + count))
 				done, filled = done + count, filled + count
 				if filled == BYTES then
 					write(at, room)
@@ -49,7 +49,7 @@ return function(sys)
 				end
 			end
 		end
-		if filled > 0 then write(at, room:part(0, filled)) end
+		if filled > 0 then write(at, room:subarray(0, filled)) end
 		return at + filled
 	end
 
@@ -72,7 +72,7 @@ return function(sys)
 			if count == 0 then return "" end
 			local room, got = memory.Bytes(count), 0
 			while got < count do
-				local more = film.read(at + got, room:part(got, count - got))
+				local more = film.read(at + got, room:subarray(got, count - got))
 				if not more or more == 0 then return nil end
 				got = got + more
 			end
@@ -90,7 +90,7 @@ return function(sys)
 		local texts, described, made = {}, 0, 0
 		--: is(texts, List(String))
 		local function write_numbers()
-			if (written + count) * 8 <= most_described then write(written * 8, numbers:part(0, count):bytes()) end
+			if (written + count) * 8 <= most_described then write(written * 8, numbers:subarray(0, count):bytes()) end
 			written, count = written + count, 0
 		end
 		flat.write(scene, { put_number = function(value)

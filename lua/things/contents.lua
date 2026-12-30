@@ -115,7 +115,7 @@ function Contents:taking(name, from)
 		local ok, why = files.make_private(self.directory)
 		if not ok then return false, why end
 		-- Anything else could never end.
-		if files.kind(from) ~= "file" then return false, "there is no file " .. from end
+		if files.find_file_type(from) ~= "file" then return false, "there is no file " .. from end
 		local file, reason = files.open(from)
 		if not file then return false, reason end
 		source = file

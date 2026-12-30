@@ -17,20 +17,20 @@ local ui_windows = require("ui.window")
 local M = {}
 
 --: Field = { label = String, is_password = Boolean }
---: Options = { now_ms = Optional(Function({}, { Number })), seen = Function({}, { seens.Seen }), bindings = bindings.Bound, windows = ui_windows.Windows, person = elements.Person, log = Function({ String }, {}) }
+--: Options = { now_ms = Optional(Function({}, { Number })), seen = Function({}, { seens.Theme }), bindings = bindings.Bound, windows = ui_windows.Windows, person = elements.Person, log = Function({ String }, {}) }
 --: Other = {
 --:   text = String,
 --:   is_destructive = Optional(Boolean),
 --:   run = Function({}, {}),
 --: }
---: Asked = { field = Optional(Field), typed = Optional(Function({ String }, {})), other = Optional(Other), is_destructive = Optional(Boolean), is_ready = Optional(Function({}, { Boolean })), closed = Optional(Function({}, {})), question = String, about = OneOf(String, Function({}, { String })), yes = String, no = Optional(String), run = Function({}, {}) }
+--: Asked = { field = Optional(Field), typed = Optional(Function({ String }, {})), other = Optional(Other), is_destructive = Optional(Boolean), is_ready = Optional(Function({}, { Boolean })), closed = Optional(Function({}, {})), question = String, description = OneOf(String, Function({}, { String })), yes = String, no = Optional(String), run = Function({}, {}) }
 
 local WIDE, HIGH = 460, 290
 
 function M.open(o, asked)
 	--: is(o, Options); is(asked, Asked)
 	--: returns(Optional(String))
-	local opened, is_over = nil, false --: is(opened, Optional(ui_windows.Opened))
+	local opened, is_over = nil, false --: is(opened, Optional(ui_windows.WindowContentHandle))
 	-- Once, however it ends: by a button, a key, or from outside.
 	local function over(is_agreed, run)
 		--: is(is_agreed, Boolean); is(run, Optional(Function({}, {})))
@@ -52,34 +52,34 @@ function M.open(o, asked)
 		if field and typed then typed(field:text()) end
 		over(true)
 	end
-	local window, why = o.windows:open({ title = asked.question, person = o.person, kept = kept, bare = true, floats = true, size = function() return WIDE, HIGH end, min_w = 280, min_h = 120,
-		edge = edged(function()
+	local window, why = o.windows:open({ title = asked.question, person = o.person, ui_state = kept, bare = true, floats = true, size = function() return WIDE, HIGH end, min_w = 280, min_h = 120,
+		wrap_in_border = edged(function()
 			local seen = o.seen()
-			return seen.line, seen.round.window
-		end), frame = function(root) return root end, paused = function() end, log = o.log, root = shown.new({ person = o.person, kept = kept, page = function()
-			local about, is_ready, other = asked.about, asked.is_ready, asked.other
+			return seen.line, seen.corner_radii_px.window
+		end), frame = function(root) return root end, paused = function() end, log = o.log, root = shown.new({ person = o.person, ui_state = kept, page = function()
+			local about, is_ready, other = asked.description, asked.is_ready, asked.other
 			local buttons = {
 				{ kind = "button", key = "no", text = asked.no or "Cancel", press = finish },
-				{ kind = "button", key = "yes", states = asked.is_destructive and { "destructive" } or nil, text = asked.yes, off = is_ready ~= nil and not is_ready(), press = function()
+				{ kind = "button", key = "yes", states = asked.is_destructive and { "destructive" } or nil, text = asked.yes, is_disabled = is_ready ~= nil and not is_ready(), press = function()
 					agree()
 				end },
-			} --: is(buttons, List(things.Thing))
+			} --: is(buttons, List(things.PageElement))
 			if other then buttons[3] = { kind = "button", key = "other", states = other.is_destructive and { "destructive" } or nil, text = other.text, press = function() over(true, other.run) end } end
 			local children = {
 				{ kind = "heading", key = "question", text = asked.question },
 				{ kind = "text", key = "about", text = type(about) == "string" and about or type(about) ~= "string" and about() or "" },
-			} --: is(children, List(things.Thing))
-			if field and wanted then children[3] = { kind = "field", key = "answer", label = wanted.label, field = field, done = function(how) if how == "enter" then agree() end end } end
-			children[#children + 1] = { kind = "group", key = "buttons", look = { lay = { kind = "across", gap = 0.5 } }, children = buttons }
-			return { title = asked.question, look = o.seen().table(1), top = {}, main = { kind = "group", key = "all", look = { across = 1, down = 1, lay = { kind = "down", gap = 0.75 } }, children = children } }
+			} --: is(children, List(things.PageElement))
+			if field and wanted then children[3] = { kind = "field", key = "answer", label = wanted.label, field = field, on_editing_ended = function(how) if how == "enter" then agree() end end } end
+			children[#children + 1] = { kind = "group", key = "buttons", style_rule = { layout = { kind = "across", gap_rem = 0.5 } }, children = buttons }
+			return { title = asked.question, style_sheet = o.seen().table(1), top = {}, main = { kind = "group", key = "all", style_rule = { padding_inline_rem = 1, padding_block_rem = 1, layout = { kind = "down", gap_rem = 0.75 } }, children = children } }
 		end, pictures = function() return nil end }),
-		with = function()
+		create_extension = function()
 			return { event = function(e)
 				if e.type ~= "key" then return false end
-				local name = bindings.of_key({ key = e.key, text = e.text, shift = e.shift, ctrl = e.ctrl, alt = e.alt, super = e.super, again = e["repeat"] or false, time = e.time })
-				return name ~= nil and bindings.run(o.bindings, { ["palette close"] = bindings.does(finish) }, "palette", name, true, { x = nil, y = nil, is_held = false, on = nil })
-			end, after = function() end, show = function() end, is_drawn = function() return true end, next_ms = function() return nil end, close = function() end, field = function() return nil, 0, 0, nil end }
-		end, closed = finish })
+				local name = bindings.of_key({ key = e.key, text = e.text, shift = e.shift, ctrl = e.ctrl, alt = e.alt, super = e.is_super_pressed, is_repeat = e["repeat"] or false, time = e.time })
+				return name ~= nil and bindings.run(o.bindings, { ["palette close"] = bindings.command_from_function(finish) }, "palette", name, true, { x = nil, y = nil, is_button_pressed = false, control_id = nil })
+			end, on_unhandled_event = function() end, draw_if_changed = function() end, is_drawn = function() return true end, next_ms = function() return nil end, close = function() end, field = function() return nil, 0, 0, nil end }
+		end, on_closed = finish })
 	if not window then
 		finish()
 		return why or "there is no window"

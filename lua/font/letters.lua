@@ -12,7 +12,7 @@ local way = require("pdog.way")
 
 local M = {}
 
---: Placed = { glyph = readings.Glyph, x = Number, y = Number }
+--: PositionedGlyph = { glyph = readings.Glyph, x = Number, y = Number }
 --: Bounds = { x0 = Number, y0 = Number, x1 = Number, y1 = Number }
 
 local Letters = {}
@@ -24,7 +24,7 @@ M.SIZE = SIZE
 local WIDE = 2 ^ 14
 
 local function new(placed, bounds, face, o)
-	--: is(placed, List(Placed)); is(bounds, Bounds); is(face, faces.Face); is(o, way.Drawing)
+	--: is(placed, List(PositionedGlyph)); is(bounds, Bounds); is(face, faces.Face); is(o, way.Drawing)
 	--: returns(Letters)
 	local function draw(list, w, h, args)
 		local wide, high = bounds.x1 - bounds.x0, bounds.y1 - bounds.y0
@@ -42,25 +42,25 @@ local function new(placed, bounds, face, o)
 	--: is(draw, elements.Draw)
 	local function make()
 		--: returns(elements.Element)
-		return { kind = "drawing", key = "letters", w = 0, h = o.high, draw = draw, args = { o.seen().document.ink } }
+		return { kind = "drawing", key = "letters", w = 0, h = o.height_px, draw = draw, args = { o.get_theme().document.ink } }
 	end
-	return setmetatable({ bar = bars.new(), is_still = true, make = make }, Letters)
+	return setmetatable({ bar = bars.new(), has_fixed_size = true, make = make }, Letters)
 end
 
 function Letters:element(key)
 	--: is(key, String)
 	--: returns(elements.Element)
-	return elements.part(key, self.make)
+	return elements.create_part(key, self.make)
 end
---: extends(Letters, shown.Shown)
+--: extends(Letters, shown.DocumentView)
 
 function M.outlined(font, face, told)
-	--: is(font, readings.Font); is(face, faces.Face); is(told, Function({ Optional(List(Placed)), Optional(Bounds), Optional(Number) }, {}))
+	--: is(font, readings.Font); is(face, faces.Face); is(told, Function({ Optional(List(PositionedGlyph)), Optional(Bounds), Optional(Number) }, {}))
 	--: returns()
 	if face.letters == "" then return told(nil, nil, nil) end
 	font.lay(face.letters, SIZE, WIDE, function(laid)
 		if not laid then return told(nil, nil, nil) end
-		local placed, bounds, scale = {}, { x0 = math.huge, y0 = math.huge, x1 = -math.huge, y1 = -math.huge }, SIZE / face.units --: is(placed, List(Placed)); is(bounds, Bounds)
+		local placed, bounds, scale = {}, { x0 = math.huge, y0 = math.huge, x1 = -math.huge, y1 = -math.huge }, SIZE / face.units --: is(placed, List(PositionedGlyph)); is(bounds, Bounds)
 		for i = 1, #laid.glyphs, 3 do
 			local id, x, y = laid.glyphs[i] or 0, laid.glyphs[i + 1] or 0, laid.glyphs[i + 2] or 0
 			local glyph = font.glyph(id)
@@ -80,15 +80,15 @@ function M.outlined(font, face, told)
 	end)
 end
 
-function M.small(font, face, side, told)
-	--: is(font, readings.Font); is(face, faces.Face); is(side, Number); is(told, Function({ Optional(way.Small) }, {}))
+function M.create_thumbnail(font, face, side, told)
+	--: is(font, readings.Font); is(face, faces.Face); is(side, Number); is(told, Function({ Optional(way.Thumbnail) }, {}))
 	--: returns()
 	M.outlined(font, face, function(placed, bounds, colored_id)
 		if colored_id then
 			return font.color(colored_id, math.max(1, math.min(1024, math.floor(side * FILLED))), 0xFF000000, function(colored) told(colored and { picture = colored.image, is_shaped = true } or nil) end)
 		end
 		if not placed or not bounds then return told(nil) end
-		told({ text = face.letters, drawn = function(o) return new(placed, bounds, face, o) end })
+		told({ text = face.letters, create_renderer = function(o) return new(placed, bounds, face, o) end })
 	end)
 end
 

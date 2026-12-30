@@ -63,7 +63,7 @@ return function(opts)
 				is_told = true
 				c.kill(pid, c.SIGKILL)
 			end
-			socket.wake(step, opts.now_ms() + REAP_MS)
+			socket.schedule(step, opts.now_ms() + REAP_MS)
 		end
 		step()
 	end
@@ -105,11 +105,11 @@ return function(opts)
 		--: is(path, String)
 		--: is(arguments, List(String))
 		--: is(environment, List(String))
-		--: returns(streams.Reach)
+		--: returns(streams.Connector)
 		return { name = path, open = function(done)
-			--: is(done, streams.Opened)
+			--: is(done, streams.StreamCallback)
 			local is_wanted = true
-			socket.wake(function()
+			socket.schedule(function()
 				if not is_wanted then return end
 				local ours, theirs = c.socketpair(c.AF_UNIX, c.SOCK_STREAM + c.SOCK_CLOEXEC, 0)
 				if not ours or not theirs then return done(nil, "no socket for " .. path) end

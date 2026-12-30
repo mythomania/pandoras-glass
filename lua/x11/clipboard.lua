@@ -17,7 +17,7 @@ local floor, max, min = math.floor, math.max, math.min
 local u32, read_u32 = wire.u32, wire.read_u32
 
 --: Stream = { read = Method({ Number }, { Optional(String), Optional(String) }), write = Method({ String }, { Optional(Number), Optional(String) }), watch = Method({ Optional(Function({}, {})), Optional(String) }, {}), close = Method({}, {}) }
---: Options = { stream = Stream, cookie = String, wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), log = Function({ String }, {}) }
+--: Options = { stream = Stream, cookie = String, schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), log = Function({ String }, {}) }
 --: Got = Function({ Optional(String) }, {})
 -- Something that is being read from the owner of the clipboard. property: where the owner puts it. pieces: of what comes in several (INCR). till: when we give up
 --: Reading = { target = Number, property = Number, told = Got, pieces = List(String), size = Number, is_incremental = Boolean, till = Number, is_over = Boolean }
@@ -25,7 +25,7 @@ local u32, read_u32 = wire.u32, wire.read_u32
 --: Sending = { requestor = Number, property = Number, kind = Number, bytes = String, at = Number, till = Number }
 -- output: what still has to be written, but for its first `written` bytes. count: of the requests, by which replies and errors are matched. need: how many bytes complete the next message
 --: Client = { o = Options, input = List(String), had = Number, need = Number, output = String, written = Number, state = OneOf("connecting", "ready", "over"), count = Number, waiting = Map(Number, Got), most = Number, window = Number, atoms = Map(String, Number), names = Map(Number, String),
---:   events = Number, changed = Number, hear = Optional(system_clipboard.Hear), ours = Optional(selections.Offered), next_offer = Optional(selections.Offered), queue = List(Reading), sending = List(Sending), read_count = Number }
+--:   events = Number, changed = Number, hear = Optional(system_clipboard.ClipboardChangeCallback), ours = Optional(selections.DataSource), next_offer = Optional(selections.DataSource), queue = List(Reading), sending = List(Sending), read_count = Number }
 
 -- Opcodes and predefined atoms (X11 protocol, appendix B and A).
 local CREATE_WINDOW, CHANGE_ATTRIBUTES, INTERN_ATOM, GET_ATOM_NAME, CHANGE_PROPERTY, GET_PROPERTY = 1, 2, 16, 17, 18, 20
@@ -193,7 +193,7 @@ function read_next(self)
 	local function look()
 		if one.is_over then return end
 		if self.o.now_ms() >= one.till then return read_over(self, one, nil) end
-		self.o.wake(look, one.till)
+		self.o.schedule(look, one.till)
 	end
 	look()
 	ask(self, CONVERT, 0, u32(self.window) .. u32(self.atoms.CLIPBOARD or 0) .. u32(one.target) .. u32(one.property) .. u32(0), nil)
@@ -239,14 +239,14 @@ local function changed(self, owner)
 	self.changed = self.changed + 1
 	local mine, ours = self.changed, self.ours
 	local function tell(given, program)
-		--: is(given, Optional(selections.Given)); is(program, Optional(String))
+		--: is(given, Optional(selections.DataOffer)); is(program, Optional(String))
 		--: returns()
 		local hear = self.hear
-		if hear and mine == self.changed then hear({ given = given, find_program = function(told) told(program, false) end }) end
+		if hear and mine == self.changed then hear({ clipboard_content = given, find_program = function(told) told(program, false) end }) end
 	end
 	if owner == 0 then return tell(nil, nil) end
 	if owner == self.window then
-		return tell(ours and selections.from_here(ours, function(fn) self.o.wake(fn, self.o.now_ms()) end) or nil, nil)
+		return tell(ours and selections.from_here(ours, function(fn) self.o.schedule(fn, self.o.now_ms()) end) or nil, nil)
 	end
 	get(self, owner, WM_CLASS, false, function(class)
 		-- The name of the instance and that of the program, each with a zero after it.
@@ -260,7 +260,7 @@ local function changed(self, owner)
 				tell({ types = types, read = function(type_, fn)
 					if mine ~= self.changed or not types[type_] then return fn(nil) end
 					atom_of(self, type_, function(atom) read(self, atom, function(value) fn(value) end) end)
-				end, take = function() end, done = function() end }, program)
+				end, accept_type = function() end, finish_reading = function() end }, program)
 			end
 			if left == 0 then
 				-- Mutter keeps owning the selection when the Wayland clipboard is empty, and refuses everything. Some old programs only refuse TARGETS.
@@ -284,15 +284,15 @@ end
 -- Giving ours -------------------------------------------------------------------
 
 local function set_ours(self, offered)
-	--: is(self, Client); is(offered, Optional(selections.Offered))
+	--: is(self, Client); is(offered, Optional(selections.DataSource))
 	--: returns()
-	local tell = self.ours and self.ours.ended
+	local tell = self.ours and self.ours.on_offer_ended
 	self.ours = offered
 	if tell then tell(false, false) end
 end
 
 local function own(self, offered)
-	--: is(self, Client); is(offered, selections.Offered)
+	--: is(self, Client); is(offered, selections.DataSource)
 	--: returns()
 	set_ours(self, offered)
 	-- Changing a property is how a client learns the server's time, which owning the clipboard needs (ICCCM 2.1).

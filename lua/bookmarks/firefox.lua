@@ -41,9 +41,9 @@ local function number_of(value)
 end
 
 function M.read(ask, told)
-	--: is(ask, sqlite.Asking); is(told, results.Told(List(sources.Bookmark)))
-	--: returns(results.Running)
-	local steps = results.steps()
+	--: is(ask, sqlite.DatabaseClient); is(told, results.ResultCallback(List(sources.Bookmark)))
+	--: returns(results.Operation)
+	local steps = results.create_operation_sequence()
 	ask.ask("long", { FOLDERS, BOOKMARKS }, steps, function(trouble) told(trouble) end, function(answers)
 		local folders = {} --: is(folders, Map(Number, Folder))
 		local listed, rows = answers[1], answers[2]
@@ -89,9 +89,9 @@ function M.read(ask, told)
 			local place = places[i]
 			for _, tag in ipairs(place and tags[place] or {}) do one.properties[#one.properties + 1] = property.tag(tag) end
 		end
-		told(results.done(all))
+		told(results.success(all))
 	end)
-	return steps.running
+	return steps.operation
 end
 
 return M

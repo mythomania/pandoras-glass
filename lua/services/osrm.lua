@@ -306,7 +306,7 @@ end
 function M.route(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Route_takes)
-	--: is(done, Function({ Optional(Route_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(Route_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
@@ -321,7 +321,7 @@ function M.route(connection, arguments, done, hearing)
 	if v5 ~= nil then own.overview = M.write_text(v5) end
 	local v6 = arguments.alternatives
 	if v6 ~= nil then own.alternatives = M.write_boolean(v6) end
-	return connection.call("route", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("route", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_Route_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end

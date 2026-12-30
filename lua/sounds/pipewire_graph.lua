@@ -24,9 +24,9 @@ local sound_graph = require("sounds.sound_graph")
 --:   watch = Function({ libc.Descriptor, Optional(Function({}, {})), Optional(String) }, {}),
 --:   memory = memories.Memory,
 --:   close = Function({ libc.Descriptor }, {}),
---:   tools = results.Tools,
+--:   event_loop = results.EventLoop,
 --:   name = String,
---:   listen = Optional(Function({ List(pulse_levels.Tap), results.Follower(List(sound_graph.Level)) }, { results.Running })),
+--:   listen = Optional(Function({ List(pulse_levels.Tap), results.Follower(List(sound_graph.Level)) }, { results.Operation })),
 --: }
 -- state: pw_node_state, of which RUNNING is the one in which samples go through.
 --: Node = {
@@ -106,7 +106,7 @@ end
 
 return function(opts)
 	--: is(opts, Options)
-	local tools = opts.tools
+	local tools = opts.event_loop
 	local seen = { nodes = {}, ports = {}, links = {}, clients = {} } --: is(seen, Seen)
 	local conn, registry = nil, 0 --: is(conn, Optional(native.Connection))
 	local is_ready, trouble, tried_at = false, nil, nil --: is(trouble, Optional(String)); is(tried_at, Optional(Number))
@@ -115,10 +115,10 @@ return function(opts)
 	local has_been, generation = false, 0
 
 	local function tell()
-		for follower in pairs(followers) do follower.heard({}) end
+		for follower in pairs(followers) do follower.on_event({}) end
 	end
 	local function changed()
-		if is_ready then tools.wake(tell, tools.now_ms() + TOGETHER_MS) end
+		if is_ready then tools.schedule(tell, tools.now_ms() + TOGETHER_MS) end
 	end
 
 	local function hear_node(node)
@@ -193,10 +193,10 @@ return function(opts)
 		--: returns()
 		conn, is_ready, trouble, generation = nil, false, why, generation + 1
 		seen = { nodes = {}, ports = {}, links = {}, clients = {} }
-		tools.wake(tell, nil)
+		tools.schedule(tell, nil)
 		answer()
 		for follower in pairs(followers) do follower.interrupted(why) end
-		if next(followers) then tools.wake(again, tools.now_ms() + AGAIN_MS) end
+		if next(followers) then tools.schedule(again, tools.now_ms() + AGAIN_MS) end
 	end
 	local function begin()
 		if conn then return end
@@ -217,7 +217,7 @@ return function(opts)
 			if mine ~= generation then return end
 			is_ready = true
 			answer()
-			for follower in pairs(followers) do follower.started({ can_have_missed_some = has_been }) end
+			for follower in pairs(followers) do follower.started({ can_have_missed_events = has_been }) end
 			has_been = true
 		end) end)
 	end
@@ -225,20 +225,20 @@ return function(opts)
 
 	-- next_(): the server's things are known; fail: there is no server.
 	local function ready(told, next_)
-		--: is(told, Function({ results.Trouble }, {})); is(next_, Function({ native.Connection }, {}))
-		--: returns(results.Running)
+		--: is(told, Function({ results.ErrorResult }, {})); is(next_, Function({ native.Connection }, {}))
+		--: returns(results.Operation)
 		local is_stopped = false
 		local function go()
 			local own = conn
 			if is_stopped then return end
-			if not own or not is_ready then return told({ is = "not now", why = trouble or "no PipeWire server found", again_in_ms = AGAIN_MS }) end
+			if not own or not is_ready then return told({ is = "not now", error_message = trouble or "no PipeWire server found", again_in_ms = AGAIN_MS }) end
 			next_(own)
 		end
-		if is_ready then tools.wake(go, tools.now_ms()) else
+		if is_ready then tools.schedule(go, tools.now_ms()) else
 			waiting[#waiting + 1] = go
-			if not conn and (tools.now_ms() - (tried_at or -AGAIN_MS) >= AGAIN_MS or not next(followers)) then begin() elseif not conn then tools.wake(answer, tools.now_ms()) end
+			if not conn and (tools.now_ms() - (tried_at or -AGAIN_MS) >= AGAIN_MS or not next(followers)) then begin() elseif not conn then tools.schedule(answer, tools.now_ms()) end
 		end
-		return { stop = function() is_stopped = true end, follow_progress = nil }
+		return { cancel = function() is_stopped = true end, follow_progress = nil }
 	end
 
 	local function ports_of(node, which)
@@ -266,10 +266,10 @@ return function(opts)
 	end
 
 	local function look(told)
-		--: is(told, results.Told(sound_graph.Graph))
-		--: returns(results.Running)
+		--: is(told, results.ResultCallback(sound_graph.Graph))
+		--: returns(results.Operation)
 		return ready(told, function()
-			local graph = { things = {}, lines = {} } --: is(graph, sound_graph.Graph)
+			local graph = { endpoints = {}, lines = {} } --: is(graph, sound_graph.Graph)
 			local sides = {} --: is(sides, Map(Number, Map(String, Boolean)))
 			for _, port in pairs(seen.ports) do
 				local has, node = sides[port.node] or {}, seen.nodes[port.node]
@@ -292,10 +292,10 @@ return function(opts)
 					local about = properties["media.name"]
 					local key = node.serial .. " " .. which
 					known[key] = true
-					graph.things[#graph.things + 1] = { key = key, gives = which ~= TAKES, kind = kind, name = name, about = about ~= name and about ~= "" and about or nil,
+					graph.endpoints[#graph.endpoints + 1] = { key = key, is_source = which ~= TAKES, endpoint_type = kind, name = name, stream_description = about ~= name and about ~= "" and about or nil,
 						icon_name = properties["application.icon-name"] or properties["application.icon_name"],
 						process_number = tonumber(properties["application.process.id"]) or kind == "program" and not is_relayed and client and client.process_number or nil,
-						application_id = kind == "program" and (properties["pipewire.access.portal.app_id"] or properties["application.id"]) or nil, program_file = kind == "program" and properties["application.process.binary"] or nil, other_side = other, is_busy = node.state == RUNNING }
+						application_id = kind == "program" and (properties["pipewire.access.portal.app_id"] or properties["application.id"]) or nil, program_file = kind == "program" and properties["application.process.binary"] or nil, other_side = other, is_active = node.state == RUNNING }
 				end
 				add(GIVES, gives, takes and node.serial .. " " .. TAKES or nil)
 				add(TAKES, takes, gives and node.serial .. " " .. GIVES or nil)
@@ -312,12 +312,12 @@ return function(opts)
 				local maker = seen.clients[link.client or -1]
 				local is_system = maker ~= nil and MANAGERS[maker.name] == true
 				local known = lines[from_key .. ">" .. to_key]
-				local line = known or { from = from_key, to = to_key, is_busy = from.state == RUNNING and to.state == RUNNING, made_by = "system" } --: is(line, sound_graph.Line)
-				if not is_system then line.made_by = "person" end
+				local line = known or { source_key = from_key, destination_key = to_key, is_active = from.state == RUNNING and to.state == RUNNING, created_by = "system" } --: is(line, sound_graph.Line)
+				if not is_system then line.created_by = "person" end
 				if not known then lines[from_key .. ">" .. to_key], graph.lines[#graph.lines + 1] = line, line end
 			end
-			table.sort(graph.things, function(a, b) return a.key < b.key end)
-			told(results.done(graph))
+			table.sort(graph.endpoints, function(a, b) return a.key < b.key end)
+			told(results.success(graph))
 		end)
 	end
 
@@ -340,8 +340,8 @@ return function(opts)
 	end
 
 	local function change(from_key, to_key, is_wanted, told)
-		--: is(from_key, String); is(to_key, String); is(is_wanted, Boolean); is(told, results.Told(results.Nothing))
-		--: returns(results.Running)
+		--: is(from_key, String); is(to_key, String); is(is_wanted, Boolean); is(told, results.ResultCallback(results.NoValue))
+		--: returns(results.Operation)
 		return ready(told, function(own)
 			local from, from_side = find(from_key)
 			local to, to_side = find(to_key)
@@ -367,7 +367,7 @@ return function(opts)
 			own:sync(function()
 				local why = refused
 				if why then return told(results.failed(why)) end
-				told(results.nothing)
+				told(results.success_without_value)
 			end)
 		end)
 	end
@@ -375,9 +375,9 @@ return function(opts)
 	local listen = opts.listen
 	local function follow_levels(keys, follower)
 		--: is(keys, List(String)); is(follower, results.Follower(sound_graph.Heard))
-		--: returns(results.Running)
+		--: returns(results.Operation)
 		local taps = {} --: is(taps, List(pulse_levels.Tap))
-		if not listen then return { stop = function() end, follow_progress = nil } end
+		if not listen then return { cancel = function() end, follow_progress = nil } end
 		for _, key in ipairs(keys) do
 			local node, which = find(key)
 			local serial = node and tonumber(node.serial)
@@ -385,21 +385,21 @@ return function(opts)
 				taps[#taps + 1] = { key = key, serial = serial, node_name = node.properties["node.name"] or "", of = which == MONITOR and "monitor" or (node.properties["media.class"] or ""):find("^Stream") and "program" or "device" }
 			end
 		end
-		return listen(taps, { started = follower.started, interrupted = follower.interrupted, heard = function(levels) follower.heard({ levels = levels }) end })
+		return listen(taps, { started = follower.started, interrupted = follower.interrupted, on_event = function(levels) follower.on_event({ levels = levels }) end })
 	end
-	local graph = { look = look, follow = function(follower)
+	local graph = { read_graph = look, follow = function(follower)
 		--: is(follower, results.Follower(sound_graph.SomethingChanged))
 		followers[follower] = true
-		if is_ready then tools.wake(function() if followers[follower] then follower.started({ can_have_missed_some = false }) end end, tools.now_ms()) else begin() end
-		return { stop = function() followers[follower] = nil end, follow_progress = nil }
-	end, connect = function(pair, told) return change(pair.from, pair.to, true, told) end, disconnect = function(pair, told) return change(pair.from, pair.to, false, told) end,
+		if is_ready then tools.schedule(function() if followers[follower] then follower.started({ can_have_missed_events = false }) end end, tools.now_ms()) else begin() end
+		return { cancel = function() followers[follower] = nil end, follow_progress = nil }
+	end, connect = function(pair, told) return change(pair.source_key, pair.destination_key, true, told) end, disconnect = function(pair, told) return change(pair.source_key, pair.destination_key, false, told) end,
 		levels = listen and function(given, told)
-			--: is(given, sound_graph.Keys); is(told, results.Told(sound_graph.Levels))
+			--: is(given, sound_graph.Keys); is(told, results.ResultCallback(sound_graph.Levels))
 			local levels = { follow = function(follower)
 				--: is(follower, results.Follower(sound_graph.Heard))
 				return follow_levels(given.keys, follower)
 			end } --: is(levels, sound_graph.Levels)
-			return results.later(tools, told, results.done(levels))
+			return results.deliver_later(tools, told, results.success(levels))
 		end or nil } --: is(graph, sound_graph.SoundGraph)
 	return graph
 end

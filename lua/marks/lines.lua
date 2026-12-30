@@ -15,7 +15,7 @@ local function read_property(value)
 	if type(text) == "string" then return { is = "text", name = name, text = text } end
 	if type(number) == "number" then return { is = "number", name = name, number = number } end
 	if type(time) == "number" then return { is = "time", name = name, unix_seconds = time } end
-	if type(is_so) == "boolean" then return { is = "yes or no", name = name, is_so = is_so } end
+	if type(is_so) == "boolean" then return { is = "yes or no", name = name, is_true = is_so } end
 	return nil
 end
 
@@ -23,9 +23,9 @@ local M = {}
 
 function M.read(text)
 	--: is(text, String)
-	--: returns(List(in_file.Entry), List(results.Loss))
+	--: returns(List(in_file.Entry), List(results.DataLoss))
 	local all, losses, number = {}, {}, 0
-	--: is(all, List(in_file.Entry)); is(losses, List(results.Loss))
+	--: is(all, List(in_file.Entry)); is(losses, List(results.DataLoss))
 	for from, line, stop in text:gmatch("()([^\r\n]*)\r?\n?()") do
 		--: is(from, Number); is(line, String); is(stop, Number)
 		number = number + 1
@@ -37,10 +37,10 @@ function M.read(text)
 			--: is(properties, List(property.Property))
 			for _, one in ipairs(schema.items(own.properties) or {}) do
 				local known = read_property(one)
-				if known then properties[#properties + 1] = known else losses[#losses + 1] = { what = "a property in line " .. number, why = "it isn't a property" } end
+				if known then properties[#properties + 1] = known else losses[#losses + 1] = { lost_item_description = "a property in line " .. number, reason = "it isn't a property" } end
 			end
-			all[#all + 1] = { note = note, properties = properties, from_byte = from, to_byte = stop - 1 }
-		elseif line:find("%S") then losses[#losses + 1] = { what = "line " .. number, why = "it isn't a valid mark" } end
+			all[#all + 1] = { reference = note, properties = properties, from_byte = from, to_byte = stop - 1 }
+		elseif line:find("%S") then losses[#losses + 1] = { lost_item_description = "line " .. number, reason = "it isn't a valid mark" } end
 	end
 	return all, losses
 end
@@ -53,7 +53,7 @@ function M.write(note, properties)
 	--: is(items, List(json.Json))
 	for i, one in ipairs(properties) do
 		local fields = { name = one.name } --: is(fields, schema.Fields)
-		if one.is == "text" then fields.text = one.text elseif one.is == "number" then fields.number = one.number elseif one.is == "time" then fields.unix_seconds = one.unix_seconds else fields.is_so = one.is_so end
+		if one.is == "text" then fields.text = one.text elseif one.is == "number" then fields.number = one.number elseif one.is == "time" then fields.unix_seconds = one.unix_seconds else fields.is_so = one.is_true end
 		items[i] = { is = "object", fields = fields }
 	end
 	return json.write({ is = "object", fields = { note = note, properties = { is = "list", items = items } } }) .. "\n", nil

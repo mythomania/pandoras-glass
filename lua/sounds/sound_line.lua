@@ -20,13 +20,13 @@ local memories = require("bind.memory")
 local results = require("results")
 
 --: local Floats = memories.Floats
---: local Running = results.Running
---: Wanted = { channels = Number, delay_ms = Number }
+--: local Running = results.Operation
+--: SoundLineOptions = { channels = Number, delay_ms = Number }
 --: Room = { is = "room", samples = Number }
 --: Missed = { is = "missed", lost_samples = Optional(Number) }
 --: Recorded = { is = "samples", samples = results.Unwatched(Floats), count = Number }
---: Happening = OneOf(results.Unwatched(Room), Missed, results.Unwatched(Recorded))
---: Line = { samples_per_second = Number, channels = Number, is_alone = Boolean, follow = Function({ results.Follower(Happening) }, { Running }), write = Optional(results.Unwatched(Function({ Floats, Number }, { Number }))), rest = Optional(results.Unwatched(Function({}, {}))), find_delay_samples = results.Unwatched(Function({}, { Number })), knows_delay = results.Unwatched(Function({}, { Boolean })), choose_delay = Optional(results.Idempotent(Function({ Number, results.Told(results.Nothing) }, { Running }))), close = Function({}, {}) }
---: SoundLines = { name = String, open = Function({ Wanted, results.Told(Line) }, { Running }) }
+--: SoundLineEvent = OneOf(results.Unwatched(Room), Missed, results.Unwatched(Recorded))
+--: Line = { samples_per_second = Number, channels = Number, has_exclusive_access = Boolean, follow = Function({ results.Follower(SoundLineEvent) }, { Running }), write = Optional(results.Unwatched(Function({ Floats, Number }, { Number }))), mark_samples_complete = Optional(results.Unwatched(Function({}, {}))), find_delay_samples = results.Unwatched(Function({}, { Number })), knows_delay = results.Unwatched(Function({}, { Boolean })), choose_delay = Optional(results.Idempotent(Function({ Number, results.ResultCallback(results.NoValue) }, { Running }))), close = Function({}, {}) }
+--: SoundLines = { name = String, open = Function({ SoundLineOptions, results.ResultCallback(Line) }, { Running }) }
 
 return {}

@@ -116,7 +116,7 @@ local function passing(outside)
 		if token == "" then token = nil end
 		local directory = earlier_name.path_in(on_disk, state_home)
 		local wanted, not_there = asks.files_in(named, on_disk)
-		if (#named == 0 or #wanted > 0) and on_disk.kind(directory) == "dir" then
+		if (#named == 0 or #wanted > 0) and on_disk.find_file_type(directory) == "dir" then
 			local asking = asks.new({ files = on_disk, directory = directory .. "/asked", unix_time = require("linux.processes")(few.c).unix_time, random = files.random })
 			if #wanted > 0 or token and not dropped then is_passed = asking.put(wanted, token) == true end
 			if dropped and asking.put_given(dropped, token) then dropped, is_passed = nil, true end

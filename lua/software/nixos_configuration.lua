@@ -25,7 +25,7 @@ local M = {}
 --: }
 --: Names = {
 --:   system = Set(String),
---:   by_user = Map(String, Set(String)),
+--:   package_names_by_user = Map(String, Set(String)),
 --:   undecided = Number,
 --:   files = List(String),
 --: }
@@ -148,7 +148,7 @@ function M.read(o)
 	--: is(o, Options)
 	--: returns(Optional(Names))
 	local disk, root = o.disk, o.root
-	local names = { system = {}, by_user = {}, undecided = 0, files = {} } --: is(names, Names)
+	local names = { system = {}, package_names_by_user = {}, undecided = 0, files = {} } --: is(names, Names)
 	local seen = {} --: is(seen, Set(String))
 	local is_newer = false
 	local read = function(_, _) end --: is(read, Function({ String, List(String) }, {}))
@@ -161,7 +161,7 @@ function M.read(o)
 		-- A file copied into the store was written beside the others of the configuration.
 		if from == root .. COPIED then folder = root .. FOLDER end
 		local path = written:sub(1, 1) == "/" and root .. written or folder .. "/" .. written
-		if disk.kind(path) == "dir" then path = path .. "/default.nix" end
+		if disk.find_file_type(path) == "dir" then path = path .. "/default.nix" end
 		read(path, prefix)
 	end
 
@@ -172,7 +172,7 @@ function M.read(o)
 		local source = disk.read_file(real)
 		if not source then return end
 		names.files[#names.files + 1] = real
-		local changed, built = disk.changed(real), o.built_unix_seconds
+		local changed, built = disk.read_modified_unix_seconds(real), o.built_unix_seconds
 		if path ~= root .. COPIED and changed and built and changed > built then is_newer = true end
 		local tokens = tokens_of(source)
 		local open, bindings, withs = {}, {}, {} --: is(open, List(Frame)); is(bindings, List(Binding)); is(withs, List(Number))
@@ -272,8 +272,8 @@ function M.read(o)
 				local target, last = target_of(binding.path), binding.path[#binding.path]
 				if target == "" then at = take_list(at, names.system, nil)
 				elseif target then
-					local of_user = names.by_user[target] or {}
-					names.by_user[target] = of_user
+					local of_user = names.package_names_by_user[target] or {}
+					names.package_names_by_user[target] = of_user
 					at = take_list(at, of_user, nil)
 				elseif last == "imports" then
 					local inside = {} --: is(inside, List(String))
@@ -306,7 +306,7 @@ function M.read(o)
 	end
 
 	for _, path in ipairs({ root .. COPIED, root .. FOLDER .. "/flake.nix", root .. FOLDER .. "/configuration.nix" }) do
-		if disk.kind(path) == "file" then
+		if disk.find_file_type(path) == "file" then
 			read(path, {})
 			break
 		end

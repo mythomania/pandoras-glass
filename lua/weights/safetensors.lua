@@ -79,7 +79,7 @@ local function parse(text, data_at)
 end
 
 function M.read(size, need, told)
-	--: is(size, Number); is(need, tensors.Need); is(told, Function({ Optional(Header), Optional(String) }, {}))
+	--: is(size, Number); is(need, tensors.ByteRangeReader); is(told, Function({ Optional(Header), Optional(String) }, {}))
 	--: returns()
 	if size < 10 then return told(nil, OTHER) end
 	local first = math.min(size, FIRST)

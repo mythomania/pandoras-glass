@@ -18,13 +18,13 @@ local STEPS = 100000
 --: extends(pattern.Match, pattern.Span)
 --: Sought = { text = String, is_case = Boolean, is_word = Boolean, is_pattern = Boolean }
 --: Step = Function({}, { Optional(List(pattern.Match)), Boolean })
---: Matching = { may_have = Function({ String }, { Boolean }), overlap = Number, begin = Function({ String, Number }, { Step }), conditions = List(property.Condition), find = Function({ String, Number }, { List(pattern.Match), Boolean }), replaced = Function({ String, pattern.Match, String }, { String }) }
+--: Matching = { may_contain_match = Function({ String }, { Boolean }), overlap = Number, start_search = Function({ String, Number }, { Step }), conditions = List(property.Condition), find = Function({ String, Number }, { List(pattern.Match), Boolean }), replaced = Function({ String, pattern.Match, String }, { String }) }
 
 function M.new(sought)
 	--: is(sought, Sought)
 	--: returns(Optional(Matching), Optional(String))
 	if sought.text == "" then return nil, "Nothing to search for." end
-	local ignores_case, seen_text, expression, needs = not sought.is_case, pattern.seen(sought.text, not sought.is_case), nil, sought.text
+	local ignores_case, seen_text, expression, needs = not sought.is_case, pattern.prepare_search_text(sought.text, not sought.is_case), nil, sought.text
 	--: is(expression, Optional(pattern.Pattern)); is(needs, Optional(String))
 	if sought.is_pattern then
 		local made, why = pattern.new(sought.text, ignores_case)
@@ -40,12 +40,12 @@ function M.new(sought)
 		--: returns(Optional(pattern.Match), Optional(Number), Number)
 		if expression then return expression.find(text, from, STEPS) end
 		local a, b = text:find(seen_text, from + 1, true)
-		return a and b and { from = a - 1, to = b, groups = {} } or nil, nil, 0
+		return a and b and { start_byte = a - 1, end_byte = b, groups = {} } or nil, nil, 0
 	end
 	local function begin(content, most)
 		--: is(content, String); is(most, Number)
 		--: returns(Step)
-		local out, at, text = {}, 0, pattern.seen(content, ignores_case) --: is(out, List(pattern.Match))
+		local out, at, text = {}, 0, pattern.prepare_search_text(content, ignores_case) --: is(out, List(pattern.Match))
 		if needs and not text:find(expression and needs or seen_text, 1, true) then return function() return out, false end end
 		return function()
 			local work = 0
@@ -59,12 +59,12 @@ function M.new(sought)
 					return nil, false
 				end
 				if not one then return out, false end
-				local is_whole = not sought.is_word or pattern.is_edge(text, one.from) and pattern.is_edge(text, one.to)
-				if one.to > one.from and is_whole then
+				local is_whole = not sought.is_word or pattern.is_edge(text, one.start_byte) and pattern.is_edge(text, one.end_byte)
+				if one.end_byte > one.start_byte and is_whole then
 					if #out >= most then return out, true end
 					out[#out + 1] = one
-					at = one.to
-				else at = pattern.after(text, one.from) end
+					at = one.end_byte
+				else at = pattern.get_next_character_offset(text, one.start_byte) end
 			end
 			return nil, false
 		end
@@ -86,7 +86,7 @@ function M.new(sought)
 		local function span(one)
 			--: is(one, Optional(pattern.Span))
 			--: returns(String)
-			return one and content:sub(one.from + 1, one.to) or ""
+			return one and content:sub(one.start_byte + 1, one.end_byte) or ""
 		end
 		local out, at = {}, 1 --: is(out, List(String))
 		while at <= #by do
@@ -116,10 +116,10 @@ function M.new(sought)
 	local function may_have(part)
 		--: is(part, String)
 		--: returns(Boolean)
-		return not required or pattern.seen(part, ignores_case):find(required, 1, true) ~= nil
+		return not required or pattern.prepare_search_text(part, ignores_case):find(required, 1, true) ~= nil
 	end
 	-- A capital can take more bytes than the small letter, at most three for one.
-	return { may_have = may_have, overlap = required and 3 * #required or 0, begin = begin, conditions = conditions, find = find, replaced = replaced }, nil
+	return { may_contain_match = may_have, overlap = required and 3 * #required or 0, start_search = begin, conditions = conditions, find = find, replaced = replaced }, nil
 end
 
 return M

@@ -121,7 +121,7 @@ return function(c, memory, log)
 
 	-- Calls handler() once, while a recv or M.wait waits, when processes.now_ms has reached
 	-- time; time nil stops it. A handler has one time: a new one replaces it.
-	M.wake = wakes.set
+	M.schedule = wakes.set
 
 	-- Returns what went wrong, or nil.
 	local function serve(handler)

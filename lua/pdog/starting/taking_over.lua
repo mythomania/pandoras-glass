@@ -33,11 +33,11 @@ function M.begun(files, stand_in)
 	--: is(files, on_disk.Files); is(stand_in, String)
 	--: returns()
 	local before = stand_in .. "/" .. BEFORE
-	if not files.kind(before) then files.replace_file(before, files.read_file(stand_in .. "/" .. SESSION) or "", true) end
+	if not files.find_file_type(before) then files.replace_file(before, files.read_file(stand_in .. "/" .. SESSION) or "", true) end
 end
 
-function M.moved(taking, own)
-	--: is(taking, stand_ins.StandIns); is(own, List(own_places.OwnPlace))
+function M.list_moved_folders(taking, own)
+	--: is(taking, stand_ins.StandIns); is(own, List(own_places.AppFolder))
 	--: returns(List(joined_sessions.MovedFolder))
 	local out = {} --: is(out, List(joined_sessions.MovedFolder))
 	for _, place in ipairs(own) do
@@ -53,21 +53,21 @@ function M.renamed(files, folders)
 	local out = {} --: is(out, List(joined_sessions.MovedFolder))
 	for _, folder in ipairs(folders) do
 		local before, now = paths.join(folder, earlier_name.EARLIER), paths.join(folder, earlier_name.NAME)
-		if files.kind(now) and files.is_free(before) then out[#out + 1] = { moved_from = before, moved_to = now } end
+		if files.find_file_type(now) and files.is_free(before) then out[#out + 1] = { moved_from = before, moved_to = now } end
 	end
 	return out
 end
 
 function M.lead_on(files, taking, state, own, others)
-	--: is(files, on_disk.Files); is(taking, stand_ins.StandIns); is(state, String); is(own, List(own_places.OwnPlace)); is(others, List(joined_sessions.MovedFolder))
+	--: is(files, on_disk.Files); is(taking, stand_ins.StandIns); is(state, String); is(own, List(own_places.AppFolder)); is(others, List(joined_sessions.MovedFolder))
 	--: returns()
-	local all_moved = M.moved(taking, own)
+	local all_moved = M.list_moved_folders(taking, own)
 	for _, one in ipairs(others) do all_moved[#all_moved + 1] = one end
 	local function change(name, now)
 		--: is(name, String); is(now, Function({ String }, { String }))
 		--: returns()
 		local path = state .. "/" .. name
-		local text = files.kind(path) and files.read_file(path)
+		local text = files.find_file_type(path) and files.read_file(path)
 		local new = text and now(text)
 		if new and new ~= text then files.replace_file(path, new) end
 	end
@@ -76,7 +76,7 @@ function M.lead_on(files, taking, state, own, others)
 	local all = { unpack(all_moved) }
  --: is(all, List(joined_sessions.MovedFolder))
 	for _, place in ipairs(own) do if place.place_path == state and place.is_stand_in then all[#all + 1] = { moved_from = place.stands_for, moved_to = state } end end
-	change(KEPT, function(text) return joined_sessions.kept_at(text, joined_sessions.led(all)) end)
+	change(KEPT, function(text) return joined_sessions.update_reference_paths(text, joined_sessions.led(all)) end)
 end
 
 local function part_of(name)
@@ -95,7 +95,7 @@ local function text_in(bytes)
 	return journals.new(disk, function() end):text(1)
 end
 
-function M.take(o, folder, stand_in, places)
+function M.migrate_fallback_folder(o, folder, stand_in, places)
 	--: is(o, abilities.Computer); is(folder, String); is(stand_in, String); is(places, List(joined_sessions.MovedFolder))
 	--: returns(Optional(List(String)), Optional(String))
 	local files, taking, tells = o.files, stand_ins.new(o.files, o.memory.view), {} --: is(tells, List(String))
@@ -110,7 +110,7 @@ function M.take(o, folder, stand_in, places)
 	end
 	local function adding(path)
 		--: is(path, String)
-		--: returns(stand_ins.BeforeNaming)
+		--: returns(stand_ins.BeforeRenameCallback)
 		return function(mark)
 			added[path] = mark
 			note_added()
@@ -119,7 +119,7 @@ function M.take(o, folder, stand_in, places)
 	-- All of it is still in the stand-in. What somebody changed since is no copy any more.
 	local function take_back()
 		for path, mark in pairs(added) do
-			if taking.mark_at(path) == mark then files.remove(path) end
+			if taking.find_version_tag(path) == mark then files.remove(path) end
 			-- Only an empty one can be removed.
 			files.remove_dir(path:match("^(.*)/") or path)
 		end
@@ -145,7 +145,7 @@ function M.take(o, folder, stand_in, places)
 		--: is(name, String)
 		--: returns(Boolean)
 		local status = files.status(here(name))
-		return status ~= nil and status.kind == "file"
+		return status ~= nil and status.file_type == "file"
 	end
 	local parts = { session = {}, store = {}, file = {} } --: is(parts, Map(String, List(String)))
 	for _, name in ipairs(since.all_names()) do
@@ -206,10 +206,10 @@ function M.take(o, folder, stand_in, places)
 			if not any(own, since.is_stand_in_changed) then continue end
 			local move, why = o.move_database, "SQLite is missing" --: is(why, Optional(String))
 			local function moved(to, coming)
-				--: is(to, String); is(coming, stand_ins.BeforeNaming)
+				--: is(to, String); is(coming, stand_ins.BeforeRenameCallback)
 				--: returns(Optional(Boolean))
 				if not move then return nil end
-				local ok, trouble = move(here(store), to, function(path) coming(taking.mark_at(path) or "") end)
+				local ok, trouble = move(here(store), to, function(path) coming(taking.find_version_tag(path) or "") end)
 				why = trouble
 				return ok
 			end
@@ -219,12 +219,12 @@ function M.take(o, folder, stand_in, places)
 				--: returns()
 				for _, name in ipairs(contents) do
 					local target = to .. "-contents/" .. name:sub(#store + 11)
-					if (is_file_here(name) or is_whole and files.kind(here(name)) == "file") and files.is_free(target) then must(taking.copy_safely(here(name), target, is_whole and adding(target) or nil)) end
+					if (is_file_here(name) or is_whole and files.find_file_type(here(name)) == "file") and files.is_free(target) then must(taking.copy_safely(here(name), target, is_whole and adding(target) or nil)) end
 				end
 			end
 			if not any(own, since.is_folder_changed) then
 				take_contents(there(store), false)
-				if moved(there(store), function(mark) since.comes(store, mark) end) then
+				if moved(there(store), function(mark) since.record_incoming_file(store, mark) end) then
 					-- What was erased for good isn't to stay in the folder.
 					for _, name in ipairs(contents) do if since.was_in_both(name) and not files.status(here(name)) then files.remove(there(name)) end end
 					for _, name in ipairs({ unpack(own), unpack(contents) }) do since.now_equal(name) end
@@ -283,11 +283,11 @@ function M.take(o, folder, stand_in, places)
 			local kept = files.read_file(of(KEPT))
 			for _, name in ipairs(names) do
 				local number = number_in(name)
-				local bytes = number and files.kind(of(name)) and files.read_file(of(name))
+				local bytes = number and files.find_file_type(of(name)) and files.read_file(of(name))
 				if number and bytes then texts[number] = bytes end
 			end
 			local session = is_read and first or not is_read and second or nil
-			local out = { open_text = session and joined_sessions.steps_at(session, led) or nil, kept_table = kept and joined_sessions.kept_at(kept, joined_sessions.led(led)) or nil, text_files = texts } --: is(out, joined_sessions.KeptSession)
+			local out = { open_text = session and joined_sessions.steps_at(session, led) or nil, kept_table = kept and joined_sessions.update_reference_paths(kept, joined_sessions.led(led)) or nil, text_files = texts } --: is(out, joined_sessions.KeptSession)
 			return out, is_read
 		end
 		local first, is_read = side(there)
@@ -318,7 +318,7 @@ function M.take(o, folder, stand_in, places)
 		note_added()
 		must(files.replace_file(there(is_read and SESSION or NEWER_SESSION), joined.joined_open))
 	end
-	local earlier = files.kind(stand_in .. "/" .. ADDED) and files.read_file(stand_in .. "/" .. ADDED)
+	local earlier = files.find_file_type(stand_in .. "/" .. ADDED) and files.read_file(stand_in .. "/" .. ADDED)
 	local is_whole = false
 	if earlier then
 		pcall(function()

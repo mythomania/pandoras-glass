@@ -641,7 +641,7 @@ local BINDINGS = { weak = true, strong = true, same = true }
 local TARGETS = { pattern = true, font = true, scan = true }
 
 -- What is read from the file system.
---: Files = { read_file = Function({ String }, { Optional(String), Optional(String) }), list = Function({ String }, { Optional(List(path.Entry)), Optional(String) }), kind = Function({ String }, { Optional(String) }), realpath = Function({ String }, { Optional(String), Optional(String) }), is_link = Function({ String }, { Boolean }) }
+--: Files = { read_file = Function({ String }, { Optional(String), Optional(String) }), list = Function({ String }, { Optional(List(path.Entry)), Optional(String) }), find_file_type = Function({ String }, { Optional(String) }), realpath = Function({ String }, { Optional(String), Optional(String) }), is_link = Function({ String }, { Boolean }) }
 
 local Config = {}
 Config.__index = Config
@@ -1054,7 +1054,7 @@ function Loader:find(name)
 	end
 	local missing = {}
 	for _, c in ipairs(candidates) do
-		if self.files.kind(c) then return c, missing end
+		if self.files.find_file_type(c) then return c, missing end
 		missing[#missing + 1] = c
 	end
 	return nil, missing
@@ -1085,7 +1085,7 @@ function Loader:parse(name, complain)
 	if self.seen[real] then return true end
 	self.seen[real] = true
 	config.files[#config.files + 1] = filename
-	if files.kind(real) == "dir" then
+	if files.find_file_type(real) == "dir" then
 		-- Fontconfig lists a directory under the name it was found by, a link in its last component resolved.
 		return self:parse_dir(files.is_link(filename) and real or filename, complain)
 	end

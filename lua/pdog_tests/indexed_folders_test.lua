@@ -100,7 +100,7 @@ function T.hidden_and_ignored_files_are_left_out_at_any_depth()
 			local name, rest = nil, nil
 			if one:sub(1, #from) == from then name, rest = one:sub(#from + 1):match("^([^/]+)(.*)$") end
 			if name and rest == "" then
-				by[name] = { is = "file", name = name, file = { size_bytes = #content, read = function(told) told(results.done(content)) return RUNNING end } }
+				by[name] = { is = "file", name = name, file = { size_bytes = #content, read = function(told) told(results.success(content)) return RUNNING end } }
 			elseif name then
 				local inner = folder_at(from .. name)
 				by[name] = { is = "folder", name = name, told_by = "", list = inner.list, find_one = inner.find_one }
@@ -109,9 +109,9 @@ function T.hidden_and_ignored_files_are_left_out_at_any_depth()
 		return { list = function(told)
 			local out = {}
 			for _, one in pairs(by) do out[#out + 1] = one end
-			told(results.part(out, nil, {}))
+			told(results.list_page_result(out, nil, {}))
 			return RUNNING
-		end, find_one = function(name, told) told(results.done(by[name])) return RUNNING end }
+		end, find_one = function(name, told) told(results.success(by[name])) return RUNNING end }
 	end
 	local names = {}
 	local function go(folder, above)
@@ -119,7 +119,7 @@ function T.hidden_and_ignored_files_are_left_out_at_any_depth()
 			for _, one in ipairs(listed.value.items) do if one.is == "folder" then go(one, above .. one.name .. "/") else names[#names + 1] = above .. one.name end end
 		end)
 	end
-	go(left_out.without({ now_ms = function() return 0 end, wake = function(f) f() end }, folder_at, "/p"), "")
+	go(left_out.create_filtered_folder({ now_ms = function() return 0 end, wake = function(f) f() end }, folder_at, "/p"), "")
 	table.sort(names)
 	eq(table.concat(names, " "), "a d/f")
 end

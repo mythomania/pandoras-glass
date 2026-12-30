@@ -7,9 +7,9 @@
 local folders = require("folders.folder")
 local results = require("results")
 
---: local Running = results.Running
+--: local Running = results.Operation
 --: Edit = Function({ String }, { Optional(String), Optional(String) })
---: TextFile = { read = Function({ results.Told(String) }, { Running }), change = Function({ Edit, results.Told(String) }, { Running }), remove = Function({ results.Told(results.Nothing) }, { Running }) }
+--: TextFile = { read = Function({ results.ResultCallback(String) }, { Running }), change = Function({ Edit, results.ResultCallback(String) }, { Running }), remove = Function({ results.ResultCallback(results.NoValue) }, { Running }) }
 
 local function text_file(folder, name)
 	--: is(folder, folders.Folder)
@@ -17,18 +17,18 @@ local function text_file(folder, name)
 	--: returns(TextFile)
 	local known = { version = nil, text = "" } --: is(known, { version = Optional(String), text = String })
 	local function look(steps, can_be_known, fail, next_)
-		--: is(steps, results.Steps); is(can_be_known, Boolean)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(steps, results.OperationSequence); is(can_be_known, Boolean)
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ Optional(folders.PlacedFile), String }, {}))
 		--: returns()
-		steps.now(folder.find_one(name, function(found)
+		steps.set_current_operation(folder.find_one(name, function(found)
 			if found.is ~= "done" then return fail(found) end
 			local file = found.value
 			if not file then return next_(nil, "") end
 			if file.is ~= "file" then return fail(results.failed(name .. " isn't a file")) end
 			local version = file.file.version
 			if can_be_known and version and version == known.version then return next_(file, known.text) end
-			steps.now(file.file.read(function(read)
+			steps.set_current_operation(file.file.read(function(read)
 				if read.is ~= "done" then return fail(read) end
 				known.version, known.text = version, read.value
 				next_(file, read.value)
@@ -36,33 +36,33 @@ local function text_file(folder, name)
 		end))
 	end
 	local own = { read = function(told)
-		local steps = results.steps()
-		look(steps, true, told, function(_, text) told(results.done(text)) end)
-		return steps.running
+		local steps = results.create_operation_sequence()
+		look(steps, true, told, function(_, text) told(results.success(text)) end)
+		return steps.operation
 	end, change = function(edit, told)
-		local steps = results.steps()
+		local steps = results.create_operation_sequence()
 		look(steps, false, told, function(file, text)
 			local content, why = edit(text)
 			if not content then return told(results.failed(why or "it can't be changed like that")) end
-			if content == text then return told(results.done(text)) end
+			if content == text then return told(results.success(text)) end
 			if not file then
 				local add_file = folder.add_file
 				if not add_file then return told(results.failed("nothing can be added there")) end
-				return steps.now(add_file({ name = name, content = content }, function(result) if result.is == "done" then told(results.done(content)) else told(result) end end))
+				return steps.set_current_operation(add_file({ name = name, content = content }, function(result) if result.is == "done" then told(results.success(content)) else told(result) end end))
 			end
 			local replace = file.file.replace
 			if not replace then return told(results.failed((file.count_places or 1) > 1 and name .. " has several places, and can only be changed at one" or name .. " can't be changed there")) end
-			steps.now(replace(content, function(result) if result.is == "done" then told(results.done(content)) else told(result) end end))
+			steps.set_current_operation(replace(content, function(result) if result.is == "done" then told(results.success(content)) else told(result) end end))
 		end)
-		return steps.running
+		return steps.operation
 	end, remove = function(told)
-		local steps = results.steps()
+		local steps = results.create_operation_sequence()
 		look(steps, false, told, function(file)
-			if not file then return told(results.nothing) end
+			if not file then return told(results.success_without_value) end
 			local remove = file.remove
-			if remove then steps.now(remove(told)) else told(results.failed("nothing can be removed there")) end
+			if remove then steps.set_current_operation(remove(told)) else told(results.failed("nothing can be removed there")) end
 		end)
-		return steps.running
+		return steps.operation
 	end } --: is(own, TextFile)
 	return own
 end

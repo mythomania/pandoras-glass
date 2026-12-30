@@ -16,14 +16,14 @@ local results = require("results")
 local streams = require("net.streams")
 
 --: local Address = addresses.Address
---: Tools = { now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), decoder = Function({}, { http.Decoder }) }
---: extends(Tools, http.Tools)
---: extends(Tools, results.Tools)
---: Options = { tools = Tools, reach_of = Function({ String, String, Number }, { Optional(streams.Reach) }), headers = List(http.Header), keeps_cookies = Boolean, follows = Optional(Function({ Address }, { Boolean })) }
+--: UrlFetcherDependencies = { now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), decoder = Function({}, { http.Decoder }) }
+--: extends(UrlFetcherDependencies, http.HttpClientDependencies)
+--: extends(UrlFetcherDependencies, results.EventLoop)
+--: Options = { dependencies = UrlFetcherDependencies, reach_of = Function({ String, String, Number }, { Optional(streams.Connector) }), headers = List(http.Header), keeps_cookies = Boolean, should_follow_redirect = Optional(Function({ Address }, { Boolean })) }
 --: Request = { method = String, address = Address, headers = List(http.Header), body = String }
---: Hearing = { head = Function({ Address, http.Head }, {}), body = Function({ String }, {}), ended = Function({ Optional(results.Trouble) }, {}) }
+--: Hearing = { head = Function({ Address, http.Head }, {}), body = Function({ String }, {}), on_ended = Function({ Optional(results.ErrorResult) }, {}) }
 --: Fetched = { address = Address, content_type = String, content = String }
---: Visitor = { ask = Function({ Request, Hearing }, { results.Running }), fetch = Function({ Address, Number, results.Told(Fetched) }, { results.Running }) }
+--: Visitor = { ask = Function({ Request, Hearing }, { results.Operation }), fetch = Function({ Address, Number, results.ResultCallback(Fetched) }, { results.Operation }) }
 --: Cookie = { name = String, value = String, host = String, is_for_below = Boolean, path = String, needs_tls = Boolean, until_unix_seconds = Optional(Number) }
 
 local MOST_STEPS = 20
@@ -34,7 +34,7 @@ local REDIRECTED = { [301] = true, [302] = true, [303] = true, [307] = true, [30
 
 return function(options)
 	--: is(options, Options)
-	local tools, cookies = options.tools, {}
+	local tools, cookies = options.dependencies, {}
 	--: is(cookies, List(Cookie))
 
 	local function is_below(host, outer)
@@ -92,20 +92,20 @@ return function(options)
 	local function ask(request, hearing)
 		--: is(request, Request)
 		--: is(hearing, Hearing)
-		--: returns(results.Running)
+		--: returns(results.Operation)
 		local stop, is_over, first = nil, false, request.address
 		--: is(stop, Optional(Function({}, { Boolean })))
 		local function finish(trouble)
-			--: is(trouble, Optional(results.Trouble))
+			--: is(trouble, Optional(results.ErrorResult))
 			--: returns()
 			if is_over then return end
 			is_over = true
-			hearing.ended(trouble)
+			hearing.on_ended(trouble)
 		end
 		local function later(why)
 			--: is(why, String)
 			--: returns()
-			tools.wake(function() finish(results.failed(why)) end, tools.now_ms())
+			tools.schedule(function() finish(results.failed(why)) end, tools.now_ms())
 		end
 		local function go(method, address, body, step)
 			--: is(method, String)
@@ -134,14 +134,14 @@ return function(options)
 				local set = head.headers["set-cookie"]
 				if set and options.keeps_cookies then keep(address, set) end
 				local leads_to = head.headers.location
-				local other = REDIRECTED[head.status] and leads_to and addresses.inside(address, leads_to)
+				local other = REDIRECTED[head.status] and leads_to and addresses.resolve_reference(address, leads_to)
 				if other then
 					if step >= MOST_STEPS then
 						next_ = function() finish(results.failed("too many redirects")) end
 						return
 					end
 					if not other.fragment then other.fragment = address.fragment end
-					local follows = options.follows
+					local follows = options.should_follow_redirect
 					if follows and not follows(other) then
 						next_ = function() finish(results.failed("it redirects to another URL: " .. addresses.write(other))) end
 						return
@@ -151,40 +151,40 @@ return function(options)
 					return
 				end
 				hearing.head(address, head)
-			end, body = function(piece) if not next_ and not is_over then hearing.body(piece) end end, ended = function(ending)
+			end, body = function(piece) if not next_ and not is_over then hearing.body(piece) end end, on_ended = function(ending)
 				if is_over then return end
 				local go_on = next_
 				if go_on then return go_on() end
 				if ending.is == "whole" then return finish(nil) end
-				if ending.is == "odd" then return finish(results.failed("the answer isn't HTTP: " .. ending.why)) end
-				if ending.is == "cut" and method ~= "GET" and method ~= "HEAD" then return finish({ is = "unclear", why = ending.why }) end
-				finish({ is = "not now", why = ending.why })
+				if ending.is == "odd" then return finish(results.failed("the answer isn't HTTP: " .. ending.error_message)) end
+				if ending.is == "cut" and method ~= "GET" and method ~= "HEAD" then return finish({ is = "unclear", error_message = ending.error_message }) end
+				finish({ is = "not now", error_message = ending.error_message })
 			end })
 		end
 		go(request.method, request.address, request.body, 1)
-		return { stop = function()
+		return { cancel = function()
 			local own = stop
 			if own then own() end
-			tools.wake(function() finish({ is = "stopped" }) end, tools.now_ms())
+			tools.schedule(function() finish({ is = "stopped" }) end, tools.now_ms())
 		end }
 	end
 	local visitor = { ask = ask, fetch = function(address, most_bytes, told)
 		local pieces, count, from, kind, problem, running = {}, 0, address, "", nil, nil
-		--: is(pieces, List(String)); is(problem, Optional(results.Trouble)); is(running, Optional(results.Running))
+		--: is(pieces, List(String)); is(problem, Optional(results.ErrorResult)); is(running, Optional(results.Operation))
 		local heard_ms, is_over = tools.now_ms(), false
 		local function watch()
 			--: returns()
 			if is_over then return end
-			if tools.now_ms() - heard_ms < SILENT_MS then return tools.wake(watch, heard_ms + SILENT_MS) end
+			if tools.now_ms() - heard_ms < SILENT_MS then return tools.schedule(watch, heard_ms + SILENT_MS) end
 			problem = problem or results.failed("the server doesn't respond")
-			if running then running.stop() end
+			if running then running.cancel() end
 		end
 		local own = ask({ method = "GET", address = address, headers = {}, body = "" }, { head = function(at, head)
 			heard_ms = tools.now_ms()
 			from, kind = at, head.headers["content-type"] or ""
 			if head.status < 200 or head.status > 299 then
 				local after = http.after_ms(head.headers, tools.unix_time())
-				problem = (head.status == 429 or head.status == 503) and { is = "not now", why = head.reason, again_in_ms = after } or results.failed(("%d %s"):format(head.status, head.reason))
+				problem = (head.status == 429 or head.status == 503) and { is = "not now", error_message = head.reason, again_in_ms = after } or results.failed(("%d %s"):format(head.status, head.reason))
 			end
 		end, body = function(bytes)
 			heard_ms = tools.now_ms()
@@ -192,17 +192,17 @@ return function(options)
 			if not problem and count <= most_bytes then pieces[#pieces + 1] = bytes end
 			if not problem and count > most_bytes then
 				problem = results.failed(("it's more than %d bytes"):format(most_bytes))
-				if running then running.stop() end
+				if running then running.cancel() end
 			end
-		end, ended = function(trouble)
+		end, on_ended = function(trouble)
 			is_over = true
 			local wrong = problem or trouble
 			if wrong then return told(wrong) end
 			local fetched = { address = from, content_type = kind, content = table.concat(pieces) } --: is(fetched, Fetched)
-			told(results.done(fetched))
+			told(results.success(fetched))
 		end })
 		running = own
-		tools.wake(watch, heard_ms + SILENT_MS)
+		tools.schedule(watch, heard_ms + SILENT_MS)
 		return own
 	end } --: is(visitor, Visitor)
 	return visitor

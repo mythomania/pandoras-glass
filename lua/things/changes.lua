@@ -15,12 +15,12 @@ local Changes = {}
 Changes.__index = Changes
 
 -- Who reads the key; of: where that is found by key. It goes with the last reader, so that what nobody shows costs nothing.
---: Noted = { by = Map(Reader, Boolean), count = Number, key = String, of = Map(String, Noted) }
+--: Noted = { by = Map(ChangeReader, Boolean), count = Number, key = String, of = Map(String, Noted) }
 -- reads: where the reader is noted, to take it out before it runs again.
---: Reader = { changed = Boolean, reads = List(Noted), told = Function({ Reader }, {}) }
+--: ChangeReader = { is_invalidated = Boolean, reads = List(Noted), on_invalidated = Function({ ChangeReader }, {}) }
 
 local current = nil
---: is(current, Optional(Reader))
+--: is(current, Optional(ChangeReader))
 
 function M.new()
 	local log, readers = {}, {}
@@ -30,15 +30,15 @@ function M.new()
 end
 
 function M.reader(told)
-	--: is(told, Function({ Reader }, {}))
-	--: returns(Reader)
+	--: is(told, Function({ ChangeReader }, {}))
+	--: returns(ChangeReader)
 	local reads = {}
 	--: is(reads, List(Noted))
-	return { changed = false, reads = reads, told = told }
+	return { is_invalidated = false, reads = reads, on_invalidated = told }
 end
 
 function M.forget(reader)
-	--: is(reader, Reader)
+	--: is(reader, ChangeReader)
 	--: returns()
 	for _, noted in ipairs(reader.reads) do
 		if noted.by[reader] then
@@ -50,10 +50,10 @@ function M.forget(reader)
 end
 
 -- Runs f; what it reads is what reader depends on from here on. Gives f's result, or nil and why it failed.
-function M.reading(reader, f)
-	--: is(reader, Reader)
+function M.track_reads(reader, f)
+	--: is(reader, ChangeReader)
 	M.forget(reader)
-	reader.changed = false
+	reader.is_invalidated = false
 	local before = current
 	current = reader
 	local worked, result_or_why = pcall(f)
@@ -63,7 +63,7 @@ function M.reading(reader, f)
 end
 
 -- Runs f so that nobody depends on what it reads.
-function M.aside(f)
+function M.run_untracked(f)
 	local before = current
 	current = nil
 	local worked, result_or_why = pcall(f)
@@ -98,14 +98,14 @@ function Changes:tell(key)
 	-- Whoever runs again notes itself anew, so the old note goes, and no key keeps a place that nobody reads.
 	self.readers[key] = nil
 	for reader in pairs(noted.by) do
-		if not reader.changed then
-			reader.changed = true
-			reader.told(reader)
+		if not reader.is_invalidated then
+			reader.is_invalidated = true
+			reader.on_invalidated(reader)
 		end
 	end
 end
 
-function Changes:wrote(key)
+function Changes:record_change(key)
 	--: is(key, String)
 	--: returns()
 	self.version = self.version + 1

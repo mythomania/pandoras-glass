@@ -5,7 +5,7 @@
 --     start(told): done once the system has taken it. Whether it came up, nobody says: it runs apart from this program, and goes on when this one ends
 local results = require("results")
 
---: Application = { key = results.Key(String), name = String, about = String, words = List(String), start = Function({ results.Told(results.Nothing) }, { results.Running }) }
---: Applications = { list = results.ReadOnly(Function({ results.Told(results.WithLosses(List(Application))) }, { results.Running })) }
+--: Application = { key = results.Key(String), name = String, description = String, keywords = List(String), start = Function({ results.ResultCallback(results.NoValue) }, { results.Operation }) }
+--: Applications = { list = results.ReadOnly(Function({ results.ResultCallback(results.WithDataLosses(List(Application))) }, { results.Operation })) }
 
 return {}

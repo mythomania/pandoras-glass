@@ -12,7 +12,7 @@ local weak = require("web.weak")
 local M = {}
 
 --: local Entry = browsers.FileSystemEntry
---: local Given = selections.Given
+--: local Given = selections.DataOffer
 --: Listed = Function({ Optional(List(Came)), String }, {})
 --: Came = { name = String, file = Optional(browsers.File), list = Optional(Function({ Listed }, {})), is_bare = Boolean }
 
@@ -21,7 +21,7 @@ local FILES = "Files"
 local JUST_NOW_MS = 60000
 M.FILES = FILES
 
-local came = weak.create() --: is(came, weak.Weak(Given, List(Came)))
+local came = weak.create() --: is(came, weak.WeakTable(Given, List(Came)))
 function M.files_of(given)
 	--: is(given, Given)
 	--: returns(List(Came))
@@ -82,7 +82,7 @@ function M.pick(browser, take)
 			local file = files.item(i)
 			if file then all[#all + 1] = { name = file.name, file = file, list = nil, is_bare = false } end
 		end
-		local given = { types = { [FILES] = true }, read = function(_, told) told(nil) end, take = nothing, done = nothing } --: is(given, Given)
+		local given = { types = { [FILES] = true }, read = function(_, told) told(nil) end, accept_type = nothing, finish_reading = nothing } --: is(given, Given)
 		came.set(given, all)
 		take(given)
 	end, {})
@@ -103,7 +103,7 @@ function M.given_of(browser, data, event)
 			if entry and entry.isDirectory then files[#files + 1] = folder_of(entry) elseif file then files[#files + 1] = { name = file.name, file = file, list = nil, is_bare = not event and file.name:find("^image%.%w+$") ~= nil and browser.Date.new().getTime() - file.lastModified < JUST_NOW_MS } end
 		end
 	end
-	local given = { types = types, read = function(mime, told) told(texts[mime]) end, take = nothing, done = nothing, keys = event and function() return { ctrl = event.ctrlKey, shift = event.shiftKey, alt = event.altKey } end or nil, shows = event and function(verb)
+	local given = { types = types, read = function(mime, told) told(texts[mime]) end, accept_type = nothing, finish_reading = nothing, keys = event and function() return { ctrl = event.ctrlKey, shift = event.shiftKey, alt = event.altKey } end or nil, set_drop_effect = event and function(verb)
 		if verb == "copy" or verb == "move" or verb == "link" then data.dropEffect = verb end
 	end or nil } --: is(given, Given)
 	came.set(given, files)

@@ -7,7 +7,7 @@ local elements = require("ui.elements")
 local own_settings = require("pdog.settings")
 local shipped = require("pdog.shipped")
 local ui_windows = require("ui.window")
-local fisheye, glass, gravity, magnifier = require("lens.kinds.fisheye").kind, require("lens.kinds.glass").kind, require("lens.kinds.gravity").kind, require("lens.kinds.magnifier").kind
+local fisheye, glass, gravity, magnifier = require("lens.kinds.fisheye").lens_type, require("lens.kinds.glass").lens_type, require("lens.kinds.gravity").lens_type, require("lens.kinds.magnifier").lens_type
 local lenses = require("lens.lens")
 local over_windows = require("lens.over_windows")
 
@@ -19,10 +19,10 @@ return function(o)
 	--: is(o, Options)
 	local sys, person, settings, tools, people = o.sys, o.person, o.settings, {}, {} --: is(tools, List(desktop_presentation.Tool)); is(people, Map(String, shipped.Person))
 	for i, kind in ipairs(KINDS) do
-		people[kind.id] = { label = kind.label, words = kind.words, is_here = true }
-		local lens = over_windows({ windows = o.windows, stands = sys.stands, person = person, now_ms = sys.now_ms, wake = sys.wake, log = o.log, own = function()
-			local own, set = { fonts = person.style(16).fonts, amount = nil }, settings.now().magnifier --: is(own, lenses.Own)
-			if kind == magnifier then own.amount = { first = set.initial_magnification.value, least = kind.amount.least, most = set.max_magnification.value, step = set.magnification_step.value } end
+		people[kind.id] = { label = kind.label, words = kind.keywords, is_here = true }
+		local lens = over_windows({ windows = o.windows, get_desktop_window_service = sys.get_desktop_window_service, person = person, now_ms = sys.now_ms, schedule = sys.schedule, log = o.log, get_lens_options = function()
+			local own, set = { fonts = person.style(16).fonts, amount_range = nil }, settings.now().magnifier --: is(own, lenses.LensOptions)
+			if kind == magnifier then own.amount_range = { default_amount = set.initial_magnification.value, min_amount = kind.amount_range.min_amount, max_amount = set.max_magnification.value, step_factor = set.magnification_step.value } end
 			return own
 		end }, kind)
 		tools[i] = { id = lens.id, run = function(inside) lens.run(inside) end }

@@ -27,7 +27,7 @@ function M.read(text)
 end
 
 -- The words of Exec, without its field codes, as no file is given (section "The Exec key").
-function M.words(exec)
+function M.parse_exec_without_field_codes(exec)
 	--: is(exec, String)
 	--: returns(Optional(List(String)))
 	local all, word, is_quoted, at = {}, nil, false, 1

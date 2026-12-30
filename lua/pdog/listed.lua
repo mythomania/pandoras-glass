@@ -15,10 +15,10 @@ local thing = require("pdog.thing")
 
 local M = {}
 
---: local Thing = thing.Thing
+--: local Thing = thing.Resource
 -- How many things are in a folder, and the first names.
 --: Glance = { count = Number, names = List(String) }
---: Known = { names = List(String), is_folder = Map(Number, Boolean), sizes = Map(Number, Number), times = Map(Number, Number), hidden = Map(Number, Boolean), marks = List(String) }
+--: Known = { names = List(String), is_folder = Map(Number, Boolean), sizes = Map(Number, Number), changed_at_unix_seconds_by_index = Map(Number, Number), hidden = Map(Number, Boolean), marks = List(String) }
 --: Listed = { status = Optional(Function({ Number }, { String })), names = List(String), index = Map(String, Number), is_folder = Function({ Number }, { Boolean }), size = Function({ Number }, { Optional(Number) }), changed_at = Function({ Number }, { Optional(Number) }),
 --:     mark = Function({ Number }, { String }), thing = Function({ String }, { Optional(Thing) }), had = Function({ String, String }, { Optional(Thing) }) }
 
@@ -49,7 +49,7 @@ function M.new(known, make, before, with_hidden)
 		local n = #names + 1
 		names[#names + 1], marks[#marks + 1], numbers[#numbers + 1], index[name] = name, known.marks[i] or "", i, n
 		if known.is_folder[i] then is_folder[n] = true end
-		sizes[n], times[n] = known.sizes[i], known.times[i]
+		sizes[n], times[n] = known.sizes[i], known.changed_at_unix_seconds_by_index[i]
 	end
 	local new, old, count = {}, {}, 0 --: is(new, Map(String, Thing)); is(old, Map(String, Thing)); is(count, Number)
 	local had = before and before.had
@@ -81,7 +81,7 @@ function M.new(known, make, before, with_hidden)
 	return listed
 end
 
-function M.of(all, with_hidden)
+function M.snapshot_from_items(all, with_hidden)
 	--: is(all, List(Thing)); is(with_hidden, Optional(Boolean))
 	--: returns(Listed)
 	local names, marks, is_folder, sizes, times, index, seen = {}, {}, {}, {}, {}, {}, {}
@@ -89,7 +89,7 @@ function M.of(all, with_hidden)
 	for _, one in ipairs(all) do
 		if not with_hidden and thing.is_hidden(one) then continue end
 		local n = #names + 1
-		names[#names + 1], marks[#marks + 1], seen[#seen + 1], index[one.name] = one.name, one.seen, one, n
+		names[#names + 1], marks[#marks + 1], seen[#seen + 1], index[one.name] = one.name, one.versioned_address, one, n
 		if one.value.is == "folder" then is_folder[n] = true end
 		sizes[n], times[n] = number_of(one, "size_bytes"), number_of(one, "changed_at_unix_seconds")
 	end
@@ -101,16 +101,16 @@ function M.of(all, with_hidden)
 	local listed = { names = names, index = index, is_folder = function(i) return is_folder[i] == true end, size = function(i) return sizes[i] end, changed_at = function(i) return times[i] end,
 		mark = function(i) return marks[i] or "" end, thing = own, had = function(name, mark)
 			local one = own(name)
-			return one and one.seen == mark and one or nil
+			return one and one.versioned_address == mark and one or nil
 		end } --: is(listed, Listed)
 	return listed
 end
 
 function M.list(reach, types, folder_at, told, with_hidden)
 	--: is(with_hidden, Optional(Boolean))
-	--: is(reach, reaching.Reach); is(types, described.Types); is(folder_at, String); is(told, Function({ Optional(Listed), String }, {}))
+	--: is(reach, reaching.ResourceClient); is(types, described.Types); is(folder_at, String); is(told, Function({ Optional(Listed), String }, {}))
 	--: returns()
-	thing.list(reach, types, folder_at, function(all, why) told(all and M.of(all, with_hidden) or nil, why) end)
+	thing.list(reach, types, folder_at, function(all, why) told(all and M.snapshot_from_items(all, with_hidden) or nil, why) end)
 end
 
 return M

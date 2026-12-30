@@ -31,10 +31,10 @@ local way = require("pdog.way")
 
 local M = {}
 
---: local Thing = thing.Thing
+--: local Thing = thing.Resource
 --: StartingExtensions = {
 --:   on_computer = abilities.Computer,
---:   open_archive = Function({ openers.Inside, results.Told(folders.Folder) }, { results.Running }),
+--:   open_archive = Function({ openers.Inside, results.ResultCallback(folders.Folder) }, { results.Operation }),
 --:   folder_on_disk = Function({ String }, { folders.Folder }),
 --:   new_archives = packings.Packing,
 --:   person_home = String,
@@ -66,55 +66,55 @@ function M.start(o)
 	--: is(o, StartingExtensions)
 	--: returns(StartedExtensions)
 	local sys = o.on_computer
-	local tools = { now_ms = sys.now_ms, wake = sys.wake } --: is(tools, results.Tools)
+	local tools = { now_ms = sys.now_ms, schedule = sys.schedule } --: is(tools, results.EventLoop)
 
 	-- A new file at this path with what fill(writing.write, told) writes. Nothing is there unless all of it is.
 	local function write_new(path, fill, told)
-		--: is(path, String); is(fill, Function({ Function({ String, results.Told(results.Nothing) }, { results.Running }), results.Told(results.Nothing) }, { results.Running })); is(told, results.Told(results.Nothing))
-		--: returns(results.Running)
-		local steps = results.steps()
+		--: is(path, String); is(fill, Function({ Function({ String, results.ResultCallback(results.NoValue) }, { results.Operation }), results.ResultCallback(results.NoValue) }, { results.Operation })); is(told, results.ResultCallback(results.NoValue))
+		--: returns(results.Operation)
+		local steps = results.create_operation_sequence()
 		local parent, name = folder_and_name(path)
 		local add = parent and o.folder_on_disk(parent).add_file_in_pieces
-		if not add or not name then return results.later(tools, told, results.failed("files can't be added there")) end
-		steps.now(add({ name = name, size_bytes = nil }, function(begun)
+		if not add or not name then return results.deliver_later(tools, told, results.failed("files can't be added there")) end
+		steps.set_current_operation(add({ name = name, size_bytes = nil }, function(begun)
 			if begun.is ~= "done" then return told(begun) end
 			local writing = begun.value
-			steps.now(fill(writing.write, function(filled)
-				if filled.is ~= "done" then return writing.give_up(function() told(filled) end) end
-				steps.now(writing.finish(function(finished)
+			steps.set_current_operation(fill(writing.write, function(filled)
+				if filled.is ~= "done" then return writing.cancel(function() told(filled) end) end
+				steps.set_current_operation(writing.finish(function(finished)
 					if finished.is ~= "done" then return told(finished) end
-					told(results.nothing)
+					told(results.success_without_value)
 				end))
 			end))
 		end))
-		return steps.running
+		return steps.operation
 	end
 
 	-- An installed extension as the .vsix file that it could have come from: only its folder "extension" is ever installed.
 	local function pack_folder(folder, path, told)
-		--: is(folder, String); is(path, String); is(told, results.Told(results.Nothing))
-		--: returns(results.Running)
+		--: is(folder, String); is(path, String); is(told, results.ResultCallback(results.NoValue))
+		--: returns(results.Operation)
 		local real = sys.files.realpath(folder) or folder
 		local parent, name = folder_and_name(real)
 		local writer = o.new_archives.writer("zip")
-		if not parent or not name or not writer then return results.later(tools, told, results.failed("no archive can be written")) end
-		local steps = results.steps()
-		steps.now(folders.find(o.folder_on_disk(parent == "" and "/" or parent), name, function(found)
+		if not parent or not name or not writer then return results.deliver_later(tools, told, results.failed("no archive can be written")) end
+		local steps = results.create_operation_sequence()
+		steps.set_current_operation(folders.get_entry(o.folder_on_disk(parent == "" and "/" or parent), name, function(found)
 			if found.is ~= "done" then
 				writer.close()
 				return told(found)
 			end
 			local entry = found.value
-			steps.now(write_new(path, function(write, filled)
+			steps.set_current_operation(write_new(path, function(write, filled)
 				return o.new_archives.write(writer, { { path = "extension", entry = entry } }, nil, write, function(written)
 					if written.is ~= "done" then return filled(written) end
 					local loss = written.value[1]
-					if loss then return filled(results.failed(loss.what .. ": " .. loss.why)) end
-					filled(results.nothing)
+					if loss then return filled(results.failed(loss.lost_item_description .. ": " .. loss.reason)) end
+					filled(results.success_without_value)
 				end)
 			end, told))
 		end))
-		return steps.running
+		return steps.operation
 	end
 
 	local function found()
@@ -129,12 +129,12 @@ function M.start(o)
 		end
 		local commands = commands_in(nil)
 		for _, one in ipairs(relatives.KNOWN) do
-			local path = installs.find(installed, one.command_name)
+			local path = installs.find_path(installed, one.command_name)
 			local real = path and (sys.files.realpath(path) or path)
 			local program = path and real and not taken[real] and commands.open(path) or nil
 			if real and program then
 				taken[real] = true
-				all[#all + 1] = relatives.new({ relative = one, own_command = program, runs_in = commands.place(o.person_home, "read"), handed_environment = environment, event_loop = tools, disk_files = sys.files, pack_folder = pack_folder })
+				all[#all + 1] = relatives.new({ relative = one, own_command = program, command_working_directory = commands.create_path_capability(o.person_home, "read"), handed_environment = environment, command_event_loop = tools, disk_files = sys.files, pack_folder = pack_folder })
 			end
 		end
 		return all
@@ -146,60 +146,60 @@ function M.start(o)
 			return write_new(path, function(write, filled)
 				return files.read_in_pieces(file, files.PIECE, write, function(read)
 					if read.is ~= "done" then return filled(read) end
-					filled(results.nothing)
+					filled(results.success_without_value)
 				end)
 			end, told)
 		end })
 
 	local function find_file(steps, folder, names, told)
-		--: is(steps, results.Steps); is(folder, folders.Folder); is(names, List(String)); is(told, results.Told(files.File))
+		--: is(steps, results.OperationSequence); is(folder, folders.Folder); is(names, List(String)); is(told, results.ResultCallback(files.File))
 		--: returns()
 		local function go_on(from, i)
 			--: is(from, folders.Folder); is(i, Number)
 			--: returns()
-			steps.now(folders.find(from, names[i] or "", function(met)
+			steps.set_current_operation(folders.get_entry(from, names[i] or "", function(met)
 				if met.is ~= "done" then return told(met) end
 				local entry = met.value
 				if entry.is == "folder" and names[i + 1] then return go_on(entry, i + 1) end
 				if entry.is ~= "file" or names[i + 1] then return told(results.failed("it isn't a file")) end
-				told(results.done(entry.file))
+				told(results.success(entry.file))
 			end))
 		end
 		go_on(folder, 1)
 	end
 
 	local here = { found_programs = programs, known_extensions = known, changes_extensions = changes, open_package = function(at, told)
-		local steps = results.steps()
-		local path, inside = disk.path_of(at), disk.inside_of(at)
+		local steps = results.create_operation_sequence()
+		local path, inside = disk.path_from_address(at), disk.inside_of(at)
 		local within = {} --: is(within, List(String))
 		local function hear_file(from)
 			--: is(from, results.Result(files.File))
 			if from.is ~= "done" then return told(from) end
 			local where = path or inside and inside.path or ""
-			steps.now(o.open_archive({ path = where, within = within }, function(opened)
+			steps.set_current_operation(o.open_archive({ path = where, within = within }, function(opened)
 				if opened.is ~= "done" then return told(opened) end
 				local package = { package_file = from.value, package_inside = opened.value } --: is(package, extension_ways.OpenedPackage)
-				told(results.done(package))
+				told(results.success(package))
 			end))
 		end
-		--: is(hear_file, results.Told(files.File))
+		--: is(hear_file, results.ResultCallback(files.File))
 		if path then
 			local parent, name = folder_and_name(path)
 			find_file(steps, o.folder_on_disk(parent == "" and "/" or parent or "/"), { name or "" }, hear_file)
 		elseif inside and #inside.names > 0 then
 			for i, one in ipairs(inside.within) do within[i] = one end
-			steps.now(o.open_archive({ path = inside.path, within = inside.within }, function(outer)
+			steps.set_current_operation(o.open_archive({ path = inside.path, within = inside.within }, function(outer)
 				if outer.is ~= "done" then return told(outer) end
 				within[#within + 1] = table.concat(inside.names, "/")
 				find_file(steps, outer.value, inside.names, hear_file)
 			end))
-		else return results.later(tools, told, results.failed("it isn't on this computer")) end
-		return steps.running
+		else return results.deliver_later(tools, told, results.failed("it isn't on this computer")) end
+		return steps.operation
 	end, open_installed = o.folder_on_disk, show_address = o.shows_at, address_of_path = o.address_on_disk } --: is(here, extension_ways.ExtensionsHere)
 
 	-- One after the other, so that each is a step of its own that can be undone.
 	local function in_turn(rows, act, done)
-		--: is(rows, List(listed.ExtensionThere)); is(act, Function({ listed.ExtensionThere, doing.Done }, {})); is(done, doing.Done)
+		--: is(rows, List(listed.ProgramExtension)); is(act, Function({ listed.ProgramExtension, doing.Done }, {})); is(done, doing.Done)
 		--: returns()
 		local function go_on(i)
 			--: is(i, Number)
@@ -215,9 +215,9 @@ function M.start(o)
 	end
 
 	local own = { extensions_here = here, change_kept = changes.change_again, extension_actions = function(all, done)
-		local out, rows = {}, {} --: is(out, List(invoking.Action)); is(rows, List(listed.ExtensionThere))
+		local out, rows = {}, {} --: is(out, List(invoking.Action)); is(rows, List(listed.ProgramExtension))
 		for _, one in ipairs(all) do
-			local place, key = thing.place_of(one.at)
+			local place, key = thing.split_entry_address(one.address)
 			local row = place == M.AT and key and known.extension_at(key) or nil
 			-- All of one program, as one question names it.
 			if not row or rows[1] and rows[1].in_program ~= row.in_program then return out end
@@ -232,7 +232,7 @@ function M.start(o)
 		for i, one in ipairs(rows) do extensions[i] = one.there_extension end
 		local name = #rows == 1 and "“" .. first.there_extension.extension_name .. "”" or #rows .. " extensions"
 		if program.remove_extension then
-			out[#out + 1] = { id = "uninstall_extension", needs = {}, run = function(_, context)
+			out[#out + 1] = { id = "uninstall_extension", required_parameters = {}, run = function(_, context)
 				context.finish()
 				o.asks_person(changing.ask_to_uninstall(program, extensions, function()
 					o.tells_person("Uninstalling " .. name .. " from " .. program.app_name .. "…")
@@ -241,9 +241,9 @@ function M.start(o)
 			end }
 		end
 		if program.update_extension then
-			out[#out + 1] = { id = "update_extension", needs = {}, run = function(_, context)
+			out[#out + 1] = { id = "update_extension", required_parameters = {}, run = function(_, context)
 				context.finish()
-				o.asks_person({ question = "Update " .. name .. " in " .. program.app_name .. "?", about = program.app_name .. " gets the newest version from its own marketplace, and with it what else it needs. " .. (program.afterwards or ""), yes = "Update", run = function()
+				o.asks_person({ question = "Update " .. name .. " in " .. program.app_name .. "?", description = program.app_name .. " gets the newest version from its own marketplace, and with it what else it needs. " .. (program.activation_notice or ""), yes = "Update", run = function()
 					o.tells_person("Updating " .. name .. " in " .. program.app_name .. "…")
 					in_turn(rows, function(one, told) changes.update_in(one.in_program, one.there_extension, told) end, done)
 				end })

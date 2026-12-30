@@ -13,15 +13,15 @@
 --       for only a moment is a sign. "stopped" is also what ended by itself without a complaint
 local results = require("results")
 
---: local Running = results.Running
---: local Nothing = results.Nothing
+--: local Running = results.Operation
+--: local Nothing = results.NoValue
 --: Phase = OneOf("running", "starting", "ending", "stopped", "failed", "waits to try again")
 --: Counted = { is = "counted", count = Number }
 --: Uncounted = { is = "nobody counts" }
 --: Failures = OneOf(Counted, Uncounted)
 --: ServiceState = { is_now = Phase, why = Optional(String), since_unix_seconds = Optional(Number), failures = Failures }
---: AtStart = { find_whether = results.ReadOnly(Function({ results.Told(Boolean) }, { Running })), change = results.Idempotent(Function({ Boolean, results.Told(Nothing) }, { Running })) }
---: Service = { name = results.Key(String), about = Optional(String), find_state = results.ReadOnly(Function({ results.Told(ServiceState) }, { Running })), start = results.Idempotent(Function({ results.Told(Nothing) }, { Running })), stop = results.Idempotent(Function({ results.Told(Nothing) }, { Running })), restart = Function({ results.Told(Nothing) }, { Running }), at_start = Optional(AtStart), follow = Optional(results.ReadOnly(Function({ results.Follower(ServiceState) }, { Running }))) }
---: Services = { list = results.ReadOnly(Function({ results.Told(List(Service)) }, { Running })) }
+--: AtStart = { find_whether = results.ReadOnly(Function({ results.ResultCallback(Boolean) }, { Running })), change = results.Idempotent(Function({ Boolean, results.ResultCallback(Nothing) }, { Running })) }
+--: Service = { name = results.Key(String), about = Optional(String), find_state = results.ReadOnly(Function({ results.ResultCallback(ServiceState) }, { Running })), start = results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running })), stop = results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running })), restart = Function({ results.ResultCallback(Nothing) }, { Running }), at_start = Optional(AtStart), follow = Optional(results.ReadOnly(Function({ results.Follower(ServiceState) }, { Running }))) }
+--: Services = { list = results.ReadOnly(Function({ results.ResultCallback(List(Service)) }, { Running })) }
 
 return {}

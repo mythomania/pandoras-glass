@@ -26,19 +26,19 @@ local way = require("pdog.way")
 local M = {}
 
 --: local Json = json.Json
---: Shown = { element = Method({ String, Boolean }, { elements.Element }), bar = bars.Bar, searched = Optional(searching.Searched), is_still = Optional(Boolean), set_text = Method({ String }, {}), set = Method({ Map(String, Number), Map(String, Number) }, {}), trouble = Method({}, { Optional(String) }) }
---: extends(Shown, shown.Shown)
+--: FontPreview = { element = Method({ String, Boolean }, { elements.Element }), bar = bars.Bar, searched = Optional(searching.Searched), has_fixed_size = Optional(Boolean), set_text = Method({ String }, {}), set = Method({ Map(String, Number), Map(String, Number) }, {}), get_error_message = Method({}, { Optional(String) }) }
+--: extends(FontPreview, shown.DocumentView)
 --: Hears = { set_axis = Function({ String, Number }, {}) }
 --: Opened = {
 --:   faces = Number,
 --:   names = Function({ Function({ List(String) }, {}) }, {}),
 --:   face = Function({ Number, Function({ Optional(faces.Face), Optional(String) }, {}) }, {}),
---:   shown = Shown,
+--:   font_preview = FontPreview,
 --:   close = Function({}, {}),
 --: }
 --: Opener = {
---:   open = Function({ way.Around, Hears, Function({ Optional(Opened), Optional(String) }, {}) }, {}),
---:   small = Function({ Number, Function({ Optional(way.Small) }, {}), way.SmallOf }, {}),
+--:   open = Function({ way.ViewerContext, Hears, Function({ Optional(Opened), Optional(String) }, {}) }, {}),
+--:   create_thumbnail = Function({ Number, Function({ Optional(way.Thumbnail) }, {}), way.ThumbnailRequest }, {}),
 --: }
 
 -- Logical pixels.
@@ -50,7 +50,7 @@ local function brief(text)
 	--: is(text, String)
 	--: returns(String)
 	local line = text:match("^%s*([^\r\n]*)") or ""
-	local short = texts.first(line, LONGEST)
+	local short = texts.first_characters(line, LONGEST)
 	return short == line and line or short .. "…"
 end
 
@@ -80,12 +80,12 @@ end
 
 function M.new(opener, installing)
 	--: is(opener, Opener); is(installing, Optional(installings.Installing))
-	--: returns(way.Way)
+	--: returns(way.Viewer)
 	local function open(around, told)
-		--: is(around, way.Around); is(told, Function({ Optional(way.View) }, {}))
+		--: is(around, way.ViewerContext); is(told, Function({ Optional(way.View) }, {}))
 		--: returns()
-		if kinds.of(around.thing.name) ~= "font" then return told(nil) end
-		local noted, saved = changes.new(), around.saved
+		if kinds.category_id_from_file_name(around.resource.name) ~= "font" then return told(nil) end
+		local noted, saved = changes.new(), around.saved_state
 		local before = type(saved) == "table" and saved.is == "object" and saved.fields or {} --: is(before, Map(String, Json))
 		-- axes, features: what differs from the defaults of the face.
 		local opened, face, index, names, axes, features = nil, nil, 1, {}, numbers_of(before.axes), numbers_of(before.features)
@@ -96,9 +96,9 @@ function M.new(opener, installing)
 		local function changed()
 			--: returns()
 			local now = opened
-			if now then now.shown:set(axes, features) end
-			noted:wrote("")
-			around.keep()
+			if now then now.font_preview:set(axes, features) end
+			noted:record_change("")
+			around.on_state_changed()
 		end
 		local function set_axis(tag, value)
 			--: is(tag, String); is(value, Number)
@@ -111,17 +111,17 @@ function M.new(opener, installing)
 			changed()
 		end
 
-		local field = around.kept:field("sample", { now_ms = around.now_ms, changed = function(read)
+		local field = around.kept:field("sample", { now_ms = around.now_ms, on_text_changed = function(read)
 			local now = opened
-			if now then now.shown:set_text(read()) end
+			if now then now.font_preview:set_text(read()) end
 		end })
 		-- Where this font is installed; nil: that can't be known.
 		local installed = nil --: is(installed, Optional(installings.Found))
 		local function look_installed()
 			--: returns()
-			local own, path = face, installing and installing.path_of(around.at())
+			local own, path = face, installing and installing.path_of(around.get_address())
 			installed = installing and own and path and installing.find(path, own.family, own.style) or nil
-			noted:wrote("")
+			noted:record_change("")
 		end
 		-- The text that the font brought along, which another face replaces as long as nobody has changed it.
 		local offered = "" --: is(offered, String)
@@ -133,7 +133,7 @@ function M.new(opener, installing)
 			if field:text() == "" or own and field:text() == offered then field:replace_with(new.sample) end
 			offered = new.sample
 			local now = opened
-			if now then now.shown:set_text(field:text()) end
+			if now then now.font_preview:set_text(field:text()) end
 			look_installed()
 			changed()
 		end
@@ -143,7 +143,7 @@ function M.new(opener, installing)
 			local now = opened
 			if not now or number == index then return end
 			now.face(number, function(new, why)
-				if not new then return around.say("Can't show this face: " .. (why or "it can't be read") .. ".") end
+				if not new then return around.show_message("Can't show this face: " .. (why or "it can't be read") .. ".") end
 				index, axes, features = number, {}, {}
 				show(new)
 			end)
@@ -152,7 +152,7 @@ function M.new(opener, installing)
 		local function name_of(own)
 			--: is(own, faces.Face)
 			--: returns(String)
-			local name = own.family ~= "" and own.family or around.thing.name
+			local name = own.family ~= "" and own.family or around.resource.name
 			return own.style ~= "" and name .. " " .. own.style or name
 		end
 		-- The named style that the axes are at.
@@ -168,18 +168,18 @@ function M.new(opener, installing)
 		end
 
 		local function never() return false end
-		local face_chooser = { id = "font_face", label = around.label("font_face"), says = function()
+		local face_chooser = { id = "font_face", label = around.label("font_face"), get_value_text = function()
 			noted:read("")
 			return names[index] or ("%d of %d"):format(index, opened and opened.faces or 1)
 		end, is_kept = never, clear = nil, field = nil, groups = function()
 			noted:read("")
 			local choices = {} --: is(choices, List(choosers.Choice))
-			for i = 1, opened and opened.faces or 0 do choices[i] = { id = ("%d"):format(i), label = names[i] or ("Face %d"):format(i), is_on = i == index } end
+			for i = 1, opened and opened.faces or 0 do choices[i] = { id = ("%d"):format(i), label = names[i] or ("Face %d"):format(i), is_checked = i == index } end
 			return { { label = "", is = "one", choices = choices } }
 		end, pick = function(id) 
 			for i = 1, opened and opened.faces or 0 do if id == ("%d"):format(i) then return pick_face(i) end end
 		end } --: is(face_chooser, choosers.Chooser)
-		local style_chooser = { id = "font_style", label = around.label("font_style"), says = function()
+		local style_chooser = { id = "font_style", label = around.label("font_style"), get_value_text = function()
 			noted:read("")
 			local own = face
 			local style = own and own.styles[style_now(own) or 0]
@@ -188,7 +188,7 @@ function M.new(opener, installing)
 			noted:read("")
 			local choices, own = {}, face --: is(choices, List(choosers.Choice))
 			local now = own and style_now(own)
-			for i, style in ipairs(own and own.styles or {}) do choices[i] = { id = ("%d"):format(i), label = style.name, is_on = i == now } end
+			for i, style in ipairs(own and own.styles or {}) do choices[i] = { id = ("%d"):format(i), label = style.name, is_checked = i == now } end
 			return { { label = "", is = "one", choices = choices } }
 		end, pick = function(id)
 			local own = face
@@ -207,7 +207,7 @@ function M.new(opener, installing)
 			features = {}
 			changed()
 		end
-		local feature_chooser = { id = "font_features", label = around.label("font_features"), says = function()
+		local feature_chooser = { id = "font_features", label = around.label("font_features"), get_value_text = function()
 			noted:read("")
 			local count = 0
 			for _ in pairs(features) do count = count + 1 end
@@ -215,15 +215,15 @@ function M.new(opener, installing)
 		end, is_kept = never, clear = usual_features, field = nil, groups = function()
 			noted:read("")
 			local choices = {} --: is(choices, List(choosers.Choice))
-			for _, one in ipairs(features_of.shown(face and face.features or {})) do
+			for _, one in ipairs(features_of.list_selectable_features(face and face.features or {})) do
 				local value = features[one.tag]
-				choices[#choices + 1] = { id = one.tag, label = one.label, note = one.tag, is_on = value == nil and one.is_usual or value == 1 }
+				choices[#choices + 1] = { id = one.tag, label = one.label, secondary_text = one.tag, is_checked = value == nil and one.is_usual or value == 1 }
 			end
 			return { { label = "", is = "any", choices = choices } }
 		end, pick = function(id)
 			local new = {} --: is(new, Map(String, Number))
 			for tag, value in pairs(features) do new[tag] = value end
-			for _, one in ipairs(features_of.shown(face and face.features or {})) do
+			for _, one in ipairs(features_of.list_selectable_features(face and face.features or {})) do
 				if one.tag == id then new[id] = new[id] == nil and (one.is_usual and 0 or 1) or nil end
 			end
 			features = new
@@ -258,14 +258,14 @@ function M.new(opener, installing)
 			--: returns(Function({ Optional(way.Change), String }, {}))
 			return function(change, why)
 				if change then around.did(called(change, text)) end
-				if why ~= "" then around.say(why) end
+				if why ~= "" then around.show_message(why) end
 				look_installed()
 			end
 		end
 		local function can_install()
 			--: returns(Boolean)
 			local now = installed
-			return installing ~= nil and now ~= nil and not now.own and not now.is_other_same and around.confirm ~= nil and around.change_files ~= nil and installing.can(around.thing.name)
+			return installing ~= nil and now ~= nil and not now.own and not now.is_other_same and around.confirm ~= nil and around.change_files ~= nil and installing.can(around.resource.name)
 		end
 		local function can_uninstall()
 			--: returns(Boolean)
@@ -276,10 +276,10 @@ function M.new(opener, installing)
 			local own, confirm, files, to = face, around.confirm, around.change_files, installing
 			if not own or not confirm or not files or not to then return end
 			local name = "“" .. name_of(own) .. "”"
-			confirm({ question = "Install " .. name .. "?", about = "The file will be copied to " .. to.shown(to.free(around.thing.name)) .. ". Apps that are already open may need to be restarted to use the font.", yes = "Install", run = function()
+			confirm({ question = "Install " .. name .. "?", description = "The file will be copied to " .. to.shown(to.free(around.resource.name)) .. ". Apps that are already open may need to be restarted to use the font.", yes = "Install", run = function()
 				local why = to.ready()
-				if why then return around.say("Can't install " .. name .. ": " .. why .. ".") end
-				files.copy(around.thing, to.folder, heard("install " .. name))
+				if why then return around.show_message("Can't install " .. name .. ": " .. why .. ".") end
+				files.copy(around.resource, to.folder, heard("install " .. name))
 			end })
 		end
 		local function uninstall()
@@ -288,7 +288,7 @@ function M.new(opener, installing)
 			local path = installed and installed.own
 			if not own or not confirm or not files or not from or not path then return end
 			local name = "“" .. name_of(own) .. "”"
-			confirm({ question = "Uninstall " .. name .. "?", about = from.shown(path) .. " will be moved to the trash.", yes = "Uninstall", run = function() files.remove(path, heard("uninstall " .. name)) end })
+			confirm({ question = "Uninstall " .. name .. "?", description = from.shown(path) .. " will be moved to the trash.", yes = "Uninstall", run = function() files.remove(path, heard("uninstall " .. name)) end })
 		end
 
 		local function about(own)
@@ -315,55 +315,55 @@ function M.new(opener, installing)
 			local is_closed = false
 			local view = { page = function()
 				noted:read("")
-				local sheet, own = around.seen("font", around.thing).font_file, face
-				local top = {} --: is(top, List(things.Thing))
+				local sheet, own = around.get_theme("font", around.resource).font_file, face
+				local top = {} --: is(top, List(things.PageElement))
 				if own then
 					top[#top + 1] = { kind = "heading", key = "name", text = name_of(own) }
-					top[#top + 1] = { kind = "text", key = "about", look = sheet.about, text = about(own) }
+					top[#top + 1] = { kind = "text", key = "about", style_rule = sheet.about, text = about(own) }
 					for _, pair in ipairs({ { "Designer", own.designer }, { "License", own.license ~= "" and own.license or own.license_url } }) do
-						if pair[2] ~= "" then top[#top + 1] = { kind = "text", key = pair[1], look = sheet.about, text = pair[1] .. ": " .. brief(pair[2]) } end
+						if pair[2] ~= "" then top[#top + 1] = { kind = "text", key = pair[1], style_rule = sheet.about, text = pair[1] .. ": " .. brief(pair[2]) } end
 					end
 					local now, to = installed, installing
 					if now and to then
 						local other = now.other
 						local where = now.own and "Installed: " .. to.shown(now.own) or other and (now.is_other_same and "Installed for all users: " or "Installed from another file: ") .. to.shown(other) or nil
-						if where then top[#top + 1] = { kind = "text", key = "installed", look = sheet.about, text = where } end
-						if can_install() then top[#top + 1] = { kind = "group", key = "buttons", look = sheet.buttons, children = { { kind = "button", key = "install", text = "Install…", look = sheet.choice, press = install } } }
-						elseif can_uninstall() then top[#top + 1] = { kind = "group", key = "buttons", look = sheet.buttons, children = { { kind = "button", key = "uninstall", text = "Uninstall…", look = sheet.choice, press = uninstall } } } end
+						if where then top[#top + 1] = { kind = "text", key = "installed", style_rule = sheet.about, text = where } end
+						if can_install() then top[#top + 1] = { kind = "group", key = "buttons", style_rule = sheet.buttons, children = { { kind = "button", key = "install", text = "Install…", style_rule = sheet.choice, press = install } } }
+						elseif can_uninstall() then top[#top + 1] = { kind = "group", key = "buttons", style_rule = sheet.buttons, children = { { kind = "button", key = "uninstall", text = "Uninstall…", style_rule = sheet.choice, press = uninstall } } } end
 					end
 					top[#top + 1] = { kind = "field", key = "sample", label = "Sample text", field = field }
 				end
-				return { title = around.thing.name, look = sheet, top = top, main = { kind = "document", key = "font", document = "font", label = own and name_of(own) or around.thing.name } }
-			end, documents = function() return new.shown end, size = function(w, h) return math.min(WIDE, w or WIDE), math.min(HIGH, h or HIGH) end, says = function()
-				local trouble = new.shown:trouble() or face and face.is_incomplete and "the file is incomplete" or nil
+				return { title = around.resource.name, style_sheet = sheet, top = top, main = { kind = "document", key = "font", document = "font", label = own and name_of(own) or around.resource.name } }
+			end, documents = function() return new.font_preview end, size = function(w, h) return math.min(WIDE, w or WIDE), math.min(HIGH, h or HIGH) end, get_status_message = function()
+				local trouble = new.font_preview:get_error_message() or face and face.is_incomplete and "the file is incomplete" or nil
 				return trouble and "Can't show all of this font: " .. trouble .. "." or nil
 			end, choosers = function()
 				noted:read("")
 				local out, own = {}, face --: is(out, List(choosers.Chooser))
 				if new.faces > 1 then out[#out + 1] = face_chooser end
 				if own and #own.styles > 1 then out[#out + 1] = style_chooser end
-				if own and #features_of.shown(own.features) > 0 then out[#out + 1] = feature_chooser end
+				if own and #features_of.list_selectable_features(own.features) > 0 then out[#out + 1] = feature_chooser end
 				return out
-			end, out = function() return { is = "object", fields = { face = index, axes = json_of(axes), features = json_of(features) } } end, actions = function()
+			end, serialize_state = function() return { is = "object", fields = { face = index, axes = json_of(axes), features = json_of(features) } } end, actions = function()
 				noted:read("")
 				local out = {} --: is(out, List(invoking.Action))
-				if can_install() then out[#out + 1] = { id = "install_font", needs = {}, run = function(_, context)
+				if can_install() then out[#out + 1] = { id = "install_font", required_parameters = {}, run = function(_, context)
 					context.finish()
 					install()
 				end } end
-				if can_uninstall() then out[#out + 1] = { id = "uninstall_font", needs = {}, run = function(_, context)
+				if can_uninstall() then out[#out + 1] = { id = "uninstall_font", required_parameters = {}, run = function(_, context)
 					context.finish()
 					uninstall()
 				end } end
 				if next(axes) or next(features) then
-					out[#out + 1] = { id = "font_usual", needs = {}, run = function(_, context)
+					out[#out + 1] = { id = "font_usual", required_parameters = {}, run = function(_, context)
 						axes, features = {}, {}
 						changed()
 						context.finish()
 					end }
 				end
 				return out
-			end, looked = way.nothing, close = function(done)
+			end, check_for_changes = way.do_nothing, close = function(done)
 				is_closed = true
 				new.close()
 				done()
@@ -381,17 +381,17 @@ function M.new(opener, installing)
 			end)
 			if new.faces > 1 then new.names(function(all)
 				names = all
-				noted:wrote("")
+				noted:record_change("")
 			end) end
 		end)
 	end
 	local function small(_, _, side, told, of)
-		--: is(side, Number); is(told, Function({ Optional(way.Small) }, {})); is(of, way.SmallOf)
+		--: is(side, Number); is(told, Function({ Optional(way.Thumbnail) }, {})); is(of, way.ThumbnailRequest)
 		--: returns()
-		if kinds.of(of.name) ~= "font" then return told(nil) end
-		opener.small(side, told, of)
+		if kinds.category_id_from_file_name(of.name) ~= "font" then return told(nil) end
+		opener.create_thumbnail(side, told, of)
 	end
-	local own = { id = "font", shows = "files.file.File", open = open, small = small } --: is(own, way.Way)
+	local own = { id = "font", supported_type_name = "files.file.File", open = open, create_thumbnail = small } --: is(own, way.Viewer)
 	return own
 end
 

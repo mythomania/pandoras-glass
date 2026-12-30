@@ -13,10 +13,10 @@ local way = require("pdog.way")
 
 local M = {}
 
---: Options = { documents = Function({ Function({ rendered_texts.RenderedTexts }, {}) }, {}), file_of = Function({ thing.Thing }, { files.File }), after = Function({ Number, Function({}, {}) }, {}) }
---: Derived = { format = String, as = String, action = String, endings = Set(String), cant = String, open = Function({ way.Around, Function({ Optional(way.View) }, {}) }, {}), first = Function({}, { Boolean }) }
+--: Options = { documents = Function({ Function({ rendered_texts.RenderedTexts }, {}) }, {}), file_of = Function({ thing.Resource }, { files.File }), after = Function({ Number, Function({}, {}) }, {}) }
+--: Derived = { format = String, as = String, action = String, endings = Set(String), cant = String, open = Function({ way.ViewerContext, Function({ Optional(way.View) }, {}) }, {}), first = Function({}, { Boolean }) }
 --: Asked = { answer = Optional(Boolean), hear = Optional(Function({ Boolean }, {})) }
---: DerivedViews = { other = Function({ Derived }, { also.Other }), ahead = Function({ way.Way, Set(String) }, { way.Way }) }
+--: DerivedViews = { other = Function({ Derived }, { also.AlternativeView }), ahead = Function({ way.Viewer, Set(String) }, { way.Viewer }) }
 
 -- The file isn't held back longer than this if the computer is slow. Then it has no such action.
 local MOST_MS = 2000
@@ -28,12 +28,12 @@ function M.new(o)
 	-- By the format and the address.
 	local waiting = {} --: is(waiting, Map(String, Asked))
 	local function key_of(format, around)
-		--: is(format, String); is(around, way.Around)
+		--: is(format, String); is(around, way.ViewerContext)
 		--: returns(String)
-		return format .. " " .. around.at()
+		return format .. " " .. around.get_address()
 	end
 	local function ask(one, around)
-		--: is(one, Derived); is(around, way.Around)
+		--: is(one, Derived); is(around, way.ViewerContext)
 		--: returns()
 		local key = key_of(one.format, around)
 		if waiting[key] then return end
@@ -50,25 +50,25 @@ function M.new(o)
 			if hear then hear(is) end
 		end
 		o.after(MOST_MS, function() answer(false) end)
-		o.documents(function(there) there.read_beginning({ format = one.format, file = o.file_of(around.part) }, function(result) answer(result.is == "done") end) end)
+		o.documents(function(there) there.read_beginning({ format = one.format, file = o.file_of(around.viewed_part) }, function(result) answer(result.is == "done") end) end)
 	end
 	local own = { other = function(one)
 		known[#known + 1] = one
-		local other = { as = one.as, action = one.action, open = one.open, offers = function(around, _, hear)
+		local other = { view_id = one.as, action = one.action, open = one.open, offers = function(around, _, hear)
 			local key = key_of(one.format, around)
 			local asked = waiting[key]
 			waiting[key] = nil
 			if not asked then return hear(false) end
 			local answer = asked.answer
 			if answer ~= nil then hear(answer) else asked.hear = hear end
-		end, shares = false, blocked = "", cant = one.cant, first = one.first } --: is(other, also.Other)
+		end, shares = false, blocked = "", cant = one.cant, is_initial_view = one.first } --: is(other, also.AlternativeView)
 		return other
 	end, ahead = function(inner, endings)
-		local own = { id = inner.id, shows = inner.shows, open = function(around, told)
-			local ending = texts.fold(around.thing.name:match("%.([^.]+)$") or "")
+		local own = { id = inner.id, supported_type_name = inner.supported_type_name, open = function(around, told)
+			local ending = texts.fold(around.resource.name:match("%.([^.]+)$") or "")
 			if endings[ending] then for _, one in ipairs(known) do if one.endings[ending] then ask(one, around) end end end
 			inner.open(around, told)
-		end, small = inner.small, asked = inner.asked } --: is(own, way.Way)
+		end, create_thumbnail = inner.create_thumbnail, on_demand_options = inner.on_demand_options } --: is(own, way.Viewer)
 		return own
 	end } --: is(own, DerivedViews)
 	return own

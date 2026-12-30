@@ -21,7 +21,7 @@ local function lookup(cp)
 	return values[low] or 1
 end
 
-function M.of(cp)
+function M.get_cell_width(cp)
 	--: is(cp, Number)
 	--: returns(Number, Boolean)
 	local value = known[cp]

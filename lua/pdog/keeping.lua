@@ -55,10 +55,10 @@ function M.on_disk(kept, path_of, at_of)
 	--: is(kept, kept_on_disk.Kept); is(path_of, Function({ String }, { Optional(String) })); is(at_of, Function({ String }, { String }))
 	--: returns(Source)
 	local own = { key = function(at)
-		local path = path_of(thing.place(at))
+		local path = path_of(thing.strip_version(at))
 		return path and kept.key_for(path) or nil
 	end, key_at = function(at)
-		local path = path_of(thing.place(at))
+		local path = path_of(thing.strip_version(at))
 		return path and kept.key_at(path) or nil
 	end, at = function(key)
 		if not M.is_key(key) then return nil end
@@ -78,7 +78,7 @@ function M.on_disk(kept, path_of, at_of)
 			hear(all)
 		end)
 	end, moved = function(from, to)
-		local before, now = path_of(thing.place(from)), path_of(thing.place(to))
+		local before, now = path_of(thing.strip_version(from)), path_of(thing.strip_version(to))
 		if before and now then kept.moved(before, now) end
 	end, hold = kept.hold } --: is(own, Source)
 	return own
@@ -92,7 +92,7 @@ function M.new(sources)
 			local key = one.key(at)
 			if key then return key end
 		end
-		return thing.place(at)
+		return thing.strip_version(at)
 	end, key_at = function(at)
 		for _, one in ipairs(sources) do
 			local key = one.key_at(at)

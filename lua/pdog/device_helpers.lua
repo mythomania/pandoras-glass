@@ -14,25 +14,25 @@ local schemas = require("data.schemas")
 --: Options = { settings = Function({}, { schema_settings.Settings }), list = Function({}, { Optional(String) }), kept = Function({ String }, { Optional(String) }) }
 
 return function(tools, o)
-	--: is(tools, results.Tools); is(o, Options)
+	--: is(tools, results.EventLoop); is(o, Options)
 	local known_of, without = nil, nil --: is(known_of, Optional(schema_settings.Settings)); is(without, Optional(schema_settings.Settings))
 	local known = schemas.new({ settings = function()
 		local now = o.settings()
 		local own = without
 		if not own or known_of ~= now then
-			own = { off = now.off, files = {} } --: is(own, schema_settings.Settings)
+			own = { disabled_formats = now.disabled_formats, files = {} } --: is(own, schema_settings.Settings)
 			known_of, without = now, own
 		end
 		return own
-	end, may = function(_) return false end, list = o.list, home = "", read_local = function(_) return nil, "it's on this computer" end, kept = o.kept,
-		keep = function(_, _) return "Schemas aren't downloaded here." end, fetch = function(_, _, _, told) told(nil, "schemas aren't downloaded here", nil) end })
+	end, is_downloaded_automatically = function(_) return false end, list = o.list, home_folder_path = "", read_local = function(_) return nil, "it's on this computer" end, read_cached_schema = o.kept,
+		write_cached_schema = function(_, _) return "Schemas aren't downloaded here." end, fetch = function(_, _, _, told) told(nil, "schemas aren't downloaded here", nil) end })
 	return function(name)
 		--: is(name, String)
-		local format = languages.of(name)
+		local format = languages.find_format_by_file_name(name)
 		if not format then return nil end
-		return helping.new({ tools = tools, description = function(_, doc)
+		return helping.new({ event_loop = tools, description = function(_, doc)
 			local begins, named = named_schema(format.language, doc)
-			return known.find(format.id, "/" .. name, begins, named).description
+			return known.find_schema(format.id, "/" .. name, begins, named).description
 		end })
 	end
 end

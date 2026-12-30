@@ -4,7 +4,7 @@
 local popups = require("window.popup")
 
 --: local Rect = popups.Rect
---: local Place = popups.Place
+--: local Place = popups.PopupPlacement
 -- One axis. at: the anchor point on the rectangle; to: on which side of that point the popup lies: each -1, 0 or 1
 --: Line = { from = Number, size = Number, at = Number, to = Number, off = Number, own = Number, low = Number, high = Number }
 
@@ -48,13 +48,13 @@ local function along(line, may)
 	return math.floor(start + 0.5), math.floor(size + 0.5)
 end
 
-function M.place(place, rect, room)
+function M.compute_popup_rect(place, rect, room)
 	--: is(place, Place)
 	--: is(rect, Rect); is(room, Rect)
 	--: returns(Number, Number, Number, Number)
 	local across, down = {}, {}
 	--: is(across, Map(String, Boolean)); is(down, Map(String, Boolean))
-	for _, name in ipairs(place.adjust or {}) do
+	for _, name in ipairs(place.constraint_adjustments or {}) do
 		local what, axis = name:match("^(%a+)_([xy])$")
 		if what then (axis == "x" and across or down)[what] = true end
 	end

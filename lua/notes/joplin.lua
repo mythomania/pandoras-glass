@@ -27,9 +27,9 @@ local services = require("net.service")
 
 local M = {}
 
---: local Running = results.Running
+--: local Running = results.Operation
 --: local Write = keepings.Write
---: Options = { tools = results.Tools, clock = day_names.Clock, name = String, connection = services.Connection, folder = Optional(String), poll_ms = Number, unfinished = Optional(kept.Unfinished) }
+--: Options = { tools = results.EventLoop, clock = day_names.Clock, name = String, connection = services.Connection, folder = Optional(String), poll_ms = Number, unfinished = Optional(kept.Unfinished) }
 --: Folders = { by_id = Map(String, service.Folder), first = Optional(String) }
 
 local MOST = 100
@@ -59,10 +59,10 @@ local function slug(text)
 	return (said:gsub("^%s+", ""):gsub("%s+$", ""):gsub("[%s%-]+", "-"))
 end
 
-local OWN = { around = noted.around, guard = function(text)
+local OWN = { serialize_mark = noted.delimiters_from_mark, guard = function(text)
 	return (text:gsub("==", "\\=\\="))
-end } --: is(OWN, markdown.Own)
-local PARTS = noted.parts({}, { noted.highlight("==") }, OWN, true)
+end } --: is(OWN, markdown.MarkdownSerializerExtension)
+local PARTS = noted.create_syntax_rules({}, { noted.highlight("==") }, OWN, true)
 
 local function yes(number)
 	--: is(number, Optional(Number))
@@ -90,21 +90,21 @@ local function content_of(note, tags, folders)
 	if folder ~= "" then all[#all + 1] = { is = "text", name = FOLDER, text = folder } end
 	for _, tag in ipairs(tags) do all[#all + 1] = property.tag(tag) end
 	for name, value in pairs({ author = note.author or "", source_url = note.source_url or "" }) do if value ~= "" then all[#all + 1] = { is = "text", name = name, text = value } end end
-	if yes(note.is_todo) then all[#all + 1] = { is = "yes or no", name = by_id.names.is_to_do, is_so = true } end
+	if yes(note.is_todo) then all[#all + 1] = { is = "yes or no", name = by_id.names.is_to_do, is_true = true } end
 	if due and due ~= 0 then all[#all + 1] = { is = "time", name = by_id.names.due, unix_seconds = due / 1000 } end
 	if done and done ~= 0 then all[#all + 1] = { is = "time", name = by_id.names.done_at, unix_seconds = done / 1000 } end
-	if yes(note.is_conflict) then all[#all + 1] = { is = "yes or no", name = CONFLICT, is_so = true } end
-	return header.written(all, note.body or "")
+	if yes(note.is_conflict) then all[#all + 1] = { is = "yes or no", name = CONFLICT, is_true = true } end
+	return header.serialize_note(all, note.body or "")
 end
 
 function M.open(options, told)
-	--: is(options, Options); is(told, results.Told(notebooks.Notebook))
+	--: is(options, Options); is(told, results.ResultCallback(notebooks.Notebook))
 	--: returns(Running)
 	local tools, connection = options.tools, options.connection
 
 	-- fetch(page, heard): heard(items, has_more)
 	local function all_of(steps, fail, fetch, next_)
-		--: is(steps, results.Steps); is(fail, Function({ results.Trouble }, {})); is(fetch, Function({ Number, Function({ List(T), Boolean }, {}) }, { Running })); is(next_, Function({ List(T) }, {}))
+		--: is(steps, results.OperationSequence); is(fail, Function({ results.ErrorResult }, {})); is(fetch, Function({ Number, Function({ List(T), Boolean }, {}) }, { Running })); is(next_, Function({ List(T) }, {}))
 		--: returns()
 		local all, page = {}, 0
 		--: is(all, List(T))
@@ -112,7 +112,7 @@ function M.open(options, told)
 			--: returns()
 			page = page + 1
 			if steps.is_stopped() then return fail({ is = "stopped" }) end
-			steps.now(fetch(page, function(items, has_more)
+			steps.set_current_operation(fetch(page, function(items, has_more)
 				for _, one in ipairs(items) do all[#all + 1] = one end
 				if has_more and #items > 0 then go_on() else next_(all) end
 			end))
@@ -120,7 +120,7 @@ function M.open(options, told)
 		go_on()
 	end
 	local function list_folders(steps, fail, next_)
-		--: is(steps, results.Steps); is(fail, Function({ results.Trouble }, {})); is(next_, Function({ Folders }, {}))
+		--: is(steps, results.OperationSequence); is(fail, Function({ results.ErrorResult }, {})); is(next_, Function({ Folders }, {}))
 		--: returns()
 		all_of(steps, fail, function(page, heard)
 			return service.list_folders(connection, { fields = "id,parent_id,title", page = page, limit = MOST, order_by = "title" }, outcomes.expect(false, fail, function(answer) heard(answer.items, answer.has_more) end))
@@ -135,7 +135,7 @@ function M.open(options, told)
 	end
 	-- The names of tags by the ids of notes.
 	local function list_tags(steps, fail, next_)
-		--: is(steps, results.Steps); is(fail, Function({ results.Trouble }, {})); is(next_, Function({ Map(String, List(String)), Map(String, String) }, {}))
+		--: is(steps, results.OperationSequence); is(fail, Function({ results.ErrorResult }, {})); is(next_, Function({ Map(String, List(String)), Map(String, String) }, {}))
 		--: returns()
 		local of, ids = {}, {}
 		--: is(of, Map(String, List(String))); is(ids, Map(String, String))
@@ -166,13 +166,13 @@ function M.open(options, told)
 	end
 	-- nil: there is none, or it's in the trash.
 	local function look_at(steps, id, fail, next_)
-		--: is(steps, results.Steps); is(id, String); is(fail, Function({ results.Trouble }, {})); is(next_, Function({ Optional(service.Note), String, Folders }, {}))
+		--: is(steps, results.OperationSequence); is(id, String); is(fail, Function({ results.ErrorResult }, {})); is(next_, Function({ Optional(service.Note), String, Folders }, {}))
 		--: returns()
-		steps.now(service.get_note(connection, { id = id, fields = FIELDS }, function(note, outcome)
+		steps.set_current_operation(service.get_note(connection, { id = id, fields = FIELDS }, function(note, outcome)
 			local none = { by_id = {}, first = nil } --: is(none, Folders)
 			if not note then
 				if outcome.is == "refused" then return next_(nil, "", none) end
-				return fail(outcomes.trouble(outcome, false))
+				return fail(outcomes.error_result_from_outcome(outcome, false))
 			end
 			list_folders(steps, fail, function(folders)
 				all_of(steps, fail, function(page, heard)
@@ -188,9 +188,9 @@ function M.open(options, told)
 	end
 
 	local function list(heard)
-		--: is(heard, results.Told(List(keepings.Listed)))
+		--: is(heard, results.ResultCallback(List(keepings.Listed)))
 		--: returns(Running)
-		local steps = results.steps()
+		local steps = results.create_operation_sequence()
 		list_folders(steps, heard, function(folders)
 			list_tags(steps, heard, function(tags_of)
 				all_of(steps, heard, function(page, next_)
@@ -206,33 +206,33 @@ function M.open(options, told)
 							if not id or yes(note.encryption_applied) or note.markup_language == 2 then continue end
 							-- A tag or a new name of the folder doesn't change the time.
 							all[#all + 1] = { key = id, is_note = true, version = ("%.0f "):format(note.updated_time or 0) .. content_of(note, tags_of[id] or {}, folders), name = nil, read = function(told_)
-								local own = results.steps()
-								look_at(own, id, told_, function(found, content) if found and not yes(found.deleted_time) then told_(results.done(content)) else told_(results.failed(GONE)) end end)
-								return own.running
+								local own = results.create_operation_sequence()
+								look_at(own, id, told_, function(found, content) if found and not yes(found.deleted_time) then told_(results.success(content)) else told_(results.failed(GONE)) end end)
+								return own.operation
 							end }
 						end
 						for _, resource in ipairs(resources) do
 							local id = resource.id
-							if id then all[#all + 1] = { key = id, is_note = false, version = "", name = resource.title, read = function(told_) return service.get_file_of_resource(connection, { id = id }, outcomes.expect(false, told_, function(bytes) told_(results.done(bytes)) end)) end } end
+							if id then all[#all + 1] = { key = id, is_note = false, version = "", name = resource.title, read = function(told_) return service.get_file_of_resource(connection, { id = id }, outcomes.expect(false, told_, function(bytes) told_(results.success(bytes)) end)) end } end
 						end
-						heard(results.done(all))
+						heard(results.success(all))
 					end)
 				end)
 			end)
 		end)
-		return steps.running
+		return steps.operation
 	end
 
 	-- The id of the folder with this path, which is made if there is none.
 	local function folder_at(steps, folders, path, fail, next_)
-		--: is(steps, results.Steps); is(folders, Folders); is(path, String); is(fail, Function({ results.Trouble }, {})); is(next_, Function({ String }, {}))
+		--: is(steps, results.OperationSequence); is(folders, Folders); is(path, String); is(fail, Function({ results.ErrorResult }, {})); is(next_, Function({ String }, {}))
 		--: returns()
 		for id in pairs(folders.by_id) do if path_of(folders, id) == path then return next_(id) end end
 		local before, name = path:match("^(.*)/([^/]+)$")
 		local function add(parent)
 			--: is(parent, String)
 			--: returns()
-			steps.now(service.add_folder(connection, { body = { title = name or path, parent_id = parent } }, outcomes.expect(true, fail, function(folder)
+			steps.set_current_operation(service.add_folder(connection, { body = { title = name or path, parent_id = parent } }, outcomes.expect(true, fail, function(folder)
 				folders.by_id[folder.id or ""] = folder
 				next_(folder.id or "")
 			end)))
@@ -244,17 +244,17 @@ function M.open(options, told)
 	end
 
 	local function cursor(steps, fail, next_)
-		--: is(steps, results.Steps); is(fail, Function({ results.Trouble }, {})); is(next_, Function({ String }, {}))
+		--: is(steps, results.OperationSequence); is(fail, Function({ results.ErrorResult }, {})); is(next_, Function({ String }, {}))
 		--: returns()
-		steps.now(service.list_events(connection, {}, outcomes.expect(false, fail, function(answer) next_(answer.cursor) end)))
+		steps.set_current_operation(service.list_events(connection, {}, outcomes.expect(false, fail, function(answer) next_(answer.cursor) end)))
 	end
 
 	-- Joplin notes what was changed a moment later, with a number that counts up, and keeps only the last one of each note. So a number that isn't there any more is of a note that was changed twice.
 	-- written_at: what Joplin said when it was written: what is noted from then on is that, or came after it.
 	local function settle(steps, key, since, written_at, times, fail, next_)
-		--: is(steps, results.Steps); is(key, String); is(since, String); is(written_at, Number); is(times, Number); is(fail, Function({ results.Trouble }, {})); is(next_, Function({ Boolean }, {}))
+		--: is(steps, results.OperationSequence); is(key, String); is(since, String); is(written_at, Number); is(times, Number); is(fail, Function({ results.ErrorResult }, {})); is(next_, Function({ Boolean }, {}))
 		--: returns()
-		steps.now(service.list_events(connection, { cursor = since }, outcomes.expect(false, fail, function(answer)
+		steps.set_current_operation(service.list_events(connection, { cursor = since }, outcomes.expect(false, fail, function(answer)
 			local expected, is_alone = (tonumber(since) or 0) + 1, true
 			for _, one in ipairs(answer.items) do
 				if one.id ~= expected then is_alone = false end
@@ -264,8 +264,8 @@ function M.open(options, told)
 					is_alone = false
 				end
 			end
-			if times == 0 then return fail({ is = "unclear", why = "Joplin didn't confirm the change" }) end
-			tools.wake(function()
+			if times == 0 then return fail({ is = "unclear", error_message = "Joplin didn't confirm the change" }) end
+			tools.schedule(function()
 				local go = settle
 				go(steps, key, since, written_at, times - 1, fail, next_)
 			end, tools.now_ms() + AGAIN_MS)
@@ -274,7 +274,7 @@ function M.open(options, told)
 
 	-- fail: nothing was changed. After the first change, what goes wrong is unclear.
 	local function put(steps, id, content, was, folders, since, heard)
-		--: is(steps, results.Steps); is(id, Optional(String)); is(content, String); is(was, Optional(String)); is(folders, Folders); is(since, String); is(heard, results.Told(keepings.Wrote))
+		--: is(steps, results.OperationSequence); is(id, Optional(String)); is(content, String); is(was, Optional(String)); is(folders, Folders); is(since, String); is(heard, results.ResultCallback(keepings.Wrote))
 		--: returns()
 		local said, body_from = header.read(content)
 		local fields = { title = header.title(said), body = content:sub(body_from + 1), author = "", source_url = "", is_todo = 0, todo_due = 0, todo_completed = 0, deleted_time = 0 } --: is(fields, service.NoteChange)
@@ -293,9 +293,9 @@ function M.open(options, told)
 		end
 		for _, one in ipairs(property.texts((header.read(was or "")), TAG)) do had[one] = true end
 		local function unclear(trouble)
-			--: is(trouble, results.Trouble)
+			--: is(trouble, results.ErrorResult)
 			--: returns()
-			heard({ is = "unclear", why = "the note was written, but then an error occurred: " .. results.why(trouble) })
+			heard({ is = "unclear", error_message = "the note was written, but then an error occurred: " .. results.error_message_from_result(trouble) })
 		end
 		local function put_tags(key, written_at)
 			--: is(key, String); is(written_at, Number)
@@ -307,7 +307,7 @@ function M.open(options, told)
 			local function finish()
 				--: returns()
 				settle(steps, key, since, written_at, TIMES, unclear, function(is_alone)
-					if id and not is_alone then heard({ is = "unclear", why = BOTH }) else heard(results.done(keepings.wrote(key))) end
+					if id and not is_alone then heard({ is = "unclear", error_message = BOTH }) else heard(results.success(keepings.create_write_result(key))) end
 				end)
 			end
 			if #steps_left == 0 then return finish() end
@@ -320,17 +320,17 @@ function M.open(options, told)
 					if not one then return finish() end
 					local tag = ids[one.name]
 					local function done(_, outcome)
-						--: is(_, Optional(json.Json)); is(outcome, services.Outcome)
+						--: is(_, Optional(json.Json)); is(outcome, services.CallOutcome)
 						--: returns()
-						if outcome.is == "answer" then go_on() else unclear(outcomes.trouble(outcome, true)) end
+						if outcome.is == "answer" then go_on() else unclear(outcomes.error_result_from_outcome(outcome, true)) end
 					end
 					if not one.is_new then
 						if not tag then return go_on() end
-						steps.now(service.take_tag_off_note(connection, { id = tag, note_id = key }, done))
-					elseif tag then steps.now(service.put_tag_on_note(connection, { id = tag, body = { id = key } }, done))
+						steps.set_current_operation(service.take_tag_off_note(connection, { id = tag, note_id = key }, done))
+					elseif tag then steps.set_current_operation(service.put_tag_on_note(connection, { id = tag, body = { id = key } }, done))
 					else
-						steps.now(service.add_tag(connection, { body = { title = one.name } }, outcomes.expect(true, unclear, function(new)
-							steps.now(service.put_tag_on_note(connection, { id = new.id or "", body = { id = key } }, done))
+						steps.set_current_operation(service.add_tag(connection, { body = { title = one.name } }, outcomes.expect(true, unclear, function(new)
+							steps.set_current_operation(service.put_tag_on_note(connection, { id = new.id or "", body = { id = key } }, done))
 						end)))
 					end
 				end
@@ -340,15 +340,15 @@ function M.open(options, told)
 		if folder == "" then return heard(results.failed("notes in Joplin have to be in a folder")) end
 		folder_at(steps, folders, folder, heard, function(parent)
 			fields.parent_id = parent
-			if id then steps.now(service.change_note(connection, { id = id, body = fields }, outcomes.expect(true, heard, function(note) put_tags(id, note.updated_time or 0) end)))
-			else steps.now(service.add_note(connection, { body = fields }, outcomes.expect(true, heard, function(note) put_tags(note.id or "", note.updated_time or 0) end))) end
+			if id then steps.set_current_operation(service.change_note(connection, { id = id, body = fields }, outcomes.expect(true, heard, function(note) put_tags(id, note.updated_time or 0) end)))
+			else steps.set_current_operation(service.add_note(connection, { body = fields }, outcomes.expect(true, heard, function(note) put_tags(note.id or "", note.updated_time or 0) end))) end
 		end)
 	end
 
 	local function write(change, heard)
-		--: is(change, Write); is(heard, results.Told(keepings.Wrote))
+		--: is(change, Write); is(heard, results.ResultCallback(keepings.Wrote))
 		--: returns(Running)
-		local steps, key, before, after = results.steps(), change.key, change.before, change.after
+		local steps, key, before, after = results.create_operation_sequence(), change.key, change.before, change.after
 		cursor(steps, heard, function(since)
 			if not key then
 				list_folders(steps, heard, function(folders) put(steps, nil, after or "", nil, folders, since, heard) end)
@@ -361,38 +361,38 @@ function M.open(options, told)
 				if before and content ~= before then return heard(results.failed(CHANGED)) end
 				if not before and not is_gone then return heard(results.failed("it already exists")) end
 				if after then return put(steps, key, after, content, folders, since, heard) end
-				steps.now(service.remove_note(connection, { id = key }, function(_, outcome)
-					if outcome.is ~= "answer" then return heard(outcomes.trouble(outcome, true)) end
-					settle(steps, key, since, 0, TIMES, heard, function() heard(results.done(keepings.wrote(""))) end)
+				steps.set_current_operation(service.remove_note(connection, { id = key }, function(_, outcome)
+					if outcome.is ~= "answer" then return heard(outcomes.error_result_from_outcome(outcome, true)) end
+					settle(steps, key, since, 0, TIMES, heard, function() heard(results.success(keepings.create_write_result(""))) end)
 				end))
 			end)
 		end)
-		return steps.running
+		return steps.operation
 	end
 
 	local keeping = { list = list, write = write, write_all = nil, add_file = function(file, heard)
-		--: is(file, notebooks.NewFile); is(heard, results.Told(String))
+		--: is(file, notebooks.NewFile); is(heard, results.ResultCallback(String))
 		local props = { is = "object", fields = { title = file.name, filename = file.name } } --: is(props, json.Table)
-		return service.add_resource(connection, { body = { data = file.content, props = json.write(props) } }, outcomes.expect(true, heard, function(resource) heard(results.done(resource.id or "")) end))
+		return service.add_resource(connection, { body = { data = file.content, props = json.write(props) } }, outcomes.expect(true, heard, function(resource) heard(results.success(resource.id or "")) end))
 	end, is_heard_late = true, follow = function(tell, fail)
-		--: is(tell, Function({ Optional(String) }, {})); is(fail, Function({ results.Trouble }, {}))
-		local steps, last = results.steps(), nil
+		--: is(tell, Function({ Optional(String) }, {})); is(fail, Function({ results.ErrorResult }, {}))
+		local steps, last = results.create_operation_sequence(), nil
 		--: is(last, Optional(String))
 		local function look()
 			--: returns()
 			if steps.is_stopped() then return end
-			steps.now(service.list_events(connection, { cursor = last }, outcomes.expect(false, function(trouble)
+			steps.set_current_operation(service.list_events(connection, { cursor = last }, outcomes.expect(false, function(trouble)
 				if trouble.is ~= "not now" then return fail(trouble) end
-				tools.wake(look, tools.now_ms() + options.poll_ms)
+				tools.schedule(look, tools.now_ms() + options.poll_ms)
 			end, function(answer)
 				local is_first = last == nil
 				last = answer.cursor
 				if not is_first and #answer.items > 0 then tell() end
-				tools.wake(look, tools.now_ms() + options.poll_ms)
+				tools.schedule(look, tools.now_ms() + options.poll_ms)
 			end)))
 		end
 		look()
-		return steps.running
+		return steps.operation
 	end } --: is(keeping, keepings.Keeping)
 
 	local scheme = { written = function(key) return ":/" .. key end, read = function(address)
@@ -400,21 +400,21 @@ function M.open(options, told)
 		return id and #id == 32 and id:lower() or nil
 	end, nothing = nil, title_in = nil } --: is(scheme, by_id.Scheme)
 	local KINDS = { [TAG] = "text", [FOLDER] = "text", author = "text", source_url = "text", [by_id.names.is_to_do] = "yes or no", [by_id.names.due] = "time", [by_id.names.done_at] = "time" } --: is(KINDS, Map(String, String))
-	local steps = results.steps()
+	local steps = results.create_operation_sequence()
 	list_folders(steps, told, function(folders)
 		local folder = options.folder or folders.first or "Inbox"
-		told(results.done(kept({ tools = tools, name = options.name, keeping = keeping, unfinished = options.unfinished, notation = by_id.notation({ tools = tools, clock = options.clock, scheme = scheme, parts = PARTS, own = OWN, take_tag = nil, headings = slug, has_parts = true, can_have = function(one)
+		told(results.success(kept({ tools = tools, name = options.name, keeping = keeping, unfinished = options.unfinished, notation = by_id.notation({ tools = tools, clock = options.clock, scheme = scheme, parts = PARTS, own = OWN, take_tag = nil, headings = slug, has_parts = true, can_have = function(one)
 			if one.name == CONFLICT then return "only Joplin can mark a note as a conflict" end
 			local kind = KINDS[one.name]
 			if not kind then return "notes in Joplin can't have the property " .. one.name end
-			if one.is ~= kind or one.is == "yes or no" and not one.is_so then return ("%s is a %s in Joplin"):format(one.name, kind) end
+			if one.is ~= kind or one.is == "yes or no" and not one.is_true then return ("%s is a %s in Joplin"):format(one.name, kind) end
 			if one.is == "text" and (one.text == "" or one.text:find("^%s") or one.text:find("%s$")) then return one.name .. " can't be empty there, or have spaces at the start or end" end
 			if one.name == TAG and one.is == "text" and keepings.folded(one.text) ~= one.text then return ("%q can't be a tag in Joplin: tags have to be lowercase"):format(one.text) end
 			if one.name == FOLDER and one.is == "text" and (one.text:find("^/") or one.text:find("/$") or one.text:find("//", 1, true)) then return "this isn't a valid folder path" end
 			return nil
 		end, only_one = { [FOLDER] = true, author = true, source_url = true, [by_id.names.is_to_do] = true, [by_id.names.due] = true, [by_id.names.done_at] = true }, always = { { is = "text", name = FOLDER, text = folder } }, shows_notes = false, has_days = false, to_dos = true }) })))
 	end)
-	return steps.running
+	return steps.operation
 end
 
 return M

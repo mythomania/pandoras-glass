@@ -186,7 +186,7 @@ local function listen(self)
 	--: is(self, Sorted)
 	--: returns()
 	self.version = self.from.version
-	changes.reading(self.reader, function()
+	changes.track_reads(self.reader, function()
 		self.from:read("*")
 		return true
 	end)
@@ -203,7 +203,7 @@ function M.new(from, keys, words)
 	--: is(all, List(String))
 	--: is(searches, Map(String, Search))
 	local self = setmetatable({ from = from, keys = keys, words = words, filed = filed, gone = gone, all = all, searches = searches,
-		uses = 0, version = 0, changes = noted, reader = changes.reader(function() noted:wrote("order") end) }, Sorted)
+		uses = 0, version = 0, changes = noted, reader = changes.reader(function() noted:record_change("order") end) }, Sorted)
 	move_many(self, keys())
 	listen(self)
 	return self
@@ -213,7 +213,7 @@ end
 local function catch_up(self)
 	--: is(self, Sorted)
 	--: returns()
-	if not self.reader.changed then return end
+	if not self.reader.is_invalidated then return end
 	local keys = self.from:since(self.version)
 	listen(self)
 	if keys and #keys <= FEW then

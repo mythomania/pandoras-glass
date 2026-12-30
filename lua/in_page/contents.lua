@@ -17,7 +17,7 @@ local texts = require("unicode.texts")
 
 local M = {}
 
---: local Thing = thing.Thing
+--: local Thing = thing.Resource
 
 local KIND, TYPE = "files.file.File", "application/octet-stream"
 
@@ -41,11 +41,11 @@ end
 function M.address(browser, part, kind)
 	--: is(browser, browsers.Window); is(part, Thing); is(kind, String)
 	--: returns(String)
-	return address(browser, part.at, kind)
+	return address(browser, part.address, kind)
 end
 
 function M.address_of(browser, side, file, kind)
-	--: is(browser, browsers.Window); is(side, carried.Side); is(file, files.File); is(kind, String)
+	--: is(browser, browsers.Window); is(side, carried.Endpoint); is(file, files.File); is(kind, String)
 	--: returns(String)
 	-- What goes to the computer for one that came from it is where it is.
 	local said = json.read(file_carried.File(side).write(file, ""))
@@ -57,10 +57,10 @@ end
 local function link(browser, types, one)
 	--: is(browser, browsers.Window); is(types, described.Types); is(one, Thing)
 	--: returns(Optional(browsers.HTMLAnchorElement))
-	local part = thing.part(types, one, KIND)
+	local part = thing.find_part_of_type(types, one, KIND)
 	local node = browser.HTMLAnchorElement.of(browser.document.createElement("a"))
 	if not part or not node then return nil end
-	node.href = "content/" .. browser.encodeURIComponent(part.at) .. "?save=" .. browser.encodeURIComponent(one.name)
+	node.href = "content/" .. browser.encodeURIComponent(part.address) .. "?save=" .. browser.encodeURIComponent(one.name)
 	node.download = one.name
 	return node
 end

@@ -14,13 +14,13 @@ local ACROSS = { up = true, down = true, page_up = true, page_down = true } --: 
 -- With Ctrl: what a browser does in a text that can't be changed, and in one that can.
 local READS, CHANGES = { a = true, c = true, v = true, x = true }, { a = true, c = true, v = true, x = true, y = true, z = true } --: is(READS, Set(String)); is(CHANGES, Set(String))
 
-function M.of(e)
+function M.key_from_event(e)
 	--: is(e, browsers.KeyboardEvent)
 	--: returns(controls.Key)
 	-- AltGr is told as Ctrl and Alt together, but only types.
 	local types, text = e.getModifierState("AltGraph"), nil --: is(text, Optional(String))
 	if texts.size(e.key) == 1 then text = e.key end
-	return { by = nil, by_then = nil, key = NAMES[e.key] or texts.fold(e.key), text = text, shift = e.shiftKey, ctrl = e.ctrlKey and not types, alt = e.altKey and not types, super = e.metaKey, again = e["repeat"], time = e.timeStamp }
+	return { item_delta = nil, by_then = nil, key = NAMES[e.key] or texts.fold(e.key), text = text, shift = e.shiftKey, ctrl = e.ctrlKey and not types, alt = e.altKey and not types, super = e.metaKey, is_repeat = e["repeat"], time = e.timeStamp }
 end
 
 function M.is_typing(key, has_lines, can_change)

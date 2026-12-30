@@ -27,15 +27,15 @@ local function world(places, trouble)
 	local function opened(content)
 		local function find(at, told)
 			own.asked = own.asked + 1
-			return results.later(tools, told, results.done(places))
+			return results.deliver_later(tools, told, results.success(places))
 		end
-		return { name = "a", content = content, list_problems = function(told) return results.later(tools, told, results.done({})) end, change = function(new, told) return results.later(tools, told, results.done(opened(new))) end,
-			close = function(told) return results.later(tools, told, results.nothing) end, find_definitions = find, find_uses = find }
+		return { name = "a", content = content, list_problems = function(told) return results.deliver_later(tools, told, results.success({})) end, change = function(new, told) return results.deliver_later(tools, told, results.success(opened(new))) end,
+			close = function(told) return results.deliver_later(tools, told, results.success_without_value) end, find_definitions = find, find_uses = find }
 	end
 	local helper = { open = function(text, told)
 		own.opened = own.opened + 1
-		return results.later(tools, told, trouble and results.failed(trouble) or results.done(opened(text.content)))
-	end, close = function(told) return results.later(tools, told, results.nothing) end }
+		return results.deliver_later(tools, told, trouble and results.failed(trouble) or results.success(opened(text.content)))
+	end, close = function(told) return results.deliver_later(tools, told, results.success_without_value) end }
 	local files_of
 	function own.show(path)
 		local there = own.open[path]

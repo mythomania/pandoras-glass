@@ -34,7 +34,7 @@ local way = require("pdog.way")
 --: Playing = {
 --:   view = way.View,
 --:   changes = changes.Changes,
---:   open = Function({ films.Opened }, {}),
+--:   open = Function({ films.VideoOpenedCallback }, {}),
 --:   track = Function({}, { Optional(Number) }),
 --:   length = Function({}, { Number }),
 --:   position = Function({}, { Number }),
@@ -49,8 +49,8 @@ local way = require("pdog.way")
 --:   view_of = Function({}, { Optional(String) }),
 --: }
 --: Spectrograms = {
---:   other = also.Other,
---:   plays = Function({ way.Around, Playing }, {}),
+--:   other = also.AlternativeView,
+--:   plays = Function({ way.ViewerContext, Playing }, {}),
 --:   restyle = Function({}, {}),
 --: }
 
@@ -66,7 +66,7 @@ local LINE, EDGE, DARK = 0xFFFFFFFF, 1, 0x99000000
 -- the top the times are, which leaves the marks of clipping free (logical pixels). Their ink is the line's, with a dark halo, so they're read on every color
 -- of every map.
 local TEXT, APART_HZ, APART_TIME, MARK, BELOW = 11, 28, 72, 5, 9
-local HALO = { color = 0xD0000000, wide = 2 } --: is(HALO, display_list.Halo)
+local HALO = { color = 0xD0000000, width_em = 2 } --: is(HALO, display_list.Halo)
 -- So many texts are kept laid out.
 local MOST_TEXTS = 200
 
@@ -79,15 +79,15 @@ function Drawn:draw(list, w, h, seen, scale)
 	--: returns()
 	self.paint(list, w, h, seen, scale)
 end
---: extends(Drawn, shown.Large)
+--: extends(Drawn, shown.LargeImage)
 
 return function(o)
 	--: is(o, Options)
-	local playing_of = weak_map() --: is(playing_of, Map(way.Around, Playing))
+	local playing_of = weak_map() --: is(playing_of, Map(way.ViewerContext, Playing))
 	local styles = changes.new()
 
 	local function open(around, told)
-		--: is(around, way.Around); is(told, Function({ Optional(way.View) }, {}))
+		--: is(around, way.ViewerContext); is(told, Function({ Optional(way.View) }, {}))
 		--: returns()
 		local playing = playing_of[around]
 		local track = playing and playing.track()
@@ -106,27 +106,27 @@ return function(o)
 			local seen = changes.new()
 			local placed = nil --: is(placed, Optional(on_plane.OnPlane))
 			local function go_to(p)
-				--: is(p, controls.Press)
+				--: is(p, controls.PressEvent)
 				--: returns()
 				local plane = placed and placed.plane
 				if not plane then return end
-				local column = (p.x - plane.left) / plane:shows()
+				local column = (p.x - plane.left) / plane:get_scale()
 				if column >= 0 and column <= width then playing.go(column * of.per / of.rate) end
 			end
 			-- As `around`, but with a plane and a state of its own, and a click that goes to a time instead of what "content:click" is bound to.
 			local derived = { is_draft = around.is_draft, tried_background = around.tried_background, timers = around.timers, click = go_to, drag_of = around.drag_of, refuse = around.refuse, clock = around.clock,
 				opens = around.opens, link_to = around.link_to, follow_link = around.follow_link, confirm = around.confirm, frame = around.frame, make_room = around.make_room, window_size = around.window_size,
-				press = around.press, thing = around.thing, part = around.part, saved = also.saved_of(around, "spectrogram"), reach = around.reach, types = around.types, person = around.person,
-				kept = around.kept:under("spectrogram"), now_ms = around.now_ms, log = around.log, say = around.say, begins = around.begins, read = around.read, read_again = around.read_again,
-				replace = around.replace, note = around.note, label = around.label, key = around.key, sign = around.sign, at = around.at, follow = around.follow, add = around.add, put_in_trash = around.put_in_trash,
-				seen = around.seen, small = around.small, small_again = around.small_again, did = around.did, keep = around.keep, copy = around.copy, copied = around.copied, edited = around.edited,
-				run = around.run } --: is(derived, way.Around)
+				press = around.press, resource = around.resource, viewed_part = around.viewed_part, saved_state = also.saved_of(around, "spectrogram"), resource_client = around.resource_client, types = around.types, person = around.person,
+				kept = around.kept:get_scoped_state("spectrogram"), now_ms = around.now_ms, log = around.log, show_message = around.show_message, begins = around.begins, read = around.read, read_again = around.read_again,
+				replace = around.replace, note = around.note, label = around.label, key = around.key, sign = around.sign, get_address = around.get_address, follow = around.follow, add = around.add, put_in_trash = around.put_in_trash,
+				get_theme = around.get_theme, small = around.small, small_again = around.small_again, did = around.did, on_state_changed = around.on_state_changed, copy = around.copy, copied = around.copied, edited = around.edited,
+				run = around.run } --: is(derived, way.ViewerContext)
 			local on = on_plane.new(derived, "film", nil)
 			placed = on
 
 			-- inner: the tiles with the rows and colors `look` names. timer: draws the line again.
 			local look, inner, timer, is_closed = "", nil, nil, false --: is(inner, Optional(larges.Large)); is(timer, Optional(timers.Timer))
-			local follower = changes.reader(function() seen:wrote("") end)
+			local follower = changes.reader(function() seen:record_change("") end)
 			local is_followed = false
 			local texts, kept_texts = {}, 0 --: is(texts, Map(String, layouts.Layout))
 			local function laid(text)
@@ -182,14 +182,14 @@ return function(o)
 			end
 			-- Where the pointer is on the picture, in its columns and rows as it's seen first.
 			local over, over_x, over_y = changes.new(), nil, nil --: is(over_x, Optional(Number)); is(over_y, Optional(Number))
-			on.plane:tell(function(x, y)
+			on.plane:set_pointer_move_callback(function(x, y)
 				if x == over_x and y == over_y then return end
 				over_x, over_y = x, y
-				over:wrote("")
+				over:record_change("")
 			end)
 			-- peaks: the whole file's, once they are complete: the waveform is of the first sound. A new picture then, whose tiles are painted again but not measured.
 			local peaks, is_asked = nil, false --: is(peaks, Optional(films.Peaks))
-			local path = track == 1 and o.path_of(around.at()) or nil
+			local path = track == 1 and o.path_of(around.get_address()) or nil
 			local function look_for_peaks()
 				if is_closed or peaks or not path then return end
 				local hear = not is_asked and look_for_peaks or nil
@@ -197,7 +197,7 @@ return function(o)
 				local known = o.peaks_of(path, hear)
 				if known and known.is_complete then
 					peaks = known
-					seen:wrote("")
+					seen:record_change("")
 				end
 			end
 			look_for_peaks()
@@ -206,7 +206,7 @@ return function(o)
 				--: returns(larges.Large)
 				local now, name = inner, rows .. " " .. colors .. (peaks and " clipped" or "")
 				if now and look == name then return now end
-				if now then now:stop() end
+				if now then now:release() end
 				local new = larges.new(of.picture(rows, colors, peaks), all)
 				inner, look, is_followed = new, name, false
 				return new
@@ -216,9 +216,9 @@ return function(o)
 				if is_closed or w <= 0 or h <= 0 then return end
 				local rows, colors = o.look()
 				local now = tiles(rows, colors)
-				if follower.changed or not is_followed then
+				if follower.is_invalidated or not is_followed then
 					is_followed = true
-					changes.reading(follower, function()
+					changes.track_reads(follower, function()
 						now.changes:read("")
 						playing.changes:read("now")
 						styles:read("")
@@ -234,9 +234,9 @@ return function(o)
 				label(list, rows, w, h, part)
 				if playing.is_playing() and not timer then
 					local ms_a_pixel = 1000 * width * of.per / of.rate / (w * scale)
-					timer = all:after(max(SOONEST, min(LATEST, ms_a_pixel)), function()
+					timer = all:schedule_after(max(SOONEST, min(LATEST, ms_a_pixel)), function()
 						timer = nil
-						seen:wrote("")
+						seen:record_change("")
 					end)
 				end
 			end
@@ -245,8 +245,8 @@ return function(o)
 
 			local film_view = playing.view
 			local view = { page = function() return on.page(width, height, "nothing", nil) end, size = function(w, h) return on.size(width, height, width, height, w, h) end,
-				shape = function() return on.shape(width, height) end, zoom = on.zoom, large = function() return large end, about = film_view.about, toolbars = film_view.toolbars,
-				choosers = film_view.choosers, label = film_view.label, says = film_view.says, notes = function()
+				shape = function() return on.shape(width, height) end, zoom = on.zoom, find_large_image = function() return large end, about = film_view.about, toolbars = film_view.toolbars,
+				choosers = film_view.choosers, label = film_view.label, get_status_message = film_view.get_status_message, notes = function()
 					over:read("")
 					styles:read("")
 					local x, y = over_x, over_y
@@ -257,21 +257,21 @@ return function(o)
 					end
 					local rows = o.look()
 					-- Tenths where a pixel is less than half a second.
-					local text = scales.hertz(scales.frequency(rows, of.rate, 1 - y / height)) .. " · " .. scales.clock(x * of.per / of.rate, of.per / of.rate / on.plane:shows() < 0.5)
+					local text = scales.hertz(scales.frequency(rows, of.rate, 1 - y / height)) .. " · " .. scales.clock(x * of.per / of.rate, of.per / of.rate / on.plane:get_scale() < 0.5)
 					return text, true
 				end, actions = function()
 					-- All but what changes the live display, which isn't seen here.
 					local out = {} --: is(out, List(invoking.Action))
 					for _, one in ipairs(film_view.actions()) do if one.id ~= "next_visualization" then out[#out + 1] = one end end
 					return out
-				end, out = function() return nil end, looked = way.nothing, close = function(done)
+				end, serialize_state = function() return nil end, check_for_changes = way.do_nothing, close = function(done)
 					is_closed = true
 					local waiting, now = timer, inner
-					if waiting then all:stop(waiting) end
-					if now then now:stop() end
+					if waiting then all:cancel_timer(waiting) end
+					if now then now:release() end
 					timer, inner = nil, nil
 					changes.forget(follower)
-					on.plane:tell(nil)
+					on.plane:set_pointer_move_callback(nil)
 					of.close()
 					on.close()
 					done()
@@ -282,14 +282,14 @@ return function(o)
 
 	-- A video with sound has the view as well, and opens as the video whatever the setting for audio files says.
 	local function kind_of(around)
-		--: is(around, way.Around)
+		--: is(around, way.ViewerContext)
 		--: returns(Optional(also.Kind))
-		return kinds.of(around.thing.name) == "audio" and AUDIO or nil
+		return kinds.category_id_from_file_name(around.resource.name) == "audio" and AUDIO or nil
 	end
-	local other = { as = "spectrogram", action = "as_spectrogram", open = open, offers = function(around, _, hear)
+	local other = { view_id = "spectrogram", action = "as_spectrogram", open = open, offers = function(around, _, hear)
 		local playing = playing_of[around]
 		hear(playing ~= nil and playing.track() ~= nil)
-	end, shares = false, blocked = "", cant = "Can't show the file as a spectrogram: the audio can't be read.", first = function(around) return kind_of(around) ~= nil and o.view_of() == "spectrogram" end, kind = kind_of } --: is(other, also.Other)
-	local own = { other = other, plays = function(around, playing) playing_of[around] = playing end, restyle = function() styles:wrote("") end } --: is(own, Spectrograms)
+	end, shares = false, blocked = "", cant = "Can't show the file as a spectrogram: the audio can't be read.", is_initial_view = function(around) return kind_of(around) ~= nil and o.view_of() == "spectrogram" end, kind = kind_of } --: is(other, also.AlternativeView)
+	local own = { other = other, plays = function(around, playing) playing_of[around] = playing end, restyle = function() styles:record_change("") end } --: is(own, Spectrograms)
 	return own
 end

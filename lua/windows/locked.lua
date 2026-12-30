@@ -32,7 +32,7 @@ return function(opts)
 	end
 
 	local function start(work)
-		--: is(work, processes.Work)
+		--: is(work, processes.SandboxedProcessOptions)
 		let_read()
 		local container, code = c.win_shut_tight("pdog.reads." .. hash.hex(opts.random(16)), opts.notes)
 		if not container then return nil, "it can't be shut in: " .. why_of(code) end
@@ -79,9 +79,9 @@ return function(opts)
 			stream:close()
 			c.win_program_close(program)
 		end
-		local other = { hear = function(handler) stream:watch(handler, "read") end, read = function(max) return (stream:read(max)) end,
+		local other = { set_readable_handler = function(handler) stream:watch(handler, "read") end, read = function(max) return (stream:read(max)) end,
 			-- Pipes have room for more than one message.
-			write = function(bytes) stream:write(bytes) end, settle = function(kind)
+			write = function(bytes) stream:write(bytes) end, accept_message_attachments = function(kind)
 				if kind ~= "p" then return kind ~= "r" or place_is_there end
 				local was = place_is_there
 				place_is_there = true
@@ -89,7 +89,7 @@ return function(opts)
 			end, progress = function()
 				if not is_open or not c.win_program_spent(program, spent) then return nil, 0 end
 				return spent:get(0), spent:get(1)
-			end, look = function(at, into) return is_open and c.win_place_read(program, at, into) ~= nil end, leave = function(most_ms, told)
+			end, read_shared_memory = function(at, into) return is_open and c.win_place_read(program, at, into) ~= nil end, terminate_after = function(most_ms, told)
 				if not is_open then return told("it was ended") end
 				is_leaving = true
 				local until_ms = opts.now_ms() + (most_ms or 0)
@@ -102,9 +102,9 @@ return function(opts)
 				look()
 			end, close = function()
 				if not is_leaving then close_all() end
-			end } --: is(other, processes.Other)
+			end } --: is(other, processes.ProcessHandle)
 		return other, nil
 	end
-	--: is(start, processes.StartOther)
+	--: is(start, processes.StartProcess)
 	return start
 end

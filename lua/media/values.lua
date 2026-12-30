@@ -13,7 +13,7 @@ local M = {}
 --: Moving = { is = "moving", points = List(Point) }
 --: Value = OneOf(Number, Moving)
 
-function M.at(value, seconds)
+function M.evaluate_at(value, seconds)
 	--: is(value, Value)
 	--: is(seconds, Number)
 	--: returns(Number)
@@ -43,7 +43,7 @@ function M.shifted(value, seconds)
 	return { is = "moving", points = points }
 end
 
-function M.only(from_seconds, to_seconds)
+function M.create_rectangular_pulse(from_seconds, to_seconds)
 	--: is(from_seconds, Number)
 	--: is(to_seconds, Number)
 	--: returns(Value)

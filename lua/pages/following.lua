@@ -17,9 +17,9 @@ local viewings = require("pages.viewing")
 
 local M = {}
 
---: Read = { source = viewings.Source, losses = List(results.Loss) }
---: Reading = Function({ results.Content(String), results.Told(Read) }, { results.Running })
---: Options = { tools = results.Tools, folder = folders.Folder, name = String, read = Reading, viewing = viewings.Viewing, most_bytes = Number }
+--: Read = { source = viewings.Source, losses = List(results.DataLoss) }
+--: Reading = Function({ results.Content(String), results.ResultCallback(Read) }, { results.Operation })
+--: Options = { tools = results.EventLoop, folder = folders.Folder, name = String, read = Reading, viewing = viewings.Viewing, most_bytes = Number }
 
 -- An editor writes in several steps; so long after the last one it is read (ms).
 local QUIET_MS = 50
@@ -28,37 +28,37 @@ local Following = {}
 Following.__index = Following
 
 function M.html(tools)
-	--: is(tools, results.Tools)
+	--: is(tools, results.EventLoop)
 	--: returns(Reading)
 	return function(content, told)
-		--: is(content, String); is(told, results.Told(Read))
+		--: is(content, String); is(told, results.ResultCallback(Read))
 		local text, why = html.decoded(content, nil)
-		if not text then return results.later(tools, told, results.failed(why or "its character encoding is unknown")) end
+		if not text then return results.deliver_later(tools, told, results.failed(why or "its character encoding is unknown")) end
 		local read = { source = { is = "page", html = text }, losses = {} }
 		--: is(read, Read)
-		return results.later(tools, told, results.done(read))
+		return results.deliver_later(tools, told, results.success(read))
 	end
 end
 
 function M.document(reader, format)
-	--: is(reader, documents.Reader); is(format, documents.Format)
+	--: is(reader, documents.DocumentReader); is(format, documents.Format)
 	--: returns(Reading)
 	return function(content, told)
-		--: is(content, String); is(told, results.Told(Read))
+		--: is(content, String); is(told, results.ResultCallback(Read))
 		return reader.read({ content = content, format = format }, function(result)
-			--: is(result, results.Result(results.WithLosses(documents.Document)))
+			--: is(result, results.Result(results.WithDataLosses(documents.Document)))
 			if result.is ~= "done" then return told(result) end
 			local read = { source = { is = "document", document = result.value.value }, losses = result.value.losses }
 			--: is(read, Read)
-			told(results.done(read))
+			told(results.success(read))
 		end)
 	end
 end
 
 -- The content, unless there is more of it. One byte more is asked for, as not every file says how large it is.
 local function read_at_most(file, most_bytes, told)
-	--: is(file, files.File); is(most_bytes, Number); is(told, results.Told(results.Content(String)))
-	--: returns(results.Running)
+	--: is(file, files.File); is(most_bytes, Number); is(told, results.ResultCallback(results.Content(String)))
+	--: returns(results.Operation)
 	return file.read_part({ from_byte = 0, count_bytes = most_bytes + 1 }, function(result)
 		--: is(result, results.Result(results.Content(String)))
 		if result.is == "done" then if #result.value > most_bytes then return told(results.failed("it's too large to show")) end else end
@@ -76,8 +76,8 @@ local function read(self)
 		self.is_due = true
 		return
 	end
-	local steps = results.steps()
-	self.running = steps.running
+	local steps = results.create_operation_sequence()
+	self.running = steps.operation
 	local function ended(why)
 		--: is(why, Optional(String))
 		--: returns()
@@ -86,28 +86,28 @@ local function read(self)
 		if self.is_due then return read(self) end
 		if self.why ~= why then
 			self.why = why
-			self.changes:wrote("")
+			self.changes:record_change("")
 		end
 	end
-	steps.now(folders.find(options.folder, options.name, function(found)
+	steps.set_current_operation(folders.get_entry(options.folder, options.name, function(found)
 		--: is(found, results.Result(folders.Entry))
-		if found.is ~= "done" then return ended(results.why(found)) end
+		if found.is ~= "done" then return ended(results.error_message_from_result(found)) end
 		local entry = found.value
 		if entry.is ~= "file" then return ended(options.name .. " isn't a file") end
 		if self.is_closed then return ended(nil) end
-		steps.now(read_at_most(entry.file, options.most_bytes, function(result)
+		steps.set_current_operation(read_at_most(entry.file, options.most_bytes, function(result)
 			--: is(result, results.Result(results.Content(String)))
-			if result.is ~= "done" then return ended(results.why(result)) end
+			if result.is ~= "done" then return ended(results.error_message_from_result(result)) end
 			if self.is_closed or self.is_due or result.value == self.content then return ended(nil) end
 			local content = result.value
-			steps.now(options.read(content, function(made)
+			steps.set_current_operation(options.read(content, function(made)
 				--: is(made, results.Result(Read))
-				if made.is ~= "done" then return ended(results.why(made)) end
+				if made.is ~= "done" then return ended(results.error_message_from_result(made)) end
 				if self.is_closed then return ended(nil) end
 				local is_newer = self.content ~= nil
 				self.content, self.lost = content, made.value.losses
-				options.viewing:show(made.value.source, is_newer)
-				self.changes:wrote("")
+				options.viewing:set_source(made.value.source, is_newer)
+				self.changes:record_change("")
 				ended(nil)
 			end))
 		end))
@@ -118,15 +118,15 @@ function M.new(options)
 	--: is(options, Options)
 	--: returns(Following)
 	local self = setmetatable({ options = options, changes = changes.new(), running = nil, following = nil, is_due = false, is_closed = false, content = nil, why = nil, lost = {}, asked = 0 }, Following)
-	--: is(self.running, Optional(results.Running)); is(self.following, Optional(results.Running)); is(self.content, Optional(String)); is(self.why, Optional(String)); is(self.lost, List(results.Loss))
+	--: is(self.running, Optional(results.Operation)); is(self.following, Optional(results.Operation)); is(self.content, Optional(String)); is(self.why, Optional(String)); is(self.lost, List(results.DataLoss))
 	local function soon()
 		self.asked = self.asked + 1
 		local own = self.asked
-		options.tools.wake(function() if own == self.asked and not self.is_closed then read(self) end end, options.tools.now_ms() + QUIET_MS)
+		options.tools.schedule(function() if own == self.asked and not self.is_closed then read(self) end end, options.tools.now_ms() + QUIET_MS)
 	end
 	local follow = options.folder.follow_changes
 	if follow then
-		self.following = follow({ started = function() soon() end, interrupted = function() end, heard = function(name)
+		self.following = follow({ started = function() soon() end, interrupted = function() end, on_event = function(name)
 			--: is(name, String)
 			if name == options.name then soon() end
 		end })
@@ -141,7 +141,7 @@ function Following:trouble()
 end
 
 function Following:losses()
-	--: returns(List(results.Loss))
+	--: returns(List(results.DataLoss))
 	self.changes:read("")
 	return self.lost
 end
@@ -149,19 +149,19 @@ end
 function Following:close()
 	self.is_closed = true
 	local running, following = self.running, self.following
-	if following then following.stop() end
-	if running then running.stop() end
+	if following then following.cancel() end
+	if running then running.cancel() end
 end
 
-function M.beside(tools, folder, most_bytes)
-	--: is(tools, results.Tools); is(folder, folders.Folder); is(most_bytes, Number)
+function M.create_folder_loader(tools, folder, most_bytes)
+	--: is(tools, results.EventLoop); is(folder, folders.Folder); is(most_bytes, Number)
 	--: returns(viewings.Load)
 	return function(wanted, told)
-		--: is(wanted, outside.Wanted); is(told, results.Told(results.Content(String)))
+		--: is(wanted, outside.Wanted); is(told, results.ResultCallback(results.Content(String)))
 		local function never(why)
 			--: is(why, String)
-			--: returns(results.Running)
-			return results.later(tools, told, results.failed(why))
+			--: returns(results.Operation)
+			return results.deliver_later(tools, told, results.failed(why))
 		end
 		local address = wanted.address:gsub("[?#].*$", "")
 		if address:find("^[%w+.-]+:") or address:find("^[/\\]") then return never(wanted.address .. " isn't in the document's folder") end
@@ -178,21 +178,21 @@ function M.beside(tools, folder, most_bytes)
 			end
 		end
 		if #names == 0 then return never("nothing was found at this address") end
-		local steps = results.steps()
+		local steps = results.create_operation_sequence()
 		local function go(place, i)
 			--: is(place, folders.Folder); is(i, Number)
 			--: returns()
-			steps.now(folders.find(place, names[i] or "", function(found)
+			steps.set_current_operation(folders.get_entry(place, names[i] or "", function(found)
 				--: is(found, results.Result(folders.Entry))
 				if found.is ~= "done" then return told(found) end
 				local entry = found.value
 				if entry.is == "folder" and i < #names then return go(entry, i + 1) end
 				if entry.is ~= "file" or i < #names then return told(results.failed(wanted.address .. " isn't a file")) end
-				steps.now(read_at_most(entry.file, most_bytes, told))
+				steps.set_current_operation(read_at_most(entry.file, most_bytes, told))
 			end))
 		end
 		go(folder, 1)
-		return steps.running
+		return steps.operation
 	end
 end
 

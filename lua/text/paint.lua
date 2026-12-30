@@ -103,7 +103,7 @@ end
 local function composite_as(dst, src, n, mode)
 	--: is(mode, String)
 	--: returns()
-	local factors, one, blend = porter_duff[mode], blending.separable[mode], blending.whole[(mode:gsub("^hsl_", ""))]
+	local factors, one, blend = porter_duff[mode], blending.separable[mode], blending.non_separable[(mode:gsub("^hsl_", ""))]
 	if factors then return composite(dst, src, n, factors) end
 	if one then
 		blend = function(vr, vg, vb, ur, ug, ub) return one(vr, ur), one(vg, ug), one(vb, ub) end
@@ -248,7 +248,7 @@ return function(memory, outline, png)
 		if image.format == "BGRA" and w > 0 and h > 0 and #image.data >= w * h * 4 then
 			-- Premultiplied BGRA rows, top to bottom: 0xAARRGGBB in little-endian
 			-- memory.
-			return { w = w, h = h, px = memory.words(image.data:sub(1, w * h * 4)) }
+			return { w = w, h = h, px = memory.uint32s_from_string(image.data:sub(1, w * h * 4)) }
 		end
 		return nil
 	end

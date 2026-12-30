@@ -9,7 +9,7 @@ return function(programs)
 	local NAMES = { x64 = "x86_64", arm64 = "aarch64" }
 	function M.host() return programs.os:lower() .. "-" .. (NAMES[programs.arch] or programs.arch) end
 	function M.folder(path)
-		local at = files.written(path) or programs.fail("which folder is " .. path .. "?")
+		local at = files.path_from_native_path(path) or programs.fail("which folder is " .. path .. "?")
 		programs.make_dirs(at)
 		return assert(files.realpath(at))
 	end

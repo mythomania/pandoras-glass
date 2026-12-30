@@ -84,7 +84,7 @@ return function(sys)
 		for i = 0, f.AVCodecParameters_nb_coded_side_data(about) - 1 do
 			local data = f.AVCodecParameters_coded_side_data_type(about, i) == f.AV_PKT_DATA_DISPLAYMATRIX and f.AVCodecParameters_coded_side_data_data(about, i)
 			if data and data:size() >= 36 then
-				local words = memory.words(data:text(0, 8))
+				local words = memory.uint32s_from_string(data:text(0, 8))
 				local function signed(v) return v >= 2 ^ 31 and v - 2 ^ 32 or v end
 				local quarter = math.floor(math.atan2(signed(words:get(1)), signed(words:get(0))) / (math.pi / 2) + 0.5)
 				return quarter % 4 * 90
@@ -182,7 +182,7 @@ return function(sys)
 		local function write(bytes)
 			--: is(bytes, memories.Bytes)
 			--: returns()
-			if not sys.place.write(0, bytes) then error("the shared memory can't be written", 0) end
+			if not sys.shared_memory.write(0, bytes) then error("the shared memory can't be written", 0) end
 		end
 		local function begin(number, clock)
 			--: is(number, Optional(Number))
@@ -306,7 +306,7 @@ return function(sys)
 			end
 			local text = what_is_in(opened(), open_track.sane)
 			local bytes = memory.Bytes(#text)
-			bytes:put(0, text)
+			bytes:write_string(0, text)
 			write(bytes)
 			return { #text, lacking }
 		end

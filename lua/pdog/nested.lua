@@ -23,7 +23,7 @@ local M = {}
 --: local Control = presentations.Control
 --: Options = { person = elements.Person, is_quiet = Boolean, window = Function({}, { Optional(presentations.Window) }), close = Function({}, {}) }
 -- within(path): the path in it, "" for all of it, or nil if that is outside. box(): in the window.
---: Nested = { presentation = presentations.Presentation, element = Function({}, { Optional(elements.Element) }), has_focus = Function({}, { Boolean }), use = Function({}, {}), close = Function({ Boolean }, {}), given = Function({}, { Optional(presentations.Options) }), within = Function({ String }, { Optional(String) }), outside = Function({ String }, { String }), box = Function({}, { Optional(presentations.Box) }), controls = Function({}, { List(Control) }) }
+--: Nested = { presentation = presentations.Presentation, element = Function({}, { Optional(elements.Element) }), has_focus = Function({}, { Boolean }), use = Function({}, {}), close = Function({ Boolean }, {}), given = Function({}, { Optional(presentations.WindowOptions) }), within = Function({ String }, { Optional(String) }), outside = Function({ String }, { String }), box = Function({}, { Optional(presentations.Box) }), controls = Function({}, { List(Control) }) }
 
 local count = 0
 
@@ -33,11 +33,11 @@ function M.new(o)
 	count = count + 1
 	local key, noted, is_over = "nested " .. count, changes.new(), false
 	local given, guest, element, chooser = nil, nil, nil, nil
-	--: is(given, Optional(presentations.Options)); is(guest, Optional(elements.Guest)); is(element, Optional(elements.Element)); is(chooser, Optional(String))
+	--: is(given, Optional(presentations.WindowOptions)); is(guest, Optional(elements.NestedUiContext)); is(element, Optional(elements.Element)); is(chooser, Optional(String))
 	local function within(path)
 		--: is(path, String)
 		--: returns(Optional(String))
-		local at = guest and guest.at
+		local at = guest and guest.part_path
 		if not at then return nil end
 		if path == at then return "" end
 		return texts.starts(path, at .. "/") and path:sub(#at + 1) or nil
@@ -56,37 +56,37 @@ function M.new(o)
 		return box_of(function(path) return path == "" end)
 	end
 	local function open(options)
-		--: is(options, presentations.Options)
+		--: is(options, presentations.WindowOptions)
 		--: returns(Optional(presentations.Window), Optional(String))
 		if is_over then return nil, "it isn't wanted any more" end
 		local view = options.view
-		local new = elements.part(key, shown.new({ person = options.person or o.person, kept = options.kept, page = options.page, large = view.large, pictures = view.pictures, documents = view.documents }))
-		local own = options.kept:guest(o.is_quiet)
+		local new = elements.create_part(key, shown.new({ person = options.person or o.person, ui_state = options.ui_state, page = options.page, find_large_image = view.find_large_image, pictures = view.pictures, documents = view.documents }))
+		local own = options.ui_state:guest(o.is_quiet)
 		new.guest = own
 		given, guest, element = options, own, new
-		noted:wrote("element")
-		return { close = o.close, forget = way.nothing, go_to = function()
+		noted:record_change("element")
+		return { close = o.close, forget = way.do_nothing, switch_to_window = function()
 			local window = o.window()
-			if window then window.go_to() end
-		end, come_forward = function()
+			if window then window.switch_to_window() end
+		end, request_activation = function()
 			local window = o.window()
-			if window then window.come_forward() end
-		end, set_title = way.nothing, size = function()
+			if window then window.request_activation() end
+		end, set_title = way.do_nothing, size = function()
 			local now = box()
 			if not now then return 0, 0 end
 			return now.w, now.h
-		end, reshape = function(_, cannot) cannot() end, copy = function(offered)
+		end, move_and_resize = function(_, cannot) cannot() end, copy = function(offered)
 			local window = o.window()
 			if window then window.copy(offered) end
-		end, copied = function(hear)
+		end, read_clipboard = function(hear)
 			local window = o.window()
-			if window then window.copied(hear) end
+			if window then window.read_clipboard(hear) end
 		end, clipboard = function()
 			local window = o.window()
 			return window and window.clipboard()
-		end, at = function(x, y)
+		end, list_element_paths_at = function(x, y)
 			local window, out = o.window(), {} --: is(out, List(String))
-			for _, path in ipairs(window and window.at(x, y) or {}) do
+			for _, path in ipairs(window and window.list_element_paths_at(x, y) or {}) do
 				local inner = within(path)
 				if inner and inner ~= "" then out[#out + 1] = inner end
 			end
@@ -111,13 +111,13 @@ function M.new(o)
 		end, drag = function(offered)
 			local window = o.window()
 			return window ~= nil and window.drag(offered, nil)
-		end, tools = {} }, nil
+		end, presentation_actions = {} }, nil
 	end
 	return { presentation = { preview_beside = nil, REMEMBERED = {}, open = open, open_palette = function() return nil, "there is no room for it here" end }, element = function()
 		noted:read("element")
 		return element
 	end, has_focus = function()
-		local is_in = guest ~= nil and guest.state.at ~= nil
+		local is_in = guest ~= nil and guest.state.focused_path ~= nil
 		if is_in and guest then guest.is_quiet = o.is_quiet end
 		return is_in
 	end, use = function() if guest then guest.is_quiet = false end end, close = function(is_lost)
@@ -125,9 +125,9 @@ function M.new(o)
 		is_over = true
 		local options = given
 		given, element = nil, nil
-		noted:wrote("element")
-		if options then options.closed(is_lost) end
-	end, given = function() return given end, within = within, outside = function(path) return (guest and guest.at or "") .. path end, box = box, controls = function()
+		noted:record_change("element")
+		if options then options.on_closed(is_lost) end
+	end, given = function() return given end, within = within, outside = function(path) return (guest and guest.part_path or "") .. path end, box = box, controls = function()
 		local out, at = {}, box() --: is(out, List(Control))
 		if not given or not at then return out end
 		for _, one in ipairs(given.controls()) do
@@ -135,7 +135,7 @@ function M.new(o)
 			if one.id == "name" and one.is_kept then
 				out[#out + 1] = { id = "said", label = one.label .. (one.lines[1] and " · " .. table.concat(one.lines, " · ") or ""), lines = {}, is_kept = true, at = at }
 			elseif one.id == "said" or one.id == "typed" or one.id == "changes" or one.id == "tools" or one.toolbar or is_chooser then
-				out[#out + 1] = { id = is_chooser and key .. " " .. one.id or one.id, label = one.label, lines = one.lines, is_kept = one.is_kept, at = one.at or at, is_wide = one.is_wide, field = one.field, done = one.done, offer_ends = one.offer_ends, buttons = one.buttons, toolbar = one.toolbar, run = one.run, chooser = one.chooser }
+				out[#out + 1] = { id = is_chooser and key .. " " .. one.id or one.id, label = one.label, lines = one.lines, is_kept = one.is_kept, at = one.at or at, is_wide = one.is_wide, field = one.field, on_editing_finished = one.on_editing_finished, offer_ends = one.offer_ends, buttons = one.buttons, toolbar = one.toolbar, run = one.run, chooser = one.chooser }
 			end
 		end
 		return out
@@ -143,8 +143,8 @@ function M.new(o)
 end
 
 function M.route(options, all)
-	--: is(options, presentations.Options); is(all, Function({}, { List(Nested) }))
-	--: returns(presentations.Options)
+	--: is(options, presentations.WindowOptions); is(all, Function({}, { List(Nested) }))
+	--: returns(presentations.WindowOptions)
 	-- The one that what lies there is in, from the inside out, and the same paths in it.
 	local function in_one(paths)
 		--: is(paths, List(String))
@@ -173,18 +173,18 @@ function M.route(options, all)
 		spot = options.spot,
 		person = options.person,
 		title = options.title,
-		kept = options.kept,
+		ui_state = options.ui_state,
 		view = options.view,
-		first = options.first,
+		initial_size = options.initial_size,
 		page = options.page,
-		seen = options.seen,
+		get_theme = options.get_theme,
 		around = options.around,
-		remembered = options.remembered,
+		saved_presentation_state = options.saved_presentation_state,
 		remember = options.remember,
 		restored = options.restored,
-		came_forward = options.came_forward,
+		on_focused = options.on_focused,
 		move_refused = options.move_refused,
-		used = options.used,
+		on_user_interaction = options.on_user_interaction,
 		controls = function()
 			local out, has = {}, {} --: is(out, List(Control)); is(has, Set(String))
 			local ones = {} --: is(ones, List(Nested))
@@ -206,10 +206,10 @@ function M.route(options, all)
 				local x, y, is_asking, is_on = event.x, event.y, false, false
 				for _, each in ipairs(one.controls()) do
 					is_asking = is_asking or each.id == "typed"
-					is_on = is_on or each.id == event.on
-					for _, part in ipairs(each.toolbar and each.toolbar.parts() or {}) do is_on = is_on or part.id == event.on end
+					is_on = is_on or each.id == event.control_id
+					for _, part in ipairs(each.toolbar and each.toolbar.list_items() or {}) do is_on = is_on or part.id == event.control_id end
 				end
-				if event.on then
+				if event.control_id then
 					if is_on then return there.press(name, is_in_text, event) end
 				elseif x and y then
 					if x >= box.x and y >= box.y and x < box.x + box.w and y < box.y + box.h then return there.press(name, is_in_text, event) end
@@ -226,11 +226,11 @@ function M.route(options, all)
 			event.is_unused = true
 			return is_taken
 		end,
-		picks = function(paths)
+		handle_pick_click = function(paths)
 			local one, inner = in_one(paths)
 			local there = one and one.given()
-			if there then return there.picks(inner) end
-			return options.picks(paths)
+			if there then return there.handle_pick_click(inner) end
+			return options.handle_pick_click(paths)
 		end,
 		hover = function(paths)
 			local one, inner = in_one(paths)
@@ -238,30 +238,30 @@ function M.route(options, all)
 			local ask = there.hover
 			return ask and ask(one and inner or paths) or nil
 		end,
-		passing = { under = function(paths, x, y)
+		passing = { on_drag_moved = function(paths, x, y)
 			local one, inner = in_one(paths)
-			if one ~= held then passing_of(held).over(false) end
+			if one ~= held then passing_of(held).on_drag_over_changed(false) end
 			held = one
-			local under = passing_of(one).under
+			local under = passing_of(one).on_drag_moved
 			if under then under(inner, x, y) end
-		end, lifted = function(paths)
+		end, find_draggable_content = function(paths)
 			local one, inner = in_one(paths)
-			local offered, where = passing_of(one).lifted(inner)
+			local offered, where = passing_of(one).find_draggable_content(inner)
 			return offered, where and one and one.outside(where) or where
-		end, copied = own.copied, takes = function(given, is_dragged)
+		end, copied = own.copied, find_accepted_media_type = function(given, is_dragged)
 			taker = is_dragged and held or nil
-			return passing_of(taker).takes(given, is_dragged)
-		end, over = function(is_over)
-			passing_of(held).over(is_over)
+			return passing_of(taker).find_accepted_media_type(given, is_dragged)
+		end, on_drag_over_changed = function(is_over)
+			passing_of(held).on_drag_over_changed(is_over)
 			if not is_over then held = nil end
-		end, take = function(given, spot)
+		end, on_drop_or_paste = function(given, spot)
 			-- It has left the window by then.
 			if taker then taker.use() end
-			passing_of(taker).take(given, spot)
+			passing_of(taker).on_drop_or_paste(given, spot)
 		end },
-		closed = function(is_lost)
+		on_closed = function(is_lost)
 			for _, one in ipairs(all()) do one.close(is_lost) end
-			options.closed(is_lost)
+			options.on_closed(is_lost)
 		end,
 	}
 end

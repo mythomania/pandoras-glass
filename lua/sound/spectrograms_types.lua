@@ -5,21 +5,21 @@ local file_types = require("files.file_types")
 local own = {
 	["sound.spectrograms.Look"] = { is = "record",
 		fields = {
-			{ name = "width", kind = { is = "number" } },
-			{ name = "height", kind = { is = "number" } },
-			{ name = "seconds", kind = { is = "number" } },
-			{ name = "rate", kind = { is = "number" } },
-			{ name = "scale", kind = { is = "text", holds = "nothing private" } },
+			{ name = "width", data_type = { is = "number" } },
+			{ name = "height", data_type = { is = "number" } },
+			{ name = "seconds", data_type = { is = "number" } },
+			{ name = "rate", data_type = { is = "number" } },
+			{ name = "scale", data_type = { is = "text", sensitivity = "nothing private" } },
 		},
 		functions = {},
 		key = nil, counts_as = {  } },
 	["sound.spectrograms.Spectrograms"] = { is = "record",
 		fields = {},
 		functions = {
-			{ name = "look", does = "reads", destroys = false, way = "called", takes = { is = "type", name = "files.file.File" }, gives = { is = "type", name = "sound.spectrograms.Look" }, is_optional = false },
-			{ name = "read", does = "reads", destroys = false, way = "called", takes = { is = "type", name = "files.file.File" }, gives = { is = "text", holds = "content" }, is_optional = false },
+			{ name = "look", side_effects = "reads", destroys = false, response_type = "called", parameter_type = { is = "type", name = "files.file.File" }, result_type = { is = "type", name = "sound.spectrograms.Look" }, is_optional = false },
+			{ name = "read", side_effects = "reads", destroys = false, response_type = "called", parameter_type = { is = "type", name = "files.file.File" }, result_type = { is = "text", sensitivity = "content" }, is_optional = false },
 		},
 		key = nil, counts_as = {  } },
 } --: is(own, described.Types)
 
-return described.with(own, { file_types })
+return described.merge(own, { file_types })

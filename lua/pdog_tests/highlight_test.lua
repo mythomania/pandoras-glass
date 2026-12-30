@@ -7,14 +7,14 @@ local shipped = require("pdog.shipped")
 local T = {}
 
 function T.over_any_color()
-	local look = declared.read(declared_settings.read, { { appearance = { is = "object", fields = shipped.look } } }, {}).appearance
+	local look = declared.read(declared_settings.read, { { appearance = { is = "object", fields = shipped.default_appearance } } }, {}).appearance
 	for _, name in ipairs({ "light", "dark" }) do
 		local own = look[name].colors
 		local c = { ink = own.text.value, pale = own.secondary_text.value }
-		local found = highlights.of(c.ink, own.background.value, own.accent.value)
+		local found = highlights.highlight_from_colors(c.ink, own.background.value, own.accent.value)
 		assert(found.fill >= 0xff000000 and found.edge >= 0xff000000, "it's opaque")
 		assert(highlights.contrast(c.ink, found.fill) >= highlights.CONTRAST and highlights.contrast(c.pale, found.fill) >= 4.5, name .. ": letters")
-		for what, color in pairs(code_colors.on(c.ink)) do assert(highlights.contrast(color, found.fill) >= highlights.COLORED, name .. ": " .. what) end
+		for what, color in pairs(code_colors.get_syntax_colors(c.ink)) do assert(highlights.contrast(color, found.fill) >= highlights.COLORED, name .. ": " .. what) end
 		for r = 0, 255, 15 do for g = 0, 255, 15 do for b = 0, 255, 15 do
 			local behind = r * 65536 + g * 256 + b
 			assert(math.max(highlights.contrast(found.fill, behind), highlights.contrast(found.edge, behind)) >= 3, ("%s: over #%06x"):format(name, behind))

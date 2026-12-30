@@ -13,7 +13,7 @@ local M = {}
 --: local Tile = steps.Tile
 --: Part = { x = Number, y = Number, width = Number, height = Number }
 -- Exactly one of the two: tiles: it comes in these. address: the browser has it as one file. part: what is seen of the original; nil: all. changes: "" is written there for anything new to draw.
---: Large = { width = Number, height = Number, part = Optional(Part), changes = changes.Changes, tiles = Optional(stepped.Stepped(String)), address = Optional(String) }
+--: Large = { width = Number, height = Number, part = Optional(Part), changes = changes.Changes, tiles = Optional(stepped.TiledImage(String)), address = Optional(String) }
 --: Shown = { of = Large, draw = Function({ Element }, {}), stop = Function({}, {}) }
 --: One = { img = Element, tile = Tile, is_decoded = Boolean }
 
@@ -62,9 +62,9 @@ local function of_file(browser, of, part, address)
 end
 
 local function in_tiles(browser, of, part, source, share)
-	--: is(browser, browsers.Window); is(of, Large); is(part, Part); is(source, stepped.Stepped(String)); is(share, Function({}, { Number }))
+	--: is(browser, browsers.Window); is(of, Large); is(part, Part); is(source, stepped.TiledImage(String)); is(share, Function({}, { Number }))
 	--: returns(Shown)
-	local viewer = stepped.viewer({ of = source, share = share, is_far = true }) --: is(viewer, stepped.Viewer(String))
+	local viewer = stepped.viewer({ tiled_image = source, share = share, is_remote = true }) --: is(viewer, stepped.TiledImageView(String))
 	local all, scale, rests = {}, 0, nil --: is(all, Map(String, One)); is(rests, Optional(browsers.Timer))
 	local draw = function(_) end --: is(draw, Function({ Element }, {}))
 
@@ -94,7 +94,7 @@ local function in_tiles(browser, of, part, source, share)
 		local above = inside.firstElementChild
 		while above do
 			local is_finer = false
-			for _, other in pairs(all) do is_finer = is_finer or other.img == above and other.tile.step < tile.step end
+			for _, other in pairs(all) do is_finer = is_finer or other.img == above and other.tile.mipmap_level < tile.mipmap_level end
 			if is_finer then break end
 			above = above.nextElementSibling
 		end
@@ -128,12 +128,12 @@ local function in_tiles(browser, of, part, source, share)
 			end, RESTS_MS)
 		end
 		scale = now
-		local pieces, is_all = viewer.look(seen, now, 0, rests ~= nil)
+		local pieces, is_all = viewer.select_tiles(seen, now, 0, rests ~= nil)
 		-- Two that can be seen through can't lie on each other, so all of them come together.
 		local waits, names, has_names = source.has_alpha and not is_all, {}, false --: is(names, Set(String))
 		if not waits or next(all) == nil then
 			for _, piece in ipairs(pieces) do
-				if not waits or piece.tile.step == source.last then names[steps.name(piece.tile)], has_names = true, true end
+				if not waits or piece.tile.mipmap_level == source.coarsest_level then names[steps.name(piece.tile)], has_names = true, true end
 			end
 			for _, piece in ipairs(pieces) do if names[steps.name(piece.tile)] then add(inside, piece.tile, piece.image, function() clear(names) end) end end
 		end
@@ -144,7 +144,7 @@ local function in_tiles(browser, of, part, source, share)
 			return floor((from + v * by) * density + 0.5) / density - from
 		end
 		for _, one in pairs(all) do
-			local at = steps.place(of.width, of.height, one.tile)
+			local at = steps.get_tile_placement(of.width, of.height, one.tile)
 			local x0, y0 = edge(box.left, at.x - part.x), edge(box.top, at.y - part.y)
 			one.img.style.cssText = placed(x0, y0, edge(box.left, at.x - part.x + at.w) - x0, edge(box.top, at.y - part.y + at.h) - y0)
 		end
@@ -153,7 +153,7 @@ local function in_tiles(browser, of, part, source, share)
 	end
 	return { of = of, draw = draw, stop = function()
 		browser.clearTimeout(rests)
-		viewer.stop()
+		viewer.release()
 		for _, one in pairs(all) do one.img.remove() end
 		all = {}
 	end }

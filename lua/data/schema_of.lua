@@ -18,17 +18,17 @@ local function of(type_)
 	--: returns(Map(String, Json))
 	local out = {} --: is(out, Map(String, Json))
 	if type_.is == "text" then
-		out.type, out.pattern, out.minLength, out.maxLength = "string", type_.pattern, type_.least, type_.most
+		out.type, out.pattern, out.minLength, out.maxLength = "string", type_.pattern, type_.min_length, type_.max_length
 		if type_.choices then
 			local items = {} --: is(items, List(Json))
 			for i, one in ipairs(type_.choices) do items[i] = one end
 			out.enum = { is = "list", items = items }
 		end
 	elseif type_.is == "number" then
-		out.type, out.minimum, out.maximum = type_.is_whole and "integer" or "number", type_.least, type_.most
+		out.type, out.minimum, out.maximum = type_.is_integer and "integer" or "number", type_.min_value, type_.max_value
 	elseif type_.is == "boolean" then out.type = "boolean"
 	elseif type_.is == "list" then
-		out.type, out.items, out.minItems, out.maxItems = "array", object(of(type_.of)), type_.least, type_.most
+		out.type, out.items, out.minItems, out.maxItems = "array", object(of(type_.element_type)), type_.min_items, type_.max_items
 	elseif type_.is == "either" then
 		local items = {} --: is(items, List(Json))
 		for i, one in ipairs(type_.types) do items[i] = object(of(one)) end
@@ -36,13 +36,13 @@ local function of(type_)
 	elseif type_.is == "record" then
 		local fields, required = {}, {} --: is(fields, Map(String, Json)); is(required, List(Json))
 		for _, one in ipairs(type_.fields) do
-			local own = of(one.type)
-			own.description = one.about
+			local own = of(one.data_type)
+			own.description = one.description
 			fields[one.name] = object(own)
 			if one.is_required then required[#required + 1] = one.name end
 		end
 		out.type, out.properties, out.additionalProperties = "object", object(fields), false
-		local others = type_.others
+		local others = type_.additional_fields_type
 		if others then out.additionalProperties = object(of(others)) end
 		if #required > 0 then out.required = { is = "list", items = required } end
 	else

@@ -24,20 +24,20 @@ local results = require("results")
 
 local M = {}
 
---: local Running = results.Running
+--: local Running = results.Operation
 --: NewText = { name = String, content = results.Content(String) }
 --: TextChange = { name = String, from_byte = Number, to_byte = Number, text = results.Content(String) }
 --: TextEdit = { from_byte = Number, to_byte = Number, text = results.Content(String) }
 --: SeenPlace = { line_number = Number, line_text = results.Content(String), name_text = results.Content(String) }
---: TextPlace = { name = String, from_byte = Number, to_byte = Number, seen_place = Optional(SeenPlace) }
+--: TextPlace = { name = String, from_byte = Number, to_byte = Number, source_excerpt = Optional(SeenPlace) }
 --: Fix = { title = results.Content(String), changes = List(TextChange) }
 --: ProblemKind = OneOf("mistake", "doubt", "hint")
 --: RelatedPlace = { related_place = TextPlace, how_related = results.Content(String) }
---: Problem = { from_byte = Number, to_byte = Number, kind = ProblemKind, message = results.Content(String), related_places = Optional(List(RelatedPlace)), list_fixes = results.ReadOnly(Function({ results.Told(List(Fix)) }, { Running })) }
+--: Problem = { from_byte = Number, to_byte = Number, diagnostic_severity = ProblemKind, message = results.Content(String), related_places = Optional(List(RelatedPlace)), list_fixes = results.ReadOnly(Function({ results.ResultCallback(List(Fix)) }, { Running })) }
 --: Completion = { label = results.Content(String), explanation = Optional(results.Content(String)), changes = List(TextChange) }
 --: Renaming = { at_byte = Number, new_name = results.Content(String) }
---: OpenText = { name = String, content = results.Content(String), list_problems = Function({ results.Told(List(Problem)) }, { Running }), change = results.Idempotent(Function({ results.Content(String), results.Told(OpenText) }, { Running })), edit = Optional(results.Idempotent(Function({ List(TextEdit), results.Told(OpenText) }, { Running }))), close = results.Idempotent(Function({ results.Told(results.Nothing) }, { Running })), complete = Optional(results.ReadOnly(Function({ Number, results.Told(List(Completion)) }, { Running }))), find_definitions = Optional(results.ReadOnly(Function({ Number, results.Told(List(TextPlace)) }, { Running }))), find_uses = Optional(results.ReadOnly(Function({ Number, results.Told(List(TextPlace)) }, { Running }))), explain = Optional(results.ReadOnly(Function({ Number, results.Told(results.Content(String)) }, { Running }))), rename = Optional(results.ReadOnly(Function({ Renaming, results.Told(List(TextChange)) }, { Running }))) }
---: Helper = { open = Function({ NewText, results.Told(OpenText) }, { Running }), close = results.Idempotent(Function({ results.Told(results.Nothing) }, { Running })) }
+--: OpenText = { name = String, content = results.Content(String), list_problems = Function({ results.ResultCallback(List(Problem)) }, { Running }), change = results.Idempotent(Function({ results.Content(String), results.ResultCallback(OpenText) }, { Running })), edit = Optional(results.Idempotent(Function({ List(TextEdit), results.ResultCallback(OpenText) }, { Running }))), close = results.Idempotent(Function({ results.ResultCallback(results.NoValue) }, { Running })), complete = Optional(results.ReadOnly(Function({ Number, results.ResultCallback(List(Completion)) }, { Running }))), find_definitions = Optional(results.ReadOnly(Function({ Number, results.ResultCallback(List(TextPlace)) }, { Running }))), find_uses = Optional(results.ReadOnly(Function({ Number, results.ResultCallback(List(TextPlace)) }, { Running }))), explain = Optional(results.ReadOnly(Function({ Number, results.ResultCallback(results.Content(String)) }, { Running }))), rename = Optional(results.ReadOnly(Function({ Renaming, results.ResultCallback(List(TextChange)) }, { Running }))) }
+--: LanguageAssistant = { open = Function({ NewText, results.ResultCallback(OpenText) }, { Running }), close = results.Idempotent(Function({ results.ResultCallback(results.NoValue) }, { Running })) }
 
 function M.apply(content, name, changes)
 	--: is(content, String); is(name, String); is(changes, List(TextChange))

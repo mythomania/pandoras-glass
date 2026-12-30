@@ -27,8 +27,8 @@ local M = {}
 --: PageRange = { first = Number, last = Number }
 --: Choices = { most_copies = Number, sides = List(Side), papers = List(Paper), trays = List(Tray), can_choose_pages = Boolean }
 --: Pdf = { title = String, content = results.Content(String), copies = Optional(Number), sides = Optional(Side), paper = Optional(Paper), tray = Optional(Tray), pages = Optional(List(PageRange)) }
---: Job = { title = String, owner_name = Optional(String), state = State, cancel = results.Idempotent(Function({ results.Told(results.Nothing) }, { results.Running })) }
---: Printer = { find_choices = results.ReadOnly(Function({ results.Told(Choices) }, { results.Running })), print_pdf = Function({ Pdf, results.Told(results.Nothing) }, { results.Running }), list_problems = results.ReadOnly(Function({ results.Told(List(String)) }, { results.Running })), list_jobs = Optional(results.ReadOnly(Function({ results.Told(List(Job)) }, { results.Running }))) }
+--: Job = { title = String, owner_name = Optional(String), state = State, cancel = results.Idempotent(Function({ results.ResultCallback(results.NoValue) }, { results.Operation })) }
+--: Printer = { find_choices = results.ReadOnly(Function({ results.ResultCallback(Choices) }, { results.Operation })), print_pdf = Function({ Pdf, results.ResultCallback(results.NoValue) }, { results.Operation }), list_problems = results.ReadOnly(Function({ results.ResultCallback(List(String)) }, { results.Operation })), list_jobs = Optional(results.ReadOnly(Function({ results.ResultCallback(List(Job)) }, { results.Operation }))) }
 
 function M.problem_of_pdf(pdf, choices)
 	--: is(pdf, Pdf)

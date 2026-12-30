@@ -83,16 +83,16 @@ function M.titled(folder)
 end
 
 function M.tasks(tools, clock, boards)
-	--: is(tools, results.Tools); is(clock, day_names.Clock); is(boards, readers.Reader)
+	--: is(tools, results.EventLoop); is(clock, day_names.Clock); is(boards, readers.BoardCodec)
 	--: returns(TasksOf)
 	local notations = {} --: is(notations, Map(String, keepings.Notation))
 	local function tasks_of(kind, path, content)
 		--: is(kind, Kind); is(path, String); is(content, String)
 		local notation = notations[kind]
 		if not notation then
-			if kind == "logseq" then notation = require("notes.logseq").notation({ tools = tools, clock = clock, settings = "" })
-			elseif kind == "org" then notation = require("notes.org").notation({ tools = tools, clock = clock, habits = nil })
-			else notation = require("notes.obsidian").notation({ tools = tools, clock = clock, settings = {}, boards = boards }) end
+			if kind == "logseq" then notation = require("notes.logseq").notation({ event_loop = tools, clock = clock, settings = "" })
+			elseif kind == "org" then notation = require("notes.org").notation({ event_loop = tools, clock = clock, file_conventions = nil })
+			else notation = require("notes.obsidian").notation({ event_loop = tools, clock = clock, settings = {}, boards = boards }) end
 			notations[kind] = notation
 		end
 		local read = notation.read(path, content)

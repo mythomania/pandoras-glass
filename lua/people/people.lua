@@ -26,22 +26,22 @@ local sources = require("finding.sources")
 local M
  = {}
 
---: local Running = results.Running
---: local Nothing = results.Nothing
+--: local Running = results.Operation
+--: local Nothing = results.NoValue
 --: MailAddress = { address = String, label = String }
 --: PhoneNumber = { number = String, label = String }
 --: PostalAddress = { street = String, city = String, region = String, postal_code = String, country = String, label = String }
 --: Birthday = { year = Optional(Number), month = Number, day = Number }
 --: Picture = { content_type = String, content = results.Content(String) }
---: Person = { key = results.Key(String), name = String, nicknames = List(String), organization = String, position = String, mail_addresses = List(MailAddress), phone_numbers = List(PhoneNumber), postal_addresses = List(PostalAddress), links = List(String), birthday = Optional(Birthday), notes = results.Content(String), labels = List(String), read_picture = Optional(results.ReadOnly(Function({ results.Told(Picture) }, { Running }))), change = Optional(results.Idempotent(Function({ PersonChanges, results.Told(Person) }, { Running }))), remove = Optional(results.Idempotent(results.Destructive(Function({ results.Told(Nothing) }, { Running })))) }
+--: Person = { key = results.Key(String), name = String, nicknames = List(String), organization = String, position = String, mail_addresses = List(MailAddress), phone_numbers = List(PhoneNumber), postal_addresses = List(PostalAddress), links = List(String), birthday = Optional(Birthday), notes = results.Content(String), labels = List(String), read_picture = Optional(results.ReadOnly(Function({ results.ResultCallback(Picture) }, { Running }))), change = Optional(results.Idempotent(Function({ PersonChanges, results.ResultCallback(Person) }, { Running }))), remove = Optional(results.Idempotent(results.Destructive(Function({ results.ResultCallback(Nothing) }, { Running })))) }
 --: PersonChanges = { name = Optional(String), nicknames = Optional(List(String)), organization = Optional(String), position = Optional(String), mail_addresses = Optional(List(MailAddress)), phone_numbers = Optional(List(PhoneNumber)), postal_addresses = Optional(List(PostalAddress)), links = Optional(List(String)), birthday = Optional(Birthday), is_without_birthday = Optional(Boolean), notes = Optional(results.Content(String)), labels = Optional(List(String)), picture = Optional(Picture), is_without_picture = Optional(Boolean) }
 --: NewPerson = { name = String, nicknames = List(String), organization = String, position = String, mail_addresses = List(MailAddress), phone_numbers = List(PhoneNumber), postal_addresses = List(PostalAddress), links = List(String), birthday = Optional(Birthday), notes = results.Content(String), labels = List(String), picture = Optional(Picture) }
 --: PersonAdded = { is = "added", person = Person }
 --: PersonChanged = { is = "changed", person = Person }
 --: PersonRemoved = { is = "removed", person = Person }
 --: PersonHappening = OneOf(PersonAdded, PersonChanged, PersonRemoved)
---: AddressBook = { name = String, list_people = results.ReadOnly(Function({ results.Told(results.Part(Person)) }, { Running })), find_one = results.ReadOnly(Function({ String, results.Told(Optional(Person)) }, { Running })), add_person = Optional(Function({ NewPerson, results.Told(Person) }, { Running })), follow_changes = Optional(results.ReadOnly(Function({ results.Follower(PersonHappening) }, { Running }))), remove_with_all_people = Optional(results.Idempotent(results.Destructive(Function({ results.Told(Nothing) }, { Running })))) }
---: AddressBookAccount = { list_address_books = results.ReadOnly(Function({ results.Told(List(AddressBook)) }, { Running })), add_address_book = Optional(Function({ String, results.Told(AddressBook) }, { Running })) }
+--: AddressBook = { name = String, list_people = results.ReadOnly(Function({ results.ResultCallback(results.ListPage(Person)) }, { Running })), find_one = results.ReadOnly(Function({ String, results.ResultCallback(Optional(Person)) }, { Running })), add_person = Optional(Function({ NewPerson, results.ResultCallback(Person) }, { Running })), follow_changes = Optional(results.ReadOnly(Function({ results.Follower(PersonHappening) }, { Running }))), remove_with_all_people = Optional(results.Idempotent(results.Destructive(Function({ results.ResultCallback(Nothing) }, { Running })))) }
+--: AddressBookAccount = { list_address_books = results.ReadOnly(Function({ results.ResultCallback(List(AddressBook)) }, { Running })), add_address_book = Optional(Function({ String, results.ResultCallback(AddressBook) }, { Running })) }
 
 -- Who only has a name.
 function M.new(name)
@@ -78,7 +78,7 @@ end
 
 function M.findable(book)
 	--: is(book, AddressBook)
-	--: returns(finding.Findable(Person))
+	--: returns(finding.SearchableSource(Person))
 	return finding.by_looking(book.list_people, M.properties_of)
 end
 
@@ -86,14 +86,14 @@ end
 M.sources = weak_map() --: is(M.sources, Map(AddressBook, sources.Source(Person)))
 
 function M.source(tools, book)
-	--: is(tools, results.Tools); is(book, AddressBook)
+	--: is(tools, results.EventLoop); is(book, AddressBook)
 	--: returns(sources.Source(Person))
 	local known, follow_changes, follow, is_heard = M.sources[book], book.follow_changes, nil, nil
-	--: is(follow, Optional(sources.Follow)); is(is_heard, Optional(Function({}, { Boolean })))
+	--: is(follow, Optional(sources.SubscribeToChanges)); is(is_heard, Optional(Function({}, { Boolean })))
 	if known then return known end
 	if follow_changes then follow, is_heard = sources.following(follow_changes, function(happening) return happening.person.key end) end
-	return sources.listed({ tools = tools, list = book.list_people, key_of = function(person) return person.key end, find_one = book.find_one, properties_of = M.properties_of,
-		follow = follow, is_heard = is_heard, again_ms = sources.AGAIN_MS })
+	return sources.create_source_from_list({ event_loop = tools, list = book.list_people, get_key = function(person) return person.key end, find_one = book.find_one, properties_of = M.properties_of,
+		follow = follow, is_notified_immediately = is_heard, again_ms = sources.AGAIN_MS })
 end
 
 return M

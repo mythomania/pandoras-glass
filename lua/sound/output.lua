@@ -31,7 +31,7 @@
 --     at most 200 ms later; a sound of up to a second is with the server at once,
 --     and stays as it was started
 --   playing:stop()
---   playing.is_over; playing.problem: why it isn't heard though there's a
+--   playing.has_playback_ended; playing.problem: why it isn't heard though there's a
 --     server, or nil
 --
 -- Without a server or a speaker, time goes on at once just the same, and nothing is heard. When
@@ -51,8 +51,8 @@ local floor, min, max = math.floor, math.min, math.max
 
 --: local Floats = memories.Floats
 --: local Sound = sound_outputs.Sound
---: local Wanted = sound_outputs.Wanted
---: Options = { connect = Function({}, { Optional(sockets.Socket), Optional(String) }), key = Function({}, { Optional(String) }), watch = Function({ libc.Descriptor, Optional(Function({}, {})), Optional(String) }, {}), wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), memory = memories.Memory, log = Function({ String }, {}), name = String, id = String }
+--: local Wanted = sound_outputs.PlaybackOptions
+--: Options = { connect = Function({}, { Optional(sockets.Socket), Optional(String) }), key = Function({}, { Optional(String) }), watch = Function({ libc.Descriptor, Optional(Function({}, {})), Optional(String) }, {}), schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), memory = memories.Memory, log = Function({ String }, {}), name = String, id = String }
 
 -- What the server has of a long sound, and of a short one, which it has as a
 -- whole so that no pause of this program can make a gap in it (ms).
@@ -90,7 +90,7 @@ local function ready(samples, rate, channels)
 	--: is(rate, Number); is(channels, Number)
 	--: returns(Sound)
 	return { rate = rate, channels = channels, count = floor(samples:size() / channels), read = function(from, count)
-		return samples:part(from * channels, count * channels)
+		return samples:subarray(from * channels, count * channels)
 	end }
 end
 
@@ -160,7 +160,7 @@ local function ask_place(self)
 	end)
 end
 
-function Playing:heard()
+function Playing:get_position_samples()
 	local placed = self.placed_at
 	if self.stream and (not placed or self.output.opts.now_ms() - placed > STEP) then ask_place(self) end
 	self.highest = max(self.highest, position(self))
@@ -174,7 +174,7 @@ local function run_at(output, time)
 	local due = output.due_at
 	if due and due <= time then return end
 	output.due_at = time
-	output.opts.wake(output.step, time)
+	output.opts.schedule(output.step, time)
 end
 
 -- Samples -------------------------------------------------------------------
@@ -182,9 +182,9 @@ end
 local function finish(self)
 	--: is(self, Playing)
 	--: returns()
-	if self.is_over then return end
+	if self.has_playback_ended then return end
 	local output, stream = self.output, self.stream
-	self.is_over = true
+	self.has_playback_ended = true
 	self.at, self.since = max(position(self), self.base), nil
 	output.playing[self] = nil
 	local conn = output.conn
@@ -279,7 +279,7 @@ local function start(self)
 	output.last_group = output.last_group + 1
 	local none = pulse.flag(false)
 	conn:ask(COMMANDS.create, table.concat({
-		pulse.format(sound.rate, sound.channels), pulse.places(PLACES[sound.channels] or {}),
+		pulse.format(sound.rate, sound.channels), pulse.encode_channel_map(PLACES[sound.channels] or {}),
 		pulse.number(pulse.ANY), pulse.text(nil), -- which speaker: the user's choice
 		pulse.number(pulse.ANY), none, -- the most that the server keeps; not paused
 		pulse.number(floor((self.is_short and SOON or AHEAD) * sound.rate / 1000) * frame),
@@ -300,7 +300,7 @@ local function start(self)
 		self.problem, output.is_stuck = nil, false
 		local stream = answer:number()
 		answer:number()
-		if self.is_over then return conn:ask(COMMANDS.delete, pulse.number(stream), function() end) end
+		if self.has_playback_ended then return conn:ask(COMMANDS.delete, pulse.number(stream), function() end) end
 		local at = max(self.base, floor(position(self)))
 		self.stream, self.base, self.sent, self.asked_at, self.placed_at = stream, at, at, nil, nil
 		local wanted = answer:number()
@@ -385,13 +385,13 @@ local function connect(output)
 	if not socket then return trouble(output, why or "there's no sound server") end
 	local conn = pulse.connection({
 		socket = socket, watch = opts.watch, memory = opts.memory, key = opts.key(), name = opts.name, id = opts.id,
-		told = function(command, reader) told(output, command, reader) end,
-		let_in = function()
+		on_server_message = function(command, reader) told(output, command, reader) end,
+		on_authenticated = function()
 			output.problem = nil
 			if output.is_kept_ready and not next(output.playing) then return try(output) end
 			for playing in pairs(output.playing) do start(playing) end
 		end,
-		lost = function(reason) lost(output, reason) end,
+		on_disconnected = function(reason) lost(output, reason) end,
 	})
 	if not conn.dead then output.conn = conn end
 end
@@ -457,7 +457,7 @@ function Output:play(sound, options)
 	local rate, channels, count = sound.rate, sound.channels, sound.count
 	if not PLACES[channels] then error("a sound has 1, 2, 6 or 8 channels, not " .. channels) end
 	if not (rate >= 1 and rate <= 384000 and rate % 1 == 0) then error("a sound can't have " .. rate .. " samples a second") end
-	local from = options and options.from or 0
+	local from = options and options.start_sample or 0
 	if from < 0 or from % 1 ~= 0 then error("a sound can't begin at sample " .. from) end
 	local now, frame = self.opts.now_ms(), 4 * channels
 	local playing = setmetatable({
@@ -472,7 +472,7 @@ function Output:play(sound, options)
 		-- is_on_dummy: the server has no speaker, and nothing is sent.
 		-- timed_at: when it was asked for, if it is to show how long a short one takes; wait_ms: how long it took by the answers until now
 		timed_at = nil, wait_ms = 0,
-		is_on_dummy = false, is_starved = false, is_ending = false, refused = false, is_over = false, problem = nil,
+		is_on_dummy = false, is_starved = false, is_ending = false, refused = false, has_playback_ended = false, problem = nil,
 	}, Playing)
 	self.playing[playing] = true
 	if not self.conn and now - self.tried_at >= AGAIN then connect(self) end
@@ -497,9 +497,9 @@ end
 function Output:find_wait_ms() return self.wait_ms end
 
 function Output:close()
-	for playing in pairs(self.playing) do playing.is_over = true end
+	for playing in pairs(self.playing) do playing.has_playback_ended = true end
 	self.playing, self.streams = {}, {}
-	self.opts.wake(self.step, nil)
+	self.opts.schedule(self.step, nil)
 	self.due_at = nil
 	if self.conn then self.conn:close() end
 	self.conn = nil

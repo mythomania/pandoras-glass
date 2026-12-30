@@ -30,7 +30,7 @@ local function finish(from, alpha, count, change, to, at, right, is_stored)
 		if is_stored then
 			if alpha then v = v % 2 ^ 24 + a * 2 ^ 24 end
 		elseif a == 255 and not alpha then
-			if change then v = 255 * 2 ^ 24 + colors.of(change, v % 2 ^ 24) end
+			if change then v = 255 * 2 ^ 24 + colors.srgb_from_profile_rgb(change, v % 2 ^ 24) end
 		else
 			local r, g, b = floor(v / 65536) % 256, floor(v / 256) % 256, v % 256
 			if change then r, g, b = colors.apply(change, r, g, b) end

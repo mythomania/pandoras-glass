@@ -16,7 +16,7 @@ local way = require("pdog.way")
 
 local M = {}
 
---: local Thing = thing.Thing
+--: local Thing = thing.Resource
 --: local Many = way.Many
 -- The last ones offered on the clipboard and by dragging. id: a type of their own among the offered ones
 --: Last = { id = String, list = List(Thing), verb = String }
@@ -31,7 +31,7 @@ local known = weak_map() --: is(known, Map(List(Thing), Many))
 local last, offers = {}, 0 --: is(last, Map(String, Last)); is(offers, Number)
 
 function M.sample(names, all, reach, folder_at)
-	--: is(names, List(String)); is(all, listed.Listed); is(reach, reaching.Reach); is(folder_at, String)
+	--: is(names, List(String)); is(all, listed.Listed); is(reach, reaching.ResourceClient); is(folder_at, String)
 	--: returns(List(Thing))
 	local out, kinds, count = {}, {}, 0 --: is(out, List(Thing)); is(kinds, Map(String, Boolean)); is(count, Number)
 	for i, name in ipairs(names) do
@@ -52,7 +52,7 @@ function M.sample(names, all, reach, folder_at)
 	return out
 end
 
-function M.of(list)
+function M.find_large_selection(list)
 	--: is(list, List(Thing))
 	--: returns(Optional(Many))
 	return known[list]
@@ -85,7 +85,7 @@ local function in_slices(count, tools, each, ended)
 	return function() is_stopped = true end
 end
 
-function M.whole(list, tools, told)
+function M.collect_all_items(list, tools, told)
 	--: is(list, List(Thing)); is(tools, Tools); is(told, Function({ List(Thing) }, {}))
 	--: returns(Function({}, {}))
 	local many, out = known[list], {} --: is(out, List(Thing))
@@ -96,7 +96,7 @@ function M.whole(list, tools, told)
 	return in_slices(many.count, tools, function(i) out[#out + 1] = many.thing(i) end, function() told(out) end)
 end
 
-function M.given(types)
+function M.find_offered_selection(types)
 	--: is(types, Map(String, Boolean))
 	--: returns(Optional(List(Thing)), String)
 	for _, one in pairs(last) do if types[one.id] then return one.list, one.verb end end
@@ -106,16 +106,16 @@ end
 function M.offer(list, verb, tools, needs_versions, offer)
 	--: is(needs_versions, Boolean)
 	--: is(verb, String)
-	--: is(list, List(Thing)); is(tools, Tools); is(offer, Function({ List(Thing) }, { selections.Offered }))
-	--: returns(selections.Offered)
+	--: is(list, List(Thing)); is(tools, Tools); is(offer, Function({ List(Thing) }, { selections.DataSource }))
+	--: returns(selections.DataSource)
 	local base, many = offer(list), known[list]
 	if not many then return base end
 	-- Only the addresses are needed, those with a version for this program itself.
-	local plain, versions, waiting = nil, nil, {} --: is(plain, Optional(selections.Offered)); is(versions, Optional(selections.Offered)); is(waiting, List(Function({ selections.Offered }, {})))
+	local plain, versions, waiting = nil, nil, {} --: is(plain, Optional(selections.DataSource)); is(versions, Optional(selections.DataSource)); is(waiting, List(Function({ selections.DataSource }, {})))
 	local function light(i, seen)
 		--: is(i, Number); is(seen, String)
 		--: returns(Thing)
-		local one = { at = many.at(i), seen = seen, type = "", name = many.name(i), value = {}, can = {} } --: is(one, Thing)
+		local one = { address = many.at(i), versioned_address = seen, type_name = "", name = many.name(i), value = {}, can = {} } --: is(one, Thing)
 		return one
 	end
 	local own = base.types[1]
@@ -125,7 +125,7 @@ function M.offer(list, verb, tools, needs_versions, offer)
 	local id = ("application/x-pdog-many-%.0f-%d"):format(tools.unix_time() * 1000, offers)
 	types[#types + 1] = id
 	last[place] = { id = id, list = list, verb = verb }
-	return { can_move = base.can_move, types = types, keeps = base.keeps, write = function(mime, give)
+	return { can_move = base.can_move, types = types, types_to_store = base.types_to_store, write = function(mime, give)
 		if mime ~= own and not needs_versions then
 			local now = plain
 			if not now then
@@ -143,7 +143,7 @@ function M.offer(list, verb, tools, needs_versions, offer)
 		local all = {} --: is(all, List(Thing))
 		in_slices(many.count, tools, function(i)
 			local one = many.thing(i)
-			if one then all[#all + 1] = light(i, one.seen) end
+			if one then all[#all + 1] = light(i, one.versioned_address) end
 		end, function()
 			local now, asked = offer(all), waiting
 			versions, waiting = now, {}

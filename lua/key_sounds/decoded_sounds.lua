@@ -32,12 +32,12 @@ local M = {}
 --:   interleaved_samples = memories.Floats,
 --: }
 --: SoundDecoder = {
---:   open_sound_file = Function({ films.From, films.Opened }, {}),
+--:   open_sound_file = Function({ films.VideoSource, films.VideoOpenedCallback }, {}),
 --:   allocate_floats = Function({ Number }, { memories.Floats }),
 --: }
 --: DecodingTools = {
 --:   sound_decoder = SoundDecoder,
---:   read_pack_file = Function({ List(String), results.Told(String) }, {}),
+--:   read_pack_file = Function({ List(String), results.ResultCallback(String) }, {}),
 --:   start_timer = Function({ Number, Function({}, {}) }, { Function({}, {}) }),
 --: }
 --: DecodedSounds = {
@@ -155,7 +155,7 @@ function M.decode(tools, pack, on_change)
 		cancel_file_timer = tools.start_timer(FILE_TIMEOUT_MS, function() finish_file("decoding timed out") end)
 		tools.read_pack_file(names, function(result)
 			if is_finished or is_stopped then return end
-			if result.is ~= "done" then return finish_file(results.why(result)) end
+			if result.is ~= "done" then return finish_file(results.error_message_from_result(result)) end
 			tools.sound_decoder.open_sound_file({ path = nil, bytes = result.value }, function(film, error_message)
 				if is_finished or is_stopped then
 					if film then film:close() end

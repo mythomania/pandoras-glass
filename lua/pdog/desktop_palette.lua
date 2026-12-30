@@ -15,7 +15,7 @@ local ui_windows = require("ui.window")
 
 local WIDE, HIGH = 620, 440
 
---: extends(ui_windows.Opened, presentations.PaletteWindow)
+--: extends(ui_windows.WindowContentHandle, presentations.PaletteWindow)
 
 local function desktop_palette(tools)
 	--: is(tools, Options)
@@ -23,31 +23,31 @@ local function desktop_palette(tools)
 	return function(o)
 		--: is(o, presentations.PaletteOptions)
 		local commands = o.commands
-		return tools.windows:open({ title = o.title, person = tools.person, kept = o.kept, takes_keys = true, bare = true, floats = true, size = function() return WIDE, HIGH end, min_w = 240, min_h = 160,
-			edge = edged(function()
-				local seen = o.seen()
-				return seen.line, seen.round.window
-			end), behind = function(can, is_free)
+		return tools.windows:open({ title = o.title, person = tools.person, ui_state = o.ui_state, takes_keys = true, bare = true, floats = true, size = function() return WIDE, HIGH end, min_w = 240, min_h = 160,
+			wrap_in_border = edged(function()
+				local seen = o.get_theme()
+				return seen.line, seen.corner_radii_px.window
+			end), get_blur_corner_radius_px = function(can, is_free)
 				tools.blurs(can)
-				if not effects.asks_blur(o.seen().backdrop.finder) then return nil end
-				return is_free and o.seen().round.window or 0
-			end, frame = function(root) return root end, paused = function() end, log = tools.log, root = shown.new({ person = tools.person, kept = o.kept, page = o.page, pictures = o.pictures }),
-			passing = { lifted = function() return nil, nil end, copied = function() return nil end, takes = function(given) return o.takes(given) end, over = function() end, take = o.take },
-			with = function(inside)
+				if not effects.asks_blur(o.get_theme().backdrop.finder) then return nil end
+				return is_free and o.get_theme().corner_radii_px.window or 0
+			end, frame = function(root) return root end, paused = function() end, log = tools.log, root = shown.new({ person = tools.person, ui_state = o.ui_state, page = o.page, pictures = o.pictures }),
+			passing = { find_draggable_content = function() return nil, nil end, create_clipboard_data_source = function() return nil end, find_accepted_media_type = function(given) return o.takes(given) end, on_drag_over_changed = function() end, on_drop_or_paste = o.take },
+			create_extension = function(inside)
 				commands["put beside"] = { run = function()
-					local given = inside.win:given("clipboard")
+					local given = inside.win:get_data_offer("clipboard")
 					if not given or selections.text_type(given.types) or not o.takes(given) then return false end
 					o.take(given)
 					return true
 				end }
 				return { event = function(e)
 					if e.type ~= "key" then return false end
-					local key = { key = e.key, text = e.text, shift = e.shift, ctrl = e.ctrl, alt = e.alt, super = e.super, again = e["repeat"] or false, time = e.time } --: is(key, controls.Key)
+					local key = { key = e.key, text = e.text, shift = e.shift, ctrl = e.ctrl, alt = e.alt, super = e.is_super_pressed, is_repeat = e["repeat"] or false, time = e.time } --: is(key, controls.Key)
 					if o.hear and o.hear(key) then return true end
 					local name = bindings.of_key(key)
-					return name ~= nil and bindings.run(tools.bindings, commands, "palette", name, true, { x = nil, y = nil, is_held = false, on = nil })
-				end, after = function() end, show = function() end, is_drawn = function() return true end, next_ms = function() return nil end, close = function() end, field = function() return nil, 0, 0, nil end }
-			end, closed = o.closed })
+					return name ~= nil and bindings.run(tools.bindings, commands, "palette", name, true, { x = nil, y = nil, is_button_pressed = false, control_id = nil })
+				end, on_unhandled_event = function() end, draw_if_changed = function() end, is_drawn = function() return true end, next_ms = function() return nil end, close = function() end, field = function() return nil, 0, 0, nil end }
+			end, on_closed = o.on_closed })
 	end
 end
 

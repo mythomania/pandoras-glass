@@ -26,7 +26,7 @@ end
 
 -- What is laid out is this part of the text, cut where it may be, and lines and y follow on each other.
 local function check(all, text)
-	assert(pieces.whole(all.content) == text)
+	assert(pieces.get_text(all.content) == text)
 	local seen, at, y = all.seen, all.seen.from_byte, all.seen.from_y
 	for i, par in ipairs(seen.pars) do
 		eq(par.start, at) eq(par.index, i)
@@ -45,7 +45,7 @@ end
 function T.positions_are_those_of_a_whole_layout()
 	for _ = 1, 40 do
 		local text, width = words(random(400)), 60 + random(400)
-		local whole, all = layout.new(text, style):set_width(width), long.new(pieces.of(text), style)
+		local whole, all = layout.new(text, style):set_width(width), long.new(pieces.from_text(text), style)
 		all:set_width(width)
 		for _ = 1, 40 do
 			local at = random(#text + 1)
@@ -76,7 +76,7 @@ function T.edits_and_scrolling()
 		-- Every third is one of few long lines.
 		local text = words(random(6000))
 		if round % 3 == 0 then text = text:gsub("[\r\n\133]", " "):gsub("\194", "") .. "\n" .. text end
-		local all, top, high = long.new(pieces.of(text), style), 0, 300
+		local all, top, high = long.new(pieces.from_text(text), style), 0, 300
 		all:set_width(200 + random(300))
 		for step = 1, 150 do
 			local kind = random(10)
@@ -120,7 +120,7 @@ end
 function T.scrolls_to_where_another_layout_was()
 	local text = words(6000)
 	for _ = 1, 20 do
-		local one, other, top = long.new(pieces.of(text), style), long.new(pieces.of(text), style), 0
+		local one, other, top = long.new(pieces.from_text(text), style), long.new(pieces.from_text(text), style), 0
 		one:set_width(240) other:set_width(240)
 		for _ = 1, 3 do
 			top = random(math.floor(one:height()))
@@ -139,7 +139,7 @@ end
 function T.rows_between_paragraphs()
 	for round = 1, 30 do
 		local text = words(random(1500)) .. "\n"
-		local all, top, high = long.new(pieces.of(text), style), 0, 300
+		local all, top, high = long.new(pieces.from_text(text), style), 0, 300
 		all:set_width(200 + random(300))
 		local function starts_of()
 			local out = { 0 }
@@ -226,7 +226,7 @@ end
 
 function T.bold_and_italic_change_only_their_letters()
 	local text = "some bold and italic words\n" .. ("and more of them "):rep(20)
-	local all, now = long.new(pieces.of(text), style), {}
+	local all, now = long.new(pieces.from_text(text), style), {}
 	all:set_width(300)
 	all.emphasis = function() return now end
 	all:show(0, 300)
@@ -254,7 +254,7 @@ function T.bold_and_italic_change_only_their_letters()
 end
 
 function T.numbers_of_lines()
-	local all = long.new(pieces.of("a\nb\r\nc\rd"), style)
+	local all = long.new(pieces.from_text("a\nb\r\nc\rd"), style)
 	eq(all:line_number(0), 1) eq(all:line_number(1), 1) eq(all:line_number(2), 2) eq(all:line_number(5), 3) eq(all:line_number(8), 4)
 end
 

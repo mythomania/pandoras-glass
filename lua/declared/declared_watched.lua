@@ -6,10 +6,10 @@ local plan = require("plans.plan")
 local plan_watched = require("plans.plan_watched")
 
 --: Declared_plan = { does = "declared.Declared.plan", on = declared.Declared, result = Optional(results.Result(plan.Plan)) }
---: Declared_list_earlier = { does = "declared.Declared.list_earlier", on = declared.Declared, result = Optional(results.Result(List(plan.Earlier))) }
+--: Declared_list_earlier = { does = "declared.Declared.list_earlier", on = declared.Declared, result = Optional(results.Result(List(plan.Snapshot))) }
 --: Call = OneOf(Declared_plan, Declared_list_earlier, plan_watched.Plan_carry_out, plan_watched.Plan_give_up, plan_watched.Earlier_plan_return)
---: Watcher = { began = watching.Began(Call) }
---: Visitor = { Declared = Optional(Function({ declared.Declared }, {})), Plan = Optional(Function({ plan.Plan }, {})), Earlier = Optional(Function({ plan.Earlier }, {})) }
+--: Watcher = { began = watching.CallStartedCallback(Call) }
+--: Visitor = { Declared = Optional(Function({ declared.Declared }, {})), Plan = Optional(Function({ plan.Plan }, {})), Earlier = Optional(Function({ plan.Snapshot }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
 -- What each wrapped one was, for when it's given back.
@@ -33,24 +33,24 @@ local function walk_plan_Plan(value, visitor)
 end
 local function kind_plan_Plan(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(plan.Plan, plan.Plan))
+	--: returns(watching.ValueWrapper(plan.Plan, plan.Plan))
 	return plan_watched.kinds.Plan(plan_watcher(watcher))
 end
 local function walk_plan_Earlier(value, visitor)
-	--: is(value, plan.Earlier)
+	--: is(value, plan.Snapshot)
 	--: is(visitor, Visitor)
 	--: returns()
 	plan_watched.walks.Earlier(value, plan_visitor(visitor))
 end
 local function kind_plan_Earlier(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(plan.Earlier, plan.Earlier))
+	--: returns(watching.ValueWrapper(plan.Snapshot, plan.Snapshot))
 	return plan_watched.kinds.Earlier(plan_watcher(watcher))
 end
 
 function kinds.Declared(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(declared.Declared, declared.Declared))
+	--: returns(watching.ValueWrapper(declared.Declared, declared.Declared))
 	local function unwrap(value)
 		--: is(value, declared.Declared)
 		--: returns(declared.Declared)
@@ -64,11 +64,11 @@ function kinds.Declared(watcher)
 		local kept = {} --: is(kept, List(declared.Declared))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			plan = watching.called(own_plan, kind_plan_Plan(watcher), watcher.began, function(result)
+			plan = watching.wrap_async_function(own_plan, kind_plan_Plan(watcher), watcher.began, function(result)
 				local call = { does = "declared.Declared.plan", on = on(), result = result } --: is(call, Declared_plan)
 				return call
 			end),
-			list_earlier = own_list_earlier and watching.called(own_list_earlier, watching.list(kind_plan_Earlier(watcher)), watcher.began, function(result)
+			list_earlier = own_list_earlier and watching.wrap_async_function(own_list_earlier, watching.list(kind_plan_Earlier(watcher)), watcher.began, function(result)
 				local call = { does = "declared.Declared.list_earlier", on = on(), result = result } --: is(call, Declared_list_earlier)
 				return call
 			end) or nil,
@@ -77,7 +77,7 @@ function kinds.Declared(watcher)
 		Declared_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Declared(_)
 	--: is(_, declared.Declared)

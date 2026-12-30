@@ -22,21 +22,21 @@ local win = require("c.win")
 local GIVE_UP_MS, LEAVE_MS, LOOK_MS, MOST_SAID = 30000, 2000, 10, 4096
 
 --: Options = { c = win.Library, memory = memories.Memory, turns = turns_of.M, now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), certificates = Function({}, { Optional(String) }), random = Function({ Number }, { String }), decoder = Function({}, { net_http.Decoder }), tls = Optional(c_tls.Library), log = Function({ String }, {}) }
---: local Tools = networks.Tools
+--: local Tools = networks.NetworkClientDependencies
 --: extends(streams_of.Stream, web.Connection)
---: extends(Tools, routes.Tools)
---: extends(Tools, tls.Tools)
+--: extends(Tools, routes.HttpServiceDependencies)
+--: extends(Tools, tls.EventLoop)
 
 return function(opts)
 	--: is(opts, Options)
 	local c, turns = opts.c, opts.turns
 	local stream, why_of = streams_of(c, opts.memory, turns), texts(c, opts.memory).why
 	local start = starting(c, opts.memory, turns).program
-	local tools = { now_ms = opts.now_ms, unix_time = opts.unix_time, wake = turns.wake, decoder = opts.decoder, random = opts.random }
+	local tools = { now_ms = opts.now_ms, unix_time = opts.unix_time, schedule = turns.wake, decoder = opts.decoder, random = opts.random }
 	--: is(tools, Tools)
 
 	local function open(host, port, done)
-		--: is(host, String); is(port, Number); is(done, streams.Opened)
+		--: is(host, String); is(port, Number); is(done, streams.StreamCallback)
 		--: returns(Function({}, {}))
 		local own, code = nil, nil
 		--: is(own, Optional(win.win_stream)); is(code, Optional(Number))
@@ -75,7 +75,7 @@ return function(opts)
 	end
 	local function to(host, port)
 		--: is(host, String); is(port, Number)
-		--: returns(streams.Reach)
+		--: returns(streams.Connector)
 		assert(port > 0 and port <= 65535 and port % 1 == 0, "a port is a whole number up to 65535")
 		return { name = host .. ":" .. port, open = function(done) return open(host, port, done) end }
 	end
@@ -88,7 +88,7 @@ return function(opts)
 		if not library then return nil, "this app was started without TLS" end
 		if trusted then return trusted, nil end
 		local pem = opts.certificates()
-		if pem and pem ~= "" then trusted = tls.trust(library, opts.memory, pem) end
+		if pem and pem ~= "" then trusted = tls.trust_store_from_pem(library, opts.memory, pem) end
 		if trusted then return trusted, nil end
 		return nil, "this system has no trusted root certificates"
 	end
@@ -130,9 +130,9 @@ return function(opts)
 	--: extends(Program, streams.Stream)
 	local function program(path, arguments, environment)
 		--: is(path, String); is(arguments, List(String)); is(environment, List(String))
-		--: returns(streams.Reach)
+		--: returns(streams.Connector)
 		return { name = path, open = function(done)
-			--: is(done, streams.Opened)
+			--: is(done, streams.StreamCallback)
 			local is_wanted = true
 			turns.wake(function()
 				if not is_wanted then return end
@@ -191,11 +191,11 @@ return function(opts)
 	end
 	--: extends(Listener, web.Listener)
 
-	local network = { to = to, trust = trust, tools = tools, program = program, secure = function(host, port)
+	local network = { create_tcp_connector = to, load_trust_store = trust, dependencies = tools, program = program, secure = function(host, port)
 		--: is(host, String); is(port, Number)
 		local own, why = trust()
 		if not own then return nil, why end
-		return tls.over(tools, own, to(host, port), host), nil
+		return tls.create_tls_connector(tools, own, to(host, port), host), nil
 	end } --: is(network, networks.Network)
 	return network, listen
 end

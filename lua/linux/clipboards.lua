@@ -80,13 +80,13 @@ return function(o)
 		local socket = display and o.connect_to("/tmp/.X11-unix/X" .. display)
 		local fd = socket and socket.fd
 		if not display or not fd then return nil end
-		return x11.new({ stream = streams(o.c, o.memory, o.socket)(fd), cookie = cookie(display), wake = o.wake, now_ms = o.now_ms, log = o.log })
+		return x11.new({ stream = streams(o.c, o.memory, o.socket)(fd), cookie = cookie(display), schedule = o.wake, now_ms = o.now_ms, log = o.log })
 	end
 	local function open(can_start_x11)
 		--: is(can_start_x11, Boolean)
 		--: returns(Optional(system_clipboard.SystemClipboard))
 		return through_wayland() or can_start_x11 and through_x11() or nil
 	end
-	local own = { open = open, name_of = program_names({ getenv = o.getenv, read_file = o.read_file }) } --: is(own, system_clipboard.Clipboards)
+	local own = { open = open, get_app_name = program_names({ getenv = o.getenv, read_file = o.read_file }) } --: is(own, system_clipboard.Clipboards)
 	return own
 end

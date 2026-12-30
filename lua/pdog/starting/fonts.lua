@@ -21,7 +21,7 @@ return function(o)
 	local chosen_fonts = {}
 	local function fonts_for(choice, letters)
 		local key = (letters or "") .. "\0" .. choices.key(choice)
-		if chosen_fonts[key] == nil then chosen_fonts[key] = sys.fonts.chosen(choice, letters, shipped_face) or false end
+		if chosen_fonts[key] == nil then chosen_fonts[key] = sys.fonts.resolve_font_choice(choice, letters, shipped_face) or false end
 		return chosen_fonts[key] or nil
 	end
 	local function letters_of(letters)
@@ -58,18 +58,18 @@ return function(o)
 	local is_still_now, all_persons = false, weak_map()
 	-- Whoever reads text with the fonts of a look, whatever it currently says.
 	local function person_of(seen)
-		--: is(seen, Function({}, { seens.Seen }))
+		--: is(seen, Function({}, { seens.Theme }))
 		local new = persons.new(fonts, 1, false, nil, letters_of, function(letters)
 			local look_now = seen()
 			local choice = look_now.font
 			if letters == "fixed" then choice = look_now.code_font end
 			return choice and { fonts = fonts_for(choice, letters), size = choice.size or 1 } or nil
 		end)
-		new.still, all_persons[new] = is_still_now, true
+		new.prefers_reduced_motion, all_persons[new] = is_still_now, true
 		return new
 	end
 	return { families = font_families, usual = usual_font, shipped_face = shipped_face, person_of = person_of, be_still = function(is_still)
 		is_still_now = is_still
-		for one in pairs(all_persons) do one.still = is_still end
+		for one in pairs(all_persons) do one.prefers_reduced_motion = is_still end
 	end }
 end

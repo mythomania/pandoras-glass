@@ -45,10 +45,10 @@ local space_use = require("disks.space_use")
 
 --: local Value = apart_values.Value
 --: Measuring = {
---:   tally = space_use.Tally,
+--:   tally = space_use.DiskUsageAccumulator,
 --:   device = Number,
 --:   paths = List(String),
---:   reading = List(on_disk.Sized),
+--:   reading = List(on_disk.DirectoryIterator),
 --:   is_done = Boolean,
 --:   worked_ms = Number,
 --: }
@@ -81,21 +81,21 @@ local KINDS = { file = "file", dir = "dir", link = "link", other = "other" }
 local function to_value(status)
 	--: is(status, Status)
 	--: returns(apart_values.Fields)
-	return { kind = "fields", fields = { kind = status.kind, rights = status.rights, number = status.number, device = status.device, places = status.places, size = status.size, mtime = status.mtime, mtime_ns = status.mtime_ns, ctime = status.ctime, ctime_ns = status.ctime_ns, born = status.born, is_hidden = status.is_hidden } }
+	return { kind = "fields", fields = { kind = status.file_type, rights = status.rights, number = status.number, device = status.device, places = status.hard_link_count, size = status.size, mtime = status.mtime, mtime_ns = status.mtime_ns, ctime = status.ctime, ctime_ns = status.ctime_ns, born = status.born, is_hidden = status.is_hidden } }
 end
 local function to_status(value)
 	--: is(value, Optional(Value))
 	--: returns(Optional(Status))
 	if type(value) ~= "table" or value.kind ~= "fields" then return nil end
 	local own = value.fields
-	return { kind = KINDS[text(own.kind)] or "other", rights = number(own.rights), number = number(own.number), device = number(own.device), places = number(own.places), size = number(own.size), mtime = number(own.mtime), mtime_ns = number(own.mtime_ns),
+	return { file_type = KINDS[text(own.kind)] or "other", rights = number(own.rights), number = number(own.number), device = number(own.device), hard_link_count = number(own.places), size = number(own.size), mtime = number(own.mtime), mtime_ns = number(own.mtime_ns),
 		ctime = number(own.ctime), ctime_ns = number(own.ctime_ns), born = text(own.born), is_hidden = own.is_hidden == true or nil }
 end
 -- A Status as a text of about 100 bytes, for long lists. leads_to: of a link.
 local function to_text(status, leads_to)
 	--: is(status, Status); is(leads_to, String)
 	--: returns(String)
-	return ("%s\0%.0f\0%.0f\0%.0f\0%.0f\0%.0f\0%.0f\0%.0f\0%.0f\0%.0f\0%s\0%s\0%s"):format(status.kind, status.size, status.mtime, status.mtime_ns, status.rights, status.number, status.device, status.places, status.ctime, status.ctime_ns,
+	return ("%s\0%.0f\0%.0f\0%.0f\0%.0f\0%.0f\0%.0f\0%.0f\0%.0f\0%.0f\0%s\0%s\0%s"):format(status.file_type, status.size, status.mtime, status.mtime_ns, status.rights, status.number, status.device, status.hard_link_count, status.ctime, status.ctime_ns,
 		status.is_hidden and "h" or "", status.born, leads_to)
 end
 local function from_text(all)
@@ -111,7 +111,7 @@ local function from_text(all)
 		--: returns(Number)
 		return tonumber(parts[i] or "") or error("a number was expected", 0)
 	end
-	local status = { kind = KINDS[parts[1] or ""] or "other", size = at(2), mtime = at(3), mtime_ns = at(4), rights = at(5), number = at(6), device = at(7), places = at(8), ctime = at(9), ctime_ns = at(10),
+	local status = { file_type = KINDS[parts[1] or ""] or "other", size = at(2), mtime = at(3), mtime_ns = at(4), rights = at(5), number = at(6), device = at(7), hard_link_count = at(8), ctime = at(9), ctime_ns = at(10),
 		is_hidden = parts[11] == "h" or nil, born = parts[12] or "" } --: is(status, Status)
 	return status, all:sub(from)
 end
@@ -138,13 +138,13 @@ end
 local function is_same(one, other)
 	--: is(one, Status); is(other, Status)
 	--: returns(Boolean)
-	return one.kind == other.kind and one.number == other.number and one.device == other.device and (one.born == other.born or one.born == "" or other.born == "")
+	return one.file_type == other.file_type and one.number == other.number and one.device == other.device and (one.born == other.born or one.born == "" or other.born == "")
 end
 -- For files, the content must be unchanged too.
 local function is_still(now, before)
 	--: is(now, Optional(Status)); is(before, Status)
 	--: returns(Boolean)
-	return now ~= nil and is_same(now, before) and (now.kind ~= "file" or now.size == before.size and now.mtime == before.mtime and now.mtime_ns == before.mtime_ns)
+	return now ~= nil and is_same(now, before) and (now.file_type ~= "file" or now.size == before.size and now.mtime == before.mtime and now.mtime_ns == before.mtime_ns)
 end
 
 -- Sets the execute bit for user, group and others, each only if it has the read bit.
@@ -162,7 +162,7 @@ local function with_program(rights, is_program)
 end
 
 --: Answer = Optional(List(Value))
---: local Held = on_disk.Held
+--: local Held = on_disk.ItemHandle
 -- status: of the temporary file, checked before it's removed. before: of the file that it replaces; nil: the name must be free
 --: Writing = { file = on_disk.File, folder = Held, folder_path = String, name = String, part = String, status = Status, before = Optional(Status) }
 
@@ -226,10 +226,10 @@ local function work(disk, memory, random, now_ms)
 		--: returns(Optional(Held), Optional(String))
 		local before = nil --: is(before, Optional(Status))
 		if was ~= OUTERMOST then before = status_of(was) end
-		local held, why = disk.hold(path, before == nil)
+		local held, why = disk.open_item_handle(path, before == nil)
 		if not held then return nil, before and name_of(path) .. " has changed since it was loaded" or why end
 		local now, trouble = held.status()
-		if now and now.kind == "dir" and (not before or is_same(now, before)) then return held, nil end
+		if now and now.file_type == "dir" and (not before or is_same(now, before)) then return held, nil end
 		held.close()
 		if not now then return nil, trouble end
 		return nil, before and name_of(path) .. " has changed since it was loaded" or path .. " isn't a folder"
@@ -256,7 +256,7 @@ local function work(disk, memory, random, now_ms)
 		--: is(path, String); is(before, Status)
 		--: is(go_on, Function({ Held }, { Answer, Optional(String) }))
 		--: returns(Answer, Optional(String))
-		local held = disk.hold(path, false)
+		local held = disk.open_item_handle(path, false)
 		if not held then return changed(name_of(path)) end
 		if not is_still(held.status(), before) then
 			held.close()
@@ -296,7 +296,7 @@ local function work(disk, memory, random, now_ms)
 		local ok, why = disk.rename(at(held, name), at(held, aside))
 		if not ok then
 			-- For folders on overlayfs, which can't be renamed. Only empty ones are removed, so nothing is lost.
-			if before.kind == "dir" and disk.remove_dir(at(held, name)) then return {}, nil end
+			if before.file_type == "dir" and disk.remove_dir(at(held, name)) then return {}, nil end
 			return nil, why
 		end
 		if not is_still(disk.status(at(held, aside)), before) then return give_back(held, aside, held, name) end
@@ -316,7 +316,7 @@ local function work(disk, memory, random, now_ms)
 		--: returns(apart_values.Fields)
 		local own = to_value(status)
 		own.fields.name = name
-		if status.kind == "link" then own.fields.leads_to = disk.read_link(full) or "" end
+		if status.file_type == "link" then own.fields.leads_to = disk.read_link(full) or "" end
 		return own
 	end
 	function does.find_one(given)
@@ -337,7 +337,7 @@ local function work(disk, memory, random, now_ms)
 			for _, one in ipairs(found) do
 				-- nil: removed in the meantime.
 				local status = disk.status(at(held, one.name))
-				if status then items[#items + 1], items[#items + 2] = one.name, to_text(status, status.kind == "link" and disk.read_link(at(held, one.name)) or "") end
+				if status then items[#items + 1], items[#items + 2] = one.name, to_text(status, status.file_type == "link" and disk.read_link(at(held, one.name)) or "") end
 				if #items == 2 * LISTED then parts[#parts + 1], items = apart_values.packed(items), {} end
 			end
 			if #items > 0 then parts[#parts + 1] = apart_values.packed(items) end
@@ -399,7 +399,7 @@ local function work(disk, memory, random, now_ms)
 		local now, trouble = disk.status(path)
 		if not now then return nil, trouble end
 		-- Reading a pipe could block forever.
-		if now.kind ~= "file" then return nil, name_of(path) .. " is no longer a file" end
+		if now.file_type ~= "file" then return nil, name_of(path) .. " is no longer a file" end
 		return with_file(path, now, function(held) return read(held, now, from, count) end)
 	end
 	-- Replacing a read-only file only needs write access to its folder, so this must be checked.
@@ -500,7 +500,7 @@ local function work(disk, memory, random, now_ms)
 			--: returns(Boolean)
 			local now = disk.status(at(held, called))
 			-- If it has gained another hard link, only this one would be replaced.
-			return now ~= nil and is_still(now, before) and now.places == before.places
+			return now ~= nil and is_still(now, before) and now.hard_link_count == before.hard_link_count
 		end
 		if not is_that(name) then return changed(name) end
 		if is_closed(at(held, name)) then return only_read(name) end
@@ -561,7 +561,7 @@ local function work(disk, memory, random, now_ms)
 		return beside(path, function(held, name)
 			return take_out(held, name, before, function(aside)
 				local now = disk.status(aside)
-				if now and now.places > 1 then return nil, path .. " has hard links elsewhere that can't be found, so it can't be deleted completely" end
+				if now and now.hard_link_count > 1 then return nil, path .. " has hard links elsewhere that can't be found, so it can't be deleted completely" end
 				return disk.remove(aside)
 			end)
 		end)
@@ -642,10 +642,10 @@ local function work(disk, memory, random, now_ms)
 				local before = mark ~= "" and mark ~= "file" and from_text(mark) or nil
 				local now = disk.status(at(from, name))
 				if not now then return nil, name .. " no longer exists" end
-				if mark == "file" and now.kind ~= "file" or before and not is_still(now, before) then return nil, name .. " has changed since it was loaded" end
+				if mark == "file" and now.file_type ~= "file" or before and not is_still(now, before) then return nil, name .. " has changed since it was loaded" end
 				local stem, ending = name:match("^(.+)(%.[^.]+)$")
 				local first, last = name, "" --: is(first, String); is(last, String)
-				if now.kind ~= "dir" and stem and ending then first, last = stem, ending end
+				if now.file_type ~= "dir" and stem and ending then first, last = stem, ending end
 				local new, number = asked ~= "" and asked or name, 1
 				while true do
 					local there = disk.status(at(to, new))
@@ -749,9 +749,9 @@ local function work(disk, memory, random, now_ms)
 				lose(why)
 			end
 			-- As something else, such as a pipe, may be there by now.
-			local held, trouble = disk.hold(source, false)
+			local held, trouble = disk.open_item_handle(source, false)
 			local now = held and held.status()
-			if not held or not now or now.kind ~= "file" then
+			if not held or not now or now.file_type ~= "file" then
 				if held then held.close() end
 				miss(trouble or "it was replaced meanwhile")
 				return nil
@@ -837,10 +837,10 @@ local function work(disk, memory, random, now_ms)
 				local inside, there, path = at_path(source, one.name), at_path(target, one.name), called .. "/" .. one.name
 				local now, unknown = disk.status(inside)
 				if not now then miss(path, unknown)
-				elseif own.takes and now.kind == "dir" and now.device ~= before.device then return path .. " is on another file system"
-				elseif now.kind == "dir" then why = copy_dir(inside, there, path, now)
-				elseif now.kind == "file" then why = copy_file(inside, there, path, now)
-				elseif now.kind == "link" then
+				elseif own.takes and now.file_type == "dir" and now.device ~= before.device then return path .. " is on another file system"
+				elseif now.file_type == "dir" then why = copy_dir(inside, there, path, now)
+				elseif now.file_type == "file" then why = copy_file(inside, there, path, now)
+				elseif now.file_type == "link" then
 					local leads_to, unread = disk.read_link(inside)
 					local made, unmade = false, unread --: is(made, Optional(Boolean))
 					if leads_to then made, unmade = make_link(leads_to, there) end
@@ -870,7 +870,7 @@ local function work(disk, memory, random, now_ms)
 			for _, one in ipairs(own.all) do
 				local path = at_path(one.folder, one.name)
 				if not is_still(disk.status(path), one.status) then return false, one.called end
-				if one.status.kind == "dir" and #(disk.list(path) or {}) ~= one.count then return false, one.called end
+				if one.status.file_type == "dir" and #(disk.list(path) or {}) ~= one.count then return false, one.called end
 				rest()
 			end
 			return true, ""
@@ -882,10 +882,10 @@ local function work(disk, memory, random, now_ms)
 			for _, one in ipairs(own.all) do
 				if one.folder ~= held_path then
 					if held then held.close() end
-					held, held_path = disk.hold(one.folder, true), one.folder
+					held, held_path = disk.open_item_handle(one.folder, true), one.folder
 				end
 				local gone, trouble = nil, one.folder .. " can't be opened" --: is(gone, Answer); is(trouble, Optional(String))
-				if held then gone, trouble = take_out(held, one.name, one.status, one.status.kind == "dir" and disk.remove_dir or disk.remove) end
+				if held then gone, trouble = take_out(held, one.name, one.status, one.status.file_type == "dir" and disk.remove_dir or disk.remove) end
 				-- What is left in a folder also keeps those around it.
 				if not gone and not is_told then
 					is_told = true
@@ -905,7 +905,7 @@ local function work(disk, memory, random, now_ms)
 				if one and one.is_folder then disk.remove_dir(one.path) elseif one then disk.remove(one.path) end
 			end
 		end
-		if before.kind == "dir" then why = copy_dir(source, target, name, before) else why = copy_file(source, target, name, before) end
+		if before.file_type == "dir" then why = copy_dir(source, target, name, before) else why = copy_file(source, target, name, before) end
 		if not why and sync_all then
 			local ok, unsaved = sync_all(to.path)
 			if not ok then why = unsaved or "" end
@@ -926,7 +926,7 @@ local function work(disk, memory, random, now_ms)
 			own.undo()
 		end
 		-- The one of a folder that is stopped has something in it that may be of use.
-		if why and before.kind ~= "dir" and disk.status(target) then disk.remove(target) end
+		if why and before.file_type ~= "dir" and disk.status(target) then disk.remove(target) end
 		own.why = with_name(why, target, name)
 	end
 	function does.begin_copy(given)
@@ -997,7 +997,7 @@ local function work(disk, memory, random, now_ms)
 	-- As files.on_disk's list_sized, for a system that doesn't have it: all names at once, by name, and each asked about by its path.
 	local function list_slowly(folder)
 		--: is(folder, String)
-		--: returns(Optional(on_disk.Sized), Optional(String))
+		--: returns(Optional(on_disk.DirectoryIterator), Optional(String))
 		local status, names, why = disk.status(folder), disk.list(folder)
 		if not status or not names then return nil, why end
 		local at = 0
@@ -1007,7 +1007,7 @@ local function work(disk, memory, random, now_ms)
 				local one = names[at]
 				if not one then return nil, false, 0 end
 				local now = disk.status(at_path(folder, one.name))
-				if now then return one.name, now.kind == "dir", now.kind == "file" and now.size or 0 end
+				if now then return one.name, now.file_type == "dir", now.file_type == "file" and now.size or 0 end
 			end
 		end, close = function() end }
 	end
@@ -1045,28 +1045,28 @@ local function work(disk, memory, random, now_ms)
 				if not name then
 					here.close()
 					paths_in[depth], reading[depth] = nil, nil
-					if depth > 1 then tally.leave() else own.is_done = true end
+					if depth > 1 then tally.leave_folder() else own.is_done = true end
 				elseif not is_folder then
-					tally.add(name, size)
+					tally.add_item(name, size)
 				else
 					local full = at_path(paths_in[depth] or "", name)
 					local inside = list_sized(full)
 					if inside and inside.device == own.device then
-						tally.enter(name)
+						tally.enter_folder(name)
 						paths_in[depth + 1], reading[depth + 1] = full, inside
 					elseif inside then
 						inside.close()
-						tally.enter(name)
-						tally.leave()
+						tally.enter_folder(name)
+						tally.leave_folder()
 					else
 						-- Why it can't be listed. nil: removed in the meantime, or its path is longer than the system takes: it isn't looked into either way.
 						local status = disk.status(full)
-						if status and status.kind ~= "dir" then
-							tally.add(name, status.kind == "file" and status.size or 0)
+						if status and status.file_type ~= "dir" then
+							tally.add_item(name, status.file_type == "file" and status.size or 0)
 						else
-							tally.enter(name)
+							tally.enter_folder(name)
 							if not status or status.device == own.device then tally.fail() end
-							tally.leave()
+							tally.leave_folder()
 						end
 					end
 				end
@@ -1092,7 +1092,7 @@ local function work(disk, memory, random, now_ms)
 		local out = { own.is_done, tally.files(), tally.bytes() } --: is(out, List(Value))
 		if own.is_done or given[2] == true then
 			local uses = {} --: is(uses, List(Value))
-			for _, use in ipairs(tally.uses()) do
+			for _, use in ipairs(tally.list_entries()) do
 				local n = #uses
 				uses[n + 1], uses[n + 2], uses[n + 3], uses[n + 4], uses[n + 5], uses[n + 6], uses[n + 7] = use.key, use.is_folder, use.bytes, use.files, use.unknown, use.smaller_count, use.smaller_bytes
 			end

@@ -176,7 +176,7 @@ return function(c, memory, socket, log)
 			c.close(fd)
 		end
 		if #list > 0 and self.path then c.unlink(self.path) end
-		socket.wake(self.resume, nil)
+		socket.schedule(self.resume, nil)
 	end
 
 	local function take(self, fd)
@@ -208,7 +208,7 @@ return function(c, memory, socket, log)
 				if not self.is_short then log(message("cannot take connections", reason)) end
 				self.is_short = true
 				for _, each in ipairs(self.list) do socket.watch(each, nil) end
-				return socket.wake(self.resume, now_ms() + PAUSE_MS)
+				return socket.schedule(self.resume, now_ms() + PAUSE_MS)
 			end
 		end
 	end

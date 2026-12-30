@@ -20,7 +20,7 @@ local function on_folder(f) return function()
 		assert(ok, printed)
 		return printed
 	end
-	function world.find(name) return world.value(function(told) return folders.find(world.root, name, told) end).file end
+	function world.find(name) return world.value(function(told) return folders.get_entry(world.root, name, told) end).file end
 	function world.inside(name, file) return world.value(function(told) return world.format(name).look_inside(file, told) end) end
 	function world.why(start)
 		local result = world.ask(start)
@@ -258,7 +258,7 @@ M.what_strangers_put_into_a_zip = on_folder(function(world)
 		world.own.write("lies.zip", (text:gsub("\233\3%z%z", size)))
 		local file = list(world, world.inside("ZIP", world.find("lies.zip")).folder).zeros.file
 		eq(world.ask(file.read).is, "failed")
-		eq(world.ask(function(told) return files.read_in_pieces(file, 65536, function(_, taken) return results.later(world.tools, taken, results.nothing) end, told) end).is, "failed")
+		eq(world.ask(function(told) return files.read_in_pieces(file, 65536, function(_, taken) return results.deliver_later(world.tools, taken, results.success_without_value) end, told) end).is, "failed")
 	end
 	-- Two entries that have the same bytes, as in the small archives that unpack to a petabyte.
 	local first, second = text:find("PK\1\2", 1, true), text:find("PK\5\6", 1, true)
@@ -279,7 +279,7 @@ M.what_unpacks_to_a_lot = on_folder(function(world)
 		running = files.read_in_pieces(file, 2 ^ 20, function(piece, took)
 			taken = taken + #piece
 			if taken > 5 * 2 ^ 20 then running.stop() end
-			return results.later(world.tools, took, results.nothing)
+			return results.deliver_later(world.tools, took, results.success_without_value)
 		end, told)
 		return running
 	end)

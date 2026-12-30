@@ -23,7 +23,7 @@ local harfbuzz = require("text.harfbuzz")
 local memories = require("bind.memory")
 local pdfium = require("c.pdfium")
 
---: System = { film = Optional(child.Film), readable = List(child.Readable), place = child.Place, memory = memories.Memory, now_ms = Function({}, { Number }), libraries = { pdfium = pdfium.Library, harfbuzz = c_harfbuzz.Library } }
+--: System = { film = Optional(child.Film), readable = List(child.Readable), place = child.SharedMemoryWriter, memory = memories.Memory, now_ms = Function({}, { Number }), libraries = { pdfium = pdfium.Library, harfbuzz = c_harfbuzz.Library } }
 -- bytes: the font as PDFium gets it, once it was needed; "" if it can't be read
 --: Font = { file = child.Readable, face = Number, bytes = Optional(String) }
 --: Open = { document = pdfium.FPDF_DOCUMENT, pages = List({ index = Number, page = pdfium.FPDF_PAGE }) }
@@ -55,7 +55,7 @@ local function work(sys)
 		local film, got, wanted = sys.film, 0, room:size()
 		if not film or at + wanted > file_size then return 0 end
 		while got < wanted do
-			local more = film.read(at + got, room:part(got, wanted - got))
+			local more = film.read(at + got, room:subarray(got, wanted - got))
 			if not more or more == 0 then return 0 end
 			got = got + more
 		end
@@ -88,7 +88,7 @@ local function work(sys)
 		if not all then
 			local room = memory.Bytes(size)
 			while got < size do
-				local more = font.file.read(got, room:part(got, size - got))
+				local more = font.file.read(got, room:subarray(got, size - got))
 				if not more or more == 0 then return "" end
 				got = got + more
 			end
@@ -110,7 +110,7 @@ local function work(sys)
 			-- Only the whole file is offered, never a table or a collection.
 			if not font or table_tag ~= 0 then return 0 end
 			local bytes = bytes_of(font)
-			if room and room:size() >= #bytes and bytes ~= "" then room:put(0, bytes) end
+			if room and room:size() >= #bytes and bytes ~= "" then room:write_string(0, bytes) end
 			return #bytes
 		end)
 		info:set_DeleteFont(0, function() end)
@@ -127,10 +127,10 @@ local function work(sys)
 		--: returns(Number)
 		local room, text = memory.Doubles(math.max(1, #numbers)), table.concat(texts)
 		for i, value in ipairs(numbers) do room:set(i - 1, value) end
-		write(0, room:part(0, #numbers):bytes())
+		write(0, room:subarray(0, #numbers):bytes())
 		if text ~= "" then
 			local bytes = memory.Bytes(#text)
-			bytes:put(0, text)
+			bytes:write_string(0, text)
 			write(#numbers * 8, bytes)
 		end
 		return #text
@@ -249,7 +249,7 @@ local function work(sys)
 		local pixels, stride = c.FPDFBitmap_GetBuffer(bitmap), c.FPDFBitmap_GetStride(bitmap)
 		if not pixels or stride ~= tile_w * 4 then error("there's no memory for the page", 0) end
 		local room = memory.Bytes(stride * tile_h)
-		room:put(0, pixels:text(0, stride * tile_h))
+		room:write_string(0, pixels:text(0, stride * tile_h))
 		c.FPDFBitmap_Destroy(bitmap)
 		write(0, room)
 		return { tile_w, tile_h }
@@ -283,7 +283,7 @@ local function work(sys)
 				-- More than there are letters, as line ends are added, and some letters take two.
 				local room = memory.UInt16s(count * 2 + 64)
 				local got = c.FPDFText_GetBoundedText(text, box:get_left(0), box:get_top(0), box:get_right(0), box:get_bottom(0), room)
-				one = encodings.decoded(room:part(0, math.max(0, math.min(got, room:size()))):bytes():text(0, math.max(0, math.min(got, room:size())) * 2), "utf-16le"):gsub("%z+$", "")
+				one = encodings.decoded(room:subarray(0, math.max(0, math.min(got, room:size()))):bytes():text(0, math.max(0, math.min(got, room:size())) * 2), "utf-16le"):gsub("%z+$", "")
 			end
 			if text then c.FPDFText_ClosePage(text) end
 			if page then c.FPDF_ClosePage(page) end

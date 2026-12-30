@@ -41,7 +41,7 @@ local function random(from, to)
 end
 
 function T.any_bytes_are_the_same_again()
-	for _, one in ipairs(encodings.all) do
+	for _, one in ipairs(encodings.encoding_list) do
 		for n = 1, 300 do
 			local bytes = {}
 			for i = 1, random(0, 60) do bytes[i] = string.char(random(5) == 1 and random(32, 126) or n % 2 == 0 and random(0, 255) or random(0x80, 0xFE)) end
@@ -52,7 +52,7 @@ function T.any_bytes_are_the_same_again()
 			local decoder, parts, at = encodings.decoder(one.id), {}, 1
 			while at <= #bytes do
 				local size = random(1, 9)
-				parts[#parts + 1] = decoder.push(bytes:sub(at, at + size - 1), at + size > #bytes)
+				parts[#parts + 1] = decoder.decode_chunk(bytes:sub(at, at + size - 1), at + size > #bytes)
 				at = at + size
 			end
 			eq(table.concat(parts), text, one.id .. " in pieces")
@@ -91,7 +91,7 @@ function T.a_file_in_parts()
 		local text, form = text_files.read((text_files.decoded(bytes, id or "utf-8")))
 		for size = 1, 7 do
 			local found = assert(read(bytes, size, id))
-			eq(pieces.whole(found.content), text)
+			eq(pieces.get_text(found.content), text)
 			eq(found.form.ends, form.ends)
 			eq(found.form.mark, form.mark)
 			eq((text_files.writer(found.content, found.form, found.written)()), bytes)

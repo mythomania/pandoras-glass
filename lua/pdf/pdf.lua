@@ -48,13 +48,13 @@ M.SCRIPTS = { Jpan = 128, Kore = 129, Hans = 134, Hant = 136 } --: is(M.SCRIPTS,
 --: Letters = { codes = List(Number), is_soft = List(Boolean), boxes = memories.Doubles }
 --: Link = { left = Number, top = Number, right = Number, bottom = Number, address = Optional(String), target = Optional(Target) }
 --: Entry = { title = String, depth = Number, target = Optional(Target) }
---: Document = { count = Number, no_letters = Letters, size = Function({ Number }, { Number, Number }), changed = Function({ Function({}, {}) }, {}),
+--: Document = { count = Number, no_letters = Letters, size = Function({ Number }, { Number, Number }), set_change_callback = Function({ Function({}, {}) }, {}),
 --:     tile = Function({ Number, Number, Number, Number, Number, Number, Number, Function({ Optional(raster.Image), Optional(String) }, {}) }, {}),
 --:     text = Function({ Number, Function({ Optional(Letters), Optional(String) }, {}) }, {}), words = Function({ Number, Function({ Optional(List(String)), Optional(String) }, {}) }, {}), links = Function({ Number, Function({ Optional(List(Link)), Optional(String) }, {}) }, {}),
 --:     outline = Function({ Function({ Optional(List(Entry)), Optional(String) }, {}) }, {}), target = Function({ Target, Function({ Optional(Number), Optional(Number) }, {}) }, {}), close = Function({}, {}) }
 --: Opened = Function({ Optional(Document), Optional(String), Optional(Boolean) }, {})
 --: Reader = { open = Function({ String, Optional(String), List(Font), Opened }, {}) }
---: Options = { start = Function({ processes.Work }, { Optional(processes.Process), Optional(String) }), files = files.Files, memory = memories.Memory, root = String,
+--: Options = { start = Function({ processes.SandboxedProcessOptions }, { Optional(processes.Process), Optional(String) }), files = files.Files, memory = memories.Memory, root = String,
 --:     wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), library = Function({}, { Optional(String) }) }
 -- turn: which of the processes, one after the other, it was asked for. answered: with the numbers, or nil and why
 --: Question = { numbers = List(Number), text = String, most_ms = Number, page = Optional(Number), turn = Optional(Number), answered = Function({ Optional(List(Number)), Optional(String) }, {}) }
@@ -92,7 +92,7 @@ function M.reader(o)
 			if charset then asks[#asks + 1] = { charset, number, font.face } end
 		end
 		local work = { directory = o.root .. "/lua/", module = "pdf/work", libraries = { library, "harfbuzz" }, film = own, readable = paths, limits = { memory = MOST_MEMORY, file = MOST_FILE }, start_ms = START_MS }
-		--: is(work, processes.Work)
+		--: is(work, processes.SandboxedProcessOptions)
 		local process, cause = o.start(work)
 		if not process then
 			own:close()
@@ -132,7 +132,7 @@ function M.reader(o)
 			--: is(size, Number)
 			--: returns(memories.Doubles)
 			local out = memory.Doubles(math.max(1, size))
-			if size > 0 then fetch(0, out:part(0, size):bytes()) end
+			if size > 0 then fetch(0, out:subarray(0, size):bytes()) end
 			return out
 		end
 		local function text_of(at, size)
@@ -267,7 +267,7 @@ function M.reader(o)
 		local own = { count = count, no_letters = no_letters, size = function(page)
 			local at = math.min(page, known) * 2 - 1
 			return sizes[at] or USUAL_W, sizes[at + 1] or USUAL_H
-		end, changed = function(new) hear = new end, tile = function(page, w, h, x, y, tile_w, tile_h, told)
+		end, set_change_callback = function(new) hear = new end, tile = function(page, w, h, x, y, tile_w, tile_h, told)
 			on_page(page, "tile", { w, h, x, y, tile_w, tile_h }, function(why) told(nil, why) end, function(answer)
 				if answer[1] ~= tile_w or answer[2] ~= tile_h then return told(nil, WRONG) end
 				local px = memory.UInt32s(tile_w * tile_h)

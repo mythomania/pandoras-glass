@@ -50,7 +50,7 @@ function T.a_long_text_is_written_in_parts()
 	assert(#files["written.1"] < #LONG / 2, "only its beginning so far")
 	written.settle()
 	local again = started(on_disk, written.out()).texts("thing").text
-	eq(pieces.whole(again.content) == "c" .. LONG, true)
+	eq(pieces.get_text(again.content) == "c" .. LONG, true)
 	eq(#again.done, 1)
 end
 
@@ -65,7 +65,7 @@ function T.a_crash_leaves_the_one_before()
 	eq(count(files), 2)
 	local after = started(on_disk, written.out())
 	eq(count(files), 1)
-	eq(pieces.whole(after.texts("thing").text.content) == "first" .. LONG, true)
+	eq(pieces.get_text(after.texts("thing").text.content) == "first" .. LONG, true)
 end
 
 function T.places_far_from_each_other_are_changed_apart()
@@ -111,7 +111,7 @@ function T.what_undo_needs_is_read_from_the_file()
 	for _, left in ipairs({ 1, 2, #LONG }) do
 		files["written.1"] = whole:sub(1, -left)
 		local again = started(on_disk, written.out()).texts("thing").text
-		eq(pieces.whole(again.content) == (left == 1 and LONG or "a-éyz"), true)
+		eq(pieces.get_text(again.content) == (left == 1 and LONG or "a-éyz"), true)
 	end
 	files["written.1"] = whole
 	-- After each start it's begun anew with the next edit, and the file before is gone.
@@ -138,7 +138,7 @@ function T.what_undo_needs_is_read_from_the_file()
 	last.settle()
 	local after = started(on_disk, last.out()).texts("thing").text
 	eq(#after.done, 500)
-	eq(pieces.whole(after.content) == LONG .. "123" .. ("x"):rep(501), true)
+	eq(pieces.get_text(after.content) == LONG .. "123" .. ("x"):rep(501), true)
 	-- Without the file nothing can be undone past it, and nothing breaks.
 	field.on.heard = nil
 	local stuck = {}

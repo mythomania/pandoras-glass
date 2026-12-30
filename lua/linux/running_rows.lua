@@ -33,7 +33,7 @@ return function(o)
 		--: is(interval_ms, Function({}, { Number }))
 		local files = linux_files(c, o.memory)
 		local own = machine({ c = c, memory = o.memory, facts = files.read_file(o.root .. "/data/kernel/facts.tsv") or "" })
-		local tools = { now_ms = o.now_ms, wake = o.socket.wake } --: is(tools, results.Tools)
+		local tools = { now_ms = o.now_ms, schedule = o.socket.schedule } --: is(tools, results.EventLoop)
 		local room = o.memory.Bytes(MOST)
 		local function read(path)
 			--: is(path, String)
@@ -45,10 +45,10 @@ return function(o)
 			if count == MOST then return (files.read_file(path)) end
 			return count and room:text(0, count) or nil
 		end
-		local programs = processes({ tools = tools, machine = { processes = own.processes, process = own.process }, read_file = read, watch = watching({ c = c, memory = o.memory, socket = o.socket }).process,
-			signal = signals(c), user_id = nil, below = nil })
+		local programs = processes({ event_loop = tools, machine = { processes = own.processes, process = own.process }, read_file = read, watch = watching({ c = c, memory = o.memory, socket = o.socket }).process,
+			signal = signals(c), user_id = nil, ancestor_pid = nil })
 		local names = nil --: is(names, Optional(Map(Number, String)))
-		local listing = process_rows({ tools = tools, numbers = own.processes, read_file = read, program = programs.one, interval_ms = interval_ms, user_name = function(id)
+		local listing = process_rows({ event_loop = tools, numbers = own.processes, read_file = read, program = programs.one, interval_ms = interval_ms, user_name = function(id)
 			local known = names
 			if not known then
 				known = {}

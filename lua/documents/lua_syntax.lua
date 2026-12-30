@@ -19,12 +19,12 @@ local KINDS = { Chunk = "file", LocalFunction = "function", FunctionDecl = "func
 --: is(KINDS, Map(String, syntax.What))
 
 function M.reader(tools, parser)
-	--: is(tools, results.Tools); is(parser, Parser)
+	--: is(tools, results.EventLoop); is(parser, Parser)
 	--: returns(syntax.SyntaxReader)
 	return { language_name = "Lua", read = function(text, told)
-		--: is(text, String); is(told, results.Told(syntax.Syntax))
+		--: is(text, String); is(told, results.ResultCallback(syntax.Syntax))
 		local parsed, mistake, tokens = parser.read(text)
-		local top = { what = "file", called = "Chunk", from_byte = 0, to_byte = #text, name = nil, is_wrong = mistake ~= nil, nodes = {} }
+		local top = { node_type = "file", called = "Chunk", from_byte = 0, to_byte = #text, name = nil, is_wrong = mistake ~= nil, nodes = {} }
 		--: is(top, Node)
 		local problems = {}
 		--: is(problems, List(syntax.Problem))
@@ -33,7 +33,7 @@ function M.reader(tools, parser)
 			--: is(node, Parsed); is(into, List(Node))
 			--: returns()
 			local kind = KINDS[node.type] or "other"
-			local own = { what = kind, called = node.type, from_byte = node.from - 1, to_byte = node.to, name = node.name, is_wrong = false, nodes = {} }
+			local own = { node_type = kind, called = node.type, from_byte = node.from - 1, to_byte = node.to, name = node.name, is_wrong = false, nodes = {} }
 			--: is(own, Node)
 			into[#into + 1] = own
 			for _, one in ipairs(node.nodes) do add(one, own.nodes) end
@@ -42,17 +42,17 @@ function M.reader(tools, parser)
 			for _, one in ipairs(parsed.nodes) do add(one, top.nodes) end
 			for _, token in ipairs(tokens) do
 				-- Into the innermost node that it's in, among those beside it.
-				local path = syntax.at(top, token.from - 1)
+				local path = syntax.find_path_at_byte(top, token.from - 1)
 				local above = path[#path] or top
 				local at = 1
 				while at <= #above.nodes and (above.nodes[at] or above).from_byte < token.from do at = at + 1 end
-				local own = { what = "comment", called = token.kind, from_byte = token.from - 1, to_byte = token.to, name = nil, is_wrong = false, nodes = {} }
+				local own = { node_type = "comment", called = token.kind, from_byte = token.from - 1, to_byte = token.to, name = nil, is_wrong = false, nodes = {} }
 				--: is(own, Node)
-				if above.what ~= "comment" then table.insert(above.nodes, at, own) end
+				if above.node_type ~= "comment" then table.insert(above.nodes, at, own) end
 			end
 		end
 		local all = { tree = top, problems = problems } --: is(all, syntax.Syntax)
-		return results.later(tools, told, results.done(all))
+		return results.deliver_later(tools, told, results.success(all))
 	end }
 end
 

@@ -19,8 +19,8 @@ local tiffs = require("picture.metadata.tiff")
 local words = require("picture.metadata.words")
 
 --: Told = Function({ Optional(String), Boolean, String }, {})
---: Without = Function({ String, Optional(pictures.Part), Optional(crop_files.Over), Told }, {})
---: Options = { reading = readings.Reading, open = Function({ sources.From, pictures.Opened }, { pictures.Request }), png = Function({ raster.Image, Optional(Function({}, {})), Optional(List(String)), Optional(png_file.More) }, { String }), cropping = crop_files.Cropping }
+--: RemoveMetadata = Function({ String, Optional(pictures.ImageRectangle), Optional(crop_files.RenderOverlay), Told }, {})
+--: Options = { metadata_reader = readings.MetadataReader, open = Function({ sources.MediaSource, pictures.ImageOpenedCallback }, { pictures.Request }), png = Function({ raster.Image, Optional(Function({}, {})), Optional(List(String)), Optional(png_file.PngFileOptions) }, { String }), cropping = crop_files.Cropping }
 
 -- What people care about most comes first.
 local FIRST = { "location", "camera", "prompt", "character card", "image generation settings", "metadata hidden in the pixels", "date taken", "author" } --: is(FIRST, List(String))
@@ -51,7 +51,7 @@ local function orientation_of(read)
 		if one.kind == "exif" then
 			local worked, way = pcall(function()
 				local tiff = tiffs.open(one.bytes, false)
-				local tag = tiffs.find(tiff, "Image", tiffs.ORIENTATION)
+				local tag = tiffs.find_tag(tiff, "Image", tiffs.ORIENTATION)
 				return tag and tiffs.numbers(tiff, tag)[1] or 1
 			end)
 			if not worked then way = nil end
@@ -65,14 +65,14 @@ return function(o)
 	--: is(o, Options)
 	-- The pixels again, without what is hidden in them.
 	local function clean(bytes, read, hidden, part, told)
-		--: is(bytes, String); is(read, readings.Read); is(hidden, stealth.Hidden); is(part, Optional(pictures.Part)); is(told, Told)
+		--: is(bytes, String); is(read, readings.Read); is(hidden, stealth.Hidden); is(part, Optional(pictures.ImageRectangle)); is(told, Told)
 		--: returns()
 		if read.found.is_animated then return told(nil, false, FAILED .. "it's also in the pixels of an animated image.") end
 		o.open({ bytes = bytes }, function(picture, why)
 			if not picture then return told(nil, false, FAILED .. (why or "")) end
-			local wanted = { part = part, is_stored = true } --: is(wanted, pictures.Wanted)
+			local wanted = { crop_rectangle = part, is_stored = true } --: is(wanted, pictures.ImageReadOptions)
 			picture:read(wanted, function(image, trouble)
-				local way = picture.way or 1
+				local way = picture.exif_orientation or 1
 				picture:close()
 				if not image then return told(nil, false, FAILED .. (trouble or "")) end
 				-- Where a part of the image begins in what is hidden isn't looked for, so all of it is cleared.
@@ -82,19 +82,19 @@ return function(o)
 				if read.found.format == "PNG" then
 					-- The new file has red, green and blue, for which a profile of gray doesn't count.
 					local kind = bytes:byte(26) or 0
-					for _, one in ipairs(in_png.kept(bytes)) do if one.kind ~= "iCCP" or kind ~= 0 and kind ~= 4 then chunks[#chunks + 1] = one end end
+					for _, one in ipairs(in_png.list_color_and_density_chunks(bytes)) do if one.chunk_type ~= "iCCP" or kind ~= 0 and kind ~= 4 then chunks[#chunks + 1] = one end end
 				else
 					for _, one in ipairs(read.found.blocks) do if one.kind == "icc" and #chunks == 0 then chunks[1] = icc.chunk(one.bytes) end end
 				end
 				local has_color = false
-				for _, one in ipairs(chunks) do has_color = has_color or one.kind ~= "pHYs" end
+				for _, one in ipairs(chunks) do has_color = has_color or one.chunk_type ~= "pHYs" end
 				told(o.png(image, nil, nil, { chunks = chunks, is_straight = true, has_color = has_color }), true, "")
 			end)
 		end)
 	end
 	local function without(bytes, part, over, told)
-		--: is(bytes, String); is(part, Optional(pictures.Part)); is(over, Optional(crop_files.Over)); is(told, Told)
-		o.reading.read(bytes, function(read)
+		--: is(bytes, String); is(part, Optional(pictures.ImageRectangle)); is(over, Optional(crop_files.RenderOverlay)); is(told, Told)
+		o.metadata_reader.read(bytes, function(read)
 			local container, hidden = read.container, read.hidden
 			if not container then return told(nil, false, FAILED .. "this file format isn't supported.") end
 			if #read.contents == 0 and #read.found.problems == 0 then return told(nil, false, NONE) end
@@ -102,7 +102,7 @@ return function(o)
 			local function verify(new, is_png, w, h)
 				--: is(new, String); is(is_png, Boolean); is(w, Number); is(h, Number)
 				--: returns()
-				o.reading.read(new, function(again)
+				o.metadata_reader.read(new, function(again)
 					if #again.contents > 0 or again.hidden or #again.found.problems > 0 then return told(nil, false, FAILED .. "some would remain (" .. (again.contents[1] or "it can't be read") .. ").") end
 					o.open({ bytes = new }, function(picture, why)
 						local is_same = picture ~= nil and picture.width == w and picture.height == h
@@ -123,7 +123,7 @@ return function(o)
 					end)
 				end
 				if part or over then
-					return o.cropping.crop({ picture = picture, bytes = bytes, jpeg = o.cropping.look(bytes), part = part or { x = 0, y = 0, width = w, height = h }, is_png = false, is_bare = true, over = over }, function(new, trouble)
+					return o.cropping.crop({ picture = picture, bytes = bytes, jpeg = o.cropping.parse_jpeg(bytes), crop_rectangle = part or { x = 0, y = 0, width = w, height = h }, is_png = false, should_remove_hidden_data = true, render_overlay = over }, function(new, trouble)
 						picture:close()
 						if new then verify(new.bytes, new.is_png, w, h) else told(nil, false, FAILED .. (trouble or "") .. ".") end
 					end)
@@ -134,6 +134,6 @@ return function(o)
 			end)
 		end)
 	end
-	--: is(without, Without)
+	--: is(without, RemoveMetadata)
 	return without
 end

@@ -23,9 +23,9 @@ local number_in = alsa_library.number_in
 
 -- How long a server has to open a line. One that is stuck could need for ever.
 local OPEN_MS = 5000
---: Options = { alsa = alsa_library.Alsa, name = String, find_stream = Function({ Number }, { Optional(Stream), Optional(String) }), is_server = Boolean, is_recording = Boolean, tools = results.Tools, memory = memories.Memory, recordings = Optional(own_recordings.Recordings) }
+--: Options = { alsa = alsa_library.Alsa, name = String, find_stream = Function({ Number }, { Optional(Stream), Optional(String) }), is_server = Boolean, is_recording = Boolean, tools = results.EventLoop, memory = memories.Memory, recordings = Optional(own_recordings.Recordings) }
 -- begun: whether it was told that it hears from now on
---: Hearing = { follower = results.Follower(sound_lines.Happening), is_begun = Boolean }
+--: Hearing = { follower = results.Follower(sound_lines.SoundLineEvent), is_begun = Boolean }
 -- sent: samples given to the process since the beginning. room: what it still takes. delay: how many weren't heard yet, or how old the last one was, at at_ms
 --: State = { hearing = List(Hearing), is_over = Boolean, why = String, sent = Number, room = Number, delay = Number, at_ms = Number, is_recording_now = Boolean, knows_delay = Boolean, not_listed = Function({}, {}) }
 
@@ -39,7 +39,7 @@ end
 local function line_of(options, state, hearer, about, channels, forget, end_it)
 	--: is(options, Options)
 	--: is(state, State)
-	--: is(hearer, values.Hearer)
+	--: is(hearer, values.CallbackReference)
 	--: is(about, values.Fields)
 	--: is(channels, Number)
 	--: is(forget, Function({}, {}))
@@ -47,7 +47,7 @@ local function line_of(options, state, hearer, about, channels, forget, end_it)
 	--: returns(sound_lines.Line)
 	local alsa, tools = options.alsa, options.tools
 	local number, rate = number_in(about, "number"), number_in(about, "rate")
-	local function nobody_asks() end --: is(nobody_asks, results.Told(List(values.Value)))
+	local function nobody_asks() end --: is(nobody_asks, results.ResultCallback(List(values.Value)))
 
 	local function find_delay()
 		--: returns(Number)
@@ -65,7 +65,7 @@ local function line_of(options, state, hearer, about, channels, forget, end_it)
 			if taken == 0 then return 0 end
 			state.delay, state.at_ms = find_delay() + taken, tools.now_ms()
 			state.sent, state.room = state.sent + taken, state.room - taken
-			alsa.ask("write", { number, samples:part(0, taken * channels):bytes():text(0, taken * channels * 4) }, true, nobody_asks)
+			alsa.ask("write", { number, samples:subarray(0, taken * channels):bytes():text(0, taken * channels * 4) }, true, nobody_asks)
 			return taken
 		end
 	end
@@ -74,16 +74,16 @@ local function line_of(options, state, hearer, about, channels, forget, end_it)
 		rest = function() if not state.is_over then alsa.ask("be_silent", { number }, true, nobody_asks) end end
 	end
 	local function choose_delay(ms, told)
-		--: is(ms, Number); is(told, results.Told(results.Nothing))
-		--: returns(results.Running)
-		if not (ms > 0) then return results.later(tools, told, results.failed("a delay is more than 0 ms")) end
+		--: is(ms, Number); is(told, results.ResultCallback(results.NoValue))
+		--: returns(results.Operation)
+		if not (ms > 0) then return results.deliver_later(tools, told, results.failed("a delay is more than 0 ms")) end
 		return alsa.ask("set_delay", { number, ms }, true, function(result)
-			if result.is == "done" then told(results.nothing) else told(result) end
+			if result.is == "done" then told(results.success_without_value) else told(result) end
 		end)
 	end
 	local function follow(follower)
-		--: is(follower, results.Follower(sound_lines.Happening))
-		--: returns(results.Running)
+		--: is(follower, results.Follower(sound_lines.SoundLineEvent))
+		--: returns(results.Operation)
 		local own = { follower = follower, is_begun = false } --: is(own, Hearing)
 		local is_stopped = false
 		local function begin()
@@ -91,8 +91,8 @@ local function line_of(options, state, hearer, about, channels, forget, end_it)
 			if state.is_over then return follower.interrupted(state.why) end
 			own.is_begun = true
 			state.hearing[#state.hearing + 1] = own
-			follower.started({ can_have_missed_some = false })
-			if state.room > 0 and not options.is_recording and not is_stopped then follower.heard({ is = "room", samples = state.room }) end
+			follower.started({ can_have_missed_events = false })
+			if state.room > 0 and not options.is_recording and not is_stopped then follower.on_event({ is = "room", samples = state.room }) end
 		end
 		local function stop()
 			if is_stopped then return end
@@ -119,10 +119,10 @@ local function line_of(options, state, hearer, about, channels, forget, end_it)
 					end
 					return begin()
 				end
-				if not is_stopped then follower.interrupted(results.why(result)) end
+				if not is_stopped then follower.interrupted(results.error_message_from_result(result)) end
 			end)
-		else tools.wake(begin, tools.now_ms()) end
-		return { stop = stop }
+		else tools.schedule(begin, tools.now_ms()) end
+		return { cancel = stop }
 	end
 	local function close()
 		if state.is_over then return end
@@ -132,7 +132,7 @@ local function line_of(options, state, hearer, about, channels, forget, end_it)
 		alsa.ask("close", { number }, true, nobody_asks)
 		forget()
 	end
-	return { samples_per_second = rate, channels = channels, is_alone = not options.is_server and number_in(about, "subdevices") <= 1, follow = follow, write = write, rest = rest, find_delay_samples = find_delay, knows_delay = function() return state.knows_delay end, choose_delay = not options.is_server and choose_delay or nil, close = close }
+	return { samples_per_second = rate, channels = channels, has_exclusive_access = not options.is_server and number_in(about, "subdevices") <= 1, follow = follow, write = write, mark_samples_complete = rest, find_delay_samples = find_delay, knows_delay = function() return state.knows_delay end, choose_delay = not options.is_server and choose_delay or nil, close = close }
 end
 
 return function(options)
@@ -143,17 +143,17 @@ return function(options)
 	local function end_process() if opening == 0 and not next(open) then alsa.close() end end
 
 	local function tell(state, happening)
-		--: is(state, State); is(happening, sound_lines.Happening)
+		--: is(state, State); is(happening, sound_lines.SoundLineEvent)
 		--: returns()
 		local all = {} --: is(all, List(Hearing))
 		for i, one in ipairs(state.hearing) do all[i] = one end
-		for _, one in ipairs(all) do one.follower.heard(happening) end
+		for _, one in ipairs(all) do one.follower.on_event(happening) end
 	end
 	local function forget(state)
 		--: is(state, State)
 		--: returns()
 		open[state] = nil
-		if options.is_server and not next(open) then tools.wake(end_process, tools.now_ms()) end
+		if options.is_server and not next(open) then tools.schedule(end_process, tools.now_ms()) end
 	end
 	local function finish(state, why)
 		--: is(state, State); is(why, String)
@@ -172,13 +172,13 @@ return function(options)
 	end)
 
 	local function open_line(wanted, told)
-		--: is(wanted, sound_lines.Wanted); is(told, results.Told(sound_lines.Line))
-		--: returns(results.Running)
+		--: is(wanted, sound_lines.SoundLineOptions); is(told, results.ResultCallback(sound_lines.Line))
+		--: returns(results.Operation)
 		local channels = wanted.channels
-		if channels ~= 1 and channels ~= 2 and channels ~= 6 and channels ~= 8 then return results.later(tools, told, results.failed("a line has 1, 2, 6 or 8 channels, not " .. channels)) end
-		if not (wanted.delay_ms > 0) then return results.later(tools, told, results.failed("a delay is more than 0 ms")) end
+		if channels ~= 1 and channels ~= 2 and channels ~= 6 and channels ~= 8 then return results.deliver_later(tools, told, results.failed("a line has 1, 2, 6 or 8 channels, not " .. channels)) end
+		if not (wanted.delay_ms > 0) then return results.deliver_later(tools, told, results.failed("a delay is more than 0 ms")) end
 		local stream, no_stream = options.find_stream(channels)
-		if not stream then return results.later(tools, told, results.failed(no_stream or "there is no such stream")) end
+		if not stream then return results.deliver_later(tools, told, results.failed(no_stream or "there is no such stream")) end
 		local state = { hearing = {}, is_over = false, why = "", sent = 0, room = 0, delay = 0, at_ms = tools.now_ms(), is_recording_now = false, knows_delay = false, not_listed = function() end } --: is(state, State)
 		local floats, is_stopped = nil, false
 		--: is(floats, Optional(Floats))
@@ -199,7 +199,7 @@ return function(options)
 					room = options.memory.Floats(count * channels)
 					floats = room
 				end
-				room:bytes():put(0, bytes)
+				room:bytes():write_string(0, bytes)
 				state.delay, state.at_ms, state.knows_delay = number_of(list[4]), number_of(list[5]), list[6] == true
 				tell(state, { is = "samples", samples = room, count = count })
 			elseif word == "missed" then
@@ -215,16 +215,16 @@ return function(options)
 			is_too_late = true
 			alsa.close()
 		end
-		if options.is_server then tools.wake(give_up, tools.now_ms() + OPEN_MS) end
+		if options.is_server then tools.schedule(give_up, tools.now_ms() + OPEN_MS) end
 		alsa.ask("open", { stream.name, stream.definition, options.is_recording, channels, wanted.delay_ms, hearer, stream.ports }, true, function(result)
 			opening, is_answered = opening - 1, true
-			tools.wake(give_up, nil)
+			tools.schedule(give_up, nil)
 			if result.is ~= "done" then
-				if options.is_server then tools.wake(end_process, tools.now_ms()) end
+				if options.is_server then tools.schedule(end_process, tools.now_ms()) end
 				alsa.forget(hearer)
 				if is_stopped then return told({ is = "stopped" }) end
-				if is_too_late then return told({ is = "not now", why = "the sound server doesn't answer" }) end
-				if options.is_server and result.is == "failed" then return told({ is = "not now", why = result.why }) end
+				if is_too_late then return told({ is = "not now", error_message = "the sound server doesn't answer" }) end
+				if options.is_server and result.is == "failed" then return told({ is = "not now", error_message = result.error_message }) end
 				return told(result)
 			end
 			open[state] = true
@@ -233,9 +233,9 @@ return function(options)
 				line.close()
 				return told({ is = "stopped" })
 			end
-			told(results.done(line))
+			told(results.success(line))
 		end)
-		return { stop = function() is_stopped = true end }
+		return { cancel = function() is_stopped = true end }
 	end
 	local lines = { name = options.name, open = open_line } --: is(lines, sound_lines.SoundLines)
 	return lines

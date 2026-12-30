@@ -28,10 +28,10 @@ M.MOST_ENLARGED = 2 ^ 26
 
 local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 
---: Tile = { step = Number, column = Number, row = Number, number = Number }
+--: Tile = { mipmap_level = Number, column = Number, row = Number, number = Number }
 --: Box = { x = Number, y = Number, w = Number, h = Number }
---: Part = { x = Number, y = Number, width = Number, height = Number }
---: Place = { x = Number, y = Number, w = Number, h = Number, across = Number, down = Number }
+--: ImageRectangle = { x = Number, y = Number, width = Number, height = Number }
+--: TilePlacement = { x = Number, y = Number, w = Number, h = Number, tile_width_px = Number, tile_height_px = Number }
 
 function M.size(length, step)
 	--: is(length, Number); is(step, Number)
@@ -39,7 +39,7 @@ function M.size(length, step)
 	return ceil(length / 2 ^ step)
 end
 
-function M.last(width, height)
+function M.get_coarsest_level(width, height)
 	--: is(width, Number)
 	--: is(height, Number)
 	--: returns(Number)
@@ -60,14 +60,14 @@ function M.enough(last, scale, share, finest)
 	return step
 end
 
-function M.place(width, height, tile)
+function M.get_tile_placement(width, height, tile)
 	--: is(width, Number)
 	--: is(height, Number)
 	--: is(tile, Tile)
-	--: returns(Place)
-	local by, left, top = 2 ^ tile.step, tile.column * TILE, tile.row * TILE
-	local across, down = min(TILE, M.size(width, tile.step) - left), min(TILE, M.size(height, tile.step) - top)
-	return { x = left * by, y = top * by, w = across * by, h = down * by, across = across, down = down }
+	--: returns(TilePlacement)
+	local by, left, top = 2 ^ tile.mipmap_level, tile.column * TILE, tile.row * TILE
+	local across, down = min(TILE, M.size(width, tile.mipmap_level) - left), min(TILE, M.size(height, tile.mipmap_level) - top)
+	return { x = left * by, y = top * by, w = across * by, h = down * by, tile_width_px = across, tile_height_px = down }
 end
 
 function M.in_sight(width, height, step, seen, number)
@@ -84,7 +84,7 @@ function M.in_sight(width, height, step, seen, number)
 	local middle_x, middle_y = (x0 + x1) / 2 / side - 0.5, (y0 + y1) / 2 / side - 0.5
 	for row = floor(y0 / side), ceil(y1 / side) - 1 do
 		for column = floor(x0 / side), ceil(x1 / side) - 1 do
-			all[#all + 1] = { tile = { step = step, column = column, row = row, number = number }, far = (column - middle_x) ^ 2 + (row - middle_y) ^ 2 + (row * 4096 + column) * 1e-9 }
+			all[#all + 1] = { tile = { mipmap_level = step, column = column, row = row, number = number }, far = (column - middle_x) ^ 2 + (row - middle_y) ^ 2 + (row * 4096 + column) * 1e-9 }
 		end
 	end
 	table.sort(all, function(a, b) return a.far < b.far end)
@@ -95,15 +95,15 @@ function M.in_sight(width, height, step, seen, number)
 end
 
 function M.enlargement(finest, shows, part, width, height)
-	--: is(finest, Number); is(shows, Number); is(part, Part); is(width, Number); is(height, Number)
+	--: is(finest, Number); is(shows, Number); is(part, ImageRectangle); is(width, Number); is(height, Number)
 	--: returns(Number)
 	if finest >= 0 then return 1 end
 	return max(1, min(shows, 2 ^ -finest, (M.MOST_ENLARGED / (part.width * part.height)) ^ 0.5, 2 ^ 20 / max(width, height)))
 end
 
 function M.enlarged(part, by, width, height)
-	--: is(part, Part); is(by, Number); is(width, Number); is(height, Number)
-	--: returns(Part)
+	--: is(part, ImageRectangle); is(by, Number); is(width, Number); is(height, Number)
+	--: returns(ImageRectangle)
 	local function whole(v) return floor(v * by + 0.5) end
 	local x, y = min(whole(part.x), width - 1), min(whole(part.y), height - 1)
 	return { x = x, y = y, width = max(1, min(whole(part.x + part.width), width) - x), height = max(1, min(whole(part.y + part.height), height) - y) }
@@ -112,7 +112,7 @@ end
 function M.name(tile)
 	--: is(tile, Tile)
 	--: returns(String)
-	return ("%d %d %d %d"):format(tile.number, tile.step, tile.column, tile.row)
+	return ("%d %d %d %d"):format(tile.number, tile.mipmap_level, tile.column, tile.row)
 end
 
 return M

@@ -38,7 +38,7 @@ function M.is_known(key)
 	return M.texts[key] ~= nil or M.numbers[key] ~= nil or key == "codec"
 end
 
-function M.listed()
+function M.list_property_names()
 	--: returns(List(String))
 	local out = { "codec" } --: is(out, List(String))
 	for key in pairs(M.texts) do out[#out + 1] = key end
@@ -55,7 +55,7 @@ function M.is_typed(name)
 	return name:find("^" .. NAME .. "$") ~= nil
 end
 
-function M.pieces(text)
+function M.tokenize(text)
 	--: is(text, String)
 	--: returns(List(Piece))
 	local out, at = {}, 1 --: is(out, List(Piece))

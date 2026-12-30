@@ -20,7 +20,7 @@ local ROW = 4096
 local CROSSINGS, PLACES, FALL, SHAPE = 48, 512, 0.95, 8
 
 return function(tools, memory)
-	--: is(tools, results.Tools)
+	--: is(tools, results.EventLoop)
 	--: is(memory, memories.Memory)
 	local kernel = nil
 	--: is(kernel, Optional(memories.Doubles))
@@ -137,7 +137,7 @@ return function(tools, memory)
 			local old = step.samples
 			local out = mixing.new(memory, old.samples_per_second, old.channels, old.count)
 			for n = 0, old.count - 1 do
-				local times = values.at(step.times, (step.first + n) / old.samples_per_second)
+				local times = values.evaluate_at(step.times, (step.first + n) / old.samples_per_second)
 				for at = n * old.channels, (n + 1) * old.channels - 1 do out.values:set(at, times * old.values:get(at)) end
 				if n % ROW == 0 then pause() end
 			end
@@ -170,7 +170,7 @@ return function(tools, memory)
 			local out = mixing.new(memory, old.samples_per_second, old.channels, step.count)
 			local get = stretch(memory, old.samples_per_second, old.channels, step.speed, function(from, count)
 				-- What is wanted from beyond the end is silence.
-				return mixing.cut(memory, old, from, count).values
+				return mixing.slice_samples(memory, old, from, count).values
 			end)
 			for n = 0, step.count - 1, ROW do
 				local count = min(ROW, step.count - n)

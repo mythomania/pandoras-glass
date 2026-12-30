@@ -19,7 +19,7 @@ local writing = {}
 function reading.aDsvE(from)
 	--: is(from, wire.Reader)
 	--: returns(Map(String, values.Variant))
-	local map = wire.map(from, calls.reading.s, values.read_variant)
+	local map = wire.map(from, calls.readers.s, values.read_variant)
 	--: is(map, Map(String, values.Variant))
 	return map
 end
@@ -32,16 +32,16 @@ function writing.aDsvE(to, value)
 end
 
 function call.OpenFile(object, handle, app_id, parent_window, title, options_, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(handle, String)
 	--: is(app_id, String)
 	--: is(parent_window, String)
 	--: is(title, String)
 	--: is(options_, Map(String, values.Variant))
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(OpenFileAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "OpenFile", signature = "osssa{sv}", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "OpenFile", signature = "osssa{sv}", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:o(handle)
@@ -58,16 +58,16 @@ function call.OpenFile(object, handle, app_id, parent_window, title, options_, o
 end
 
 function call.SaveFile(object, handle, app_id, parent_window, title, options_, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(handle, String)
 	--: is(app_id, String)
 	--: is(parent_window, String)
 	--: is(title, String)
 	--: is(options_, Map(String, values.Variant))
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(SaveFileAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "SaveFile", signature = "osssa{sv}", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "SaveFile", signature = "osssa{sv}", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:o(handle)
@@ -84,16 +84,16 @@ function call.SaveFile(object, handle, app_id, parent_window, title, options_, o
 end
 
 function call.SaveFiles(object, handle, app_id, parent_window, title, options_, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(handle, String)
 	--: is(app_id, String)
 	--: is(parent_window, String)
 	--: is(title, String)
 	--: is(options_, Map(String, values.Variant))
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(SaveFilesAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "SaveFiles", signature = "osssa{sv}", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "SaveFiles", signature = "osssa{sv}", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:o(handle)

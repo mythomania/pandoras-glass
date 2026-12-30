@@ -40,7 +40,7 @@ function M.is_same(one, other)
 	if one.is == "text" then return other.is == "text" and one.text == other.text
 	elseif one.is == "number" then return other.is == "number" and one.number == other.number
 	elseif one.is == "time" then return other.is == "time" and one.unix_seconds == other.unix_seconds
-	else return other.is == "yes or no" and one.is_so == other.is_so end
+	else return other.is == "yes or no" and one.is_true == other.is_true end
 end
 
 --: How = OneOf("set", "add another", "remove")

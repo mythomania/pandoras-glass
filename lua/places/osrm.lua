@@ -21,7 +21,7 @@ return function(options)
 		--: is(trip, places.Trip)
 		local pair = ("%.6f,%.6f;%.6f,%.6f"):format(trip.from.longitude, trip.from.latitude, trip.to.longitude, trip.to.latitude)
 		return osrm.route(options.connection, { profile = options.by, coordinates = pair, steps = true, geometries = "geojson", overview = "full", alternatives = true }, function(answer, outcome)
-			if not answer then return told(outcomes.trouble(outcome, false)) end
+			if not answer then return told(outcomes.error_result_from_outcome(outcome, false)) end
 			local all = {}
 			--: is(all, List(places.Way))
 			for i, one in ipairs(answer.routes or {}) do
@@ -38,7 +38,7 @@ return function(options)
 				all[i] = way
 			end
 			if #all == 0 then return told(results.failed(answer.message or "no way leads there")) end
-			told(results.done(all))
+			told(results.success(all))
 		end)
 	end }
 end

@@ -3,17 +3,17 @@ local network = require("networks.network")
 local results = require("results")
 local watching = require("watching")
 
---: NeedsPassword_go_on = { does = "network.NeedsPassword.go_on", on = network.NeedsPassword, given = watching.SeenLogin, result = Optional(results.Result(network.Joined)) }
+--: NeedsPassword_go_on = { does = "network.NeedsPassword.go_on", on = network.NeedsPassword, given = watching.RedactedCredentials, result = Optional(results.Result(network.Joined)) }
 --: Network_join = { does = "network.Network.join", on = network.Network, result = Optional(results.Result(network.Joined)) }
---: Network_leave = { does = "network.Network.leave", on = network.Network, result = Optional(results.Result(results.Nothing)) }
---: Network_forget = { does = "network.Network.forget", on = network.Network, result = Optional(results.Result(results.Nothing)) }
+--: Network_leave = { does = "network.Network.leave", on = network.Network, result = Optional(results.Result(results.NoValue)) }
+--: Network_forget = { does = "network.Network.forget", on = network.Network, result = Optional(results.Result(results.NoValue)) }
 --: Radio_find_whether_on = { does = "network.Radio.find_whether_on", on = network.Radio, result = Optional(results.Result(Boolean)) }
---: Radio_change = { does = "network.Radio.change", on = network.Radio, given = Boolean, result = Optional(results.Result(results.Nothing)) }
+--: Radio_change = { does = "network.Radio.change", on = network.Radio, given = Boolean, result = Optional(results.Result(results.NoValue)) }
 --: Networks_list = { does = "network.Networks.list", on = network.Networks, result = Optional(results.Result(List(network.Network))) }
---: Networks_look_around = { does = "network.Networks.look_around", on = network.Networks, result = Optional(results.Result(results.Nothing)) }
---: Networks_follow = { does = "network.Networks.follow", on = network.Networks, heard = Optional(watching.Heard(List(network.Network))) }
+--: Networks_look_around = { does = "network.Networks.look_around", on = network.Networks, result = Optional(results.Result(results.NoValue)) }
+--: Networks_follow = { does = "network.Networks.follow", on = network.Networks, heard = Optional(watching.SubscriptionEvent(List(network.Network))) }
 --: Call = OneOf(NeedsPassword_go_on, Network_join, Network_leave, Network_forget, Radio_find_whether_on, Radio_change, Networks_list, Networks_look_around, Networks_follow)
---: Watcher = { began = watching.Began(Call) }
+--: Watcher = { began = watching.CallStartedCallback(Call) }
 --: Visitor = { NeedsPassword = Optional(Function({ network.NeedsPassword }, {})), Network = Optional(Function({ network.Network }, {})), Radio = Optional(Function({ network.Radio }, {})), Networks = Optional(Function({ network.Networks }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
@@ -25,8 +25,8 @@ local Networks_originals = weak_map() --: is(Networks_originals, Map(network.Net
 
 function kinds.NetworkKind(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(network.NetworkKind, network.NetworkKind))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(network.NetworkKind, network.NetworkKind))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.NetworkKind(value)
 	--: is(value, network.NetworkKind)
@@ -36,8 +36,8 @@ end
 
 function kinds.Protection(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(network.Protection, network.Protection))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(network.Protection, network.Protection))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Protection(value)
 	--: is(value, network.Protection)
@@ -47,8 +47,8 @@ end
 
 function kinds.InIt(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(network.InIt, network.InIt))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(network.InIt, network.InIt))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.InIt(_)
 	--: is(_, network.InIt)
@@ -58,7 +58,7 @@ end
 
 function kinds.NeedsPassword(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(network.NeedsPassword, network.NeedsPassword))
+	--: returns(watching.ValueWrapper(network.NeedsPassword, network.NeedsPassword))
 	local function unwrap(value)
 		--: is(value, network.NeedsPassword)
 		--: returns(network.NeedsPassword)
@@ -74,8 +74,8 @@ function kinds.NeedsPassword(watcher)
 			is = "needs password",
 			is_first = value.is_first,
 			go_on = function(given, told)
-			local given_noted = watching.login.note(given)
-			return watching.called(function(own_told) return own_go_on(watching.login.unwrap(given), own_told) end, kinds.Joined(watcher), watcher.began, function(result)
+			local given_noted = watching.login.create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_go_on(watching.login.unwrap(given), own_told) end, kinds.Joined(watcher), watcher.began, function(result)
 				local call = { does = "network.NeedsPassword.go_on", on = on(), given = given_noted, result = result } --: is(call, NeedsPassword_go_on)
 				return call
 			end)(told)
@@ -85,7 +85,7 @@ function kinds.NeedsPassword(watcher)
 		NeedsPassword_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.NeedsPassword(value)
 	--: is(value, network.NeedsPassword)
@@ -102,7 +102,7 @@ end
 
 function kinds.Joined(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(network.Joined, network.Joined))
+	--: returns(watching.ValueWrapper(network.Joined, network.Joined))
 	local function unwrap(value)
 		--: is(value, network.Joined)
 		--: returns(network.Joined)
@@ -115,7 +115,7 @@ function kinds.Joined(watcher)
 		if value.is == "joined" then return kinds.InIt(watcher).wrap(value)
 		else return kinds.NeedsPassword(watcher).wrap(value) end
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Joined(value)
 	--: is(value, network.Joined)
@@ -133,7 +133,7 @@ end
 
 function kinds.Network(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(network.Network, network.Network))
+	--: returns(watching.ValueWrapper(network.Network, network.Network))
 	local function unwrap(value)
 		--: is(value, network.Network)
 		--: returns(network.Network)
@@ -155,15 +155,15 @@ function kinds.Network(watcher)
 			is_in_reach = value.is_in_reach,
 			strength = value.strength,
 			protection = value.protection,
-			join = watching.called(own_join, kinds.Joined(watcher), watcher.began, function(result)
+			join = watching.wrap_async_function(own_join, kinds.Joined(watcher), watcher.began, function(result)
 				local call = { does = "network.Network.join", on = on(), result = result } --: is(call, Network_join)
 				return call
 			end),
-			leave = own_leave and watching.called(own_leave, watching.nothing, watcher.began, function(result)
+			leave = own_leave and watching.wrap_async_function(own_leave, watching.no_value, watcher.began, function(result)
 				local call = { does = "network.Network.leave", on = on(), result = result } --: is(call, Network_leave)
 				return call
 			end) or nil,
-			forget = own_forget and watching.called(own_forget, watching.nothing, watcher.began, function(result)
+			forget = own_forget and watching.wrap_async_function(own_forget, watching.no_value, watcher.began, function(result)
 				local call = { does = "network.Network.forget", on = on(), result = result } --: is(call, Network_forget)
 				return call
 			end) or nil,
@@ -172,7 +172,7 @@ function kinds.Network(watcher)
 		Network_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Network(value)
 	--: is(value, network.Network)
@@ -189,7 +189,7 @@ end
 
 function kinds.Radio(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(network.Radio, network.Radio))
+	--: returns(watching.ValueWrapper(network.Radio, network.Radio))
 	local function unwrap(value)
 		--: is(value, network.Radio)
 		--: returns(network.Radio)
@@ -203,13 +203,13 @@ function kinds.Radio(watcher)
 		local kept = {} --: is(kept, List(network.Radio))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			find_whether_on = watching.called(own_find_whether_on, watching.boolean, watcher.began, function(result)
+			find_whether_on = watching.wrap_async_function(own_find_whether_on, watching.boolean, watcher.began, function(result)
 				local call = { does = "network.Radio.find_whether_on", on = on(), result = result } --: is(call, Radio_find_whether_on)
 				return call
 			end),
 			change = function(given, told)
-			local given_noted = watching.boolean.note(given)
-			return watching.called(function(own_told) return own_change(watching.boolean.unwrap(given), own_told) end, watching.nothing, watcher.began, function(result)
+			local given_noted = watching.boolean.create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_change(watching.boolean.unwrap(given), own_told) end, watching.no_value, watcher.began, function(result)
 				local call = { does = "network.Radio.change", on = on(), given = given_noted, result = result } --: is(call, Radio_change)
 				return call
 			end)(told)
@@ -219,7 +219,7 @@ function kinds.Radio(watcher)
 		Radio_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Radio(_)
 	--: is(_, network.Radio)
@@ -236,7 +236,7 @@ end
 
 function kinds.Networks(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(network.Networks, network.Networks))
+	--: returns(watching.ValueWrapper(network.Networks, network.Networks))
 	local function unwrap(value)
 		--: is(value, network.Networks)
 		--: returns(network.Networks)
@@ -251,16 +251,16 @@ function kinds.Networks(watcher)
 		local kept = {} --: is(kept, List(network.Networks))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			list = watching.called(own_list, watching.list(kinds.Network(watcher)), watcher.began, function(result)
+			list = watching.wrap_async_function(own_list, watching.list(kinds.Network(watcher)), watcher.began, function(result)
 				local call = { does = "network.Networks.list", on = on(), result = result } --: is(call, Networks_list)
 				return call
 			end),
-			look_around = own_look_around and watching.called(own_look_around, watching.nothing, watcher.began, function(result)
+			look_around = own_look_around and watching.wrap_async_function(own_look_around, watching.no_value, watcher.began, function(result)
 				local call = { does = "network.Networks.look_around", on = on(), result = result } --: is(call, Networks_look_around)
 				return call
 			end) or nil,
 			radio = watching.optional(kinds.Radio(watcher)).wrap(value.radio),
-			follow = own_follow and watching.followed(own_follow, watching.list(kinds.Network(watcher)), watcher.began, function(heard)
+			follow = own_follow and watching.observe_subscription(own_follow, watching.list(kinds.Network(watcher)), watcher.began, function(heard)
 				local call = { does = "network.Networks.follow", on = on(), heard = heard } --: is(call, Networks_follow)
 				return call
 			end) or nil,
@@ -269,7 +269,7 @@ function kinds.Networks(watcher)
 		Networks_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Networks(value)
 	--: is(value, network.Networks)

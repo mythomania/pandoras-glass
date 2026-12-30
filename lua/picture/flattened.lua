@@ -38,7 +38,7 @@ M.FORMATS = {
 		about = { "stack.xml" }, read_facts = openraster.read_facts },
 } --: is(M.FORMATS, List(Format))
 
-function M.find(mimetype)
+function M.find_format_by_mimetype(mimetype)
 	--: is(mimetype, String)
 	--: returns(Optional(Format))
 	local said = mimetype:gsub("^%s+", ""):gsub("%s+$", "")
@@ -68,7 +68,7 @@ function M.recognize(begins)
 	-- With bit 3 of the flags, the size comes after the content, which then ends where the next entry or the directory begins.
 	if size == 0 then size = (begins:find("PK", from, true) or from) - from end
 	if size < 1 or size > LONGEST or from + size - 1 > #begins then return nil end
-	return M.find(begins:sub(from, from + size - 1))
+	return M.find_format_by_mimetype(begins:sub(from, from + size - 1))
 end
 
 function M.has_ending(name)

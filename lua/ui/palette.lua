@@ -28,12 +28,12 @@ local M = {}
 
 local DESTRUCTIVE = { "destructive" } --: is(DESTRUCTIVE, List(String))
 
---: Small = { picture = Optional(paints.Image), text = Optional(String), mark = Optional(String) }
---: Item = { is_destructive = Optional(Boolean), replaces = Optional(Boolean), is_offer = Optional(Boolean), stays = Optional(Boolean), is_first = Optional(Boolean), rank = Optional(Number), is_last = Optional(Boolean), key = String, label = String, words = Optional(String), note = Optional(String), hint = Optional(String), small = Optional(Function({}, { Optional(Small) })), run = Function({}, {}), run_in = Optional(Function({ String }, {})) }
+--: ItemThumbnail = { picture = Optional(paints.Image), text = Optional(String), symbol_text = Optional(String) }
+--: Item = { is_destructive = Optional(Boolean), replaces = Optional(Boolean), is_offer = Optional(Boolean), should_keep_palette_open = Optional(Boolean), is_first = Optional(Boolean), rank = Optional(Number), is_last = Optional(Boolean), key = String, label = String, search_terms = Optional(String), secondary_text = Optional(String), hint = Optional(String), get_thumbnail = Optional(Function({}, { Optional(ItemThumbnail) })), run = Function({}, {}), run_in = Optional(Function({ String }, {})) }
 -- Called with the text, add(items) and later(run). later: runs this once the person has paused typing, or at once if nothing was typed; not at all if there's another text by then.
---: Ask = Function({ String, Function({ List(Item) }, {}), Function({ Function({}, {}) }, {}) }, { Optional(results.Running) })
---: Options = { key_button = Optional(Function({ Item }, { Optional(Function({}, {})) })), add_key = Optional(String), hint = Optional(Function({ Item }, { Optional(String) })), says = Optional(Function({ Item }, { Optional(String) })), kept = keeping.Kept, now_ms = Function({}, { Number }), label = String, look = Function({}, { looks.Sheet }), blank = paints.Image, help = String, nothing = Function({ String }, { String }), status = Optional(Function({}, { Optional(String) })), ask = Ask, close = Function({}, {}), tokens = Optional(Function({ String }, { List(editors.Token) })) }
---: Palette = { page = Function({}, { things.Page }), pictures = Function({ String }, { Optional(paints.Image) }), commands = Function({}, { bindings.Commands }), active = Function({}, { Optional(Item) }), items = Function({}, { List(Item) }), text = Function({}, { String }), set_text = Function({ String }, {}), select_all = Function({}, {}), again = Function({}, {}), changed = Function({}, {}), stop = Function({}, {}), caret = Function({}, { Number }), replace = Function({ Number, Number, String }, {}) }
+--: SearchFunction = Function({ String, Function({ List(Item) }, {}), Function({ Function({}, {}) }, {}) }, { Optional(results.Operation) })
+--: Options = { key_button = Optional(Function({ Item }, { Optional(Function({}, {})) })), add_key = Optional(String), hint = Optional(Function({ Item }, { Optional(String) })), get_details_override = Optional(Function({ Item }, { Optional(String) })), ui_state = keeping.Kept, now_ms = Function({}, { Number }), label = String, get_style_sheet = Function({}, { looks.Sheet }), blank = paints.Image, help = String, get_no_results_message = Function({ String }, { String }), status = Optional(Function({}, { Optional(String) })), ask = SearchFunction, close = Function({}, {}), tokens = Optional(Function({ String }, { List(editors.Token) })) }
+--: Palette = { page = Function({}, { things.Page }), pictures = Function({ String }, { Optional(paints.Image) }), commands = Function({}, { bindings.Commands }), active = Function({}, { Optional(Item) }), items = Function({}, { List(Item) }), text = Function({}, { String }), set_text = Function({ String }, {}), select_all = Function({}, {}), repeat_search = Function({}, {}), invalidate_page = Function({}, {}), cancel_search = Function({}, {}), caret = Function({}, { Number }), replace = Function({ Number, Number, String }, {}) }
 
 -- The delay after the last key (ms), to avoid searching while the user is still typing.
 local PAUSE = 90
@@ -48,8 +48,8 @@ end
 function M.new(o)
 	--: is(o, Options)
 	--: returns(Palette)
-	local kept, noted, order, by_key, running, token, has_moved = o.kept, changes.new(), {}, {}, nil, 0, false
-	--: is(order, List(Item)); is(by_key, Map(String, Number)); is(running, Optional(results.Running)); is(token, Number)
+	local kept, noted, order, by_key, running, token, has_moved = o.ui_state, changes.new(), {}, {}, nil, 0, false
+	--: is(order, List(Item)); is(by_key, Map(String, Number)); is(running, Optional(results.Operation)); is(token, Number)
 	local function item_of(key)
 		--: is(key, Optional(String))
 		--: returns(Optional(Item))
@@ -78,7 +78,7 @@ function M.new(o)
 		--: is(item, Optional(Item))
 		--: returns()
 		if not item then return end
-		if not item.stays then o.close() end
+		if not item.should_keep_palette_open then o.close() end
 		item.run()
 	end
 	-- Whether the item took it: one that opens in one place only isn't run.
@@ -87,16 +87,16 @@ function M.new(o)
 		--: returns(Boolean)
 		local run = item and item.run_in
 		if not item or not run then return false end
-		if not item.stays then o.close() end
+		if not item.should_keep_palette_open then o.close() end
 		run(where)
 		return true
 	end
-	local list = lists.new({ name = o.label, source = source, asked = kept:asking():of(source), choice = choice, opens_at_once = true, open = function(keys) pick(item_of(keys[1])) end })
+	local list = lists.new({ name = o.label, source = source, source_queries = kept:get_item_queries():create_queries_for_source(source), choice = choice, opens_at_once = true, open = function(keys) pick(item_of(keys[1])) end })
 	local function stop()
 		token = token + 1
 		local before = running
 		running = nil
-		if before then before.stop() end
+		if before then before.cancel() end
 	end
 	-- is_current: whether the shown items match the current text. is_run: whether the first item is to be run as soon as they do.
 	local is_current, is_run = true, false --: is(is_current, Boolean); is(is_run, Boolean)
@@ -109,7 +109,7 @@ function M.new(o)
 		local mine, is_first = token, true
 		if is_typed then
 			order, by_key, has_moved = {}, {}, false
-			noted:wrote("all")
+			noted:record_change("all")
 		end
 		local new = o.ask(words, function(items)
 			if mine ~= token then return end
@@ -131,8 +131,8 @@ function M.new(o)
 				for i = math.min(at, known_at or at), #order do by_key[(order[i] or item).key] = i end
 			end
 			local first = order[1]
-			if first and not has_moved then choice:only({ first.key }) end
-			noted:wrote("all")
+			if first and not has_moved then choice:select_only({ first.key }) end
+			noted:record_change("all")
 			-- With none yet, an Enter still waits.
 			is_current = #order > 0
 			if is_run and first then
@@ -145,7 +145,7 @@ function M.new(o)
 			local others = waiting
 			others[#others + 1] = run
 			if timer then return end
-			timer = kept:timers():after(PAUSE, function()
+			timer = kept:timers():schedule_after(PAUSE, function()
 				timer, waiting = nil, {}
 				for _, one in ipairs(others) do if mine == token then one() end end
 			end)
@@ -153,9 +153,9 @@ function M.new(o)
 		if mine == token then running = new end
 	end
 	local own = nil --: is(own, Optional(fields.Field))
-	local field = kept:field("words", { now_ms = o.now_ms, changed = function(text)
+	local field = kept:field("words", { now_ms = o.now_ms, on_text_changed = function(text)
 		local before = timer
-		if before then kept:timers():stop(before) end
+		if before then kept:timers():cancel_timer(before) end
 		timer, waiting = nil, {}
 		is_current, is_run = false, false
 		ask(text(), true)
@@ -171,13 +171,13 @@ function M.new(o)
 		local at = by_key[choice.active or ""] or 0
 		local item = order[(at - 1 + by) % #order + 1]
 		has_moved = true
-		if item then choice:only({ item.key }) end
+		if item then choice:select_only({ item.key }) end
 	end
 	local function small_of(key)
 		--: is(key, String)
-		--: returns(Optional(Small))
+		--: returns(Optional(ItemThumbnail))
 		local item = item_of(key)
-		local ask_small = item and item.small
+		local ask_small = item and item.get_thumbnail
 		return ask_small and ask_small() or nil
 	end
 	local function row(key)
@@ -185,46 +185,46 @@ function M.new(o)
 		--: returns(List(things.Cell))
 		noted:read("all")
 		local item, small = item_of(key), small_of(key)
-		local look = o.look()
-		local seen = { look = look.small or NONE, text = small and small.mark or "" } --: is(seen, things.Cell)
-		if small and small.picture then seen = { look = look.small or NONE, thing = { kind = "picture", key = "picture", look = look.seen, picture = key, label = "" } } end
-		local note = item and item.note or small and small.text and small.text:gsub("%s+", " ") or ""
-		local beside, says = { look = look.note or NONE, text = note }, item and o.says and o.says(item) --: is(beside, things.Cell)
-		if says then beside = { look = look.note or NONE, thing = { kind = "text", key = "says", look = look.says, text = says, live = "status" } } end
+		local look = o.get_style_sheet()
+		local seen = { style_rule = look.small or NONE, text = small and small.symbol_text or "" } --: is(seen, things.Cell)
+		if small and small.picture then seen = { style_rule = look.small or NONE, page_element = { kind = "picture", key = "picture", style_rule = look.seen, picture = key, label = "" } } end
+		local note = item and item.secondary_text or small and small.text and small.text:gsub("%s+", " ") or ""
+		local beside, says = { style_rule = look.note or NONE, text = note }, item and o.get_details_override and o.get_details_override(item) --: is(beside, things.Cell)
+		if says then beside = { style_rule = look.note or NONE, page_element = { kind = "text", key = "says", style_rule = look.says, text = says, live = "status" } } end
 		local press = item and item == active() and o.key_button and o.key_button(item) or nil
 		local said = item and item.hint --: is(said, Optional(String))
 		if item and o.hint then said = o.hint(item) end
-		local hint = { look = look.hint or NONE, text = said or "" } --: is(hint, things.Cell)
-		if item and press then hint = { look = look.hint or NONE, thing = { kind = "button", key = "key", look = look.key, text = said or o.add_key or "", press = function()
+		local hint = { style_rule = look.hint or NONE, text = said or "" } --: is(hint, things.Cell)
+		if item and press then hint = { style_rule = look.hint or NONE, page_element = { kind = "button", key = "key", style_rule = look.key, text = said or o.add_key or "", press = function()
 			press()
 			-- The keyboard stays with the text.
 			field:ask()
 		end } } end
-		return { seen, { look = look.label or NONE, states = item and item.is_destructive and DESTRUCTIVE or nil, text = item and item.label or "" }, beside, hint }
+		return { seen, { style_rule = look.label or NONE, states = item and item.is_destructive and DESTRUCTIVE or nil, text = item and item.label or "" }, beside, hint }
 	end
-	return { active = active, items = function() return order end, stop = stop, text = function() return field:text() end, set_text = function(text)
-		field.on:set_text(text)
+	return { active = active, items = function() return order end, cancel_search = stop, text = function() return field:text() end, set_text = function(text)
+		field.edited_text:set_text(text)
 		field:touched()
-	end, caret = function() return field.on.caret end, replace = function(from, to, text)
+	end, caret = function() return field.edited_text.caret end, replace = function(from, to, text)
 		if field:replace(from, to, text) then field:ask() end
-	end, select_all = function() field.on:select_all() end, again = function() ask(field:text(), false) end, changed = function() noted:wrote("all") end, page = function()
+	end, select_all = function() field.edited_text:select_all() end, repeat_search = function() ask(field:text(), false) end, invalidate_page = function() noted:record_change("all") end, page = function()
 		noted:read("all")
-		local look = o.look()
-		local like = { { look = look.small or NONE, thing = { kind = "picture", key = "picture", look = look.seen, picture = "", label = "" } }, { look = look.label or NONE, text = "" }, { look = look.note or NONE, text = "" }, { look = look.hint or NONE, text = "" } } --: is(like, List(things.Cell))
-		local main = { kind = "table", key = "all", like = like, look = look.table, row_look = look.row, name = o.label, columns = { { name = "Preview" }, { name = "Name" }, { name = "Details" }, { name = "Shortcut" } }, source = source, row = row, list = list } --: is(main, things.Thing)
-		if #order == 0 then main = { kind = "text", key = "nothing", look = look.nothing, text = o.nothing(field:text()), live = "status" } end
-		local top = { { kind = "field", key = "words", look = look.words, label = o.label, field = field } } --: is(top, List(things.Thing))
-		if field:text() == "" then top[2] = { kind = "text", key = "help", look = look.help, text = o.help } end
+		local look = o.get_style_sheet()
+		local like = { { style_rule = look.small or NONE, page_element = { kind = "picture", key = "picture", style_rule = look.seen, picture = "", label = "" } }, { style_rule = look.label or NONE, text = "" }, { style_rule = look.note or NONE, text = "" }, { style_rule = look.hint or NONE, text = "" } } --: is(like, List(things.Cell))
+		local main = { kind = "table", key = "all", like = like, style_rule = look.table, row_look = look.row, name = o.label, columns = { { name = "Preview" }, { name = "Name" }, { name = "Details" }, { name = "Shortcut" } }, source = source, row = row, list = list } --: is(main, things.PageElement)
+		if #order == 0 then main = { kind = "text", key = "nothing", style_rule = look.nothing, text = o.get_no_results_message(field:text()), live = "status" } end
+		local top = { { kind = "field", key = "words", style_rule = look.words, label = o.label, field = field } } --: is(top, List(things.PageElement))
+		if field:text() == "" then top[2] = { kind = "text", key = "help", style_rule = look.help, text = o.help } end
 		-- Under the field while there are items: without any, `nothing` has the place for it.
 		local status = #order > 0 and o.status and o.status() or nil
-		if status then top[#top + 1] = { kind = "text", key = "status", look = look.help, text = status, live = "status" } end
-		return { title = o.label, look = look, top = top, main = main }
+		if status then top[#top + 1] = { kind = "text", key = "status", style_rule = look.help, text = status, live = "status" } end
+		return { title = o.label, style_sheet = look, top = top, main = main }
 	end, pictures = function(name)
 		local small = small_of(name)
 		return small and small.picture or o.blank
 	end, commands = function()
-		return { ["palette next"] = bindings.does(function() go(1) end), ["palette before"] = bindings.does(function() go(-1) end), ["palette run"] = bindings.does(function() if is_current then pick(active()) else is_run = true end end),
-			["palette close"] = bindings.does(o.close), ["palette run in tab"] = { run = function() return is_current and pick_in(active(), "new_tab") end }, ["palette run in window"] = { run = function() return is_current and pick_in(active(), "new_window") end } }
+		return { ["palette next"] = bindings.command_from_function(function() go(1) end), ["palette before"] = bindings.command_from_function(function() go(-1) end), ["palette run"] = bindings.command_from_function(function() if is_current then pick(active()) else is_run = true end end),
+			["palette close"] = bindings.command_from_function(o.close), ["palette run in tab"] = { run = function() return is_current and pick_in(active(), "new_tab") end }, ["palette run in window"] = { run = function() return is_current and pick_in(active(), "new_window") end } }
 	end }
 end
 

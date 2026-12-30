@@ -23,7 +23,7 @@ local M = {}
 --:     is_split = Boolean,
 --: }
 --: Options = {
---:     tools = results.Tools,
+--:     event_loop = results.EventLoop,
 --:     installed = installs.Installed,
 --:     path = Function({}, { Optional(String) }),
 --: }
@@ -81,7 +81,7 @@ function M.read(text)
 	return own
 end
 
-function M.find(line, installed)
+function M.find_interpreter(line, installed)
 	--: is(line, Line); is(installed, installs.Installed)
 	--: returns(Optional(String), Optional(List(String)))
 	local name = line.name
@@ -89,7 +89,7 @@ function M.find(line, installed)
 		if line.interpreter.text:sub(1, 1) ~= "/" or installed.find_state(line.interpreter.text) ~= "runs" then return nil, nil end
 		return line.interpreter.text, line.words
 	end
-	local path = name.text:sub(1, 1) == "/" and installed.find_state(name.text) == "runs" and name.text or installs.find(installed, name.text)
+	local path = name.text:sub(1, 1) == "/" and installed.find_state(name.text) == "runs" and name.text or installs.find_path(installed, name.text)
 	if not path then return nil, nil end
 	return path, line.words
 end
@@ -133,7 +133,7 @@ local function look(options, line)
 	local name, argument = line.name, line.argument
 	if look_at(installed, line.interpreter, out) and name then
 		if name.text:find("/", 1, true) then look_at(installed, name, out)
-		elseif not installs.find(installed, name.text) then
+		elseif not installs.find_path(installed, name.text) then
 			if not line.is_split and argument and name.text:find("[ \t]") then
 				out[#out + 1] = { from_byte = name.from_byte, to_byte = name.to_byte, kind = "doubt", message = "env looks for one program named " .. quoted(name.text) .. ". With -S it splits the arguments.",
 					fixes = { { title = "Insert -S", from_byte = argument.from_byte, to_byte = argument.from_byte, text = "-S " } } }
@@ -156,8 +156,8 @@ end
 
 function M.helper(options)
 	--: is(options, Options)
-	--: returns(helpers.Helper)
-	local tools = options.tools
+	--: returns(helpers.LanguageAssistant)
+	local tools = options.event_loop
 	local is_closed = false
 	-- What was found for which first line, so that edits below it look at nothing.
 	local known_line, known = nil, {} --: is(known_line, Optional(String)); is(known, List(Found))
@@ -170,7 +170,7 @@ function M.helper(options)
 		local is_known = not is_new and line ~= nil and line.text == known_line
 		local own = nil --: is(own, Optional(helpers.OpenText))
 		own = { name = new.name, content = new.content, list_problems = function(told)
-			if is_old then return results.later(tools, told, results.failed("this text was changed or closed since")) end
+			if is_old then return results.deliver_later(tools, told, results.failed("this text was changed or closed since")) end
 			if not line then known_line, known = nil, {}
 			elseif not is_known then known_line, known = line.text, look(options, line) end
 			is_known = false
@@ -178,25 +178,25 @@ function M.helper(options)
 			for i, one in ipairs(known) do
 				local fixes = {} --: is(fixes, List(helpers.Fix))
 				for j, fix in ipairs(one.fixes) do fixes[j] = { title = fix.title, changes = { { name = new.name, from_byte = fix.from_byte, to_byte = fix.to_byte, text = fix.text } } } end
-				all[i] = { from_byte = one.from_byte, to_byte = one.to_byte, kind = one.kind, message = one.message, list_fixes = function(heard) return results.later(tools, heard, results.done(fixes)) end }
+				all[i] = { from_byte = one.from_byte, to_byte = one.to_byte, diagnostic_severity = one.kind, message = one.message, list_fixes = function(heard) return results.deliver_later(tools, heard, results.success(fixes)) end }
 			end
-			return results.later(tools, told, results.done(all))
+			return results.deliver_later(tools, told, results.success(all))
 		end, change = function(content, told)
-			if is_old or is_closed then return results.later(tools, told, results.failed("this text was changed or closed since")) end
+			if is_old or is_closed then return results.deliver_later(tools, told, results.failed("this text was changed or closed since")) end
 			is_old = true
-			return results.later(tools, told, results.done(open_text({ name = new.name, content = content }, false)))
+			return results.deliver_later(tools, told, results.success(open_text({ name = new.name, content = content }, false)))
 		end, close = function(told)
 			is_old = true
-			return results.later(tools, told, results.nothing)
+			return results.deliver_later(tools, told, results.success_without_value)
 		end, edit = nil, complete = nil, find_definitions = nil, find_uses = nil, explain = nil, rename = nil }
 		return own
 	end
 	return { open = function(new, told)
-		if is_closed then return results.later(tools, told, results.failed("it's closed")) end
-		return results.later(tools, told, results.done(open_text(new, true)))
+		if is_closed then return results.deliver_later(tools, told, results.failed("it's closed")) end
+		return results.deliver_later(tools, told, results.success(open_text(new, true)))
 	end, close = function(told)
 		is_closed = true
-		return results.later(tools, told, results.nothing)
+		return results.deliver_later(tools, told, results.success_without_value)
 	end }
 end
 

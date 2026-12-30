@@ -27,7 +27,7 @@ function Place:child(name)
 	return child
 end
 
-function Place:only(name, access)
+function Place:create_restricted_child(name, access)
 	--: is(name, String)
 	--: is(access, Access)
 	--: returns(Optional(Place))

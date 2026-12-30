@@ -55,18 +55,18 @@ local function on_pages(page)
 	local all = {}
 	--: is(all, List(calendars.NewEvent))
 	local function look(fact)
-		--: is(fact, facts.Fact)
+		--: is(fact, facts.StructuredDataItem)
 		--: returns()
 		local is_event = false
 		for _, one in ipairs(fact.kinds) do if one:find("Event$") or one == "Festival" then is_event = true end end
 		local from, title = facts.text(fact, "startDate"), facts.text(fact, "name")
 		local when = is_event and from and when_of(from, facts.text(fact, "endDate") or from)
 		if when and title then
-			local event, place = calendars.new(title, when), facts.thing(fact, "location")
+			local event, place = calendars.new(title, when), facts.find_nested_item(fact, "location")
 			local names = {}
 			--: is(names, List(String))
 			if place then
-				local address = facts.thing(place, "address")
+				local address = facts.find_nested_item(place, "address")
 				names[1] = facts.text(place, "name")
 				names[#names + 1] = facts.text(place, "address") or address and facts.text(address, "streetAddress")
 				names[#names + 1] = address and facts.text(address, "addressLocality")
@@ -74,7 +74,7 @@ local function on_pages(page)
 			event.place, event.notes, event.link = table.concat(names, ", "), facts.text(fact, "description") or "", facts.text(fact, "url") or page.address
 			all[#all + 1] = event
 		end
-		for _, one in ipairs(fact.properties) do if one.is == "thing" then look(one.thing) else continue end end
+		for _, one in ipairs(fact.properties) do if one.is == "thing" then look(one.nested_item) else continue end end
 	end
 	for _, one in ipairs(page.facts) do look(one) end
 	return all

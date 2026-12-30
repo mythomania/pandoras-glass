@@ -40,7 +40,7 @@ end
 --: extends(Held, font_file.File)
 
 return function(tools, memory, hb)
-	--: is(tools, results.Tools)
+	--: is(tools, results.EventLoop)
 	--: is(memory, memories.Memory)
 	--: is(hb, Optional(harfbuzz.M))
 	local lights = nil
@@ -312,7 +312,7 @@ return function(tools, memory, hb)
 		local row = memory.Doubles(max(1, frame.width_px))
 		if not line then return out end
 		local red, green, blue = floor(step.color.red * 65535 + 0.5), floor(step.color.green * 65535 + 0.5), floor(step.color.blue * 65535 + 0.5)
-		for _, run in ipairs(line.runs) do
+		for _, run in ipairs(line.glyph_runs) do
 			local scale, x = step.size_px / run.face.units, step.left_px + run.x - frame.left_px
 			for _, glyph in ipairs(run.glyphs) do
 				local shift, contours = glyph.shift, run.face.font:outline(glyph.gid)

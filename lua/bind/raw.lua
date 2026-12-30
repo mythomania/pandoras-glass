@@ -497,7 +497,7 @@ return function(outside)
 		if layout.links or layout.records then
 			return
 		end
-		function class:part(from, count)
+		function class:subarray(from, count)
 			from, count = tools.range(self, from, count)
 			-- `base` is the whole memory, so that it and its guard live as long as this part.
 			return new_memory(layout, self.p + from, count, self, self.store)
@@ -575,10 +575,10 @@ return function(outside)
 				return C_string(self.p + from, count)
 			end
 			-- The same as `part`, but memory.lua gives it a read-only type.
-			class.view = class.part
-			function class:put(to, text)
+			class.view = class.subarray
+			function class:write_string(to, text)
 				if type(text) ~= "string" then
-					refuse("put", "a String", text)
+					refuse("write_string", "a String", text)
 				end
 				to = tools.range(self, to, #text)
 				tools.writable(self)
@@ -872,7 +872,7 @@ return function(outside)
 				return make(layout, size)
 			end
 		end
-		function memory.words(text)
+		function memory.uint32s_from_string(text)
 			local words = make(plain.UInt32s, floor(#text / 4))
 			copy(words.p, text, words.length * 4)
 			return words

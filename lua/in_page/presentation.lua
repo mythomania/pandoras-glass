@@ -59,17 +59,17 @@ end
 local function picture_in(view, name)
 	--: is(view, ways.View); is(name, String)
 	--: returns(Optional(paints.Image))
-	local pictures, large = view.pictures, view.large
+	local pictures, large = view.pictures, view.find_large_image
 	local own = pictures and pictures(name) or nil
 	if own then return own end
-	local seen = pictures_of.of(large and large(name) or nil)
+	local seen = pictures_of.find_displayed_image(large and large(name) or nil)
 	return seen and seen.picture or nil
 end
 local function large_in(view, name)
 	--: is(view, ways.View); is(name, String)
 	--: returns(Optional(tiled.Large))
-	local large = view.large
-	local seen = pictures_of.of(large and large(name) or nil)
+	local large = view.find_large_image
+	local seen = pictures_of.find_displayed_image(large and large(name) or nil)
 	return seen and seen.large or nil
 end
 
@@ -92,19 +92,19 @@ function M.new(browser, bridge, shared)
 	local desk = desks.new(browser, shared.activated)
 	local bar, put_backdrop = bars.new(bridge.picture_of), backdrops.new(browser)
 	-- copied: what was copied here last, as long as nothing else was. Browsers only tell what is on the clipboard when somebody pastes with their own keys or menu. pasted: what is being pasted right now.
-	local copied = nil --: is(copied, Optional(selections.Offered))
-	local pasted = nil --: is(pasted, Optional(selections.Given))
+	local copied = nil --: is(copied, Optional(selections.DataSource))
+	local pasted = nil --: is(pasted, Optional(selections.DataOffer))
 	local function on_clipboard()
-		--: returns(Optional(selections.Given))
+		--: returns(Optional(selections.DataOffer))
 		if pasted then return pasted end
 		return copied and selections.from_here(copied, function(run) browser.queueMicrotask(run) end) or nil
 	end
 	local function set_copied(offered)
-		--: is(offered, Optional(selections.Offered))
+		--: is(offered, Optional(selections.DataSource))
 		--: returns()
 		local before = copied
 		copied = offered
-		local ended = before and before.ended
+		local ended = before and before.on_offer_ended
 		if ended then ended(false, false) end
 	end
 	document.listen.copy(function() set_copied(nil) end)
@@ -132,7 +132,7 @@ function M.new(browser, bridge, shared)
 	document.listen.dragover(refuse)
 	document.listen.drop(refuse)
 	-- open_as, for what it opens in a window that is there.
-	local open_here = nil --: is(open_here, Optional(Function({ parts.Named, presentations.Options, Optional(Boolean) }, { Optional(Window), Optional(String) })))
+	local open_here = nil --: is(open_here, Optional(Function({ parts.Named, presentations.WindowOptions, Optional(Boolean) }, { Optional(Window), Optional(String) })))
 	-- What the next window is called, as the interface for all presentations has no word for it.
 	local next_named = nil --: is(next_named, Optional(parts.Named))
 	local count = 0
@@ -141,7 +141,7 @@ function M.new(browser, bridge, shared)
 	local tabs_in = {} --: is(tabs_in, Map(String, Number))
 	-- instead: the window `named.id` is there already, and shows this from now on (Window.replace, Window.add).
 	local function open_as(named, options, instead)
-		--: is(named, parts.Named); is(options, presentations.Options); is(instead, Optional(Boolean))
+		--: is(named, parts.Named); is(options, presentations.WindowOptions); is(instead, Optional(Boolean))
 		--: returns(Optional(Window), Optional(String))
 		count = count + 1
 		-- id: of the window on the desk; what is docked in one goes with it.
@@ -170,7 +170,7 @@ function M.new(browser, bridge, shared)
 				root.style.setProperty("--panel-x", pixels(box.left))
 				root.style.setProperty("--panel-y", pixels(math.max(8, math.min(box.bottom + 4, browser.innerHeight / 2))))
 			end
-			chooser_noted:wrote("open")
+			chooser_noted:record_change("open")
 		end
 		-- The pointer that is on the bar, where it went down, and whether it moves the window.
 		local on_bar = nil --: is(on_bar, Optional(browsers.PointerEvent))
@@ -181,13 +181,13 @@ function M.new(browser, bridge, shared)
 		local function press(name, is_in_text, text, is_unused, key)
 			--: is(name, String); is(is_in_text, Boolean); is(text, Optional(String)); is(is_unused, Optional(Boolean)); is(key, Optional(controls.Key))
 			--: returns(Boolean)
-			return options.press(name, is_in_text, { is_held = false, text = text, is_unused = is_unused, holding = key and holding or nil, key = key and key.key, again = key and key.again })
+			return options.press(name, is_in_text, { is_button_pressed = false, text = text, is_unused = is_unused, holding = key and holding or nil, key = key and key.key, is_repeat = key and key.is_repeat })
 		end
 		-- The release comes to the document, also when the focus has left this view meanwhile.
 		-- settled: what was set going by a key that is held or let go begins, as in_page.showing has had its turn before.
 		local settled = function() end --: is(settled, Function({}, {}))
 		document.listen.keyup(function(e)
-			bindings.release(holding, keys.of(e).key)
+			bindings.release(holding, keys.key_from_event(e).key)
 			settled()
 		end, { capture = true, signal = signal })
 		browser.listen.blur(function()
@@ -225,8 +225,8 @@ function M.new(browser, bridge, shared)
 
 		local function page()
 			--: returns(things.Page)
-			local own, seen = options.page(), options.seen()
-			local sheet = bars.with_rules(own.look, seen)
+			local own, seen = options.page(), options.get_theme()
+			local sheet = bars.with_rules(own.style_sheet, seen)
 			local function rule(name)
 				--: is(name, String)
 				--: returns(Optional(looks.Rule))
@@ -234,8 +234,8 @@ function M.new(browser, bridge, shared)
 			end
 			chooser_noted:read("open")
 			local made = bar.of({ tabs_above = shared.tabs_above(), title = title, above = named.above(), controls = options.controls(), seen = seen, rule = rule, opened = chooser, open_chooser = open_chooser, close = not docked and close_it or nil, menu = function() return items end })
-			local main, side = own.main, own.side
-			local dialogs, top = {}, { made.group } --: is(dialogs, List(things.Dialog)); is(top, List(things.Thing))
+			local main, side = own.main, own.sidebar
+			local dialogs, top = {}, { made.group } --: is(dialogs, List(things.Dialog)); is(top, List(things.PageElement))
 			for _, one in ipairs(own.dialogs or {}) do dialogs[#dialogs + 1] = one end
 			for _, one in ipairs(made.panels) do dialogs[#dialogs + 1] = one end
 			for _, one in ipairs(own.top) do top[#top + 1] = one end
@@ -250,9 +250,9 @@ function M.new(browser, bridge, shared)
 					end, rule)
 				end
 				-- What can never be changed is a text, and no field.
-				if not field:can_change() and not field.opens then main = bridge.read_only(main) end
+				if not field:can_change() and not field.try_begin_editing then main = bridge.read_only(main) end
 			else end
-			local out = { title = own.title, look = sheet, top = top, main = main, side = side, dialogs = dialogs, menu = own.menu } --: is_whole(out, things.Page)
+			local out = { title = own.title, style_sheet = sheet, top = top, main = main, sidebar = side, dialogs = dialogs, menu = own.menu } --: is_whole(out, things.Page)
 			return out
 		end
 
@@ -286,13 +286,13 @@ function M.new(browser, bridge, shared)
 		watching.observe(root)
 		signal.listen.abort(function() watching.disconnect() end)
 
-		local remembered = options.remembered.place
+		local remembered = options.saved_presentation_state.place
 		local known = nil --: is(known, Optional(desks.At))
 		if type(remembered) == "table" and remembered.is == "object" then
 			local x, y = remembered.fields.x, remembered.fields.y
 			if type(x) == "number" and type(y) == "number" then known = { x = x, y = y, is_filling = remembered.fields.is_filling == true } end
 		else end
-		local first = options.first or { w = FIRST_W, h = FIRST_H }
+		local first = options.initial_size or { w = FIRST_W, h = FIRST_H }
 		local function entry_of()
 			--: returns(desks.Entry)
 			local there = instead and desk.show(id, root) or nil
@@ -321,7 +321,7 @@ function M.new(browser, bridge, shared)
 		local timer = nil --: is(timer, Optional(browsers.Timer))
 		-- Lists find what is typed. As in a window of the desktop, what is bound to typing comes before that, so this has to hear of it first.
 		root.listen.keydown(function(e)
-			local target, key = browser.Element.of(e.target), keys.of(e)
+			local target, key = browser.Element.of(e.target), keys.key_from_event(e)
 			if e.isComposing or not target or bridge.is_text(target) or target.closest("menu, dialog, button") then return end
 			for _, one in ipairs(bindings.presses(key)) do
 				if one == "character" and press(one, false, key.text) then
@@ -330,14 +330,14 @@ function M.new(browser, bridge, shared)
 				end
 			end
 		end, { capture = true, signal = signal })
-		local shown = showing.new(browser, bridge.native, { root = root, prefix = prefix, signal = signal, kept = options.kept, page = page, wear = function(now)
-			local seen, is_paper, style = options.seen(), view.is_paper == true, root.style
-			fonts.put(style, seen.font, seen.code_font)
+		local shown = showing.new(browser, bridge.native, { root = root, prefix = prefix, signal = signal, kept = options.ui_state, page = page, wear = function(now)
+			local seen, is_paper, style = options.get_theme(), view.is_paper == true, root.style
+			fonts.apply_font_styles(style, seen.font, seen.code_font)
 			style.setProperty("--edge", is_paper and looks.hex(seen.line) or "transparent")
 			put_backdrop(style, "backdrop", is_paper and seen.backdrop.window or {}, seen.window)
 			put_backdrop(style, "marking", seen.backdrop.marking, seen.marking_opacity)
 			put_backdrop(style, "panel", seen.backdrop.panel, seen.panel_opacity)
-			style.setProperty("--round", seen.round.window .. "px")
+			style.setProperty("--round", seen.corner_radii_px.window .. "px")
 			root.classList.toggle("clear", not is_paper or seen.window == 0)
 			return put_on(now)
 		end, pictures = bridge.addressed(function(name) return bar.pictures(name) or picture_in(view, name) end), large = function(name) return large_in(view, name) end, drawn = function(name) return bridge.document_in(view, name) end, share = function() return 1 end, bound = function(key)
@@ -349,13 +349,13 @@ function M.new(browser, bridge, shared)
 			timer = browser.setTimeout(function()
 				timer = nil
 				entry.keep()
-				options.used()
+				options.on_user_interaction()
 			end, SAVE_MS)
 		end, menu = function(x, y)
 			local own_x, own_y = inside(x, y)
-			options.press("right:down", false, { x = own_x, y = own_y, is_held = false })
+			options.press("right:down", false, { x = own_x, y = own_y, is_button_pressed = false })
 		end, keep_still = function(is_still)
-			local keep = view.keep_still
+			local keep = view.set_automatic_movement_paused
 			if keep then keep(is_still) end
 		end })
 		entry.keep = shown.keep
@@ -376,14 +376,14 @@ function M.new(browser, bridge, shared)
 				tabs_in[id] = nil
 				was_active = desk.remove(id)
 			end
-			options.closed(is_lost)
+			options.on_closed(is_lost)
 			desk.place()
 			if not was_active then return end
 			desk.focus()
 			shared.activated(desk.active())
 		end
 		if not docked then root.focus({ preventScroll = true }) end
-		options.came_forward()
+		options.on_focused()
 		browser.queueMicrotask(function() if not signal.aborted and desk.active() == id then shared.activated(id) end end)
 
 		-- The wheel over the content, where bindings come before scrolling, as in a window. Not with Ctrl, which is the browser's zoom.
@@ -394,14 +394,14 @@ function M.new(browser, bridge, shared)
 			local by = e.deltaY / (e.deltaMode == 0 and WHEEL_STEP or 1)
 			if by == 0 then return end
 			local name = by < 0 and "wheel:up" or "wheel:down"
-			if #(shared.bindings.by_press["thing " .. name] or {}) == 0 then return end
+			if #(shared.bindings.bindings_by_input["thing " .. name] or {}) == 0 then return end
 			if turned * by < 0 then turned = 0 end
 			turned = turned + by
 			if math.abs(turned) >= 1 then
 				-- One notch of a wheel comes as one event, and browsers differ in how far it goes.
 				turned = 0
 				local x, y = inside(e.clientX, e.clientY)
-				is_turn_taken = options.press(name, false, { x = x, y = y, is_held = false })
+				is_turn_taken = options.press(name, false, { x = x, y = y, is_button_pressed = false })
 				settled()
 			end
 			if is_turn_taken then e.preventDefault() end
@@ -423,7 +423,7 @@ function M.new(browser, bridge, shared)
 		root.listen.click(function(e)
 			local x, y = inside(e.clientX, e.clientY)
 			local target = browser.Element.of(e.target)
-			if not target or target.closest("article > header, menu") or not options.picks(at(x, y)) then return end
+			if not target or target.closest("article > header, menu") or not options.handle_pick_click(at(x, y)) then return end
 			e.preventDefault()
 			e.stopImmediatePropagation()
 		end, { capture = true, signal = signal })
@@ -434,7 +434,7 @@ function M.new(browser, bridge, shared)
 			local across, down = e.clientX - from.clientX, e.clientY - from.clientY
 			if across * across + down * down < SLOP * SLOP then return end
 			local x, y = inside(from.clientX, from.clientY)
-			moves = options.press("handle:drag", false, { x = x, y = y, is_held = false, on = "handle" })
+			moves = options.press("handle:drag", false, { x = x, y = y, is_button_pressed = false, control_id = "handle" })
 			if moves then desk.drag(e) end
 		end, { signal = signal })
 		local function let_go() on_bar = nil end
@@ -451,7 +451,7 @@ function M.new(browser, bridge, shared)
 		-- After what has the focus had its turn, as in_page.showing listens first.
 		root.listen.keydown(function(e)
 			if e.defaultPrevented or e.isComposing then return end
-			local key = keys.of(e)
+			local key = keys.key_from_event(e)
 			local name = bindings.of_key(key)
 			-- It closes the dialog, which the browser does.
 			if key.key == "escape" and root.querySelector("dialog:modal") then return end
@@ -461,7 +461,7 @@ function M.new(browser, bridge, shared)
 			-- Only a held binding can have a key that changes others.
 			local own = key.key
 			if bindings.is_modifier(key) and own then
-				if not key.again then press(own, is_in_text, nil, nil, key) end
+				if not key.is_repeat then press(own, is_in_text, nil, nil, key) end
 				return settled()
 			end
 			for _, one in ipairs(bindings.presses(key)) do
@@ -473,7 +473,7 @@ function M.new(browser, bridge, shared)
 		end, { capture = true, signal = signal })
 		-- After what has the focus.
 		root.listen.keydown(function(e)
-			local key = keys.of(e)
+			local key = keys.key_from_event(e)
 			if e.isComposing or bindings.is_modifier(key) then return end
 			local ends, is_in_text = offered(), types(e, key)
 			if not e.defaultPrevented then
@@ -488,10 +488,10 @@ function M.new(browser, bridge, shared)
 		end, { signal = signal })
 
 		local function take(given)
-			--: is(given, selections.Given)
+			--: is(given, selections.DataOffer)
 			--: returns()
-			passing.take(given)
-			passing.over(false)
+			passing.on_drop_or_paste(given)
+			passing.on_drag_over_changed(false)
 		end
 		-- The browser tells what has the selected text, which can be outside of the window that has the focus.
 		document.listen.paste(function(e)
@@ -506,14 +506,14 @@ function M.new(browser, bridge, shared)
 			--: is(e, browsers.DragEvent)
 			--: returns()
 			local x, y = inside(e.clientX, e.clientY)
-			if passing.under then passing.under(at(x, y), x, y) end
+			if passing.on_drag_moved then passing.on_drag_moved(at(x, y), x, y) end
 		end
 		root.listen.dragstart(function(e)
 			local data, selected = e.dataTransfer, browser.getSelection()
 			-- Not a text that is selected.
 			if not data or not browser.Element.of(e.target) or not (selected and selected.isCollapsed) then return end
 			local x, y = inside(e.clientX, e.clientY)
-			local offered = passing.lifted(at(x, y))
+			local offered = passing.find_draggable_content(at(x, y))
 			if not offered then return end
 			data.effectAllowed = "all"
 			-- The browser gives other programs the address only of a link that is dragged itself.
@@ -530,17 +530,17 @@ function M.new(browser, bridge, shared)
 			local given = transfer.given_of(browser, data, e)
 			-- Over what isn't a folder; otherwise takes() says it.
 			data.dropEffect = given.types[transfer.FILES] and "copy" or "move"
-			if not passing.takes(given, true) then return end
+			if not passing.find_accepted_media_type(given, true) then return end
 			e.preventDefault()
-			passing.over(true)
+			passing.on_drag_over_changed(true)
 			under(e)
 		end, { signal = signal })
-		root.listen.dragleave(function(e) if not root.contains(browser.Element.of(e.relatedTarget)) then passing.over(false) end end, { signal = signal })
+		root.listen.dragleave(function(e) if not root.contains(browser.Element.of(e.relatedTarget)) then passing.on_drag_over_changed(false) end end, { signal = signal })
 		root.listen.drop(function(e)
 			local data = e.dataTransfer
 			if not data then return end
 			local given = transfer.given_of(browser, data, e)
-			if not passing.takes(given, true) then return end
+			if not passing.find_accepted_media_type(given, true) then return end
 			e.preventDefault()
 			desk.activate(id)
 			under(e)
@@ -551,14 +551,14 @@ function M.new(browser, bridge, shared)
 		if named.takes_files then
 			tools[1] = { id = "upload", run = function()
 				transfer.pick(browser, function(given)
-					if passing.under then passing.under({}, 0, 0) end
+					if passing.on_drag_moved then passing.on_drag_moved({}, 0, 0) end
 					take(given)
 				end)
 			end }
 		end
 		-- Something else in this window: what the desk shows there from now on.
 		local function open_beside(new)
-			--: is(new, presentations.Options)
+			--: is(new, presentations.WindowOptions)
 			--: returns(Optional(Window), Optional(String))
 			local open_again = open_here
 			if signal.aborted or not open_again then return nil, "the window was closed." end
@@ -571,14 +571,14 @@ function M.new(browser, bridge, shared)
 		end
 		-- What is docked in a window goes with what it's docked to.
 		local replace = not docked and function(new)
-			--: is(new, presentations.Options)
+			--: is(new, presentations.WindowOptions)
 			local window, why = open_beside(new)
 			if not window then return nil, why end
 			gone.abort()
 			browser.clearTimeout(timer)
 			tabs_in[id] = (tabs_in[id] or 1) - 1
 			root.remove()
-			options.closed(false)
+			options.on_closed(false)
 			return window, nil
 		end or nil
 		local function come()
@@ -595,9 +595,9 @@ function M.new(browser, bridge, shared)
 			local target = browser.Element.of(e.target)
 			if e.button ~= 1 or not target or target.closest("article > header, menu, dialog") then return end
 			local x, y = inside(e.clientX, e.clientY)
-			if options.press("item:middle", false, { x = x, y = y, is_held = false }) then e.preventDefault() end
+			if options.press("item:middle", false, { x = x, y = y, is_button_pressed = false }) then e.preventDefault() end
 		end, { signal = signal })
-		return { replace = replace, add = not docked and open_beside or nil, come = not docked and come or nil, is_front = function() return docked ~= nil or entry.root == root end, close = docked and docked.close or close_it, forget = function() end, go_to = function() desk.activate(id) end, come_forward = function() desk.activate(id) end, set_title = function(now)
+		return { replace = replace, open_tab = not docked and open_beside or nil, come = not docked and come or nil, is_active_tab = function() return docked ~= nil or entry.root == root end, close = docked and docked.close or close_it, forget = function() end, switch_to_window = function() desk.activate(id) end, request_activation = function() desk.activate(id) end, set_title = function(now)
 			title = now
 			root.setAttribute("aria-label", title)
 		end, size = function()
@@ -606,11 +606,11 @@ function M.new(browser, bridge, shared)
 			return one and one.w or 0, one and one.h or 0
 		end,
 			-- The person says how large windows are here, and not what is in them.
-			reshape = function(_, cannot) cannot() end,
+			move_and_resize = function(_, cannot) cannot() end,
 			copy = function(offered)
-				if not copying.offered(browser, offered, true) then shared.log("The browser didn't allow copying.") end
+				if not copying.write_to_clipboard(browser, offered, true) then shared.log("The browser didn't allow copying.") end
 				set_copied(offered)
-			end, copied = function(hear) hear(on_clipboard()) end, clipboard = on_clipboard, open_chooser = open_chooser, at = at, box = function(is_it)
+			end, read_clipboard = function(hear) hear(on_clipboard()) end, clipboard = on_clipboard, open_chooser = open_chooser, list_element_paths_at = at, box = function(is_it)
 				local nodes = root.querySelectorAll("[id]")
 				for i = 0, nodes.length - 1 do
 					local node = nodes.item(i)
@@ -641,11 +641,11 @@ function M.new(browser, bridge, shared)
 				shown.open_menu(prefix .. "bar/menu", box.left + x, box.top + y)
 			end, hide_controls = function() return false end, move = function() return on_bar ~= nil and desk.move(id, on_bar) end,
 			-- The browser says itself when something is dragged.
-			drag = function() return false end, tools = tools }, nil
+			drag = function() return false end, presentation_actions = tools }, nil
 	end
 	open_here = open_as
 	local function open(options)
-		--: is(options, presentations.Options)
+		--: is(options, presentations.WindowOptions)
 		--: returns(Optional(Window), Optional(String))
 		local named = next_named or { docked = nil, id = "", above = function() return {} end, takes_files = false } --: is(named, parts.Named)
 		next_named = nil

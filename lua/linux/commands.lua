@@ -17,13 +17,13 @@ local words = require("commands.words")
 --: local Call = words.Call
 --: local Place = places_of.Place
 
---: local Refusal = running.Refusal
---: local How = running.How
+--: local Refusal = running.StartErrorCode
+--: local How = running.RunOptions
 --: local Limits = running.Limits
 --: local Change = running.Change
---: local Changes = running.Changes
---: local Ending = running.Ending
---: local On = running.On
+--: local Changes = running.FileChanges
+--: local Ending = running.ProcessResult
+--: local On = running.ProcessListener
 -- The program that shuts others in, bubblewrap. reads: directories that every program may read, such as those with libraries
 --: Wall = { path = String, reads = List(String) }
 --: Options = { c = libc.Library, memory = memories.Memory, socket = sockets.M, now_ms = Function({}, { Number }), environment = List(String), shut_in = Optional(Wall), watch_process = Optional(Function({ Number, Function({}, {}) }, { Optional(Function({}, {})), Optional(String) })) }
@@ -76,7 +76,7 @@ return function(opts)
 		local function look(at)
 			--: is(at, String)
 			--: returns()
-			local kind = files.kind(at)
+			local kind = files.find_file_type(at)
 			if not kind then return end
 			count = count + 1
 			if count > MOST_FILES then
@@ -103,14 +103,14 @@ return function(opts)
 		local list = {} --: is(list, List(Change))
 		for at, now in pairs(after.files) do
 			local then_ = before.files[at]
-			if not then_ then list[#list + 1] = { path = at, how = "new" }
-			elseif then_.size ~= now.size or then_.mtime ~= now.mtime or then_.mtime_ns ~= now.mtime_ns then list[#list + 1] = { path = at, how = "changed" } end
+			if not then_ then list[#list + 1] = { path = at, change_type = "new" }
+			elseif then_.size ~= now.size or then_.mtime ~= now.mtime or then_.mtime_ns ~= now.mtime_ns then list[#list + 1] = { path = at, change_type = "changed" } end
 		end
 		for at in pairs(before.files) do
-			if not after.files[at] then list[#list + 1] = { path = at, how = "gone" } end
+			if not after.files[at] then list[#list + 1] = { path = at, change_type = "gone" } end
 		end
 		table.sort(list, function(a, b) return a.path < b.path end)
-		return { list = list, is_whole = before.is_whole and after.is_whole }
+		return { list = list, is_complete = before.is_whole and after.is_whole }
 	end
 
 	-- A pipe whose one end is ours and doesn't block; the program's does, as it expects.
@@ -141,7 +141,7 @@ return function(opts)
 		for _, at in ipairs(wall.reads) do add("--ro-bind-try", at, at) end
 		local bound = {} --: is(bound, Map(String, String))
 		local wanted = { how.directory } --: is(wanted, List(Place))
-		for _, place in ipairs(call.places) do wanted[#wanted + 1] = place end
+		for _, place in ipairs(call.path_capabilities) do wanted[#wanted + 1] = place end
 		-- What may be written to comes last, as the later one counts.
 		for _, access in ipairs({ "read", "write" }) do
 			for _, place in ipairs(wanted) do
@@ -198,7 +198,7 @@ return function(opts)
 		self.is_input_done = true
 		send(self)
 	end
-	function Run:waiting() return self.queued end
+	function Run:get_buffered_byte_count() return self.queued end
 
 	-- Takes what a pipe has. told: nil if nobody wants it, but it has to be taken, or the program stands still.
 	local function take(self, which)
@@ -223,24 +223,24 @@ return function(opts)
 		end
 	end
 
-	function Run:hold()
+	function Run:pause_reading()
 		self.is_held = true
 		for _, fd in pairs(self.from) do socket.watch(fd, nil, nil) end
 	end
-	function Run:go_on()
+	function Run:resume_reading()
 		if not self.is_held then return end
 		self.is_held = false
 		for which, fd in pairs(self.from) do socket.watch(fd, function() take(self, which) end) end
 		-- If it ended meanwhile, what is left in its pipes is only read now.
 		self.ended_at = opts.now_ms()
-		socket.wake(self.look, self.ended_at)
+		socket.schedule(self.look, self.ended_at)
 	end
 
 	function Run:stop()
 		if self.is_over or self.stop_at then return end
 		self.stop_at = opts.now_ms() + GRACE_MS
 		c.kill(-self.pid, c.SIGTERM)
-		self:go_on()
+		self:resume_reading()
 		self.look_ms = FIRST_LOOK
 		self.look()
 	end
@@ -256,7 +256,7 @@ return function(opts)
 		if call.program ~= self.name then return nil, "this is " .. self.name .. ", and the call is for " .. call.program, "wrong" end
 		local writable = {} --: is(writable, List(Place))
 		local handed = { how.directory } --: is(handed, List(Place))
-		for _, place in ipairs(call.places) do handed[#handed + 1] = place end
+		for _, place in ipairs(call.path_capabilities) do handed[#handed + 1] = place end
 		for _, place in ipairs(handed) do
 			if not places.is_given(place) then return nil, "nobody gave " .. place.path, "not_allowed" end
 			if place.access == "write" then writable[#writable + 1] = place end
@@ -268,7 +268,7 @@ return function(opts)
 			start, arguments = SHELL, limited(limits)
 			arguments[#arguments + 1] = self.path
 		end
-		for _, word in ipairs(call.words) do arguments[#arguments + 1] = word end
+		for _, word in ipairs(call.arguments) do arguments[#arguments + 1] = word end
 		local environment = {} --: is(environment, List(String))
 		for _, entry in ipairs(opts.environment) do environment[#environment + 1] = entry end
 		for _, entry in ipairs(how.environment or {}) do environment[#environment + 1] = entry end
@@ -352,7 +352,7 @@ return function(opts)
 		--: is(run.queue, List(String))
 		--: is(run.stop_at, Optional(Number))
 		if on.output then run.told[1] = on.output end
-		if on.said then run.told[2] = on.said end
+		if on.on_stderr then run.told[2] = on.on_stderr end
 		local ending, stop_watching = nil, nil --: is(ending, Optional(Ending)); is(stop_watching, Optional(Function({}, {})))
 		function run.look()
 			local now = opts.now_ms()
@@ -368,9 +368,9 @@ return function(opts)
 					if run.stop_at and now >= run.stop_at then c.kill(-id, c.SIGKILL) end
 					if stop_watching then
 						local last = run.stop_at or seconds and began + seconds * 1000
-						return socket.wake(run.look, last and math.max(last, now + LAST_LOOK) or nil)
+						return socket.schedule(run.look, last and math.max(last, now + LAST_LOOK) or nil)
 					end
-					socket.wake(run.look, now + run.look_ms)
+					socket.schedule(run.look, now + run.look_ms)
 					run.look_ms = math.min(run.look_ms * 2, LAST_LOOK)
 					return
 				end
@@ -383,9 +383,9 @@ return function(opts)
 			end
 			-- The last it wrote may still be in the pipes.
 			if next(run.from) and run.is_held then return end
-			if next(run.from) and now - run.ended_at < LEFT_OPEN_MS then return socket.wake(run.look, now + FIRST_LOOK * 5) end
+			if next(run.from) and now - run.ended_at < LEFT_OPEN_MS then return socket.schedule(run.look, now + FIRST_LOOK * 5) end
 			run.is_over = true
-			socket.wake(run.look, nil)
+			socket.schedule(run.look, nil)
 			for _, fd in pairs(run.from) do
 				socket.watch(fd, nil, nil)
 				c.close(fd)
@@ -394,12 +394,12 @@ return function(opts)
 			run:finish_input()
 			local told = ending
 			if before and told then told.files = compare(before, snapshot(writable)) end
-			if told then on.ended(told) end
+			if told then on.on_exit(told) end
 		end
 		socket.watch(out_read, function() take(run, 1) end)
 		socket.watch(said_read, function() take(run, 2) end)
 		if opts.watch_process then stop_watching = opts.watch_process(id, run.look) end
-		socket.wake(run.look, began + FIRST_LOOK)
+		socket.schedule(run.look, began + FIRST_LOOK)
 		return run
 	end
 
@@ -407,11 +407,11 @@ return function(opts)
 		--: is(where, String)
 		--: returns(Optional(Program), Optional(String), Optional(Refusal))
 		if not path.is_abs(where) then return nil, "a program needs an absolute path", "wrong" end
-		if files.kind(where) ~= "file" then return nil, where .. " isn't there", "missing" end
+		if files.find_file_type(where) ~= "file" then return nil, where .. " isn't there", "missing" end
 		return setmetatable({ path = where, name = where:match("[^/]*$") or where, is_shut_in = opts.shut_in ~= nil }, Program)
 	end
 
-	--: extends(Run, running.Run); extends(Program, running.Program)
-	local own = { place = M.place, open = M.open } --: is(own, running.Commands)
+	--: extends(Run, running.RunningProcess); extends(Program, running.Program)
+	local own = { create_path_capability = M.place, open = M.open } --: is(own, running.Commands)
 	return own
 end

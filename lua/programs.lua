@@ -35,7 +35,7 @@ return function(given_root, modules)
 	local own_files = modules.require(is_windows and "windows.files" or "linux.files")(c, memory)
 	local files = is_windows and own_files.on_disk or own_files.on_disk()
 	local path, hash = modules.require("path"), modules.require("web.hash")
-	local M = { files = files, memory = memory, c = c, shown = files.shown, os = jit.os, arch = jit.arch }
+	local M = { files = files, memory = memory, c = c, shown = files.native_path_from_path, os = jit.os, arch = jit.arch }
 
 	local Failure = {}
 	Failure.__index = Failure
@@ -47,7 +47,7 @@ return function(given_root, modules)
 		if not value then fail(tostring(why)) end
 		return value
 	end
-	M.root = must(files.realpath(must(files.written(given_root), given_root)))
+	M.root = must(files.realpath(must(files.path_from_native_path(given_root), given_root)))
 
 	function M.get(name, also_empty)
 		local value = os.getenv(name)
@@ -71,11 +71,11 @@ return function(given_root, modules)
 		assert(file:close())
 	end
 	function M.make_dirs(p)
-		if files.kind(p) == "dir" then return end
+		if files.find_file_type(p) == "dir" then return end
 		local up = path.dirname(p)
 		if up ~= p then M.make_dirs(up) end
 		local ok, why = (files.make_unsynced_dir or files.make_dir)(p)
-		if not ok and files.kind(p) ~= "dir" then fail(why) end
+		if not ok and files.find_file_type(p) ~= "dir" then fail(why) end
 	end
 	function M.names(folder, pattern)
 		local all = {}
@@ -86,7 +86,7 @@ return function(given_root, modules)
 	end
 	function M.remove_all(p)
 		if not files.is_link(p) then
-			local kind = files.kind(p)
+			local kind = files.find_file_type(p)
 			if not kind then return end
 			if kind == "dir" then
 				for _, name in ipairs(M.names(p)) do M.remove_all(path.join(p, name)) end
@@ -99,7 +99,7 @@ return function(given_root, modules)
 	function M.copy(from, to)
 		if files.is_link(from) then
 			must((files.make_unsynced_link or files.make_link)(must(files.read_link(from)), to))
-		elseif files.kind(from) == "dir" then
+		elseif files.find_file_type(from) == "dir" then
 			M.make_dirs(to)
 			for _, name in ipairs(M.names(from)) do M.copy(path.join(from, name), path.join(to, name)) end
 		else
@@ -130,11 +130,11 @@ return function(given_root, modules)
 		local program = modules.require("windows.starting")(c, memory, turns).program
 		function pause(ms) turns.wait(ms) end
 		function M.find(name)
-			if name:find("[/\\]") then return files.written(name) end
+			if name:find("[/\\]") then return files.path_from_native_path(name) end
 			if not name:lower():find("%.exe$") then name = name .. ".exe" end
 			for folder in (os.getenv("PATH") or ""):gmatch("[^;]+") do
-				local at = files.written(folder .. "\\" .. name)
-				if at and files.kind(at) == "file" then return at end
+				local at = files.path_from_native_path(folder .. "\\" .. name)
+				if at and files.find_file_type(at) == "file" then return at end
 			end
 		end
 		function start(words, how)
@@ -221,7 +221,7 @@ return function(given_root, modules)
 			if name:find("/", 1, true) then return name end
 			for folder in (os.getenv("PATH") or ""):gmatch("[^:]+") do
 				local at = folder .. "/" .. name
-				if files.kind(at) == "file" and c.access(at, c.X_OK) then return at end
+				if files.find_file_type(at) == "file" and c.access(at, c.X_OK) then return at end
 			end
 		end
 		local function environment(set)
@@ -287,7 +287,7 @@ return function(given_root, modules)
 					file = must(files.in_memory("output", ""))
 					text = file
 				else
-					if files.kind(where[1]) then must(files.remove(where[1])) end
+					if files.find_file_type(where[1]) then must(files.remove(where[1])) end
 					file = must(files.create(where[1]))
 					must(files.set_rights(where[1], 420)) -- 0644
 					given[#given + 1] = file
@@ -407,7 +407,7 @@ return function(given_root, modules)
 	-- The rest ---------------------------------------------------------------------------------------
 
 	function M.fresh(within)
-		within = within or must(files.written(is_windows and os.getenv("TEMP") or M.get("TMPDIR") or "/tmp"))
+		within = within or must(files.path_from_native_path(is_windows and os.getenv("TEMP") or M.get("TMPDIR") or "/tmp"))
 		local folder = within .. "/pdog." .. hash.hex(own_files.random(8))
 		must(files.make_private(folder))
 		return folder

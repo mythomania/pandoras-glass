@@ -16,14 +16,14 @@ local Coloring = {}
 Coloring.__index = Coloring
 
 function M.new(colored, told)
-	--: is(colored, colorers.Colored); is(told, Function({}, {}))
+	--: is(colored, colorers.HighlightingSession); is(told, Function({}, {}))
 	--: returns(Coloring)
-	local marks = {} --: is(marks, List(colorers.Mark))
+	local marks = {} --: is(marks, List(colorers.HighlightedRange))
 	return setmetatable({ colored = colored, told = told, marks = marks, from = 0, to = 0, is_asked = false }, Coloring)
 end
 
 local function is_same(marks, others)
-	--: is(marks, List(colorers.Mark)); is(others, List(colorers.Mark))
+	--: is(marks, List(colorers.HighlightedRange)); is(others, List(colorers.HighlightedRange))
 	--: returns(Boolean)
 	if #marks ~= #others then return false end
 	for i, one in ipairs(marks) do
@@ -36,9 +36,9 @@ end
 function Coloring:replaced(from, to, text)
 	--: is(from, Number); is(to, Number); is(text, String)
 	--: returns()
-	local edit = { at = from, removed = to - from, added = text }
+	local edit = { start_byte = from, removed = to - from, added = text }
 	--: is(edit, colorers.Edit)
-	self.marks = colorers.moved(self.marks, { edit })
+	self.marks = colorers.apply_edits(self.marks, { edit })
 	local by = #text - (to - from)
 	-- What was asked for is that part from now on, too: the colorer moves it along in the same way.
 	if self.from > from then self.from = math.max(from, self.from + by) end
@@ -46,26 +46,26 @@ function Coloring:replaced(from, to, text)
 	self.colored.change({ edit })
 end
 
-function Coloring:seen(from, to)
+function Coloring:request_range(from, to)
 	--: is(from, Number); is(to, Number)
 	--: returns()
 	if self.is_asked and from >= self.from and to <= self.to then return end
 	from, to = math.max(0, from - BEYOND), to + BEYOND
 	self.from, self.to, self.is_asked = from, to, true
 	self.colored.ask(from, to, function(marks)
-		--: is(marks, List(colorers.Mark))
+		--: is(marks, List(colorers.HighlightedRange))
 		local before = self.marks
 		self.marks = marks
 		if not is_same(before, marks) then self.told() end
 	end)
 end
 
-function Coloring:between(from, to)
+function Coloring:get_ranges_between(from, to)
 	--: is(from, Number); is(to, Number)
-	--: returns(List(colorers.Mark))
+	--: returns(List(colorers.HighlightedRange))
 	local out, marks = {}, self.marks
-	--: is(out, List(colorers.Mark))
-	local i = colorers.first(marks, from)
+	--: is(out, List(colorers.HighlightedRange))
+	local i = colorers.find_first_index_after(marks, from)
 	local one = marks[i]
 	while one and one.from_byte < to do
 		out[#out + 1] = one

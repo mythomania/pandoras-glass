@@ -365,7 +365,7 @@ local function parse(s, size, is_brief, want)
 end
 
 function M.read(size, need, told, is_brief)
-	--: is(size, Number); is(need, tensors.Need); is(told, Function({ Optional(Header), Optional(String) }, {})); is(is_brief, Boolean)
+	--: is(size, Number); is(need, tensors.ByteRangeReader); is(told, Function({ Optional(Header), Optional(String) }, {})); is(is_brief, Boolean)
 	--: returns()
 	local s = ""
 	local function go()

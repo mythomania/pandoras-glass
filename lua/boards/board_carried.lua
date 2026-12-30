@@ -10,17 +10,17 @@ local M = {}
 -- What each thing is that was given out, by its Entry; and in the page, where each came from.
 
 function M.Place(_)
-	--: is(_, carried.Side)
-	--: returns(carried.Carried(board.Place))
+	--: is(_, carried.Endpoint)
+	--: returns(carried.JsonCodec(board.RotatedRectangle))
 	local function write(value, way)
-		--: is(value, board.Place)
+		--: is(value, board.RotatedRectangle)
 		--: is(way, String)
 		--: returns(String)
 		return "{" .. carried.join({ carried.field("x", carried.number.write(value.x, way .. "/x")), carried.field("y", carried.number.write(value.y, way .. "/y")), carried.field("width", carried.number.write(value.width, way .. "/width")), carried.field("height", carried.number.write(value.height, way .. "/height")), carried.field("turned_radians", carried.number.write(value.turned_radians, way .. "/turned_radians")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
-		--: returns(board.Place)
+		--: returns(board.RotatedRectangle)
 		local f = values.fields(value)
 		return { x = carried.number.read(f.x), y = carried.number.read(f.y), width = carried.number.read(f.width), height = carried.number.read(f.height), turned_radians = carried.number.read(f.turned_radians) }
 	end
@@ -32,8 +32,8 @@ function M.Place(_)
 end
 
 function M.Point(_)
-	--: is(_, carried.Side)
-	--: returns(carried.Carried(board.Point))
+	--: is(_, carried.Endpoint)
+	--: returns(carried.JsonCodec(board.Point))
 	local function write(value, way)
 		--: is(value, board.Point)
 		--: is(way, String)
@@ -54,8 +54,8 @@ function M.Point(_)
 end
 
 function M.Dash(_)
-	--: is(_, carried.Side)
-	--: returns(carried.Carried(board.Dash))
+	--: is(_, carried.Endpoint)
+	--: returns(carried.JsonCodec(board.Dash))
 	local function write(value)
 		--: is(value, board.Dash)
 		--: returns(String)
@@ -78,8 +78,8 @@ function M.Dash(_)
 end
 
 function M.Align(_)
-	--: is(_, carried.Side)
-	--: returns(carried.Carried(board.Align))
+	--: is(_, carried.Endpoint)
+	--: returns(carried.JsonCodec(board.Align))
 	local function write(value)
 		--: is(value, board.Align)
 		--: returns(String)
@@ -103,17 +103,17 @@ function M.Align(_)
 end
 
 function M.Look(side)
-	--: is(side, carried.Side)
-	--: returns(carried.Carried(board.Look))
+	--: is(side, carried.Endpoint)
+	--: returns(carried.JsonCodec(board.ItemStyle))
 	local function write(value, way)
-		--: is(value, board.Look)
+		--: is(value, board.ItemStyle)
 		--: is(way, String)
 		--: returns(String)
 		return "{" .. carried.join({ carried.field("color", carried.optional(carried.text).write(value.color, way .. "/color")), carried.field("fill", carried.optional(carried.text).write(value.fill, way .. "/fill")), carried.field("line_width", carried.optional(carried.number).write(value.line_width, way .. "/line_width")), carried.field("opacity", carried.optional(carried.number).write(value.opacity, way .. "/opacity")), carried.field("text_size", carried.optional(carried.number).write(value.text_size, way .. "/text_size")), carried.field("dash", carried.optional(M.Dash(side)).write(value.dash, way .. "/dash")), carried.field("align", carried.optional(M.Align(side)).write(value.align, way .. "/align")), carried.field("is_rounded", carried.boolean.write(value.is_rounded, way .. "/is_rounded")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
-		--: returns(board.Look)
+		--: returns(board.ItemStyle)
 		local f = values.fields(value)
 		return { color = carried.optional(carried.text).read(f.color), fill = carried.optional(carried.text).read(f.fill), line_width = carried.optional(carried.number).read(f.line_width), opacity = carried.optional(carried.number).read(f.opacity), text_size = carried.optional(carried.number).read(f.text_size), dash = carried.optional(M.Dash(side)).read(f.dash), align = carried.optional(M.Align(side)).read(f.align), is_rounded = carried.boolean.read(f.is_rounded) }
 	end
@@ -125,17 +125,17 @@ function M.Look(side)
 end
 
 function M.Belongs(side)
-	--: is(side, carried.Side)
-	--: returns(carried.Carried(board.Belongs))
+	--: is(side, carried.Endpoint)
+	--: returns(carried.JsonCodec(board.ItemMetadata))
 	local function write(value, way)
-		--: is(value, board.Belongs)
+		--: is(value, board.ItemMetadata)
 		--: is(way, String)
 		--: returns(String)
 		return "{" .. carried.join({ carried.field("groups", carried.list(carried.text, side).write(value.groups, way .. "/groups")), carried.field("frame", carried.optional(carried.text).write(value.frame, way .. "/frame")), carried.field("link", carried.optional(carried.content).write(value.link, way .. "/link")), carried.field("is_locked", carried.boolean.write(value.is_locked, way .. "/is_locked")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
-		--: returns(board.Belongs)
+		--: returns(board.ItemMetadata)
 		local f = values.fields(value)
 		return { groups = carried.list(carried.text, side).read(f.groups), frame = carried.optional(carried.text).read(f.frame), link = carried.optional(carried.content).read(f.link), is_locked = carried.boolean.read(f.is_locked) }
 	end
@@ -147,8 +147,8 @@ function M.Belongs(side)
 end
 
 function M.ShapeKind(_)
-	--: is(_, carried.Side)
-	--: returns(carried.Carried(board.ShapeKind))
+	--: is(_, carried.Endpoint)
+	--: returns(carried.JsonCodec(board.ShapeKind))
 	local function write(value)
 		--: is(value, board.ShapeKind)
 		--: returns(String)
@@ -172,8 +172,8 @@ function M.ShapeKind(_)
 end
 
 function M.Text(_)
-	--: is(_, carried.Side)
-	--: returns(carried.Carried(board.Text))
+	--: is(_, carried.Endpoint)
+	--: returns(carried.JsonCodec(board.Text))
 	local function write(value, way)
 		--: is(value, board.Text)
 		--: is(way, String)
@@ -194,8 +194,8 @@ function M.Text(_)
 end
 
 function M.Shape(side)
-	--: is(side, carried.Side)
-	--: returns(carried.Carried(board.Shape))
+	--: is(side, carried.Endpoint)
+	--: returns(carried.JsonCodec(board.Shape))
 	local function write(value, way)
 		--: is(value, board.Shape)
 		--: is(way, String)
@@ -216,19 +216,19 @@ function M.Shape(side)
 end
 
 function M.FileThere(_)
-	--: is(_, carried.Side)
-	--: returns(carried.Carried(board.FileThere))
+	--: is(_, carried.Endpoint)
+	--: returns(carried.JsonCodec(board.FileThere))
 	local function write(value, way)
 		--: is(value, board.FileThere)
 		--: is(way, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("is", "\"file\""), carried.field("address", carried.content.write(value.address, way .. "/address")), carried.field("part", carried.optional(carried.content).write(value.part, way .. "/part")) }) .. "}"
+		return "{" .. carried.join({ carried.field("is", "\"file\""), carried.field("address", carried.content.write(value.address, way .. "/address")), carried.field("part", carried.optional(carried.content).write(value.subpath, way .. "/part")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(board.FileThere)
 		local f = values.fields(value)
-		return { is = "file", address = carried.content.read(f.address), part = carried.optional(carried.content).read(f.part) }
+		return { is = "file", address = carried.content.read(f.address), subpath = carried.optional(carried.content).read(f.part) }
 	end
 	local function key()
 		--: returns(Optional(String))
@@ -238,8 +238,8 @@ function M.FileThere(_)
 end
 
 function M.Address(_)
-	--: is(_, carried.Side)
-	--: returns(carried.Carried(board.Address))
+	--: is(_, carried.Endpoint)
+	--: returns(carried.JsonCodec(board.Address))
 	local function write(value, way)
 		--: is(value, board.Address)
 		--: is(way, String)
@@ -260,8 +260,8 @@ function M.Address(_)
 end
 
 function M.Group(_)
-	--: is(_, carried.Side)
-	--: returns(carried.Carried(board.Group))
+	--: is(_, carried.Endpoint)
+	--: returns(carried.JsonCodec(board.Group))
 	local function write(value, way)
 		--: is(value, board.Group)
 		--: is(way, String)
@@ -282,8 +282,8 @@ function M.Group(_)
 end
 
 function M.Crop(_)
-	--: is(_, carried.Side)
-	--: returns(carried.Carried(board.Crop))
+	--: is(_, carried.Endpoint)
+	--: returns(carried.JsonCodec(board.Crop))
 	local function write(value, way)
 		--: is(value, board.Crop)
 		--: is(way, String)
@@ -304,8 +304,8 @@ function M.Crop(_)
 end
 
 function M.Picture(side)
-	--: is(side, carried.Side)
-	--: returns(carried.Carried(board.Picture))
+	--: is(side, carried.Endpoint)
+	--: returns(carried.JsonCodec(board.Picture))
 	local function write(value, way)
 		--: is(value, board.Picture)
 		--: is(way, String)
@@ -326,19 +326,19 @@ function M.Picture(side)
 end
 
 function M.Stroke(side)
-	--: is(side, carried.Side)
-	--: returns(carried.Carried(board.Stroke))
+	--: is(side, carried.Endpoint)
+	--: returns(carried.JsonCodec(board.Stroke))
 	local function write(value, way)
 		--: is(value, board.Stroke)
 		--: is(way, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("is", "\"stroke\""), carried.field("points", carried.list(M.Point(side), side).write(value.points, way .. "/points")), carried.field("is_free", carried.boolean.write(value.is_free, way .. "/is_free")) }) .. "}"
+		return "{" .. carried.join({ carried.field("is", "\"stroke\""), carried.field("points", carried.list(M.Point(side), side).write(value.relative_points, way .. "/points")), carried.field("is_free", carried.boolean.write(value.is_free, way .. "/is_free")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(board.Stroke)
 		local f = values.fields(value)
-		return { is = "stroke", points = carried.list(M.Point(side), side).read(f.points), is_free = carried.boolean.read(f.is_free) }
+		return { is = "stroke", relative_points = carried.list(M.Point(side), side).read(f.points), is_free = carried.boolean.read(f.is_free) }
 	end
 	local function key()
 		--: returns(Optional(String))
@@ -348,19 +348,19 @@ function M.Stroke(side)
 end
 
 function M.End(_)
-	--: is(_, carried.Side)
-	--: returns(carried.Carried(board.End))
+	--: is(_, carried.Endpoint)
+	--: returns(carried.JsonCodec(board.LineEnd))
 	local function write(value, way)
-		--: is(value, board.End)
+		--: is(value, board.LineEnd)
 		--: is(way, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("thing", carried.optional(carried.text).write(value.thing, way .. "/thing")), carried.field("has_arrow", carried.boolean.write(value.has_arrow, way .. "/has_arrow")), carried.field("is_aimed", carried.boolean.write(value.is_aimed, way .. "/is_aimed")) }) .. "}"
+		return "{" .. carried.join({ carried.field("thing", carried.optional(carried.text).write(value.connected_item_id, way .. "/thing")), carried.field("has_arrow", carried.boolean.write(value.has_arrow, way .. "/has_arrow")), carried.field("is_aimed", carried.boolean.write(value.is_aimed, way .. "/is_aimed")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
-		--: returns(board.End)
+		--: returns(board.LineEnd)
 		local f = values.fields(value)
-		return { thing = carried.optional(carried.text).read(f.thing), has_arrow = carried.boolean.read(f.has_arrow), is_aimed = carried.boolean.read(f.is_aimed) }
+		return { connected_item_id = carried.optional(carried.text).read(f.thing), has_arrow = carried.boolean.read(f.has_arrow), is_aimed = carried.boolean.read(f.is_aimed) }
 	end
 	local function key()
 		--: returns(Optional(String))
@@ -370,19 +370,19 @@ function M.End(_)
 end
 
 function M.Line(side)
-	--: is(side, carried.Side)
-	--: returns(carried.Carried(board.Line))
+	--: is(side, carried.Endpoint)
+	--: returns(carried.JsonCodec(board.Line))
 	local function write(value, way)
 		--: is(value, board.Line)
 		--: is(way, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("is", "\"line\""), carried.field("points", carried.list(M.Point(side), side).write(value.points, way .. "/points")), carried.field("from", M.End(side).write(value.from, way .. "/from")), carried.field("to", M.End(side).write(value.to, way .. "/to")), carried.field("text", carried.optional(carried.content).write(value.text, way .. "/text")), carried.field("is_square", carried.boolean.write(value.is_square, way .. "/is_square")) }) .. "}"
+		return "{" .. carried.join({ carried.field("is", "\"line\""), carried.field("points", carried.list(M.Point(side), side).write(value.relative_points, way .. "/points")), carried.field("from", M.End(side).write(value.source_end, way .. "/from")), carried.field("to", M.End(side).write(value.target_end, way .. "/to")), carried.field("text", carried.optional(carried.content).write(value.text, way .. "/text")), carried.field("is_square", carried.boolean.write(value.is_square, way .. "/is_square")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(board.Line)
 		local f = values.fields(value)
-		return { is = "line", points = carried.list(M.Point(side), side).read(f.points), from = M.End(side).read(f.from), to = M.End(side).read(f.to), text = carried.optional(carried.content).read(f.text), is_square = carried.boolean.read(f.is_square) }
+		return { is = "line", relative_points = carried.list(M.Point(side), side).read(f.points), source_end = M.End(side).read(f.from), target_end = M.End(side).read(f.to), text = carried.optional(carried.content).read(f.text), is_square = carried.boolean.read(f.is_square) }
 	end
 	local function key()
 		--: returns(Optional(String))
@@ -392,8 +392,8 @@ function M.Line(side)
 end
 
 function M.Unknown(_)
-	--: is(_, carried.Side)
-	--: returns(carried.Carried(board.Unknown))
+	--: is(_, carried.Endpoint)
+	--: returns(carried.JsonCodec(board.Unknown))
 	local function write(value, way)
 		--: is(value, board.Unknown)
 		--: is(way, String)
@@ -414,10 +414,10 @@ function M.Unknown(_)
 end
 
 function M.What(side)
-	--: is(side, carried.Side)
-	--: returns(carried.Carried(board.What))
+	--: is(side, carried.Endpoint)
+	--: returns(carried.JsonCodec(board.ItemContent))
 	local function write(value, way)
-		--: is(value, board.What)
+		--: is(value, board.ItemContent)
 		--: is(way, String)
 		--: returns(String)
 		if value.is == "text" then return M.Text(side).write(value, way) end
@@ -432,7 +432,7 @@ function M.What(side)
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
-		--: returns(board.What)
+		--: returns(board.ItemContent)
 		local which = values.text(values.fields(value).is)
 		if which == "text" then return M.Text(side).read(value) end
 		if which == "shape" then return M.Shape(side).read(value) end
@@ -446,7 +446,7 @@ function M.What(side)
 		return values.wrong("What")
 	end
 	local function key(value)
-		--: is(value, board.What)
+		--: is(value, board.ItemContent)
 		--: returns(Optional(String))
 		if value.is == "text" then return M.Text(side).key(value) end
 		if value.is == "shape" then return M.Shape(side).key(value) end
@@ -462,19 +462,19 @@ function M.What(side)
 end
 
 function M.Item(side)
-	--: is(side, carried.Side)
-	--: returns(carried.Carried(board.Item))
+	--: is(side, carried.Endpoint)
+	--: returns(carried.JsonCodec(board.Item))
 	local function write(value, way)
 		--: is(value, board.Item)
 		--: is(way, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("id", carried.text.write(value.id, way .. "/id")), carried.field("place", M.Place(side).write(value.place, way .. "/place")), carried.field("look", M.Look(side).write(value.look, way .. "/look")), carried.field("belongs", M.Belongs(side).write(value.belongs, way .. "/belongs")), carried.field("what", M.What(side).write(value.what, way .. "/what")) }) .. "}"
+		return "{" .. carried.join({ carried.field("id", carried.text.write(value.id, way .. "/id")), carried.field("place", M.Place(side).write(value.rectangle, way .. "/place")), carried.field("look", M.Look(side).write(value.style, way .. "/look")), carried.field("belongs", M.Belongs(side).write(value.metadata, way .. "/belongs")), carried.field("what", M.What(side).write(value.content, way .. "/what")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(board.Item)
 		local f = values.fields(value)
-		return { id = carried.text.read(f.id), place = M.Place(side).read(f.place), look = M.Look(side).read(f.look), belongs = M.Belongs(side).read(f.belongs), what = M.What(side).read(f.what) }
+		return { id = carried.text.read(f.id), rectangle = M.Place(side).read(f.place), style = M.Look(side).read(f.look), metadata = M.Belongs(side).read(f.belongs), content = M.What(side).read(f.what) }
 	end
 	local function key()
 		--: returns(Optional(String))
@@ -484,19 +484,19 @@ function M.Item(side)
 end
 
 function M.Add(side)
-	--: is(side, carried.Side)
-	--: returns(carried.Carried(board.Add))
+	--: is(side, carried.Endpoint)
+	--: returns(carried.JsonCodec(board.Add))
 	local function write(value, way)
 		--: is(value, board.Add)
 		--: is(way, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("is", "\"add\""), carried.field("item", M.Item(side).write(value.item, way .. "/item")), carried.field("above", carried.optional(carried.text).write(value.above, way .. "/above")) }) .. "}"
+		return "{" .. carried.join({ carried.field("is", "\"add\""), carried.field("item", M.Item(side).write(value.item, way .. "/item")), carried.field("above", carried.optional(carried.text).write(value.above_item_id, way .. "/above")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(board.Add)
 		local f = values.fields(value)
-		return { is = "add", item = M.Item(side).read(f.item), above = carried.optional(carried.text).read(f.above) }
+		return { is = "add", item = M.Item(side).read(f.item), above_item_id = carried.optional(carried.text).read(f.above) }
 	end
 	local function key()
 		--: returns(Optional(String))
@@ -506,8 +506,8 @@ function M.Add(side)
 end
 
 function M.Remove(_)
-	--: is(_, carried.Side)
-	--: returns(carried.Carried(board.Remove))
+	--: is(_, carried.Endpoint)
+	--: returns(carried.JsonCodec(board.Remove))
 	local function write(value, way)
 		--: is(value, board.Remove)
 		--: is(way, String)
@@ -528,19 +528,19 @@ function M.Remove(_)
 end
 
 function M.NewPlace(side)
-	--: is(side, carried.Side)
-	--: returns(carried.Carried(board.NewPlace))
+	--: is(side, carried.Endpoint)
+	--: returns(carried.JsonCodec(board.RectangleEdit))
 	local function write(value, way)
-		--: is(value, board.NewPlace)
+		--: is(value, board.RectangleEdit)
 		--: is(way, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("is", "\"place\""), carried.field("id", carried.text.write(value.id, way .. "/id")), carried.field("place", M.Place(side).write(value.place, way .. "/place")) }) .. "}"
+		return "{" .. carried.join({ carried.field("is", "\"place\""), carried.field("id", carried.text.write(value.id, way .. "/id")), carried.field("place", M.Place(side).write(value.rectangle, way .. "/place")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
-		--: returns(board.NewPlace)
+		--: returns(board.RectangleEdit)
 		local f = values.fields(value)
-		return { is = "place", id = carried.text.read(f.id), place = M.Place(side).read(f.place) }
+		return { is = "place", id = carried.text.read(f.id), rectangle = M.Place(side).read(f.place) }
 	end
 	local function key()
 		--: returns(Optional(String))
@@ -550,19 +550,19 @@ function M.NewPlace(side)
 end
 
 function M.NewWhat(side)
-	--: is(side, carried.Side)
-	--: returns(carried.Carried(board.NewWhat))
+	--: is(side, carried.Endpoint)
+	--: returns(carried.JsonCodec(board.ContentEdit))
 	local function write(value, way)
-		--: is(value, board.NewWhat)
+		--: is(value, board.ContentEdit)
 		--: is(way, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("is", "\"what\""), carried.field("id", carried.text.write(value.id, way .. "/id")), carried.field("what", M.What(side).write(value.what, way .. "/what")) }) .. "}"
+		return "{" .. carried.join({ carried.field("is", "\"what\""), carried.field("id", carried.text.write(value.id, way .. "/id")), carried.field("what", M.What(side).write(value.content, way .. "/what")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
-		--: returns(board.NewWhat)
+		--: returns(board.ContentEdit)
 		local f = values.fields(value)
-		return { is = "what", id = carried.text.read(f.id), what = M.What(side).read(f.what) }
+		return { is = "what", id = carried.text.read(f.id), content = M.What(side).read(f.what) }
 	end
 	local function key()
 		--: returns(Optional(String))
@@ -572,19 +572,19 @@ function M.NewWhat(side)
 end
 
 function M.NewLook(side)
-	--: is(side, carried.Side)
-	--: returns(carried.Carried(board.NewLook))
+	--: is(side, carried.Endpoint)
+	--: returns(carried.JsonCodec(board.StyleEdit))
 	local function write(value, way)
-		--: is(value, board.NewLook)
+		--: is(value, board.StyleEdit)
 		--: is(way, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("is", "\"look\""), carried.field("id", carried.text.write(value.id, way .. "/id")), carried.field("look", M.Look(side).write(value.look, way .. "/look")) }) .. "}"
+		return "{" .. carried.join({ carried.field("is", "\"look\""), carried.field("id", carried.text.write(value.id, way .. "/id")), carried.field("look", M.Look(side).write(value.style, way .. "/look")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
-		--: returns(board.NewLook)
+		--: returns(board.StyleEdit)
 		local f = values.fields(value)
-		return { is = "look", id = carried.text.read(f.id), look = M.Look(side).read(f.look) }
+		return { is = "look", id = carried.text.read(f.id), style = M.Look(side).read(f.look) }
 	end
 	local function key()
 		--: returns(Optional(String))
@@ -594,19 +594,19 @@ function M.NewLook(side)
 end
 
 function M.NewBelongs(side)
-	--: is(side, carried.Side)
-	--: returns(carried.Carried(board.NewBelongs))
+	--: is(side, carried.Endpoint)
+	--: returns(carried.JsonCodec(board.MetadataEdit))
 	local function write(value, way)
-		--: is(value, board.NewBelongs)
+		--: is(value, board.MetadataEdit)
 		--: is(way, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("is", "\"belongs\""), carried.field("id", carried.text.write(value.id, way .. "/id")), carried.field("belongs", M.Belongs(side).write(value.belongs, way .. "/belongs")) }) .. "}"
+		return "{" .. carried.join({ carried.field("is", "\"belongs\""), carried.field("id", carried.text.write(value.id, way .. "/id")), carried.field("belongs", M.Belongs(side).write(value.metadata, way .. "/belongs")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
-		--: returns(board.NewBelongs)
+		--: returns(board.MetadataEdit)
 		local f = values.fields(value)
-		return { is = "belongs", id = carried.text.read(f.id), belongs = M.Belongs(side).read(f.belongs) }
+		return { is = "belongs", id = carried.text.read(f.id), metadata = M.Belongs(side).read(f.belongs) }
 	end
 	local function key()
 		--: returns(Optional(String))
@@ -616,19 +616,19 @@ function M.NewBelongs(side)
 end
 
 function M.NewOrder(_)
-	--: is(_, carried.Side)
-	--: returns(carried.Carried(board.NewOrder))
+	--: is(_, carried.Endpoint)
+	--: returns(carried.JsonCodec(board.OrderEdit))
 	local function write(value, way)
-		--: is(value, board.NewOrder)
+		--: is(value, board.OrderEdit)
 		--: is(way, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("is", "\"order\""), carried.field("id", carried.text.write(value.id, way .. "/id")), carried.field("above", carried.optional(carried.text).write(value.above, way .. "/above")) }) .. "}"
+		return "{" .. carried.join({ carried.field("is", "\"order\""), carried.field("id", carried.text.write(value.id, way .. "/id")), carried.field("above", carried.optional(carried.text).write(value.above_item_id, way .. "/above")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
-		--: returns(board.NewOrder)
+		--: returns(board.OrderEdit)
 		local f = values.fields(value)
-		return { is = "order", id = carried.text.read(f.id), above = carried.optional(carried.text).read(f.above) }
+		return { is = "order", id = carried.text.read(f.id), above_item_id = carried.optional(carried.text).read(f.above) }
 	end
 	local function key()
 		--: returns(Optional(String))
@@ -638,8 +638,8 @@ function M.NewOrder(_)
 end
 
 function M.Edit(side)
-	--: is(side, carried.Side)
-	--: returns(carried.Carried(board.Edit))
+	--: is(side, carried.Endpoint)
+	--: returns(carried.JsonCodec(board.Edit))
 	local function write(value, way)
 		--: is(value, board.Edit)
 		--: is(way, String)
@@ -680,19 +680,19 @@ function M.Edit(side)
 end
 
 function M.Board(side)
-	--: is(side, carried.Side)
-	--: returns(carried.Carried(board.Board))
+	--: is(side, carried.Endpoint)
+	--: returns(carried.JsonCodec(board.Board))
 	local function write(value, way)
 		--: is(value, board.Board)
 		--: is(way, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("items", carried.list(M.Item(side), side).write(value.items, way .. "/items")), carried.field("holds", carried.list(carried.text, side).write(value.holds, way .. "/holds")), carried.field("background", carried.optional(carried.text).write(value.background, way .. "/background")) }) .. "}"
+		return "{" .. carried.join({ carried.field("items", carried.list(M.Item(side), side).write(value.items, way .. "/items")), carried.field("holds", carried.list(carried.text, side).write(value.supported_features, way .. "/holds")), carried.field("background", carried.optional(carried.text).write(value.background, way .. "/background")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(board.Board)
 		local f = values.fields(value)
-		return { items = carried.list(M.Item(side), side).read(f.items), holds = carried.list(carried.text, side).read(f.holds), background = carried.optional(carried.text).read(f.background) }
+		return { items = carried.list(M.Item(side), side).read(f.items), supported_features = carried.list(carried.text, side).read(f.holds), background = carried.optional(carried.text).read(f.background) }
 	end
 	local function key()
 		--: returns(Optional(String))
@@ -702,19 +702,19 @@ function M.Board(side)
 end
 
 function M.Changed(side)
-	--: is(side, carried.Side)
-	--: returns(carried.Carried(board.Changed))
+	--: is(side, carried.Endpoint)
+	--: returns(carried.JsonCodec(board.Changed))
 	local function write(value, way)
 		--: is(value, board.Changed)
 		--: is(way, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("board", M.Board(side).write(value.board, way .. "/board")), carried.field("back", carried.list(M.Edit(side), side).write(value.back, way .. "/back")), carried.field("unfit", carried.list(M.Edit(side), side).write(value.unfit, way .. "/unfit")) }) .. "}"
+		return "{" .. carried.join({ carried.field("board", M.Board(side).write(value.board, way .. "/board")), carried.field("back", carried.list(M.Edit(side), side).write(value.inverse_edits, way .. "/back")), carried.field("unfit", carried.list(M.Edit(side), side).write(value.unfit, way .. "/unfit")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(board.Changed)
 		local f = values.fields(value)
-		return { board = M.Board(side).read(f.board), back = carried.list(M.Edit(side), side).read(f.back), unfit = carried.list(M.Edit(side), side).read(f.unfit) }
+		return { board = M.Board(side).read(f.board), inverse_edits = carried.list(M.Edit(side), side).read(f.back), unfit = carried.list(M.Edit(side), side).read(f.unfit) }
 	end
 	local function key()
 		--: returns(Optional(String))
@@ -724,8 +724,8 @@ function M.Changed(side)
 end
 
 function M.File(side)
-	--: is(side, carried.Side)
-	--: returns(carried.Carried(board.File))
+	--: is(side, carried.Endpoint)
+	--: returns(carried.JsonCodec(board.File))
 	local function write(value, way)
 		--: is(value, board.File)
 		--: is(way, String)

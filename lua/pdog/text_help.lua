@@ -8,11 +8,11 @@ local results = require("results")
 local way = require("pdog.way")
 
 return function(around, tools, field, type_name)
-	--: is(around, way.Around); is(tools, results.Tools); is(field, fields.Field); is(type_name, String)
+	--: is(around, way.ViewerContext); is(tools, results.EventLoop); is(field, fields.Field); is(type_name, String)
 	local known = field.help
 	if known then return known end
-	local help = field_help.new({ on = field.on, tools = tools, name = around.thing.name, say = around.say, told = function() field:touched() end, elsewhere = nil, visit = function(spots, title) jumps.visit(field, around, spots, title) end, wants = function()
-		local own = around.seen(type_name, around.thing).help
+	local help = field_help.new({ edited_text = field.edited_text, event_loop = tools, name = around.resource.name, show_message = around.show_message, on_help_changed = function() field:touched() end, review_multi_file_changes = nil, visit = function(spots, title) jumps.visit(field, around, spots, title) end, get_help_settings = function()
+		local own = around.get_theme(type_name, around.resource).help
 		return { problems = own.problems, completion = own.completion, explanations = own.explanations }
 	end })
 	field:help_with(help)

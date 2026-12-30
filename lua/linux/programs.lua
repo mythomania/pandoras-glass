@@ -73,7 +73,7 @@ return function(opts)
 					kill_at = nil
 					c.kill(id, c.SIGKILL)
 				end
-				return opts.socket.wake(step, now + REAP_MS)
+				return opts.socket.schedule(step, now + REAP_MS)
 			end
 			-- WIFSIGNALED, WTERMSIG and WEXITSTATUS of sys/wait.h.
 			local signal = (status or 0) % 128

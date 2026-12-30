@@ -33,7 +33,7 @@ end
 function M.filled_with(pictures, layer)
 	--: is(pictures, Pictures); is(layer, looks.Picture)
 	--: returns(String, String, String, String)
-	local wide, scale, size = layer.wide, layer.scale, layer.size
+	local wide, scale, size = layer.image_width_rem, layer.scale, layer.size
 	local own = size and size[1] or picture_of(pictures, layer.picture).w
 	local place, large, repeated = filling.css(layer.mode, wide and rem(wide) or (scale or size) and plain_number(own * (scale or 1)) .. "px" or nil)
 	return address_of(pictures, layer.picture), place, large, repeated
@@ -63,7 +63,7 @@ function M.frame_of(pictures, layer)
 end
 
 -- What a plane is filled with, as declarations for its own style, since it can change with every zoom. One in nine parts is the last, as in looks.
-function M.fills(layers, pictures)
+function M.format_background_declarations(layers, pictures)
 	--: is(layers, List(looks.Picture)); is(pictures, Pictures)
 	--: returns(String)
 	local images, places, sizes, repeats, frame = {}, {}, {}, {}, "none" --: is(images, List(String)); is(places, List(String)); is(sizes, List(String)); is(repeats, List(String))

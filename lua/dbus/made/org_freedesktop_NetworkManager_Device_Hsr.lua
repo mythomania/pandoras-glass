@@ -19,43 +19,43 @@ local NAME = "org.freedesktop.NetworkManager.Device.Hsr"
 local read = {}
 
 function read.Port1(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Port1", "o", calls.reading.o, options, done)
+	return calls.read(object, NAME, "Port1", "o", calls.readers.o, options, done)
 end
 
 function read.Port2(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Port2", "o", calls.reading.o, options, done)
+	return calls.read(object, NAME, "Port2", "o", calls.readers.o, options, done)
 end
 
 function read.SupervisionAddress(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "SupervisionAddress", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "SupervisionAddress", "s", calls.readers.s, options, done)
 end
 
 function read.MulticastSpec(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "MulticastSpec", "y", calls.reading.y, options, done)
+	return calls.read(object, NAME, "MulticastSpec", "y", calls.readers.y, options, done)
 end
 
 function read.Prp(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Prp", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "Prp", "b", calls.readers.b, options, done)
 end
 
 local ROWS = {
@@ -110,13 +110,13 @@ end
 
 -- All of its properties, now and whenever some change (dbus.live).
 local function follow(object, options, tell)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
-	--: returns(live.Live)
+	--: returns(live.MirrorSubscription)
 	local none = {}
 	--: is(none, Properties)
-	return live.kept(object, NAME, options, none, read_onto, tell)
+	return live.mirror_typed_properties(object, NAME, options, none, read_onto, tell)
 end
 
 return { read = read, NAME = NAME, follow = follow }

@@ -10,7 +10,7 @@ local memories = require("bind.memory")
 local own_recordings = require("sounds.own_recordings")
 local results = require("results")
 
---: Options = { alsa = alsa_library.Alsa, card = String, device = Number, is_recording = Boolean, tools = results.Tools, memory = memories.Memory, recordings = Optional(own_recordings.Recordings) }
+--: Options = { alsa = alsa_library.Alsa, card = String, device = Number, is_recording = Boolean, tools = results.EventLoop, memory = memories.Memory, recordings = Optional(own_recordings.Recordings) }
 
 return function(options)
 	--: is(options, Options)

@@ -16,31 +16,31 @@ local results = require("results")
 
 local M = {}
 
---: Known = { token = String, list_stamps = Function({ List(String), results.Told(List(String)) }, { results.Running }) }
---: Listed = { key = String, stamp = String }
---: function Changed(T) return { key = String, stamp = String, thing = Optional(T) } end
---: function Changes(T) return { token = String, is_all = Boolean, same = List(String), changed = List(Changed(T)), gone = List(String), unknown_below = List(String), losses = List(results.Loss), list_more = Optional(Function({ results.Told(Changes(T)) }, { results.Running })) } end
+--: PreviousState = { token = String, list_stamps = Function({ List(String), results.ResultCallback(List(String)) }, { results.Operation }) }
+--: StampedKey = { key = String, stamp = String }
+--: function ChangedItem(T) return { key = String, stamp = String, item = Optional(T) } end
+--: function ChangeSet(T) return { token = String, is_complete = Boolean, unchanged_keys = List(String), changed_items = List(ChangedItem(T)), deleted_keys = List(String), unknown_below = List(String), losses = List(results.DataLoss), list_more = Optional(Function({ results.ResultCallback(ChangeSet(T)) }, { results.Operation })) } end
 
 function M.none(is_all)
 	--: is(is_all, Boolean)
-	--: returns(Changes(T))
-	return { token = "", is_all = is_all, same = {}, changed = {}, gone = {}, unknown_below = {}, losses = {}, list_more = nil }
+	--: returns(ChangeSet(T))
+	return { token = "", is_complete = is_all, unchanged_keys = {}, changed_items = {}, deleted_keys = {}, unknown_below = {}, losses = {}, list_more = nil }
 end
 
-function M.remembered(tools, token, stamps)
-	--: is(tools, results.Tools); is(token, String); is(stamps, Map(String, String))
-	--: returns(Known)
+function M.previous_state_from_stamps(tools, token, stamps)
+	--: is(tools, results.EventLoop); is(token, String); is(stamps, Map(String, String))
+	--: returns(PreviousState)
 	return { token = token, list_stamps = function(keys, told)
 		local all = {}
 		--: is(all, List(String))
 		for i, key in ipairs(keys) do all[i] = stamps[key] or "" end
-		return results.later(tools, told, results.done(all))
+		return results.deliver_later(tools, told, results.success(all))
 	end }
 end
-function M.nothing(tools)
-	--: is(tools, results.Tools)
-	--: returns(Known)
-	return M.remembered(tools, "", {})
+function M.create_empty_previous_state(tools)
+	--: is(tools, results.EventLoop)
+	--: returns(PreviousState)
+	return M.previous_state_from_stamps(tools, "", {})
 end
 
 -- If a file is changed again within this time, its timestamp can stay the same.
@@ -59,15 +59,15 @@ function M.stamp(file, unix_seconds)
 end
 
 function M.compare(known, listed, fail, next_)
-	--: is(known, Known); is(listed, List(Listed)); is(fail, Function({ results.Trouble }, {})); is(next_, Function({ List(String), List(Listed) }, {}))
-	--: returns(results.Running)
+	--: is(known, PreviousState); is(listed, List(StampedKey)); is(fail, Function({ results.ErrorResult }, {})); is(next_, Function({ List(String), List(StampedKey) }, {}))
+	--: returns(results.Operation)
 	local keys = {}
 	--: is(keys, List(String))
 	for i, one in ipairs(listed) do keys[i] = one.key end
 	return known.list_stamps(keys, function(stamps)
 		if stamps.is ~= "done" then return fail(stamps) end
 		local same, others = {}, {}
-		--: is(same, List(String)); is(others, List(Listed))
+		--: is(same, List(String)); is(others, List(StampedKey))
 		for i, one in ipairs(listed) do
 			if one.stamp ~= "" and stamps.value[i] == one.stamp then same[#same + 1] = one.key else others[#others + 1] = one end
 		end
@@ -76,32 +76,32 @@ function M.compare(known, listed, fail, next_)
 end
 
 function M.of_all(things, known, told)
-	--: is(things, List(Changed(T))); is(known, Known); is(told, results.Told(Changes(T)))
-	--: returns(results.Running)
+	--: is(things, List(ChangedItem(T))); is(known, PreviousState); is(told, results.ResultCallback(ChangeSet(T)))
+	--: returns(results.Operation)
 	local listed, by_key = {}, {}
-	--: is(listed, List(Listed)); is(by_key, Map(String, Changed(T)))
+	--: is(listed, List(StampedKey)); is(by_key, Map(String, ChangedItem(T)))
 	for i, one in ipairs(things) do listed[i], by_key[one.key] = { key = one.key, stamp = one.stamp }, one end
 	return M.compare(known, listed, told, function(same, others)
-		local own = M.none(true) --: is(own, Changes(T))
-		own.same = same
-		for _, one in ipairs(others) do own.changed[#own.changed + 1] = by_key[one.key] end
-		told(results.done(own))
+		local own = M.none(true) --: is(own, ChangeSet(T))
+		own.unchanged_keys = same
+		for _, one in ipairs(others) do own.changed_items[#own.changed_items + 1] = by_key[one.key] end
+		told(results.success(own))
 	end)
 end
 
-function M.changed(new, make)
-	--: is(new, Changes(T)); is(make, Function({ T }, { Optional(U) }))
-	--: returns(Changes(U))
+function M.map_items(new, make)
+	--: is(new, ChangeSet(T)); is(make, Function({ T }, { Optional(U) }))
+	--: returns(ChangeSet(U))
 	local all, more = {}, new.list_more
-	--: is(all, List(Changed(U)))
-	for i, one in ipairs(new.changed) do
-		local thing, made = one.thing, nil
+	--: is(all, List(ChangedItem(U)))
+	for i, one in ipairs(new.changed_items) do
+		local thing, made = one.item, nil
 		--: is(made, Optional(U))
 		if thing ~= nil then made = make(thing) end
-		all[i] = { key = one.key, stamp = one.stamp, thing = made }
+		all[i] = { key = one.key, stamp = one.stamp, item = made }
 	end
-	local own = { token = new.token, is_all = new.is_all, same = new.same, changed = all, gone = new.gone, unknown_below = new.unknown_below, losses = new.losses, list_more = nil } --: is(own, Changes(U))
-	if more then own.list_more = function(told) return more(function(next_part) if next_part.is == "done" then told(results.done(M.changed(next_part.value, make))) else told(next_part) end end) end end
+	local own = { token = new.token, is_complete = new.is_complete, unchanged_keys = new.unchanged_keys, changed_items = all, deleted_keys = new.deleted_keys, unknown_below = new.unknown_below, losses = new.losses, list_more = nil } --: is(own, ChangeSet(U))
+	if more then own.list_more = function(told) return more(function(next_part) if next_part.is == "done" then told(results.success(M.map_items(next_part.value, make))) else told(next_part) end end) end end
 	return own
 end
 

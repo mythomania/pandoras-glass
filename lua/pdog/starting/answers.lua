@@ -22,7 +22,7 @@ local answering = require("linux.answering")
 local asking = require("pdog.asks")
 
 --: Options = {
---:   serve = Function({ String, Function({ String, answering.Waiter }, {}) }, { Optional(Function({}, {})), Optional(String) }),
+--:   serve = Function({ String, Function({ String, answering.RequestConnection }, {}) }, { Optional(Function({}, {})), Optional(String) }),
 --:   path = String,
 --:   wake = Function({ Function({}, {}), Optional(Number) }, {}),
 --:   now_ms = Function({}, { Number }),
@@ -35,7 +35,7 @@ local asking = require("pdog.asks")
 --: Answers = { expect = Function({ String }, { asking.Asker }), stop = Function({}, {}) }
 --: One = {
 --:   result = Optional(String),
---:   waiter = Optional(answering.Waiter),
+--:   waiter = Optional(answering.RequestConnection),
 --:   heard = Optional(Function({}, {})),
 --:   is_gone = Boolean,
 --:   is_action_taken = Boolean,
@@ -62,7 +62,7 @@ return function(o)
 		return one
 	end
 	local stop, why = o.serve(o.path, function(ticket, waiter)
-		--: is(ticket, String); is(waiter, answering.Waiter)
+		--: is(ticket, String); is(waiter, answering.RequestConnection)
 		local one = of(ticket)
 		local result, process, known = one.result, waiter.process, one.known
 		-- Now, while it waits: later the number can be another process's.
@@ -70,10 +70,10 @@ return function(o)
 		if one.who and known then known() end
 		if result then
 			pending[ticket] = nil
-			return waiter.answer(result)
+			return waiter.send_response(result)
 		end
 		one.waiter = waiter
-		waiter.gone(function()
+		waiter.set_disconnect_callback(function()
 			pending[ticket], one.is_gone = nil, true
 			local heard = one.heard
 			if heard then heard() end
@@ -102,7 +102,7 @@ return function(o)
 			local waiter = one.waiter
 			if waiter then
 				pending[ticket] = nil
-				waiter.answer(result)
+				waiter.send_response(result)
 			elseif one.is_gone then
 				o.leave_result(ticket, result)
 			end
@@ -118,7 +118,7 @@ return function(o)
 			local waiter, result = one.waiter, one.result or ("%d\n"):format(asked.EXIT.unreachable)
 			-- What wasn't taken is for the next instance.
 			if not one.is_action_taken then if waiter then waiter.end_unanswered() end
-			elseif waiter then waiter.answer(result)
+			elseif waiter then waiter.send_response(result)
 			else o.leave_result(ticket, result) end
 		end
 		pending = {}

@@ -187,9 +187,9 @@ local M = {}
 --: More = {
 --:   kind = Function({ Kind }, { Kind }),
 --:   label = Function({ String }, { Optional(String) }),
---:   open = Function({ Kind, Function({ String }, { Optional(thing.Thing) }), Function({ String }, {}) }, { Opened }),
+--:   open = Function({ Kind, Function({ String }, { Optional(thing.Resource) }), Function({ String }, {}) }, { Opened }),
 --: }
---: Written = Function({ String, Optional(Json) }, { Optional(String) })
+--: PropertyFormatter = Function({ String, Optional(Json) }, { Optional(String) })
 -- What the look of a folder says of this.
 --: Arranged = {
 --:   sort = Optional(Map(String, String)),
@@ -197,7 +197,7 @@ local M = {}
 --:   layout = Optional(Map(String, String)),
 --: }
 --: Clock = {
---:   now = Number,
+--:   now_unix_seconds = Number,
 --:   midnight = Number,
 --: }
 
@@ -256,11 +256,11 @@ M.STATUSES = {
 --: is(M.STATUSES, List(Choice))
 
 local file_kinds = {} --: is(file_kinds, List(Choice))
-for i, one in ipairs(kinds.all) do file_kinds[i] = { id = one.id, label = one.label, days = nil, to_days = nil, from = nil, to = nil, one = one.counted, many = one.counted_many } end
+for i, one in ipairs(kinds.all_categories) do file_kinds[i] = { id = one.id, label = one.label, days = nil, to_days = nil, from = nil, to = nil, one = one.count_noun_singular, many = one.counted_many } end
 
 -- Files of model weights (weights.reading), which files.kinds has no kind for.
 local WEIGHTS = ".gguf .safetensors"
-M.parts = {
+M.columns = {
 	{ id = "size", name = "size_bytes", label = "Size", wide = 5.5, begins_down = true, summed = true, whole = "contained" },
 	{ id = "date", name = "changed_at_unix_seconds", label = "Date modified", wide = 10, begins_down = true },
 	{ id = "type", name = "kind", label = "Type", wide = 8.5, begins_down = false },
@@ -277,9 +277,9 @@ M.parts = {
 	-- Of pdog.repository_signs.
 	{ id = "repository", name = "repository_status", label = "Repository status", wide = 8, begins_down = false, offered = true },
 }
---: is(M.parts, List(Part))
+--: is(M.columns, List(Part))
 
-M.FOLDER = { id = "folder", label = "Folders", parts = M.parts, sort = M.SORT, layout = M.LAYOUT, has_folders = true, words_in = property.names.title, squares_by = "contained", groups = {
+M.FOLDER = { id = "folder", label = "Folders", parts = M.columns, sort = M.SORT, layout = M.LAYOUT, has_folders = true, words_in = property.names.title, squares_by = "contained", groups = {
 	{ id = "kinds", label = "Type", name = "kind", is = "text", choices = file_kinds },
 	{ id = "modified", label = "Date modified", name = "changed_at", is = "time", choices = M.TIMES },
 	{ id = "size", label = "Size", name = "size_bytes", is = "number", choices = M.SIZES },
@@ -314,7 +314,7 @@ end
 M.by_name = by_name
 
 local places = {} --: is(places, Map(String, Number))
-for i, one in ipairs(kinds.all) do places[one.id] = i end
+for i, one in ipairs(kinds.all_categories) do places[one.id] = i end
 
 -- Whether a word is one of those in a text of words with spaces between.
 local function is_among(word, words)
@@ -326,11 +326,11 @@ end
 local function is_of(kind, name, of)
 	--: is(kind, String); is(name, String); is(of, String)
 	--: returns(Boolean)
-	return is_among(kind, of) or kind ~= "folder" and of:find(".", 1, true) ~= nil and is_among("." .. kinds.ending(name), of)
+	return is_among(kind, of) or kind ~= "folder" and of:find(".", 1, true) ~= nil and is_among("." .. kinds.file_extension_from_name(name), of)
 end
 
 local read_parts = {} --: is(read_parts, Map(String, Part))
-for _, one in ipairs(M.parts) do if one.of then read_parts[one.id] = one end end
+for _, one in ipairs(M.columns) do if one.of then read_parts[one.id] = one end end
 
 local function read_value(known, name)
 	--: is(known, List(property.Property)); is(name, String)
@@ -349,7 +349,7 @@ function M.supply(all, read)
 	local function kind_of(key)
 		--: is(key, String)
 		--: returns(String)
-		return all.is_folder(all.index[key] or 0) and "folder" or kinds.of(key)
+		return all.is_folder(all.index[key] or 0) and "folder" or kinds.category_id_from_file_name(key)
 	end
 	local function value(key, part)
 		--: is(key, String); is(part, String)
@@ -391,7 +391,7 @@ function M.supply(all, read)
 			local own = value(key, part)
 			return one and type(own) == "string" and texts.fold(own) or own
 		end
-		return tostring(10 + (places[kind_of(key)] or 80)) .. " " .. (all.is_folder(all.index[key] or 0) and "" or kinds.ending(key))
+		return tostring(10 + (places[kind_of(key)] or 80)) .. " " .. (all.is_folder(all.index[key] or 0) and "" or kinds.file_extension_from_name(key))
 	end, said = function(key, name) return name == "kind" and kind_of(key) or nil end, properties = function(key)
 		local i = all.index[key] or 0
 		local out, size, changed = { property.title(key), { is = "text", name = "kind", text = kind_of(key) } }, all.size(i), all.changed_at(i)
@@ -419,7 +419,7 @@ function M.supply(all, read)
 			for _, key in ipairs(all.names) do
 				local kind = kind_of(key)
 				there[kind] = true
-				if kind ~= "folder" then there["." .. kinds.ending(key)] = true end
+				if kind ~= "folder" then there["." .. kinds.file_extension_from_name(key)] = true end
 			end
 			kinds_there = there
 		end
@@ -480,7 +480,7 @@ function M.counts(group, supply)
 	return counts
 end
 
-function M.offered(kind, supply)
+function M.list_available_columns(kind, supply)
 	--: is(kind, Kind); is(supply, Supply)
 	--: returns(List(Part))
 	local out, there, offers = {}, supply.there, supply.offers --: is(out, List(Part))
@@ -492,15 +492,15 @@ function M.offered(kind, supply)
 	return out
 end
 
-function M.orders(kind, supply)
+function M.list_sort_keys(kind, supply)
 	--: is(kind, Kind); is(supply, Optional(Supply))
 	--: returns(List(String))
 	local out = { "name" } --: is(out, List(String))
-	for _, part in ipairs(supply and M.offered(kind, supply) or kind.parts) do out[#out + 1] = part.id end
+	for _, part in ipairs(supply and M.list_available_columns(kind, supply) or kind.parts) do out[#out + 1] = part.id end
 	return out
 end
 
-function M.shown(kind, layout)
+function M.list_visible_columns(kind, layout)
 	--: is(kind, Kind); is(layout, Map(String, String))
 	--: returns(List(Part))
 	local as = layout.as or kind.layout.as or ""
@@ -514,7 +514,7 @@ end
 local SHORT = { { from = 1e12, letter = "T" }, { from = 1e9, letter = "B" }, { from = 1e6, letter = "M" }, { from = 1e3, letter = "k" } }
 -- A value of a part, for people.
 local function said(part, value, written)
-	--: is(part, Part); is(value, Value); is(written, Optional(Written))
+	--: is(part, Part); is(value, Value); is(written, Optional(PropertyFormatter))
 	--: returns(String)
 	if part.is_count and type(value) == "number" then
 		for _, one in ipairs(SHORT) do
@@ -525,7 +525,7 @@ local function said(part, value, written)
 	return written and written(part.name, value) or tostring(value)
 end
 function M.text(part, supply, key, written, count)
-	--: is(part, Part); is(supply, Supply); is(key, String); is(written, Optional(Written)); is(count, Optional(Number))
+	--: is(part, Part); is(supply, Supply); is(key, String); is(written, Optional(PropertyFormatter)); is(count, Optional(Number))
 	--: returns(String)
 	local own = supply.text(key, part.id, count)
 	if own then return own end
@@ -535,7 +535,7 @@ function M.text(part, supply, key, written, count)
 end
 
 function M.summed(kind, supply, keys, written)
-	--: is(kind, Kind); is(supply, Supply); is(keys, List(String)); is(written, Optional(Written))
+	--: is(kind, Kind); is(supply, Supply); is(keys, List(String)); is(written, Optional(PropertyFormatter))
 	--: returns(Summed)
 	local counted = {} --: is(counted, List(String))
 	for _, group in ipairs(kind.groups) do
@@ -553,7 +553,7 @@ function M.summed(kind, supply, keys, written)
 	local wholes = {} --: is(wholes, Set(String))
 	for _, part in ipairs(kind.parts) do if part.whole then wholes[part.whole] = true end end
 	local lines, unread, is_unread, is_read, is_least = {}, {}, {}, supply.is_read, supply.is_least --: is(lines, List(Line)); is(unread, List(String)); is(is_unread, Set(String))
-	for _, part in ipairs(M.offered(kind, supply)) do
+	for _, part in ipairs(M.list_available_columns(kind, supply)) do
 		if wholes[part.id] then continue end
 		local of, whole = part.of, part.whole
 		-- sum, least: of a summed part. first, last: the keys of those with the least and the most, by what they're sorted by.
@@ -623,7 +623,7 @@ function M.conditions(kind, filter, clock, pieces)
 				for word in (group.of or ""):gmatch("%S+") do any[#any + 1] = { is = "text is", name = "kind", text = word } end
 				if #any > 0 then out[#out + 1] = { is = "any of", conditions = any } end
 				out[#out + 1] = { is = "not", condition = { is = "has", name = group.name } }
-			else out[#out + 1] = { is = "number from to", name = group.name, from = one.from, to = one.to } end
+			else out[#out + 1] = { is = "number from to", name = group.name, min_number = one.from, max_number = one.to } end
 		end
 	end
 	return property.folded_conditions(out)
@@ -695,7 +695,7 @@ function M.filing(kind, supply, sort, filter, clock)
 	return own
 end
 
-function M.says(kind, filter)
+function M.describe_filter(kind, filter)
 	--: is(kind, Kind); is(filter, Map(String, String))
 	--: returns(String)
 	local out = {} --: is(out, List(String))

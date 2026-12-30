@@ -17,15 +17,15 @@ local on_disk = require("files.on_disk")
 local places = require("commands.places")
 local states = require("repositories.folder_state")
 
---: Started = {
+--: GitRunConfiguration = {
 --:   program = commands.Program,
---:   place = Function({ String }, { places.Place }),
---:   reads = List(places.Place),
+--:   create_read_capability = Function({ String }, { places.Place }),
+--:   read_capabilities = List(places.Place),
 --:   environment = List(String),
 --: }
 --: Options = {
 --:   files = on_disk.Files,
---:   start = Function({}, { Optional(Started) }),
+--:   start = Function({}, { Optional(GitRunConfiguration) }),
 --:   max_seconds = Number,
 --: }
 -- root: the outermost folder of the working tree. own: git's folder for this working tree, which has HEAD. common: the one that all working trees of the repository share.
@@ -53,7 +53,7 @@ local function find(files, folder)
 	local at = folder --: is(at, String)
 	while true do
 		local git = joined(at, ".git")
-		local kind = files.kind(git)
+		local kind = files.find_file_type(git)
 		if kind == "dir" then return { root = at, own = git, common = git } end
 		if kind == "file" then
 			-- A working tree beside the first, or a submodule: the file names git's folder for it.
@@ -72,7 +72,7 @@ end
 
 -- Takes one record of `git status --porcelain=v2 -z --no-renames` into `found`, for a folder whose path in the repository is `prefix` ("" or ending in "/").
 -- -> what holds for everything in the folder, if the record says that of a folder around it.
-function M.take(record, prefix, found)
+function M.parse_status_record(record, prefix, found)
 	--: is(record, String); is(prefix, String); is(found, Map(String, states.Status))
 	--: returns(Optional(states.Status))
 	local kind = record:sub(1, 1)
@@ -117,69 +117,69 @@ function M.new(o)
 		if not found then return nil end
 		local started = o.start()
 		if not started then
-			heard.ended("Git can't be run.")
+			heard.on_ended("Git can't be run.")
 			return function() end
 		end
-		local program, root = started.program, started.place(found.root)
+		local program, root = started.program, started.create_read_capability(found.root)
 		local inside = folder ~= found.root and folder:sub(#found.root + (found.root == "/" and 1 or 2)) or ""
 		local directory = inside ~= "" and root:child(inside) or root
 		if not directory then
-			heard.ended("Git can't be run in this folder.")
+			heard.on_ended("Git can't be run in this folder.")
 			return function() end
 		end
 		local given = {} --: is(given, List(places.Place))
-		for i, one in ipairs(started.reads) do given[i] = one end
+		for i, one in ipairs(started.read_capabilities) do given[i] = one end
 		-- Git's own folder of another working tree is outside of this one.
 		if found.own:sub(1, #found.root + 1) ~= found.root .. "/" then
-			given[#given + 1] = started.place(found.common)
-			if found.own:sub(1, #found.common + 1) ~= found.common .. "/" then given[#given + 1] = started.place(found.own) end
+			given[#given + 1] = started.create_read_capability(found.common)
+			if found.own:sub(1, #found.common + 1) ~= found.common .. "/" then given[#given + 1] = started.create_read_capability(found.own) end
 		end
 		local environment = {} --: is(environment, List(String))
 		for _, one in ipairs(started.environment) do environment[#environment + 1] = one end
 		for _, one in ipairs(ENVIRONMENT) do environment[#environment + 1] = one end
-		local how = { directory = directory, environment = environment, network = false, limits = { memory_bytes = MEMORY, seconds = o.max_seconds } } --: is(how, commands.How)
-		local runs, is_stopped = {}, false --: is(runs, List(commands.Run))
+		local how = { directory = directory, environment = environment, network = false, limits = { memory_bytes = MEMORY, seconds = o.max_seconds } } --: is(how, commands.RunOptions)
+		local runs, is_stopped = {}, false --: is(runs, List(commands.RunningProcess))
 
 		-- Where it stands: the branch from HEAD at once, and how far it is from the other branch when git has counted.
 		local head = files.read_file(found.own .. "/HEAD") or ""
 		local branch = head:match("^ref: refs/heads/([^\r\n]+)")
-		local place = { branch = branch, version = not branch and head:match("^(%x%x%x%x%x%x%x)%x+") or nil } --: is(place, states.Place)
-		heard.place(place)
+		local place = { branch = branch, version = not branch and head:match("^(%x%x%x%x%x%x%x)%x+") or nil } --: is(place, states.BranchStatus)
+		heard.on_branch_status(place)
 		if branch then
 			local said = {} --: is(said, List(String))
-			local run = program:run({ program = program.name, words = { "for-each-ref", "--format=%(upstream:short)%00%(upstream:track,nobracket)", "refs/heads/" .. branch }, places = given }, how, {
-				output = function(bytes) said[#said + 1] = bytes end, ended = function(ending)
+			local run = program:run({ program = program.name, arguments = { "for-each-ref", "--format=%(upstream:short)%00%(upstream:track,nobracket)", "refs/heads/" .. branch }, path_capabilities = given }, how, {
+				output = function(bytes) said[#said + 1] = bytes end, on_exit = function(ending)
 					if is_stopped or ending.code ~= 0 then return end
 					local upstream, track = table.concat(said):match("^([^%z\n]+)%z([^\n]*)")
 					if not upstream then return end
 					local ahead, behind = M.track(track or "")
-					heard.place({ branch = branch, upstream = upstream, ahead = ahead, behind = behind })
+					heard.on_branch_status({ branch = branch, upstream = upstream, ahead_count = ahead, behind_count = behind })
 				end })
 			if run then runs[#runs + 1] = run end
 		end
 
 		local prefix = inside ~= "" and inside .. "/" or ""
 		local items, all, rest, complaint = {}, nil, "", {} --: is(items, Map(String, states.Status)); is(all, Optional(states.Status)); is(complaint, List(String))
-		local run, why = program:run({ program = program.name, words = { "status", "--porcelain=v2", "-z", "--no-renames", "--untracked-files=normal", "--ignored=matching", "--ignore-submodules=dirty", "--", "." }, places = given }, how, {
+		local run, why = program:run({ program = program.name, arguments = { "status", "--porcelain=v2", "-z", "--no-renames", "--untracked-files=normal", "--ignored=matching", "--ignore-submodules=dirty", "--", "." }, path_capabilities = given }, how, {
 			output = function(bytes)
 				if is_stopped then return end
 				local text, from = rest .. bytes, 1
 				while true do
 					local to = text:find("\0", from, true)
 					if not to then break end
-					all = states.worse(all, M.take(text:sub(from, to - 1), prefix, items))
+					all = states.worse(all, M.parse_status_record(text:sub(from, to - 1), prefix, items))
 					from = to + 1
 				end
 				rest = text:sub(from)
 				heard.items(items, all)
-			end, said = function(bytes) if #complaint < 16 then complaint[#complaint + 1] = bytes end end, ended = function(ending)
+			end, on_stderr = function(bytes) if #complaint < 16 then complaint[#complaint + 1] = bytes end end, on_exit = function(ending)
 				if is_stopped then return end
-				if ending.is_too_long then return heard.ended("Git took more than " .. o.max_seconds .. " seconds to look through this folder.") end
-				if ending.code ~= 0 then return heard.ended((table.concat(complaint):match("^[^\n]+") or "git status failed")) end
+				if ending.is_too_long then return heard.on_ended("Git took more than " .. o.max_seconds .. " seconds to look through this folder.") end
+				if ending.code ~= 0 then return heard.on_ended((table.concat(complaint):match("^[^\n]+") or "git status failed")) end
 				heard.items(items, all)
-				heard.ended(nil)
+				heard.on_ended(nil)
 			end })
-		if run then runs[#runs + 1] = run else heard.ended(why or "Git can't be run.") end
+		if run then runs[#runs + 1] = run else heard.on_ended(why or "Git can't be run.") end
 		return function()
 			is_stopped = true
 			for _, one in ipairs(runs) do one:stop() end

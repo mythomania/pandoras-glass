@@ -16,11 +16,11 @@ local services = require("net.service")
 local webdriver = require("services.webdriver")
 local xml = require("net.xml")
 
---: Options = { tools = results.Tools, connection = services.Connection, read = Function({ String }, { xml.Element }), capabilities = json.Json, settle_ms = Number }
---: local Running = results.Running
---: local Told = results.Told(pages.Page)
---: Fail = Function({ results.Trouble }, {})
---: extends(results.Told(T), Fail)
+--: Options = { tools = results.EventLoop, connection = services.Connection, read = Function({ String }, { xml.Element }), capabilities = json.Json, settle_ms = Number }
+--: local Running = results.Operation
+--: local Told = results.ResultCallback(pages.Page)
+--: Fail = Function({ results.ErrorResult }, {})
+--: extends(results.ResultCallback(T), Fail)
 
 -- Fills in as a user does, so that scripts of the page hear of it, and presses the button. arguments: number of the form, { { name, value } }.
 local SEND = [[
@@ -61,9 +61,9 @@ return function(options)
 	end
 	local function in_turn(told, start)
 		--: is(told, Told)
-		--: is(start, Function({ results.Steps, Told }, {}))
+		--: is(start, Function({ results.OperationSequence, Told }, {}))
 		--: returns(Running)
-		local steps, is_over, is_started = results.steps(), false, false
+		local steps, is_over, is_started = results.create_operation_sequence(), false, false
 		local function finish(result)
 			--: is(result, results.Result(pages.Page))
 			if is_over then return end
@@ -79,37 +79,37 @@ return function(options)
 		end
 		if not is_busy then
 			is_busy = true
-			tools.wake(next_one, tools.now_ms())
+			tools.schedule(next_one, tools.now_ms())
 		end
-		return { stop = function()
-			steps.running.stop()
-			tools.wake(function() if is_started then finish({ is = "stopped" }) end end, tools.now_ms())
+		return { cancel = function()
+			steps.operation.cancel()
+			tools.schedule(function() if is_started then finish({ is = "stopped" }) end end, tools.now_ms())
 		end }
 	end
 
 	local function with_session(steps, fail, next_)
-		--: is(steps, results.Steps)
+		--: is(steps, results.OperationSequence)
 		--: is(fail, Fail)
 		--: is(next_, Function({ String }, {}))
 		--: returns()
 		local own = session
 		if own then return next_(own) end
-		steps.now(webdriver.newSession(connection, { body = { capabilities = options.capabilities } }, function(answer, outcome)
-			if not answer then return fail(outcomes.trouble(outcome, false)) end
+		steps.set_current_operation(webdriver.newSession(connection, { body = { capabilities = options.capabilities } }, function(answer, outcome)
+			if not answer then return fail(outcomes.error_result_from_outcome(outcome, false)) end
 			session = answer.value.sessionId
 			next_(answer.value.sessionId)
 		end))
 	end
 	local function script(steps, own, text, arguments, fail, next_)
-		--: is(steps, results.Steps)
+		--: is(steps, results.OperationSequence)
 		--: is(own, String)
 		--: is(text, String)
 		--: is(arguments, List(json.Json))
 		--: is(fail, Fail)
 		--: is(next_, Function({ String }, {}))
 		--: returns()
-		steps.now(webdriver.executeScript(connection, { session = own, body = { script = text, args = arguments } }, function(answer, outcome)
-			if not answer then return fail(outcomes.trouble(outcome, true)) end
+		steps.set_current_operation(webdriver.executeScript(connection, { session = own, body = { script = text, args = arguments } }, function(answer, outcome)
+			if not answer then return fail(outcomes.error_result_from_outcome(outcome, true)) end
 			next_(schema.text(answer.value) or "")
 		end))
 	end
@@ -117,7 +117,7 @@ return function(options)
 	local go, page_of
 	-- Once nothing changes any more.
 	local function settle(steps, own, told)
-		--: is(steps, results.Steps)
+		--: is(steps, results.OperationSequence)
 		--: is(own, String)
 		--: is(told, Told)
 		--: returns()
@@ -128,14 +128,14 @@ return function(options)
 			script(steps, own, LOOK, {}, told, function(state)
 				local now = tools.now_ms()
 				if state ~= last then last, since = state, now end
-				if not (state:find("^complete ") and now - since >= options.settle_ms) and now - first < 10 * options.settle_ms then return tools.wake(look, now + options.settle_ms / 5) end
-				steps.now(webdriver.getPageSource(connection, { session = own }, function(answer, outcome)
-					if not answer then return told(outcomes.trouble(outcome, false)) end
+				if not (state:find("^complete ") and now - since >= options.settle_ms) and now - first < 10 * options.settle_ms then return tools.schedule(look, now + options.settle_ms / 5) end
+				steps.set_current_operation(webdriver.getPageSource(connection, { session = own }, function(answer, outcome)
+					if not answer then return told(outcomes.error_result_from_outcome(outcome, false)) end
 					local address = addresses.read(state:match("^%S+ %S+ (.*)$") or "")
 					-- Chromium shows one of its own if there is none.
 					if not address or address.scheme ~= "http" and address.scheme ~= "https" then return told(results.failed("the browser found no web page at this address")) end
 					count = count + 1
-					told(results.done(page_of(answer.value, address, count)))
+					told(results.success(page_of(answer.value, address, count)))
 				end))
 			end)
 		end
@@ -146,14 +146,14 @@ return function(options)
 		--: is(address, addresses.Address)
 		--: is(at, Number)
 		--: returns(pages.Page)
-		local seen = reading.reading(options.read(content), address)
+		local seen = reading.extract(options.read(content), address)
 		local own_address, links, forms = addresses.write(address), {}, {}
 		--: is(links, List(pages.Link)); is(forms, List(pages.Form))
 		for i, one in ipairs(seen.links) do links[i] = { text = one.text, address = one.address, relation = one.relation, open = function(told) return go(one.address, told) end } end
 		for i, one in ipairs(seen.forms) do
-			forms[i] = { name = one.name, fields = one.fields, button = one.button, send = function(answers, told)
-				local pairs_to_send, why = reading.with(one, answers)
-				if not pairs_to_send then return results.later(tools, told, results.failed(why or "")) end
+			forms[i] = { name = one.name, fields = one.fields, button = one.button, submit = function(answers, told)
+				local pairs_to_send, why = reading.create_form_data(one, answers)
+				if not pairs_to_send then return results.deliver_later(tools, told, results.failed(why or "")) end
 				local list = {}
 				--: is(list, List(json.Json))
 				for _, each in ipairs(pairs_to_send) do if not each.is_hidden then list[#list + 1] = { is = "list", items = { each.name, each.value } } end end
@@ -166,7 +166,7 @@ return function(options)
 							end)
 						end
 						if count == at then return send() end
-						steps.now(webdriver.navigateTo(connection, { session = own, body = { url = own_address } }, function(answer, outcome) if outcome.is == "answer" then send() else finish(outcomes.trouble(outcome, false)) end end))
+						steps.set_current_operation(webdriver.navigateTo(connection, { session = own, body = { url = own_address } }, function(answer, outcome) if outcome.is == "answer" then send() else finish(outcomes.error_result_from_outcome(outcome, false)) end end))
 					end)
 				end)
 			end }
@@ -181,13 +181,13 @@ return function(options)
 			local read = addresses.read(address)
 			if not read or read.scheme ~= "http" and read.scheme ~= "https" then return finish(results.failed("it isn't the address of a web page")) end
 			with_session(steps, finish, function(own)
-				steps.now(webdriver.navigateTo(connection, { session = own, body = { url = addresses.write(read) } }, function(_, outcome)
-					if outcome.is ~= "answer" then return finish(outcomes.trouble(outcome, false)) end
+				steps.set_current_operation(webdriver.navigateTo(connection, { session = own, body = { url = addresses.write(read) } }, function(_, outcome)
+					if outcome.is ~= "answer" then return finish(outcomes.error_result_from_outcome(outcome, false)) end
 					script(steps, own, "return String((performance.getEntriesByType('navigation')[0] || {}).responseStatus || '')", {}, finish, function(status)
 						local number = tonumber(status) or 200
 						if number >= 400 then
 							count = count + 1
-							return finish((number == 503 or number == 429) and { is = "not now", why = status } or results.failed(status))
+							return finish((number == 503 or number == 429) and { is = "not now", error_message = status } or results.failed(status))
 						end
 						settle(steps, own, finish)
 					end)
@@ -197,10 +197,10 @@ return function(options)
 	end
 	local web = { open = go } --: is(web, pages.Web)
 	return web, function(told)
-		--: is(told, results.Told(results.Nothing))
+		--: is(told, results.ResultCallback(results.NoValue))
 		local own = session
 		session = nil
-		if not own then return results.later(tools, told, results.nothing) end
-		return webdriver.deleteSession(connection, { session = own }, function(_, outcome) if outcome.is == "answer" then told(results.nothing) else told(outcomes.trouble(outcome, true)) end end)
+		if not own then return results.deliver_later(tools, told, results.success_without_value) end
+		return webdriver.deleteSession(connection, { session = own }, function(_, outcome) if outcome.is == "answer" then told(results.success_without_value) else told(outcomes.error_result_from_outcome(outcome, true)) end end)
 	end
 end

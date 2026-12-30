@@ -56,7 +56,7 @@ local function module(interface, from)
 		local code = one.code
 		if NUMBERS[code] then return "Number" end
 		if TEXTS[code] then return "String" end
-		if code == "x" or code == "t" then return "wire.Whole" end
+		if code == "x" or code == "t" then return "wire.Integer64" end
 		if code == "b" then return "Boolean" end
 		if code == "h" then
 			uses.libc = true
@@ -95,7 +95,7 @@ local function module(interface, from)
 			uses.values = true
 			return "values.read_variant"
 		end
-		if #one.of == 0 or one.text == "ay" then return "calls.reading." .. one.text end
+		if #one.of == 0 or one.text == "ay" then return "calls.readers." .. one.text end
 		local name = word(one.text)
 		if not readers[name] then
 			readers[name] = true
@@ -163,10 +163,10 @@ local function module(interface, from)
 
 	-- What reads several values into a table with their names, and the type of that.
 	local function record(args, type_name)
-		if #args == 0 then return "calls.nothing", "calls.Nothing" end
+		if #args == 0 then return "calls.read_empty_reply", "calls.EmptyReply" end
 		local used, fields, told = {}, {}, {}
 		for place, arg in ipairs(args) do
-			local one = assert(types.one(arg.signature))
+			local one = assert(types.parse_single_type(arg.signature))
 			local name = name_for(arg.name, place, used)
 			fields[place] = name .. " = " .. read_expression(one)
 			told[place] = name .. " = " .. lua_type(one)
@@ -198,7 +198,7 @@ local function module(interface, from)
 			tables.call = true
 			local used, names, told, statements = {}, {}, {}, {}
 			for place, arg in ipairs(method.inputs) do
-				local one = assert(types.one(arg.signature))
+				local one = assert(types.parse_single_type(arg.signature))
 				local name = name_for(arg.name, place, used)
 				names[place] = ", " .. name
 				told[place] = "\n\t--: is(" .. name .. ", " .. lua_type(one) .. ")"
@@ -206,27 +206,27 @@ local function module(interface, from)
 			end
 			local read, result = record(method.outputs, method.name .. "Answer")
 			local fields = method.is_silent and ", silent = true" or ""
-			add((method.is_old and "-- Only for programs that still use it.\n" or "") .. "function call." .. method.name .. "(object" .. table.concat(names) .. ", options, done)\n\t--: is(object, services.Object)"
-				.. table.concat(told) .. "\n\t--: is(options, services.Options)\n\t--: is(done, Function({ Optional(" .. result .. "), Optional(problems.Problem) }, {}))\n\t--: returns(Function({}, {}))\n"
-				.. '\treturn calls.call(object, { interface = NAME, member = "' .. method.name .. '", signature = "' .. signature_of(method.inputs) .. '", within = options.within, no_start = options.no_start,\n'
+			add((method.is_old and "-- Only for programs that still use it.\n" or "") .. "function call." .. method.name .. "(object" .. table.concat(names) .. ", options, done)\n\t--: is(object, services.ObjectProxy)"
+				.. table.concat(told) .. "\n\t--: is(options, services.CallOptions)\n\t--: is(done, Function({ Optional(" .. result .. "), Optional(problems.Problem) }, {}))\n\t--: returns(Function({}, {}))\n"
+				.. '\treturn calls.call(object, { interface = NAME, member = "' .. method.name .. '", signature = "' .. signature_of(method.inputs) .. '", timeout_ms = options.timeout_ms, no_start = options.no_start,\n'
 				.. "\t\tmay_ask = options.may_ask" .. fields .. ", write = " .. (#statements == 0 and "calls.write_nothing" or "function(to)\n\t\t--: is(to, wire.Writer)" .. table.concat(statements) .. "\n\tend")
-				.. ' }, "' .. (method.is_silent and "" or signature_of(method.outputs)) .. '", ' .. (method.is_silent and "calls.nothing" or read) .. ", done)\nend")
+				.. ' }, "' .. (method.is_silent and "" or signature_of(method.outputs)) .. '", ' .. (method.is_silent and "calls.read_empty_reply" or read) .. ", done)\nend")
 		end
 	end
 	for _, signal in ipairs(interface.signals) do
 		if is_new("hear ", signal.name) then
 			tables.hear = true
 			local read, result = record(signal.args, signal.name .. "Signal")
-			add("function hear." .. signal.name .. "(object, heard)\n\t--: is(object, services.Object)\n\t--: is(heard, Function({ Optional(" .. result .. "), Optional(problems.Problem) }, {}))\n\t--: returns(Function({}, {}))\n"
-				.. '\treturn calls.hear(object, NAME, "' .. signal.name .. '", "' .. signature_of(signal.args) .. '", ' .. read .. ", heard)\nend")
+			add("function hear." .. signal.name .. "(object, heard)\n\t--: is(object, services.ObjectProxy)\n\t--: is(heard, Function({ Optional(" .. result .. "), Optional(problems.Problem) }, {}))\n\t--: returns(Function({}, {}))\n"
+				.. '\treturn calls.subscribe_to_signal(object, NAME, "' .. signal.name .. '", "' .. signature_of(signal.args) .. '", ' .. read .. ", heard)\nend")
 		end
 	end
 	local fields, rows, seldom = {}, {}, {}
 	for _, property in ipairs(interface.properties) do
 		if is_new("property ", property.name) then
-			local one = assert(types.one(property.signature))
+			local one = assert(types.parse_single_type(property.signature))
 			local kind = lua_type(one)
-			local options = "object, options, done)\n\t--: is(object, services.Object)\n\t--: is(options, services.Options)\n"
+			local options = "object, options, done)\n\t--: is(object, services.ObjectProxy)\n\t--: is(options, services.CallOptions)\n"
 			if property.can_read then
 				tables.read = true
 				-- Whoever makes the names of properties is less strict than Lua: some have a "-".
@@ -239,8 +239,8 @@ local function module(interface, from)
 			end
 			if property.can_write then
 				tables.write = true
-				add("function write." .. property.name:gsub("[^%w_]", "_") .. "(object, value, options, done)\n\t--: is(object, services.Object)\n\t--: is(value, " .. kind
-					.. ")\n\t--: is(options, services.Options)\n\t--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))\n\t--: returns(Function({}, {}))\n"
+				add("function write." .. property.name:gsub("[^%w_]", "_") .. "(object, value, options, done)\n\t--: is(object, services.ObjectProxy)\n\t--: is(value, " .. kind
+					.. ")\n\t--: is(options, services.CallOptions)\n\t--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))\n\t--: returns(Function({}, {}))\n"
 					.. '\treturn calls.write(object, NAME, "' .. property.name .. '", "' .. property.signature .. '", function(to)\n\t\t--: is(to, wire.Writer)\n\t\t' .. write_statement(one, "value") .. "\n\tend, options, done)\nend")
 			end
 		end
@@ -290,13 +290,13 @@ end
 
 -- All of its properties, now and whenever some change (dbus.live).
 local function follow(object, options, tell)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
-	--: returns(live.Live)
+	--: returns(live.MirrorSubscription)
 	local none = {}
 	--: is(none, Properties)
-	return live.kept(object, NAME, options, none, read_onto, tell)
+	return live.mirror_typed_properties(object, NAME, options, none, read_onto, tell)
 end]]
 	end
 	local locals = {}

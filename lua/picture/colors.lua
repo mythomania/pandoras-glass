@@ -231,4 +231,4 @@ local function into(map, color)
 		place(blue, (r * c3 + g * (m2 * m7 - m1 * m8) + b * (m1 * m5 - m2 * m4)) / all)
 end
 
-return { colors = colors, apply = apply, of = of, into = into }
+return { colors = colors, apply = apply, srgb_from_profile_rgb = of, profile_rgb_from_srgb = into }

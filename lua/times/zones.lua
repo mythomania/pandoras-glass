@@ -17,25 +17,25 @@ local days = require("times.days")
 
 local M = {}
 
---: Zone = { name = String, offset_seconds = Function({ Number }, { Number }), rule = Optional(String) }
+--: Zone = { name = String, offset_seconds = Function({ Number }, { Number }), posix_tz_string = Optional(String) }
 --: Beginning = { month = Number, nth = Number, weekday = Number, clock_seconds = Number }
---: Half = { offset_seconds = Number, begins = Optional(Beginning) }
---: Rule = { standard = Half, summer = Optional(Half) }
+--: Observance = { offset_seconds = Number, start_rule = Optional(Beginning) }
+--: Rule = { standard = Observance, summer = Optional(Observance) }
 
 function M.fixed(name, offset)
 	--: is(name, String)
 	--: is(offset, Number)
 	--: returns(Zone)
-	return { name = name, offset_seconds = function() return offset end, rule = nil }
+	return { name = name, offset_seconds = function() return offset end, posix_tz_string = nil }
 end
-M.utc = { name = "UTC", offset_seconds = function() return 0 end, rule = "UTC0" } --: is(M.utc, Zone)
+M.utc = { name = "UTC", offset_seconds = function() return 0 end, posix_tz_string = "UTC0" } --: is(M.utc, Zone)
 
 function M.changing(name, first_offset, changes)
 	--: is(name, String)
 	--: is(first_offset, Number)
 	--: is(changes, Function({ Number }, { Optional(Number) }))
 	--: returns(Zone)
-	return { name = name, offset_seconds = function(at) return changes(at) or first_offset end, rule = nil }
+	return { name = name, offset_seconds = function(at) return changes(at) or first_offset end, posix_tz_string = nil }
 end
 
 function M.clock(zone, unix_seconds)
@@ -76,20 +76,20 @@ local function beginning(text)
 	return { month = tonumber(month) or 1, nth = own == 5 and -1 or own, weekday = day == 0 and 7 or day, clock_seconds = clock }
 end
 
-function M.rule(text)
+function M.parse_posix_tz(text)
 	--: is(text, String)
 	--: returns(Optional(Rule))
 	local rest = text:match("^<[^>]+>(.*)$") or text:match("^%a+(.*)$")
 	local standard, after = (rest or ""):match("^([+-]?[%d:]+)(.*)$")
 	local offset = duration(standard or "")
 	if not offset or not after then return nil end
-	if after == "" then return { standard = { offset_seconds = -offset, begins = nil }, summer = nil } end
+	if after == "" then return { standard = { offset_seconds = -offset, start_rule = nil }, summer = nil } end
 	local more = after:match("^<[^>]+>(.*)$") or after:match("^%a+(.*)$")
 	local own, first, last = (more or ""):match("^([^,]*),([^,]+),([^,]+)$")
 	local begins, ends = beginning(first or ""), beginning(last or "")
 	if not own or not begins or not ends then return nil end
 	local summer = own ~= "" and duration(own) or offset - 3600
-	return { standard = { offset_seconds = -offset, begins = ends }, summer = { offset_seconds = -(summer or 0), begins = begins } }
+	return { standard = { offset_seconds = -offset, start_rule = ends }, summer = { offset_seconds = -(summer or 0), start_rule = begins } }
 end
 
 -- When it begins in that year, by the clock before.
@@ -108,11 +108,11 @@ local function by_rule(rule)
 	--: is(rule, Rule)
 	--: returns(Function({ Number }, { Number }))
 	local summer, standard = rule.summer, rule.standard
-	local begins, ends = summer and summer.begins, standard.begins
+	local begins, ends = summer and summer.start_rule, standard.start_rule
 	if not summer or not begins or not ends then return function() return standard.offset_seconds end end
 	return function(at)
 		--: is(at, Number)
-		local year = days.parts(at + standard.offset_seconds).year
+		local year = days.date_and_time_from_clock(at + standard.offset_seconds).year
 		local from, to = clock_of(begins, year) - standard.offset_seconds, clock_of(ends, year) - summer.offset_seconds
 		local is_summer
 		if from < to then is_summer = at >= from and at < to else is_summer = at >= from or at < to end
@@ -162,10 +162,10 @@ function M.read(name, bytes)
 	end
 	local first = signed(bytes, infos, 4)
 	local footer = size == 8 and bytes:sub(infos + kinds * 6 + letters + leaps * 12 + is_standard + is_utc):match("^\n([^\n]*)\n") or nil
-	local rule = footer and M.rule(footer)
+	local rule = footer and M.parse_posix_tz(footer)
 	local later = rule and by_rule(rule)
 	local last = starts[#starts]
-	return { name = name, rule = footer, offset_seconds = function(when)
+	return { name = name, posix_tz_string = footer, offset_seconds = function(when)
 		if later and (not last or when >= last) then return later(when) end
 		local low, high = 0, #starts
 		while low < high do

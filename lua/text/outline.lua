@@ -49,11 +49,11 @@ local BLUES = {
 local function orientation(shape)
 	--: is(shape, Shape)
 	--: returns(Number)
-	local at, best, sign = shape.at, 0, 1
+	local at, best, sign = shape.point_data, 0, 1
 	for _, ring in ipairs(shape.rings) do
 		local a = 0
 		for i = 0, ring.size - 1 do
-			local p, q = 3 * (ring.from + i), 3 * (ring.from + (i + 1) % ring.size)
+			local p, q = 3 * (ring.start_point_index + i), 3 * (ring.start_point_index + (i + 1) % ring.size)
 			a = a + (at:get(p) * at:get(q + 1) - at:get(q) * at:get(p + 1))
 		end
 		if abs(a) > best then best, sign = abs(a), a < 0 and 1 or -1 end
@@ -70,11 +70,11 @@ local function segments(shape, eps)
 	--: returns(List(Segment))
 	local out = {}
 	--: is(out, List(Segment))
-	local at, orient = shape.at, orientation(shape)
+	local at, orient = shape.point_data, orientation(shape)
 	for _, ring in ipairs(shape.rings) do
 		local n = ring.size
 		-- Where the point is that comes i after the first.
-		local function place(i) return 3 * (ring.from + i % n) end
+		local function place(i) return 3 * (ring.start_point_index + i % n) end
 		if n >= 2 then
 			-- Start where y changes, so no run wraps around the end.
 			local start
@@ -333,7 +333,7 @@ return function(memory)
 		end
 		local hy = hint_y(face, blues, area.shape(memory, contours, explicit), s)
 		local shape = area.shape(memory, contours, area.every)
-		local at = shape.at
+		local at = shape.point_data
 		local x_min, y_min, x_max, y_max = math.huge, math.huge, -math.huge, -math.huge
 		for o = 0, at:size() - 3, 3 do
 			if at:get(o + 2) ~= 3 then
@@ -347,9 +347,9 @@ return function(memory)
 		for _, ring in ipairs(shape.rings) do
 			local n = ring.size
 			for i = 0, n - 1 do
-				local o = 3 * (ring.from + i)
+				local o = 3 * (ring.start_point_index + i)
 				if at:get(o + 2) == 3 then
-					local a, b = 3 * (ring.from + (i - 1) % n), 3 * (ring.from + (i + 1) % n)
+					local a, b = 3 * (ring.start_point_index + (i - 1) % n), 3 * (ring.start_point_index + (i + 1) % n)
 					at:set(o, (at:get(a) + at:get(b)) / 2)
 					at:set(o + 1, (at:get(a + 1) + at:get(b + 1)) / 2)
 				end

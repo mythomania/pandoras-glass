@@ -29,7 +29,7 @@ local HEAD_BITS = (SIGNATURE + 4) * 8
 local function size_of(picture)
 	--: is(picture, pictures.Picture)
 	--: returns(Number, Number)
-	local turned = (picture.way or 1) > 4
+	local turned = (picture.exif_orientation or 1) > 4
 	return turned and picture.height or picture.width, turned and picture.width or picture.height
 end
 M.size_of = size_of
@@ -37,9 +37,9 @@ M.size_of = size_of
 -- The part of the seen image that these columns of the stored one are in.
 local function part_of(picture, columns)
 	--: is(picture, pictures.Picture); is(columns, Number)
-	--: returns(pictures.Part)
+	--: returns(pictures.ImageRectangle)
 	local w, h = size_of(picture)
-	local first, right, down = turned.spread(picture.way or 1, w, h)
+	local first, right, down = turned.spread(picture.exif_orientation or 1, w, h)
 	local last, wide = first + (columns - 1) * right + (h - 1) * down, picture.width
 	local x, y, to_x, to_y = first % wide, floor(first / wide), last % wide, floor(last / wide)
 	return { x = min(x, to_x), y = min(y, to_y), width = math.abs(to_x - x) + 1, height = math.abs(to_y - y) + 1 }
@@ -67,7 +67,7 @@ function M.read(picture, inflate, told)
 	--: is(picture, pictures.Picture); is(inflate, bytes.Inflate); is(told, Function({ Optional(Hidden), Optional(String) }, {}))
 	--: returns()
 	local w, h = size_of(picture)
-	local stored = picture.way or 1
+	local stored = picture.exif_orientation or 1
 	local function columns_for(bits, is_alpha)
 		--: is(bits, Number); is(is_alpha, Boolean)
 		--: returns(Number)
@@ -77,7 +77,7 @@ function M.read(picture, inflate, told)
 		--: is(columns, Number); is(done, Function({ pictures.Image }, {}))
 		--: returns()
 		local part = part_of(picture, columns)
-		local wanted = { part = part, size = { width = part.width, height = part.height }, is_stored = true } --: is(wanted, pictures.Wanted)
+		local wanted = { crop_rectangle = part, size = { width = part.width, height = part.height }, is_stored = true } --: is(wanted, pictures.ImageReadOptions)
 		picture:read(wanted, function(image, why)
 			if image then done(image) else told(nil, why or "the image can't be decoded") end
 		end)

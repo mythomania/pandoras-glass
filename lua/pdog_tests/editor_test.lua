@@ -242,7 +242,7 @@ function T.several_places_are_one_edit()
 	ed.on:change({ part(4, "b", ""), part(16, "b", "") }, "delete_before", at(15))
 	ed.on:change({ part(3, "a", ""), part(14, "a", "") }, "delete_before", at(13))
 	eq(ed.on:text(), "one two\nthree two") eq(#ed.on.done, 2)
-	eq(require("text.pieces").whole(edits.taken_back(ed.on.content, ed.on.done[2])), all)
+	eq(require("text.pieces").get_text(edits.taken_back(ed.on.content, ed.on.done[2])), all)
 	-- What is written down, and what was before edits had several places.
 	local read = kept_json.read_edits(kept_json.write_edits(ed.on.done))
 	eq(#read, 2) eq(#read[2].parts, 2) eq(read[2].parts[2].removed, "ab") eq(read[2].after[1].caret, 13) eq(read[2].kind, "delete_before")

@@ -62,7 +62,7 @@ return function(system, watch_process, keeps, place)
 		local function again(has_started)
 			--: is(has_started, Boolean)
 			--: returns()
-			socket.wake(function() try(has_started) end, system.now_ms() + (has_started and AGAIN_MS or 0))
+			socket.schedule(function() try(has_started) end, system.now_ms() + (has_started and AGAIN_MS or 0))
 		end
 		function try(has_started)
 			--: is(has_started, Boolean)

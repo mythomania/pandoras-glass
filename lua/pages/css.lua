@@ -13,8 +13,8 @@ local M = {}
 -- kind: "ident", "function" (its "(" belongs to it), "at", "hash", "string", "url", "bad" (a string or address that isn't closed), "number", "percent", "dimension", "space", or a sign of its own
 -- such as ":", ";", ",", "(", "{", ">". text: what it says, without what marks it; of names as it's written. number, unit: of the three with a number. from, to: bytes in the source; the
 -- first is 0. is_whole: a number without a point or exponent.
---: Word = { kind = String, text = String, number = Number, unit = String, from = Number, to = Number, is_whole = Boolean }
---: Declaration = { name = String, words = List(Word), is_important = Boolean, from = Number, to = Number }
+--: Word = { token_type = String, text = String, number = Number, unit = String, from = Number, to = Number, is_whole = Boolean }
+--: Declaration = { name = String, value_tokens = List(Word), is_important = Boolean, from = Number, to = Number }
 --: StyleRule = { is = "style", prelude = List(Word), declarations = List(Declaration), rules = List(Rule), from = Number }
 -- name: such as "media". rules: nil if it has no block, or one in which there are no rules. declarations: of one such as @font-face.
 --: AtRule = { is = "at", name = String, prelude = List(Word), rules = List(Rule), declarations = List(Declaration), has_block = Boolean, from = Number, to = Number }
@@ -63,7 +63,7 @@ end
 
 local SPACES = "^[ \t\r\n\f]+()"
 
-function M.words(text, from)
+function M.tokenize(text, from)
 	--: is(text, String); is(from, Number)
 	--: returns(List(Word))
 	local words, i, size = {}, 1, #text
@@ -71,7 +71,7 @@ function M.words(text, from)
 	local function add(kind, said, after, number, unit, is_whole)
 		--: is(kind, String); is(said, String); is(after, Number); is(number, Optional(Number)); is(unit, Optional(String)); is(is_whole, Optional(Boolean))
 		--: returns()
-		words[#words + 1] = { kind = kind, text = said, number = number or 0, unit = unit or "", from = from + i - 1, to = from + after - 1, is_whole = is_whole or false }
+		words[#words + 1] = { token_type = kind, text = said, number = number or 0, unit = unit or "", from = from + i - 1, to = from + after - 1, is_whole = is_whole or false }
 		i = after
 	end
 	while i <= size do
@@ -167,7 +167,7 @@ local function closing(words, at)
 	--: is(open, List(String))
 	while i <= #words do
 		local word = words[i]
-		local kind = word and word.kind or ""
+		local kind = word and word.token_type or ""
 		if CLOSES[kind] then open[#open + 1] = CLOSES[kind] or ""
 		elseif kind == open[#open] then
 			open[#open] = nil
@@ -203,7 +203,7 @@ function M.trimmed(words)
 	local first, last = 1, #words
 	local function is_space(i)
 		local word = words[i]
-		return word ~= nil and word.kind == "space"
+		return word ~= nil and word.token_type == "space"
 	end
 	while is_space(first) do first = first + 1 end
 	while last >= first and is_space(last) do last = last - 1 end
@@ -218,7 +218,7 @@ function M.split(words, sign)
 	--: is(all, List(List(Word)))
 	while i <= #words do
 		local word = words[i]
-		local kind = word and word.kind or ""
+		local kind = word and word.token_type or ""
 		if CLOSES[kind] then i = closing(words, i)
 		elseif kind == sign then
 			all[#all + 1] = M.trimmed(part(words, from, i - 1))
@@ -230,13 +230,13 @@ function M.split(words, sign)
 	return all
 end
 
-function M.written(words)
+function M.serialize_tokens(words)
 	--: is(words, List(Word))
 	--: returns(String)
 	local out = {}
 	--: is(out, List(String))
 	for i, word in ipairs(words) do
-		local kind = word.kind
+		local kind = word.token_type
 		out[i] = kind == "function" and word.text .. "(" or kind == "at" and "@" .. word.text or kind == "hash" and "#" .. word.text or kind == "string" and '"' .. word.text .. '"'
 			or kind == "url" and "url(" .. word.text .. ")" or kind == "percent" and word.text .. "%" or kind == "dimension" and word.text .. word.unit or word.text
 	end
@@ -249,26 +249,26 @@ local function declaration(words)
 	--: returns(Optional(Declaration))
 	words = M.trimmed(words)
 	local first = words[1]
-	if not first or first.kind ~= "ident" then return nil end
+	if not first or first.token_type ~= "ident" then return nil end
 	local at = 2
 	local second = words[2]
-	if second and second.kind == "space" then at = 3 end
+	if second and second.token_type == "space" then at = 3 end
 	local colon = words[at]
-	if not colon or colon.kind ~= ":" then return nil end
+	if not colon or colon.token_type ~= ":" then return nil end
 	local value, is_important = M.trimmed(part(words, at + 1, #words)), false
 	local last = value[#value]
-	if last and last.kind == "ident" and last.text:lower() == "important" then
+	if last and last.token_type == "ident" and last.text:lower() == "important" then
 		local before = #value - 1
 		local sign = value[before]
-		if sign and sign.kind == "space" then
+		if sign and sign.token_type == "space" then
 			before = before - 1
 			sign = value[before]
 		end
-		if sign and sign.kind == "!" then value, is_important = M.trimmed(part(value, 1, before - 1)), true end
+		if sign and sign.token_type == "!" then value, is_important = M.trimmed(part(value, 1, before - 1)), true end
 	end
 	local name = first.text
 	if name:sub(1, 2) ~= "--" then name = name:lower() end
-	return { name = name, words = value, is_important = is_important, from = first.from, to = (words[#words] or first).to }
+	return { name = name, value_tokens = value, is_important = is_important, from = first.from, to = (words[#words] or first).to }
 end
 
 -- What is in the braces of a rule: declarations, and rules within it.
@@ -279,7 +279,7 @@ local function block(words)
 	--: is(declarations, List(Declaration)); is(rules, List(Rule))
 	while i <= #words do
 		local word = words[i]
-		local kind = word and word.kind or ""
+		local kind = word and word.token_type or ""
 		if kind == "space" or kind == ";" then i = i + 1
 		else
 			local from, brace = i, nil
@@ -287,7 +287,7 @@ local function block(words)
 			local is_at = kind == "at"
 			while i <= #words do
 				local one = words[i]
-				local what = one and one.kind or ""
+				local what = one and one.token_type or ""
 				if what == ";" then break end
 				if what == "{" then brace = brace or i end
 				if CLOSES[what] then i = closing(words, i) end
@@ -298,8 +298,8 @@ local function block(words)
 			local own = not is_at and declaration(part(words, from, i - 1)) or nil
 			if own and brace then
 				-- "a:hover { ... }" looks like a declaration up to its brace. A value with braces is only one if it is nothing else.
-				local value = own.words[1]
-				if own.name:sub(1, 2) ~= "--" and not (value and value.kind == "{") then own = nil end
+				local value = own.value_tokens[1]
+				if own.name:sub(1, 2) ~= "--" and not (value and value.token_type == "{") then own = nil end
 			end
 			if own then declarations[#declarations + 1] = own
 			elseif brace and word then
@@ -317,7 +317,7 @@ end
 function M.declarations(text, from)
 	--: is(text, String); is(from, Number)
 	--: returns(List(Declaration))
-	local declarations = block(M.words(text, from))
+	local declarations = block(M.tokenize(text, from))
 	return declarations
 end
 
@@ -332,14 +332,14 @@ local function rules_of(words, is_outermost)
 	--: is(rules, List(Rule))
 	while i <= #words do
 		local word = words[i]
-		local kind = word and word.kind or ""
+		local kind = word and word.token_type or ""
 		if kind == "space" or is_outermost and (kind == "cdo" or kind == "cdc") then i = i + 1
 		else
 			local from, brace, is_at = i, nil, kind == "at"
 			--: is(brace, Optional(Number))
 			while i <= #words and not brace do
 				local one = words[i]
-				local what = one and one.kind or ""
+				local what = one and one.token_type or ""
 				if what == "{" then brace = i
 				elseif what == ";" and is_at then break
 				elseif CLOSES[what] then i = closing(words, i) + 1
@@ -369,7 +369,7 @@ end
 function M.sheet(text, from)
 	--: is(text, String); is(from, Number)
 	--: returns(Sheet)
-	return { rules = rules_of(M.words(text, from), true), text = text, from = from }
+	return { rules = rules_of(M.tokenize(text, from), true), text = text, from = from }
 end
 
 return M

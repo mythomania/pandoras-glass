@@ -180,7 +180,7 @@ function M.new(o)
 				rule.host = read.host
 			end
 			local why = o.allow(rule)
-			noted:wrote("*")
+			noted:record_change("*")
 			return done(why)
 		end
 		if not given then return done("it isn't a file on this computer") end
@@ -197,7 +197,7 @@ function M.new(o)
 			entries[#entries + 1] = new
 		end
 		save(done)
-		noted:wrote("*")
+		noted:record_change("*")
 	end, has_own = function(path)
 		noted:read("*")
 		return #all_for(path) > 0
@@ -207,7 +207,7 @@ function M.new(o)
 		for _, one in ipairs(entries) do if not gone[one] then left[#left + 1] = one end end
 		entries = left
 		save(done)
-		noted:wrote("*")
+		noted:record_change("*")
 	end, changes = noted } --: is(own, Access)
 	return own
 end

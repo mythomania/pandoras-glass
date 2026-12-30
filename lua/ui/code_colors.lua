@@ -57,7 +57,7 @@ local function is_light(ink)
 	return red * 3 + green * 6 + blue > 1280
 end
 
-function M.changed(ink)
+function M.get_diff_background_colors(ink)
 	--: is(ink, Number)
 	--: returns(Changed)
 	return is_light(ink) and on_dark or on_light
@@ -73,7 +73,7 @@ function M.marks(ink)
 end
 
 -- Behind what a search has found.
-function M.found(ink)
+function M.get_search_match_background_color(ink)
 	--: is(ink, Number)
 	--: returns(Number)
 	return is_light(ink) and 0x80a06a00 or 0x90ffcf4d
@@ -87,7 +87,7 @@ function M.token(ink)
 end
 
 -- Behind other places with the selected text, and for lines and signs that aren't text: the ink, nearly transparent.
-function M.same(ink)
+function M.get_selection_match_background_color(ink)
 	--: is(ink, Number)
 	--: returns(Number)
 	return ink % 0x1000000 + 0x28000000
@@ -106,7 +106,7 @@ function M.problems(ink)
 	return is_light(ink) and PROBLEMS_ON_DARK or PROBLEMS_ON_LIGHT
 end
 
-function M.on(ink)
+function M.get_syntax_colors(ink)
 	--: is(ink, Number)
 	--: returns(Map(String, Number))
 	return is_light(ink) and M.dark or M.light

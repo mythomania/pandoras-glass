@@ -31,7 +31,7 @@ return function(c, memory, socket)
 	local function room_for(max)
 		--: is(max, Number)
 		if shared:size() < max then shared = memory.Bytes(max) end
-		return shared:part(0, max)
+		return shared:subarray(0, max)
 	end
 
 	local Connection = {}

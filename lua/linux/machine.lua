@@ -78,7 +78,7 @@ return function(opts)
 		--: is(out, Map(String, Reading))
 		for _, entry in ipairs(files.list(path) or {}) do
 			-- "uevent" and links lead elsewhere; what isn't readable says so by itself.
-			if files.kind(path .. "/" .. entry.name) == "file" then
+			if files.find_file_type(path .. "/" .. entry.name) == "file" then
 				local own = M.reading(path .. "/" .. entry.name)
 				if own then out[entry.name] = own end
 			end

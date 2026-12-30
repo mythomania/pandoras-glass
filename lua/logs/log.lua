@@ -13,11 +13,11 @@
 local property = require("finding.property")
 local results = require("results")
 
---: local Running = results.Running
+--: local Running = results.Operation
 --: Severity = OneOf("debug", "information", "notice", "warning", "error", "critical")
 --: Entry = { at_unix_seconds = Number, text = results.Content(String), severity = Optional(Severity), program_name = Optional(String), process_number = Optional(Number), fields = List(Field) }
 --: Field = { name = String, content = results.Content(String) }
---: Log = { find = results.ReadOnly(Function({ List(property.Condition), results.Told(results.Part(Entry)) }, { Running })), follow = Optional(results.ReadOnly(Function({ results.Follower(Entry) }, { Running }))) }
+--: Log = { find_entries = results.ReadOnly(Function({ List(property.Condition), results.ResultCallback(results.ListPage(Entry)) }, { Running })), follow = Optional(results.ReadOnly(Function({ results.Follower(Entry) }, { Running }))) }
 
 local M = {}
 

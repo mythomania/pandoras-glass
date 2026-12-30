@@ -16,7 +16,7 @@ local TOGETHER_MS = 200
 --: FollowFiles = Function({ Function({ Optional(List(commands.Change)) }, {}) }, { Function({}, {}) })
 
 return function(tools, folder_at, path, kind_of, most_followed)
-	--: is(tools, finding.Tools); is(folder_at, left_out.FolderAt); is(path, String); is(kind_of, Function({ String }, { Optional(String) })); is(most_followed, Number)
+	--: is(tools, finding.Tools); is(folder_at, left_out.GetFolder); is(path, String); is(kind_of, Function({ String }, { Optional(String) })); is(most_followed, Number)
 	local function start(hear)
 		--: is(hear, Function({ Optional(List(commands.Change)) }, {}))
 		local is_over = false
@@ -31,14 +31,14 @@ return function(tools, folder_at, path, kind_of, most_followed)
 			for name in pairs(names) do
 				local kind = kind_of(path .. "/" .. name)
 				if kind == "file" then
-					out[#out + 1] = { path = name, how = known[name] and "changed" or "new" }
+					out[#out + 1] = { path = name, change_type = known[name] and "changed" or "new" }
 					known[name] = true
 				elseif not kind then
 					-- A folder takes what is in it along.
 					local below = name .. "/"
 					for one in pairs(known) do
 						if one == name or one:sub(1, #below) == below then
-							out[#out + 1] = { path = one, how = "gone" }
+							out[#out + 1] = { path = one, change_type = "gone" }
 							known[one] = nil
 						end
 					end
@@ -57,26 +57,26 @@ return function(tools, folder_at, path, kind_of, most_followed)
 			for _, key in ipairs(keys) do waiting[key] = true end
 			if is_due then return end
 			is_due = true
-			tools.wake(tell, tools.now_ms() + TOGETHER_MS)
+			tools.schedule(tell, tools.now_ms() + TOGETHER_MS)
 		end, function() end)
 		-- Looking at all folders is what begins to follow them.
-		local steps = results.steps()
+		local steps = results.create_operation_sequence()
 		local function take(listed)
-			--: is(listed, results.Result(found_changes.Changes(finding.Found)))
+			--: is(listed, results.Result(found_changes.ChangeSet(finding.FolderSearchResult)))
 			if is_over or listed.is ~= "done" then return end
-			for _, one in ipairs(listed.value.changed) do
-				local thing = one.thing
+			for _, one in ipairs(listed.value.changed_items) do
+				local thing = one.item
 				if thing and thing.entry.is == "file" then known[one.key] = true end
 			end
 			local more = listed.value.list_more
-			if more then steps.now(more(take)) end
+			if more then steps.set_current_operation(more(take)) end
 		end
-		--: is(take, results.Told(found_changes.Changes(finding.Found)))
-		if following then steps.now(source.list_changes(found_changes.nothing(tools), take)) end
+		--: is(take, results.ResultCallback(found_changes.ChangeSet(finding.FolderSearchResult)))
+		if following then steps.set_current_operation(source.list_changes(found_changes.create_empty_previous_state(tools), take)) end
 		return function()
 			is_over = true
-			steps.running.stop()
-			if following then following.stop() end
+			steps.operation.cancel()
+			if following then following.cancel() end
 		end
 	end
 	--: is(start, FollowFiles)

@@ -148,7 +148,7 @@ end
 function M.forecast(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Forecast_takes)
-	--: is(done, Function({ Optional(Forecast_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(Forecast_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
@@ -162,7 +162,7 @@ function M.forecast(connection, arguments, done, hearing)
 	if v5 ~= nil then own.wind_speed_unit = M.write_text(v5) end
 	local v6 = arguments.forecast_days
 	if v6 ~= nil then own.forecast_days = M.write_number(v6) end
-	return connection.call("forecast", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("forecast", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_Forecast_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end

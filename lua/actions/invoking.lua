@@ -18,16 +18,16 @@ local pending = require("actions.pending")
 local M = {}
 
 --: Args = Map(String, json.Json)
---: Choice = { value = json.Json, label = String, note = Optional(String) }
+--: Choice = { value = json.Json, label = String, secondary_text = Optional(String) }
 -- label: what the question says, if not what the action's does. begins: what is proposed, from what was given before it
---: Param = { label = Optional(String), begins = Optional(Function({ Args }, { String })), name = String, wants = String, choices = Optional(List(Choice)), typed = Optional(Function({ String }, { List(Choice) })), for_given = Optional(Function({ Args }, { Optional(Param) })) }
---: Trigger = { via = String, at = Optional({ x = Number, y = Number }) }
+--: Param = { label = Optional(String), get_initial_text = Optional(Function({ Args }, { String })), name = String, value_type = String, choices = Optional(List(Choice)), list_choices_for_input = Optional(Function({ String }, { List(Choice) })), for_given = Optional(Function({ Args }, { Optional(Param) })) }
+--: Trigger = { via = String, position_px = Optional({ x = Number, y = Number }) }
 --: Context = { trigger = Trigger, work = pending.Work, finish = Function({}, {}) }
---: Action = { id = String, needs = List(Param), run = Function({ Args, Context }, {}) }
---: Asking = { action = Action, given = Args, trigger = Trigger, work = pending.Work }
---: Ask = Function({ Param, Asking, Function({ Optional(json.Json) }, {}) }, { Boolean })
+--: Action = { id = String, required_parameters = List(Param), run = Function({ Args, Context }, {}) }
+--: ArgumentRequest = { action = Action, arguments = Args, trigger = Trigger, work = pending.Work }
+--: ArgumentRequestHandler = Function({ Param, ArgumentRequest, Function({ Optional(json.Json) }, {}) }, { Boolean })
 --: Invoke = Function({ Action, Args, Trigger }, {})
---: Options = { ask = Ask, start = Function({}, { pending.Work }) }
+--: Options = { ask = ArgumentRequestHandler, start = Function({}, { pending.Work }) }
 
 function M.new(o)
 	--: is(o, Options)
@@ -40,29 +40,29 @@ function M.new(o)
 			--: is(i, Number)
 			--: returns()
 			if work.is_stopped() then return end
-			local param = action.needs[i]
-			if not param then return action.run(args, { trigger = trigger, work = work, finish = work.done }) end
+			local param = action.required_parameters[i]
+			if not param then return action.run(args, { trigger = trigger, work = work, finish = work.mark_finished }) end
 			if args[param.name] ~= nil then
 				go_on(i + 1)
 				return
 			end
 			local is_got = false
-			local is_asked = o.ask(param, { action = action, given = args, trigger = trigger, work = work }, function(value)
+			local is_asked = o.ask(param, { action = action, arguments = args, trigger = trigger, work = work }, function(value)
 				if is_got then return end
 				is_got = true
-				if value == nil then return work.done() end
+				if value == nil then return work.mark_finished() end
 				args[param.name] = value
 				go_on(i + 1)
 			end)
-			if not is_asked then work.done() end
+			if not is_asked then work.mark_finished() end
 		end
 		go_on(1)
 	end
 end
 
-function M.first(asks)
-	--: is(asks, List(Ask))
-	--: returns(Ask)
+function M.combine_argument_request_handlers(asks)
+	--: is(asks, List(ArgumentRequestHandler))
+	--: returns(ArgumentRequestHandler)
 	return function(param, asking, got)
 		for _, ask in ipairs(asks) do
 			if ask(param, asking, got) then return true end

@@ -5,11 +5,11 @@ local M = {}
 
 -- off: formats (data.languages) without schemas. files: which schema files with names of that pattern have, "none": none.
 --: Association = { pattern = String, address = String }
---: Settings = { off = Set(String), files = List(Association) }
+--: Settings = { disabled_formats = Set(String), files = List(Association) }
 
 function M.none()
 	--: returns(Settings)
-	return { off = {}, files = {} }
+	return { disabled_formats = {}, files = {} }
 end
 
 return M

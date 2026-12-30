@@ -18,7 +18,7 @@ local schema = require("net.schema")
 local sources = require("programs.program_source")
 local words = require("commands.words")
 
---: Options = { tools = results.Tools, nix = commands.Program, nix_env = commands.Program, place = places.Place, environment = List(String), profile = String, flakes = List(String) }
+--: Options = { tools = results.EventLoop, nix = commands.Program, nix_env = commands.Program, place = places.Place, environment = List(String), profile = String, flakes = List(String) }
 --: Element = { name = String, path = String, original = Optional(String), attribute = Optional(String) }
 --: Look = { path = String, download_bytes = Optional(Number) }
 
@@ -54,17 +54,17 @@ return function(options)
 		--: returns(running.Runner)
 		local environment = { "TZ=UTC" } --: is(environment, List(String))
 		for _, one in ipairs(options.environment) do environment[#environment + 1] = one end
-		return running.new({ tools = tools, program = program, place = options.place, environment = environment, is_busy = generations.is_busy })
+		return running.new({ event_loop = tools, program = program, working_directory = options.place, environment = environment, is_busy_message = generations.is_lock_error })
 	end
 	local runner, of_nix_env = runner_of(options.nix), runner_of(options.nix_env)
 
 	local function read(steps, path, fail, next_)
-		--: is(steps, results.Steps)
+		--: is(steps, results.OperationSequence)
 		--: is(path, String)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ List(Element) }, {}))
 		--: returns()
-		running.look(runner, steps, made.profile_list.call({ made.profile_list.json(), made.profile_list.raw("--profile"), made.profile_list.raw(path) }), fail, function(output)
+		running.run_read_only(runner, steps, made.profile_list.call({ made.profile_list.json(), made.profile_list.raw("--profile"), made.profile_list.raw(path) }), fail, function(output)
 			local value = json.read(output)
 			local top = schema.fields(value)
 			local elements = schema.fields(top and top.elements)
@@ -98,13 +98,13 @@ return function(options)
 
 	-- What a program would be if it were installed now.
 	local function look_at(steps, installable, fail, next_)
-		--: is(steps, results.Steps)
+		--: is(steps, results.OperationSequence)
 		--: is(installable, String)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ Look }, {}))
 		--: returns()
 		local build = made.build
-		running.ask(runner, steps, build.call({ build.dry_run(), build.json(), build.no_link(), build.text(installable) }), { is_change = false, network = true }, fail, function(output, said)
+		running.ask(runner, steps, build.call({ build.dry_run(), build.json(), build.no_link(), build.text(installable) }), { has_side_effects = false, network = true }, fail, function(output, said)
 			local value = json.read(output)
 			local first = fields_of((schema.items(value) or {})[1])
 			local outputs = fields_of(first and first.outputs)
@@ -127,18 +127,18 @@ return function(options)
 		--: is(changes, List(plans.Change))
 		--: is(download_bytes, Optional(Number))
 		--: is(before, List(Element))
-		--: is(again, Function({ results.Steps, Function({ results.Trouble }, {}), Function({ Boolean }, {}) }, {}))
+		--: is(again, Function({ results.OperationSequence, Function({ results.ErrorResult }, {}), Function({ Boolean }, {}) }, {}))
 		--: is(call, words.Call)
 		--: returns(plans.Plan)
 		local plan = { changes = changes, losses = {}, unknowns = {}, download_bytes = download_bytes, carry_out = plans.once(tools, function(told)
-			--: is(told, results.Told(results.Nothing))
+			--: is(told, results.ResultCallback(results.NoValue))
 			return running.queued(runner, function(steps, told_)
 				read(steps, profile, told_, function(now)
 					if snapshot(now) ~= snapshot(before) then return told_(results.failed("the profile has changed since this was planned")) end
 					again(steps, told_, function(is_same)
 						if not is_same then return told_(results.failed("there is another version now than when this was planned")) end
-						if #changes == 0 then return told_(results.nothing) end
-						running.ask(runner, steps, call, { is_change = true, network = true }, told_, function() told_(results.nothing) end)
+						if #changes == 0 then return told_(results.success_without_value) end
+						running.ask(runner, steps, call, { has_side_effects = true, network = true }, told_, function() told_(results.success_without_value) end)
 					end)
 				end)
 			end, told)
@@ -147,23 +147,23 @@ return function(options)
 	end
 	local function nothing_more(_, _, next_)
 		--: is(next_, Function({ Boolean }, {}))
-		--: is(_, results.Steps); is(_, Function({ results.Trouble }, {}))
+		--: is(_, results.OperationSequence); is(_, Function({ results.ErrorResult }, {}))
 		--: returns()
 		next_(true)
 	end
 
 	local function removal(name)
 		--: is(name, String)
-		--: returns(Function({ results.Told(plans.Plan) }, { results.Running }))
+		--: returns(Function({ results.ResultCallback(plans.Plan) }, { results.Operation }))
 		return function(told)
-			--: is(told, results.Told(plans.Plan))
+			--: is(told, results.ResultCallback(plans.Plan))
 			return running.queued(runner, function(steps, told_)
 				read(steps, profile, told_, function(now)
 					local own = by_name(now)[name]
 					local remove, changes = made.profile_remove, {}
 					--: is(changes, List(plans.Change))
-					if own then changes[1] = { is = "removes", what = name, from = version_of(own.path) or own.path, to = nil, waits_for_restart = false } end
-					told_(results.done(plan_of(changes, 0, now, nothing_more,
+					if own then changes[1] = { is = "removes", label = name, previous_value = version_of(own.path) or own.path, new_value = nil, waits_for_restart = false } end
+					told_(results.success(plan_of(changes, 0, now, nothing_more,
 						remove.call({ remove.raw("--profile"), remove.raw(profile), remove.text(name) }))))
 				end)
 			end, told)
@@ -173,14 +173,14 @@ return function(options)
 	-- names: nil for all
 	local function update(only)
 		--: is(only, Optional(String))
-		--: returns(Function({ results.Told(plans.Plan) }, { results.Running }))
+		--: returns(Function({ results.ResultCallback(plans.Plan) }, { results.Operation }))
 		return function(told)
-			--: is(told, results.Told(plans.Plan))
+			--: is(told, results.ResultCallback(plans.Plan))
 			return running.queued(runner, function(steps, told_)
 				read(steps, profile, told_, function(now)
 					local function find_new(own_steps, fail, next_)
-						--: is(own_steps, results.Steps)
-						--: is(fail, Function({ results.Trouble }, {}))
+						--: is(own_steps, results.OperationSequence)
+						--: is(fail, Function({ results.ErrorResult }, {}))
 						--: is(next_, Function({ List(plans.Change), Optional(Number), List(String), String }, {}))
 						--: returns()
 						local changes, names, found, bytes, at = {}, {}, {}, 0, 0
@@ -202,7 +202,7 @@ return function(options)
 									-- The same version can be built from other things.
 									local from, to = version_of(one.path), version_of(new.path)
 									if not from or not to or from == to then from, to = one.path, new.path end
-									changes[#changes + 1] = { is = "changes", what = one.name, from = from, to = to, waits_for_restart = false }
+									changes[#changes + 1] = { is = "changes", label = one.name, previous_value = from, new_value = to, waits_for_restart = false }
 								end
 								next_one()
 							end)
@@ -213,7 +213,7 @@ return function(options)
 						local upgrade = made.profile_upgrade
 						local call = { upgrade.raw("--profile"), upgrade.raw(profile) } --: is(call, List(made.OfNixProfileUpgrade))
 						for _, name in ipairs(names) do call[#call + 1] = upgrade.text(name) end
-						told_(results.done(plan_of(changes, bytes, now, function(own_steps, fail, next_)
+						told_(results.success(plan_of(changes, bytes, now, function(own_steps, fail, next_)
 							find_new(own_steps, fail, function(_, _, _, found_now) next_(found_now == found) end)
 						end, upgrade.call(call))))
 					end)
@@ -225,9 +225,9 @@ return function(options)
 	local function installation(flake, attribute)
 		--: is(flake, String)
 		--: is(attribute, String)
-		--: returns(Function({ results.Told(plans.Plan) }, { results.Running }))
+		--: returns(Function({ results.ResultCallback(plans.Plan) }, { results.Operation }))
 		return function(told)
-			--: is(told, results.Told(plans.Plan))
+			--: is(told, results.ResultCallback(plans.Plan))
 			local installable = flake .. "#" .. attribute
 			return running.queued(runner, function(steps, told_)
 				read(steps, profile, told_, function(now)
@@ -236,8 +236,8 @@ return function(options)
 						--: is(changes, List(plans.Change))
 						local is_there = false
 						for _, one in ipairs(now) do is_there = is_there or one.path == new.path end
-						if not is_there then changes[1] = { is = "adds", what = short(attribute), from = nil, to = version_of(new.path) or new.path, waits_for_restart = false } end
-						told_(results.done(plan_of(changes, new.download_bytes, now, function(own_steps, fail, next_)
+						if not is_there then changes[1] = { is = "adds", label = short(attribute), previous_value = nil, new_value = version_of(new.path) or new.path, waits_for_restart = false } end
+						told_(results.success(plan_of(changes, new.download_bytes, now, function(own_steps, fail, next_)
 							look_at(own_steps, installable, fail, function(again) next_(again.path == new.path) end)
 						end, add.call({ add.raw("--profile"), add.raw(profile), add.text(installable) }))))
 					end)
@@ -247,19 +247,19 @@ return function(options)
 	end
 
 	local source = { list_installed = function(told)
-		--: is(told, results.Told(List(sources.Installed)))
+		--: is(told, results.ResultCallback(List(sources.Installed)))
 		return running.queued(runner, function(steps, told_)
 			read(steps, profile, told_, function(now)
 				local all = {} --: is(all, List(sources.Installed))
 				for i, one in ipairs(now) do
 					all[i] = { name = one.name, version = version_of(one.path), size_bytes = nil, plan_removal = removal(one.name), plan_update = one.original and one.attribute and update(one.name) or nil }
 				end
-				told_(results.done(all))
+				told_(results.success(all))
 			end)
 		end, told)
 	end, search = function(text, told)
 		--: is(text, String)
-		--: is(told, results.Told(results.Part(sources.Available)))
+		--: is(told, results.ResultCallback(results.ListPage(sources.Available)))
 		return running.queued(runner, function(steps, told_)
 			read(steps, profile, told_, function(now)
 				local all, at = {}, 0
@@ -270,14 +270,14 @@ return function(options)
 					local flake = options.flakes[at]
 					if not flake then
 						table.sort(all, function(a, b) return a.name < b.name end)
-						return told_(results.part(all, nil))
+						return told_(results.list_page_result(all, nil))
 					end
 					local search = made.search
 					local call = { search.json(), search.text(flake) } --: is(call, List(made.OfNixSearch))
 					-- They are regular expressions, all of which have to be found.
 					for word in text:gmatch("%S+") do call[#call + 1] = search.raw((word:gsub("[^%w%s]", "\\%0"))) end
 					if #call == 2 then call[3] = search.raw("^") end
-					running.ask(runner, steps, search.call(call), { is_change = false, network = true }, told_, function(output)
+					running.ask(runner, steps, search.call(call), { has_side_effects = false, network = true }, told_, function(output)
 						local value, why = json.read(output)
 						local found = schema.fields(value)
 						if not found then return told_(results.failed(why or "Nix told something else than a list")) end
@@ -301,36 +301,36 @@ return function(options)
 			end)
 		end, told)
 	end, plan_updates = update(nil), list_earlier = function(told)
-		--: is(told, results.Told(List(plans.Earlier)))
+		--: is(told, results.ResultCallback(List(plans.Snapshot)))
 		return running.queued(runner, function(steps, told_)
 			generations.list(of_nix_env, profile, steps, told_, function(found)
-				local all = {} --: is(all, List(plans.Earlier))
+				local all = {} --: is(all, List(plans.Snapshot))
 				for i, one in ipairs(found) do
 					all[i] = { name = ("%d"):format(one.number), made_at_unix_seconds = one.made_at_unix_seconds, is_current = one.is_current, plan_return = function(told_plan)
-						--: is(told_plan, results.Told(plans.Plan))
+						--: is(told_plan, results.ResultCallback(plans.Plan))
 						return running.queued(runner, function(own_steps, tell)
 							read(own_steps, profile, tell, function(now)
 								read(own_steps, ("%s-%d-link"):format(profile, one.number), tell, function(wanted)
 									local is_now, is_wanted, changes = by_name(now), by_name(wanted), {}
 									--: is(changes, List(plans.Change))
-									for _, own in ipairs(now) do if not is_wanted[own.name] then changes[#changes + 1] = { is = "removes", what = own.name, from = version_of(own.path) or own.path, to = nil, waits_for_restart = false } end end
+									for _, own in ipairs(now) do if not is_wanted[own.name] then changes[#changes + 1] = { is = "removes", label = own.name, previous_value = version_of(own.path) or own.path, new_value = nil, waits_for_restart = false } end end
 									for _, own in ipairs(wanted) do
 										local before = is_now[own.name]
-										if not before then changes[#changes + 1] = { is = "adds", what = own.name, from = nil, to = version_of(own.path) or own.path, waits_for_restart = false }
+										if not before then changes[#changes + 1] = { is = "adds", label = own.name, previous_value = nil, new_value = version_of(own.path) or own.path, waits_for_restart = false }
 										elseif before.path ~= own.path then
 											local from, to = version_of(before.path), version_of(own.path)
 											if not from or not to or from == to then from, to = before.path, own.path end
-											changes[#changes + 1] = { is = "changes", what = own.name, from = from, to = to, waits_for_restart = false }
+											changes[#changes + 1] = { is = "changes", label = own.name, previous_value = from, new_value = to, waits_for_restart = false }
 										end
 									end
 									local rollback = made.profile_rollback
-									tell(results.done(plan_of(changes, 0, now, nothing_more, rollback.call({ rollback.raw("--profile"), rollback.raw(profile), rollback.to(one.number) }))))
+									tell(results.success(plan_of(changes, 0, now, nothing_more, rollback.call({ rollback.raw("--profile"), rollback.raw(profile), rollback.to(one.number) }))))
 								end)
 							end)
 						end, told_plan)
 					end }
 				end
-				told_(results.done(all))
+				told_(results.success(all))
 			end)
 		end, told)
 	end } --: is(source, sources.ProgramSource)

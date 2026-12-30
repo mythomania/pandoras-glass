@@ -11,7 +11,7 @@ local results = require("results")
 
 local M = {}
 
---: local Running = results.Running
+--: local Running = results.Operation
 --: Text = { is = "text", text = results.Content(String) }
 --: Picture = { is = "picture", content_type = String, content = results.Content(String) }
 --: Speaker = OneOf("person", "model")
@@ -21,13 +21,13 @@ local M = {}
 --: Why = OneOf("finished", "too long", "refused")
 --: End = { is = "end", why = Why }
 --: Piece = OneOf(Text, End)
---: Model = { name = results.Key(String), ask = Function({ Question, results.Told(results.Part(Piece)) }, { Running }) }
---: Models = { list_models = results.ReadOnly(Function({ results.Told(List(Model)) }, { Running })) }
+--: Model = { name = results.Key(String), ask = Function({ Question, results.ResultCallback(results.ListPage(Piece)) }, { Running }) }
+--: Models = { list_models = results.ReadOnly(Function({ results.ResultCallback(List(Model)) }, { Running })) }
 --: Answer = { text = String, why = Why }
 
-function M.whole(ask, told)
-	--: is(ask, Function({ results.Told(results.Part(Piece)) }, { Running }))
-	--: is(told, results.Told(Answer))
+function M.collect_answer(ask, told)
+	--: is(ask, Function({ results.ResultCallback(results.ListPage(Piece)) }, { Running }))
+	--: is(told, results.ResultCallback(Answer))
 	--: returns(Running)
 	return results.list_all(ask, function(result)
 		--: is(result, results.Result(List(Piece)))
@@ -36,7 +36,7 @@ function M.whole(ask, told)
 		--: is(parts, List(String)); is(answer, Answer)
 		for _, one in ipairs(result.value) do if one.is == "text" then parts[#parts + 1] = one.text else answer.why = one.why end end
 		answer.text = table.concat(parts)
-		told(results.done(answer))
+		told(results.success(answer))
 	end)
 end
 

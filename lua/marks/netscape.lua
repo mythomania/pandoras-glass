@@ -36,9 +36,9 @@ end
 
 function M.read(text)
 	--: is(text, String)
-	--: returns(List(in_file.Entry), List(results.Loss))
+	--: returns(List(in_file.Entry), List(results.DataLoss))
 	local all, losses, folders, heading, at = {}, {}, {}, "", 1
-	--: is(all, List(in_file.Entry)); is(losses, List(results.Loss)); is(folders, List(String))
+	--: is(all, List(in_file.Entry)); is(losses, List(results.DataLoss)); is(folders, List(String))
 	while true do
 		local from, stop, tag = text:find("<(%s*[/%a][^>]*)>", at)
 		if not from or not stop or not tag then break end
@@ -60,7 +60,7 @@ function M.read(text)
 				if added then properties[#properties + 1] = { is = "time", name = "added_at", unix_seconds = added } end
 				local note, after_note = text:match("^%s*<[Dd][Dd]>([^<]*)()", after)
 				if note and after_note then
-					properties[#properties + 1] = property.note((plain(note):gsub("%s+$", "")))
+					properties[#properties + 1] = property.create_note_property((plain(note):gsub("%s+$", "")))
 					-- What is before the next one in its line belongs to that.
 					after = after_note - #(note:match("\n([ \t]*)$") or "")
 				else after = text:match("^[ \t]*\r?\n()", after) or after end
@@ -70,9 +70,9 @@ function M.read(text)
 				if #path > 0 then properties[#properties + 1] = { is = "text", name = "folder", text = table.concat(path, "/") } end
 				-- With the <DT> before it, and its place in the line.
 				local begin = text:sub(1, from - 1):match("()[ \t]*<[Dd][Tt]>%s*$") or from
-				all[#all + 1] = { note = address, properties = properties, from_byte = begin, to_byte = after - 1 }
+				all[#all + 1] = { reference = address, properties = properties, from_byte = begin, to_byte = after - 1 }
 				at = after
-			else losses[#losses + 1] = { what = "a bookmark", content = title and plain(title), why = address and "its title doesn't end" or "it has no address" } end
+			else losses[#losses + 1] = { lost_item_description = "a bookmark", content = title and plain(title), reason = address and "its title doesn't end" or "it has no address" } end
 		end
 	end
 	return all, losses

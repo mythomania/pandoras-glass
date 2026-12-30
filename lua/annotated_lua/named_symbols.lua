@@ -28,7 +28,7 @@ local function is_fixed(path, source)
 	for _, folder in ipairs(repository.foreign) do
 		if path:sub(1, #folder + 1) == folder .. "/" then return true end
 	end
-	for _, pattern in ipairs(repository.made) do
+	for _, pattern in ipairs(repository.generated_file_patterns) do
 		if source:find(pattern) then return true end
 	end
 	return repository.named_by_others[path] ~= nil
@@ -39,7 +39,7 @@ local function is_derived(path, source)
 	for _, folder in ipairs(repository.foreign) do
 		if path:sub(1, #folder + 1) == folder .. "/" then return false end
 	end
-	for _, pattern in ipairs(repository.made) do
+	for _, pattern in ipairs(repository.generated_file_patterns) do
 		if source:find(pattern) then return true end
 	end
 	return false

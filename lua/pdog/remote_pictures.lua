@@ -21,8 +21,8 @@ local M = {}
 --: Wanted = { may = May, may_keep = Boolean }
 --: Heard = Function({ Optional(String), Optional(String) }, {})
 --: Allowed = Optional(Function({ String }, { Boolean }))
---: Options = { to = Function({ String, Number, Allowed }, { streams.Reach }), secure = Function({ String, Number, Allowed }, { Optional(streams.Reach), Optional(String) }), tools = visiting.Tools, files = on_disk.Files, saving = savings.Saving, folder = Optional(String), unix_time = Function({}, { Number }), log = Function({ String }, {}) }
---: RemotePictures = { get = Function({ String, Wanted, Heard }, { results.Running }) }
+--: Options = { to = Function({ String, Number, Allowed }, { streams.Connector }), secure = Function({ String, Number, Allowed }, { Optional(streams.Connector), Optional(String) }), tools = visiting.UrlFetcherDependencies, files = on_disk.Files, saving = savings.Saving, folder = Optional(String), unix_time = Function({}, { Number }), log = Function({ String }, {}) }
+--: RemotePictures = { get = Function({ String, Wanted, Heard }, { results.Operation }) }
 -- hears: who waits for it. stop: ends the fetching once nobody does.
 --: Fetching = { address = String, hears = List(Heard), stop = Function({}, {}), wanted = Wanted }
 
@@ -52,7 +52,7 @@ function M.new(o)
 		for _, name in ipairs(o.files.list(folder) or {}) do
 			local path = folder .. "/" .. name.name
 			local status = o.files.status(path)
-			if status and status.kind == "file" then
+			if status and status.file_type == "file" then
 				all[#all + 1], sum = { path = path, size = status.size, at = status.mtime }, sum + status.size
 			end
 		end
@@ -83,21 +83,21 @@ function M.new(o)
 	-- One request with its redirects.
 	local function ask(goal, may, told)
 		--: is(goal, addresses.Address); is(may, May); is(told, Heard)
-		--: returns(results.Running)
+		--: returns(results.Operation)
 		local no = nil --: is(no, Optional(String))
-		local visitor = visiting({ tools = o.tools, keeps_cookies = false, headers = { { "Accept", "image/avif,image/webp,image/png,image/jpeg,image/*;q=0.8" } }, reach_of = function(scheme, host, port)
+		local visitor = visiting({ dependencies = o.tools, keeps_cookies = false, headers = { { "Accept", "image/avif,image/webp,image/png,image/jpeg,image/*;q=0.8" } }, reach_of = function(scheme, host, port)
 			if scheme == "http" then return o.to(host, port, dns.is_public) end
 			if scheme ~= "https" then return nil end
 			local reach, why = o.secure(host, port, dns.is_public)
 			no = why
 			return reach
-		end, follows = function(address)
+		end, should_follow_redirect = function(address)
 			local is_fine = may(addresses.write(address))
 			if not is_fine then no = "It redirects to " .. address.host .. ", which isn't allowed." end
 			return is_fine
 		end })
 		return visitor.fetch(goal, LARGEST, function(result)
-			if result.is == "done" then told(result.value.content, nil) else told(nil, no or result.is ~= "stopped" and result.why or "It was stopped.") end
+			if result.is == "done" then told(result.value.content, nil) else told(nil, no or result.is ~= "stopped" and result.error_message or "It was stopped.") end
 		end)
 	end
 
@@ -110,14 +110,14 @@ function M.new(o)
 			if safe then tries[1] = safe end
 		end
 		tries[#tries + 1] = goal
-		local is_over, running = false, nil --: is(running, Optional(results.Running))
+		local is_over, running = false, nil --: is(running, Optional(results.Operation))
 		local too_long = function() end --: is(too_long, Function({}, {}))
 		local function finish(content, why)
 			--: is(content, Optional(String)); is(why, Optional(String))
 			--: returns()
 			if is_over then return end
 			is_over = true
-			o.tools.wake(too_long, nil)
+			o.tools.schedule(too_long, nil)
 			told(content, why)
 		end
 		local function next_one()
@@ -134,14 +134,14 @@ function M.new(o)
 		end
 		too_long = function()
 			finish(nil, "Timed out.")
-			if running then running.stop() end
+			if running then running.cancel() end
 		end
-		o.tools.wake(too_long, o.tools.now_ms() + LONGEST_MS)
+		o.tools.schedule(too_long, o.tools.now_ms() + LONGEST_MS)
 		next_one()
 		return function()
 			is_over = true
-			o.tools.wake(too_long, nil)
-			if running then running.stop() end
+			o.tools.schedule(too_long, nil)
+			if running then running.cancel() end
 		end
 	end
 
@@ -189,7 +189,7 @@ function M.new(o)
 			end
 		end
 		--: is(hear, Heard)
-		o.tools.wake(function()
+		o.tools.schedule(function()
 			if is_over then return end
 			if not goal or goal.host == "" then return hear(nil, "It isn't a web URL.") end
 			goal.fragment, goal.login = nil, nil
@@ -216,7 +216,7 @@ function M.new(o)
 			fetching[#fetching + 1] = mine
 			start(goal, mine)
 		end, o.tools.now_ms())
-		return { stop = function()
+		return { cancel = function()
 			if is_over then return end
 			is_over = true
 			stop()

@@ -19,12 +19,12 @@ local results = require("results")
 local values = require("apart.values")
 
 --: local Value = values.Value
---: local Running = results.Running
+--: local Running = results.Operation
 --: Entry = { name = String }
 --: Files = { stat = Function({ String }, { Optional(on_disk.Status), Optional(String) }), list = Function({ String }, { Optional(List(Entry)), Optional(String) }), read_file = Function({ String }, { Optional(String), Optional(String) }) }
 --: Server = { socket = String, read = List(String), write = List(String), plugins = String, environment = Map(String, String), semaphores = Boolean, may_be_open = Boolean }
---: Options = { start = Function({ libraries.What }, { Optional(libraries.Library), Optional(String) }), path = String, files = Files, tools = results.Tools, home = Optional(String), server = Optional(Server) }
---: Alsa = { ask = Function({ String, List(Value), Boolean, results.Told(List(Value)) }, { Running }), hearer = Function({ Function({ List(Value) }, {}) }, { values.Hearer }), forget = Function({ values.Hearer }, {}),
+--: Options = { start = Function({ libraries.LibraryDescription }, { Optional(libraries.Library), Optional(String) }), path = String, files = Files, tools = results.EventLoop, home = Optional(String), server = Optional(Server) }
+--: Alsa = { ask = Function({ String, List(Value), Boolean, results.ResultCallback(List(Value)) }, { Running }), hearer = Function({ Function({ List(Value) }, {}) }, { values.CallbackReference }), forget = Function({ values.CallbackReference }, {}),
 --:     has_cards = Function({}, { Boolean }), on_gone = Function({ Function({ String }, {}) }, {}), close = Function({}, {}) }
 
 local M = {}
@@ -50,7 +50,7 @@ function M.open(options)
 
 	local function start()
 		--: returns(Optional(libraries.Library), Optional(String))
-		local may = libraries.nothing()
+		local may = libraries.no_permissions()
 		local server = options.server
 		if server then
 			may.sockets[1], may.semaphores, may.may_be_open = server.socket, server.semaphores, server.may_be_open
@@ -66,12 +66,12 @@ function M.open(options)
 			may.environment.HOME = home
 			for _, name in ipairs(OF_HOME) do if exists(home .. "/" .. name) then may.read[#may.read + 1] = home .. "/" .. name end end
 		end
-		local what = { how = "alsa", name = "alsa", version = "", path = options.path, directories = {}, library = options.path, may = may, more = {} } --: is(what, libraries.What)
+		local what = { adapter_name = "alsa", name = "alsa", version = "", path = options.path, directories = {}, library = options.path, permissions = may, adapter_options = {} } --: is(what, libraries.LibraryDescription)
 		local own, why = options.start(what)
 		if not own then return nil, why end
 		library, was_there = own, false
 		-- One hearer of the process for all of ours, whose numbers outlive it: what it says begins with the number of the one that is meant.
-		own:call("hear", { own:hearer(function(list)
+		own:call("hear", { own:create_callback_reference(function(list)
 			local f, rest = hearers[tonumber(list[1]) or 0], {}
 			--: is(rest, List(Value))
 			for i = 2, #list do rest[i - 1] = list[i] end
@@ -89,14 +89,14 @@ function M.open(options)
 	end
 
 	local function ask(name, list, is_change, told)
-		--: is(name, String); is(list, List(Value)); is(is_change, Boolean); is(told, results.Told(List(Value)))
+		--: is(name, String); is(list, List(Value)); is(is_change, Boolean); is(told, results.ResultCallback(List(Value)))
 		--: returns(Running)
 		local server = options.server
-		if server and not exists(server.socket) then return results.later(options.tools, told, { is = "not now", why = "the sound server isn't there" }) end
-		if not server and not exists(CARDS) then return results.later(options.tools, told, results.failed("this computer has no sound card")) end
+		if server and not exists(server.socket) then return results.deliver_later(options.tools, told, { is = "not now", error_message = "the sound server isn't there" }) end
+		if not server and not exists(CARDS) then return results.deliver_later(options.tools, told, results.failed("this computer has no sound card")) end
 		local own, why = library, nil
 		if not own then own, why = start() end
-		if not own then return results.later(options.tools, told, results.failed(why or "ALSA can't be started")) end
+		if not own then return results.deliver_later(options.tools, told, results.failed(why or "ALSA can't be started")) end
 		local is_over = false
 		local function tell(result)
 			--: is(result, results.Result(List(Value)))
@@ -106,25 +106,25 @@ function M.open(options)
 			told(result)
 		end
 		own:call(name, list, function(got, trouble)
-			if got then return tell(results.done(got)) end
-			local text, kind = trouble and trouble.text or "", trouble and trouble.kind or ""
-			if trouble and IN_USE[trouble.code] then tell({ is = "not now", why = text })
+			if got then return tell(results.success(got)) end
+			local text, kind = trouble and trouble.text or "", trouble and trouble.discriminator or ""
+			if trouble and IN_USE[trouble.code] then tell({ is = "not now", error_message = text })
 			elseif kind ~= "gone" or not was_there then tell(results.failed(text))
-			elseif is_change then tell({ is = "unclear", why = text })
-			else tell({ is = "not now", why = text }) end
+			elseif is_change then tell({ is = "unclear", error_message = text })
+			else tell({ is = "not now", error_message = text }) end
 		end)
 		-- A change can't be taken back, so what became of it is told.
-		return { stop = function() if not is_change then tell({ is = "stopped" }) end end }
+		return { cancel = function() if not is_change then tell({ is = "stopped" }) end end }
 	end
 	local function hearer(f)
 		--: is(f, Function({ List(Value) }, {}))
-		--: returns(values.Hearer)
+		--: returns(values.CallbackReference)
 		last = last + 1
 		hearers[last] = f
 		return { kind = "hearer", id = last }
 	end
 	local function forget(one)
-		--: is(one, values.Hearer)
+		--: is(one, values.CallbackReference)
 		--: returns()
 		hearers[one.id] = nil
 	end

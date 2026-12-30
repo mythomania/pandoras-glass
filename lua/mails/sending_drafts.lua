@@ -11,22 +11,22 @@ local results = require("results")
 
 local function send_draft(given, told)
 	--: is(given, DraftToSend)
-	--: is(told, results.Told(results.WithLosses(mails.SentMail)))
-	--: returns(results.Running)
-	local steps, own, remove, copies = results.steps(), given.draft.draft, given.draft.remove_for_good, given.sent_mails
+	--: is(told, results.ResultCallback(results.WithDataLosses(mails.SentMail)))
+	--: returns(results.Operation)
+	local steps, own, remove, copies = results.create_operation_sequence(), given.draft.draft, given.draft.remove_for_good, given.sent_mails
 	local function send()
-		steps.now(given.sender.send_mail(given.mail, function(result)
+		steps.set_current_operation(given.sender.send_mail(given.mail, function(result)
 			if result.is ~= "done" then return told(result) end
 			local sent = result.value
 			local function over(losses)
-				--: is(losses, List(results.Loss))
+				--: is(losses, List(results.DataLoss))
 				--: returns()
 				told(results.with_losses(sent, losses))
 			end
 			local function clear()
-				if not remove then return over({ { what = "the removal of the draft", why = "the server can't remove it" } }) end
+				if not remove then return over({ { lost_item_description = "the removal of the draft", reason = "the server can't remove it" } }) end
 				remove(function(removed)
-					over(removed.is ~= "done" and { { what = "the removal of the draft", why = results.why(removed) } } or {})
+					over(removed.is ~= "done" and { { lost_item_description = "the removal of the draft", reason = results.error_message_from_result(removed) } } or {})
 				end)
 			end
 			if not copies then return clear() end
@@ -35,25 +35,25 @@ local function send_draft(given, told)
 			local function fail(why)
 				--: is(why, String)
 				--: returns()
-				over({ { what = "the copy of the sent mail", why = why }, { what = "the removal of the draft", why = "it's the only copy" } })
+				over({ { lost_item_description = "the copy of the sent mail", reason = why }, { lost_item_description = "the removal of the draft", reason = "it's the only copy" } })
 			end
 			if not add then return fail(copies.name .. " can't store sent mails") end
 			add({ mail = given.mail, sent = sent }, function(added)
-				if added.is == "done" then clear() else fail(results.why(added)) end
+				if added.is == "done" then clear() else fail(results.error_message_from_result(added)) end
 			end)
 		end))
 	end
 	if not own then
 		-- Whether it's still there, only a draft can say.
-		steps.now(given.draft.read(function(read) told(read.is == "done" and results.failed("it isn't a draft") or read) end))
-		return steps.running
+		steps.set_current_operation(given.draft.read(function(read) told(read.is == "done" and results.failed("it isn't a draft") or read) end))
+		return steps.operation
 	end
-	steps.now(own.read(function(read)
+	steps.set_current_operation(own.read(function(read)
 		if read.is ~= "done" then return told(read) end
 		if steps.is_stopped() then return told({ is = "stopped" }) end
 		send()
 	end))
-	return steps.running
+	return steps.operation
 end
 
 return send_draft

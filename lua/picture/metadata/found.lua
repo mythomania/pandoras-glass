@@ -26,7 +26,7 @@ function M.new(format)
 	return { format = format, width = nil, height = nil, bits = nil, is_lossless = false, is_animated = false, blocks = {}, problems = {} }
 end
 
-function M.add(found, kind, name, bytes)
+function M.add_block(found, kind, name, bytes)
 	--: is(found, Found); is(kind, String); is(name, String); is(bytes, String)
 	--: returns()
 	if #found.blocks >= M.MOST_BLOCKS then error("it has too many parts", 0) end
@@ -63,8 +63,8 @@ function M.resources(found, s)
 		-- The name with its length, and the data, are padded to an even size.
 		local size_at = at + 6 + name + 1 + (name + 1) % 2
 		local size = bytes_.number(s, size_at, 4, false)
-		local data = bytes_.part(s, size_at + 4, size)
-		if id == IPTC then M.add(found, "iptc", "IPTC", data) else M.add(found, "other", RESOURCES[id] or ("Photoshop resource %d"):format(id), data) end
+		local data = bytes_.read_byte_range(s, size_at + 4, size)
+		if id == IPTC then M.add_block(found, "iptc", "IPTC", data) else M.add_block(found, "other", RESOURCES[id] or ("Photoshop resource %d"):format(id), data) end
 		at = size_at + 4 + size + size % 2
 	end
 end
@@ -82,14 +82,14 @@ function M.profile(found, name, value)
 	end)
 	-- "APP1" can be EXIF or XMP.
 	local exif, xmp = data:match("^Exif%z%z(.*)$"), data:match("^http://ns%.adobe%.com/xap/1%.0/%z(.*)$")
-	if exif then M.add(found, "exif", "EXIF", exif)
-	elseif xmp then M.add(found, "xmp", "XMP", xmp)
-	elseif name == "exif" then M.add(found, "exif", "EXIF", data)
-	elseif name == "xmp" then M.add(found, "xmp", "XMP", data)
+	if exif then M.add_block(found, "exif", "EXIF", exif)
+	elseif xmp then M.add_block(found, "xmp", "XMP", xmp)
+	elseif name == "exif" then M.add_block(found, "exif", "EXIF", data)
+	elseif name == "xmp" then M.add_block(found, "xmp", "XMP", data)
 	elseif name == "iptc" or name == "8bim" then
-		if data:sub(1, 4) == "8BIM" then M.resources(found, data) else M.add(found, "iptc", "IPTC", data) end
-	elseif name == "icc" or name == "icm" then M.add(found, "icc", "Color profile", data)
-	else M.add(found, "other", "Raw profile type " .. name, data) end
+		if data:sub(1, 4) == "8BIM" then M.resources(found, data) else M.add_block(found, "iptc", "IPTC", data) end
+	elseif name == "icc" or name == "icm" then M.add_block(found, "icc", "Color profile", data)
+	else M.add_block(found, "other", "Raw profile type " .. name, data) end
 end
 
 function M.raw_profile(name, bytes)

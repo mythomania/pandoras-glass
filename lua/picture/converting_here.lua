@@ -13,15 +13,15 @@ local readings = require("picture.metadata.reading")
 local sources = require("film.source")
 local writing = require("picture.writing")
 
---: ConvertingTools = { image_files = on_disk.Files, memory = memories.Memory, now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), unix_time = Function({}, { Number }), open_to_convert = Function({ sources.From, pictures.Opened }, { pictures.Request }), image_writing = Optional(writing.Writing), new_jpeg_quality = Function({}, { Optional(Number) }) }
+--: ConvertingTools = { image_files = on_disk.Files, memory = memories.Memory, now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), unix_time = Function({}, { Number }), open_to_convert = Function({ sources.MediaSource, pictures.ImageOpenedCallback }, { pictures.Request }), image_writing = Optional(writing.Writing), new_jpeg_quality = Function({}, { Optional(Number) }) }
 --: extends(ConvertingTools, converting_files.FileConvertingTools)
 
 return function(system)
 	--: is(system, ConvertingTools)
 	--: returns(converting.ImageConverter)
-	local memory, now_ms, wake = system.memory, system.now_ms, system.wake
+	local memory, now_ms, wake = system.memory, system.now_ms, system.schedule
 	local chunk = png_chunk(memory)
-	local reading = readings.new({ memory = memory, open = system.open_to_convert, chunk = chunk, flattened = flattened_reading.new({ now_ms = now_ms, wake = wake, unix_time = system.unix_time, memory = memory }) })
-	local cropping = crop_files.new({ memory = memory, reading = reading, now_ms = now_ms, wake = wake, quality = system.new_jpeg_quality, write = system.image_writing })
+	local reading = readings.new({ memory = memory, open = system.open_to_convert, chunk = chunk, flattened = flattened_reading.new({ now_ms = now_ms, schedule = wake, unix_time = system.unix_time, memory = memory }) })
+	local cropping = crop_files.new({ memory = memory, metadata_reader = reading, now_ms = now_ms, schedule = wake, quality = system.new_jpeg_quality, write = system.image_writing })
 	return converting_files.new(system, cropping, chunk)
 end

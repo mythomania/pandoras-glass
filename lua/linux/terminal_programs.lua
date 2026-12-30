@@ -21,8 +21,8 @@ local starting = require("terminals.starting")
 --: local Size = starting.Size
 --: local Command = starting.Command
 -- code: what it returned, or nil if a signal ended it
---: local Ending = starting.Ending
---: local On = starting.On
+--: local Ending = starting.ExitStatus
+--: local On = starting.TerminalProcessListener
 --: Options = { c = libc.Library, memory = memories.Memory, socket = sockets.M, now_ms = Function({}, { Number }), watch = Function({ Number, Function({}, {}) }, { Optional(Function({}, {})), Optional(String) }) }
 
 local CHUNK, MOST_WAITING = 65536, 16 * 1048576
@@ -40,13 +40,13 @@ return function(options)
 	local function found(command)
 		--: is(command, Command)
 		--: returns(Optional(String))
-		local name = command.words[1] or ""
+		local name = command.program_and_arguments[1] or ""
 		if name:sub(1, 1) == "/" then return name end
 		if name == "" or name:find("/", 1, true) then return nil end
 		for _, entry in ipairs(command.environment) do
 			for directory in (entry:match("^PATH=(.*)$") or ""):gmatch("[^:]+") do
 				local path = directory .. "/" .. name
-				if directory:sub(1, 1) == "/" and files.kind(path) == "file" then return path end
+				if directory:sub(1, 1) == "/" and files.find_file_type(path) == "file" then return path end
 			end
 		end
 		return nil
@@ -170,7 +170,7 @@ return function(options)
 		--: is(size, Size)
 		--: is(on, On)
 		local path = found(command)
-		if not path then return nil, "there is no program " .. (command.words[1] or "") end
+		if not path then return nil, "there is no program " .. (command.program_and_arguments[1] or "") end
 		local open, trouble = files.list("/proc/self/fd")
 		if not open then return nil, trouble end
 		local fd, reason = c.posix_openpt(c.O_RDWR + c.O_NOCTTY + c.O_CLOEXEC + c.O_NONBLOCK)
@@ -208,20 +208,20 @@ return function(options)
 		-- `fd` and `peers` came after that list, and O_CLOEXEC closes them.
 		if ok then ok, why = c.posix_spawn_file_actions_addchdir_np(actions, command.directory) end
 		local pid = nil --: is(pid, Optional(Number))
-		if ok then pid, why = ending.spawn(path, actions, attributes, command.words, command.environment) end
+		if ok then pid, why = ending.spawn(path, actions, attributes, command.program_and_arguments, command.environment) end
 		c.posix_spawn_file_actions_destroy(actions)
 		c.posix_spawnattr_destroy(attributes)
 		let_go()
 		if not pid then
 			c.close(fd)
-			return nil, "cannot start " .. (command.words[1] or "") .. ": " .. (why and c.strerror(why) or "")
+			return nil, "cannot start " .. (command.program_and_arguments[1] or "") .. ": " .. (why and c.strerror(why) or "")
 		end
 		local self = setmetatable({ fd = fd, pid = pid, on = on, queue = {}, waiting = 0, is_held = false, is_silent = false, is_over = false }, Program)
 		--: is(self.fd, Optional(libc.Descriptor)); is(self.queue, List(String)); is(self.on, On)
 		local id, first_look = pid, options.now_ms()
 		local function finish()
 			local gone, status = c.waitpid(id, c.WNOHANG)
-			if gone == 0 then return socket.wake(finish, options.now_ms() + 5) end
+			if gone == 0 then return socket.schedule(finish, options.now_ms() + 5) end
 			-- WIFSIGNALED, WTERMSIG and WEXITSTATUS of sys/wait.h.
 			local signal = (status or 0) % 128
 			local ending = { code = signal == 0 and math.floor((status or 0) / 256) % 256 or nil, signal = signal > 0 and signal or nil }
@@ -233,19 +233,19 @@ return function(options)
 					if self.is_over then return end
 					self.is_over = true
 					self:close()
-					on.ended(ending)
+					on.on_exit(ending)
 				else
-					socket.wake(last_words, options.now_ms() + 2)
+					socket.schedule(last_words, options.now_ms() + 2)
 				end
 			end
 			last_words()
 		end
 		local stop = options.watch(id, finish)
-		if not stop then socket.wake(finish, options.now_ms() + 5) end
+		if not stop then socket.schedule(finish, options.now_ms() + 5) end
 		self:watch()
 		return self
 	end
-	--: extends(Program, starting.Started)
-	--: is(start, starting.Start)
+	--: extends(Program, starting.TerminalProcess)
+	--: is(start, starting.StartTerminalProcess)
 	return start
 end

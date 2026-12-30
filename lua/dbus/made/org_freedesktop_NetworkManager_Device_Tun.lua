@@ -9,8 +9,8 @@ local wire = require("dbus.wire")
 local NAME = "org.freedesktop.NetworkManager.Device.Tun"
 
 -- Each may be missing: many programs leave out what they don't have, and what isn't of the type that was described is left out here.
---: Properties = { Owner = Optional(wire.Whole),
---:     Group = Optional(wire.Whole),
+--: Properties = { Owner = Optional(wire.Integer64),
+--:     Group = Optional(wire.Integer64),
 --:     Mode = Optional(String),
 --:     NoPi = Optional(Boolean),
 --:     VnetHdr = Optional(Boolean),
@@ -21,59 +21,59 @@ local NAME = "org.freedesktop.NetworkManager.Device.Tun"
 local read = {}
 
 function read.Owner(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Owner", "x", calls.reading.x, options, done)
+	return calls.read(object, NAME, "Owner", "x", calls.readers.x, options, done)
 end
 
 function read.Group(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Group", "x", calls.reading.x, options, done)
+	return calls.read(object, NAME, "Group", "x", calls.readers.x, options, done)
 end
 
 function read.Mode(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Mode", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "Mode", "s", calls.readers.s, options, done)
 end
 
 function read.NoPi(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "NoPi", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "NoPi", "b", calls.readers.b, options, done)
 end
 
 function read.VnetHdr(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "VnetHdr", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "VnetHdr", "b", calls.readers.b, options, done)
 end
 
 function read.MultiQueue(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "MultiQueue", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "MultiQueue", "b", calls.readers.b, options, done)
 end
 
 function read.HwAddress(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "HwAddress", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "HwAddress", "s", calls.readers.s, options, done)
 end
 
 local ROWS = {
@@ -140,13 +140,13 @@ end
 
 -- All of its properties, now and whenever some change (dbus.live).
 local function follow(object, options, tell)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
-	--: returns(live.Live)
+	--: returns(live.MirrorSubscription)
 	local none = {}
 	--: is(none, Properties)
-	return live.kept(object, NAME, options, none, read_onto, tell)
+	return live.mirror_typed_properties(object, NAME, options, none, read_onto, tell)
 end
 
 return { read = read, NAME = NAME, follow = follow }

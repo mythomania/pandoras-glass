@@ -369,7 +369,7 @@ for name in pairs(outside.names.globals) do
 end
 
 -- Every file that is outside has to be.
-for file in pairs(repository.outside) do
+for file in pairs(repository.unrestricted_files) do
 	local chunk = assert(syntax.parse(outside.read(outside.arguments[1] .. "/" .. file)))
 	local as_inside = setmetatable({ outside = {} }, { __index = repository })
 	local _, errors = checker(as_inside, outside.names, {})(file, chunk)

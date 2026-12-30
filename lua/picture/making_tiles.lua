@@ -23,14 +23,14 @@ local MOST_UNKNOWN = 2 ^ 24
 -- For how long a picture stays open for its next tile (ms), and how many do. Each can have one of the four processes that the windows also need.
 local STAYS_MS, MOST_OPEN = 10000, 2
 
---: Tools = { tools = results.Tools, open_picture = Function({ source.From, picture.Opened }, { picture.Request }), written = writtens.Written }
+--: Tools = { event_loop = results.EventLoop, open_picture = Function({ source.MediaSource, picture.ImageOpenedCallback }, { picture.Request }), encoded_image_cache = writtens.EncodedImageCache }
 -- users: how many use it now; asked: how often it was asked for
 --: Open = { file = files.File, picture = Optional(picture.Picture), content = String, users = Number, asked = Number, is_gone = Boolean, waiting = List(Function({ results.Result(Open) }, {})) }
 
 function M.new(o)
 	--: is(o, Tools)
 	--: returns(tiles.Tiles)
-	local written, wake, all = o.written, o.tools.wake, {}
+	local written, wake, all = o.encoded_image_cache, o.event_loop.schedule, {}
 	--: is(all, List(Open))
 
 	local function let_go(one)
@@ -55,7 +55,7 @@ function M.new(o)
 	-- told gets the open one, which is to be given back with done_with.
 	local function open(file, told)
 		--: is(file, files.File)
-		--: is(told, results.Told(Open))
+		--: is(told, results.ResultCallback(Open))
 		--: returns()
 		local size, changed_at = file.size_bytes, file.changed_at_unix_seconds
 		for i, one in ipairs(all) do
@@ -65,7 +65,7 @@ function M.new(o)
 				all[#all + 1] = one
 				one.asked, one.users = one.asked + 1, one.users + 1
 				if one.picture then
-					wake(function() told(results.done(one)) end, 0)
+					wake(function() told(results.success(one)) end, 0)
 				else
 					one.waiting[#one.waiting + 1] = told
 				end
@@ -98,7 +98,7 @@ function M.new(o)
 				o.open_picture({ bytes = got.value }, function(opened, why)
 					if not opened then return tell(results.failed(why or "The image can't be read.")) end
 					new.picture = opened
-					tell(results.done(new))
+					tell(results.success(new))
 				end)
 			end)
 		end)
@@ -106,10 +106,10 @@ function M.new(o)
 	-- Whoever stops it hears so at once, and what was opened for it can still be good for the next.
 	local function with(file, told, run)
 		--: is(file, files.File)
-		--: is(told, results.Told(T))
-		--: is(run, Function({ picture.Picture, String, results.Steps, results.Told(T) }, {}))
-		--: returns(results.Running)
-		local own, is_over = results.steps(), false
+		--: is(told, results.ResultCallback(T))
+		--: is(run, Function({ picture.Picture, String, results.OperationSequence, results.ResultCallback(T) }, {}))
+		--: returns(results.Operation)
+		local own, is_over = results.create_operation_sequence(), false
 		local function tell(result)
 			--: is(result, results.Result(T))
 			--: returns()
@@ -117,7 +117,7 @@ function M.new(o)
 			is_over = true
 			told(result)
 		end
-		own.now({ stop = function() wake(function() tell({ is = "stopped" }) end, 0) end })
+		own.set_current_operation({ cancel = function() wake(function() tell({ is = "stopped" }) end, 0) end })
 		open(file, function(got)
 			if got.is ~= "done" then return tell(got) end
 			local one = got.value
@@ -128,7 +128,7 @@ function M.new(o)
 				tell(result)
 			end)
 		end)
-		return own.running
+		return own.operation
 	end
 
 	local function is_shown(opened, size)
@@ -143,13 +143,13 @@ function M.new(o)
 
 	local function look(file, told)
 		--: is(file, files.File)
-		--: is(told, results.Told(tiles.Look))
-		--: returns(results.Running)
+		--: is(told, results.ResultCallback(tiles.TiledImageInfo))
+		--: returns(results.Operation)
 		return with(file, told, function(opened, content, _, tell)
 			local problem = opened.problem
 			local seen = { width = opened.width, height = opened.height, count = opened.count, has_alpha = opened.has_alpha, is_small = is_shown(opened, #content), media_type = SHOWN[opened.format] or "", finest = opened.finest, problem = problem and problem:sub(1, 1):upper() .. problem:sub(2) .. "." or nil, shows_preview = opened.shows_preview }
-			--: is(seen, tiles.Look)
-			tell(results.done(seen))
+			--: is(seen, tiles.TiledImageInfo)
+			tell(results.success(seen))
 		end)
 	end
 
@@ -158,38 +158,38 @@ function M.new(o)
 		--: is(file, files.File)
 		--: is(tile, Optional(tiles.Tile))
 		--: is(keeps, String)
-		--: is(told, results.Told(results.Content(String)))
-		--: returns(results.Running)
-		local there = written.find(file, keeps)
-		if there then return results.later(o.tools, told, results.done(there)) end
+		--: is(told, results.ResultCallback(results.Content(String)))
+		--: returns(results.Operation)
+		local there = written.find_bytes(file, keeps)
+		if there then return results.deliver_later(o.event_loop, told, results.success(there)) end
 		return with(file, told, function(opened, content, own, tell)
 			local w, h = opened.width, opened.height
-			local all_of_it = { step = steps.last(w, h), column = 0, row = 0, number = 0 } --: is(all_of_it, tiles.Tile)
+			local all_of_it = { mipmap_level = steps.get_coarsest_level(w, h), column = 0, row = 0, number = 0 } --: is(all_of_it, tiles.Tile)
 			-- Without pixels, it's as sharp in a list as that needs.
-			while all_of_it.step > opened.finest and steps.size(math.max(w, h), all_of_it.step - 1) <= steps.TILE do all_of_it.step = all_of_it.step - 1 end
+			while all_of_it.mipmap_level > opened.finest and steps.size(math.max(w, h), all_of_it.mipmap_level - 1) <= steps.TILE do all_of_it.mipmap_level = all_of_it.mipmap_level - 1 end
 			local one = tile or all_of_it
-			local step = one.step
-			local is_there = step >= opened.finest and step <= steps.last(w, h) and step % 1 == 0 and one.number >= 0 and one.number < opened.count and one.number % 1 == 0
+			local step = one.mipmap_level
+			local is_there = step >= opened.finest and step <= steps.get_coarsest_level(w, h) and step % 1 == 0 and one.number >= 0 and one.number < opened.count and one.number % 1 == 0
 				and one.column >= 0 and one.row >= 0 and one.column % 1 == 0 and one.row % 1 == 0
 				and one.column * steps.TILE < steps.size(w, step) and one.row * steps.TILE < steps.size(h, step)
 			if not is_there then return tell(results.failed("This tile doesn't exist.")) end
-			local at, is_over = steps.place(w, h, one), false
-			local request = opened:read({ number = one.number, part = { x = at.x, y = at.y, width = math.min(at.w, w - at.x), height = math.min(at.h, h - at.y) },
-				size = { width = at.across, height = at.down }, is_mean = true }, function(image, why)
+			local at, is_over = steps.get_tile_placement(w, h, one), false
+			local request = opened:read({ number = one.number, crop_rectangle = { x = at.x, y = at.y, width = math.min(at.w, w - at.x), height = math.min(at.h, h - at.y) },
+				size = { width = at.tile_width_px, height = at.tile_height_px }, should_average_pixels = true }, function(image, why)
 				if is_over then return end
 				is_over = true
 				if not image then return tell(results.failed(why or "The image can't be read.")) end
-				own.now(written.write(image, function(made)
+				own.set_current_operation(written.write(image, function(made)
 					if made.is == "done" then
 						local bytes = made.value
 						if not tile and SHOWN[opened.format] and not opened.is_packed and opened.finest == 0 and opened.count == 1 and #bytes >= CLEARLY * #content then bytes = content end
-						written.keep(file, keeps, bytes)
-						return tell(results.done(bytes))
+						written.store_bytes(file, keeps, bytes)
+						return tell(results.success(bytes))
 					end
 					tell(made)
 				end))
 			end)
-			own.now({ stop = function()
+			own.set_current_operation({ cancel = function()
 				if is_over then return end
 				is_over = true
 				request:cancel()
@@ -198,7 +198,7 @@ function M.new(o)
 		end)
 	end
 
-	return { look = look, read_small = function(file, told) return read(file, nil, "small", told) end, read_tile = function(wanted, told)
+	return { read_info = look, read_small = function(file, told) return read(file, nil, "small", told) end, read_tile = function(wanted, told)
 		return read(wanted.file, wanted.tile, steps.name(wanted.tile), told)
 	end }
 end

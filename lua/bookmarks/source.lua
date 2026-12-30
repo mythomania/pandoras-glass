@@ -24,7 +24,7 @@ local M = {}
 --: Source = {
 --:   id = String,
 --:   said = String,
---:   read_all = Function({ results.Told(List(Bookmark)) }, { results.Running }),
+--:   read_all = Function({ results.ResultCallback(List(Bookmark)) }, { results.Operation }),
 --: }
 
 M.names = { folder = "folder", added_at = "added_at" }

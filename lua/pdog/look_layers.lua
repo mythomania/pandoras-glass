@@ -20,13 +20,13 @@ local M = {}
 
 --: local Fields = declared.Fields
 --: local Layer = declared_settings.Layer
---: Look = {
+--: AppearanceLayers = {
 --:     set = Function({ List(Fields) }, {}),
 --:     own = Function({}, { List(Fields) }),
 --:     placed = Function({ List(String) }, { Layer }),
 --:     holds = Function({ List(String) }, { Optional(String) }),
---:     seen = Function({ Optional(String), Optional(String), Optional(Number) }, { seens.Seen }),
---:     seen_in = Function({ Optional(String), Optional(String), Optional(Number), List(String), Boolean }, { seens.Seen }),
+--:     get_theme = Function({ Optional(String), Optional(String), Optional(Number) }, { seens.Theme }),
+--:     seen_in = Function({ Optional(String), Optional(String), Optional(Number), List(String), Boolean }, { seens.Theme }),
 --:     scheme = Function({}, { String }),
 --:     is_dark = Function({}, { Boolean }),
 --:     blurs = Function({ Boolean }, {}),
@@ -44,19 +44,19 @@ end
 function M.choice_of(font)
 	--: is(font, declared_settings.Font)
 	--: returns(choices.Choice)
-	return { family = font.family.own, fallback = font.fallback_families.own, size = font.size_scale.own, weight = font.weight.own, features = font.opentype_features.value, axes = font.variation_axes.value }
+	return { family = font.family.explicit_value, fallback = font.fallback_families.explicit_value, size = font.size_scale.explicit_value, weight = font.weight.explicit_value, features = font.opentype_features.value, axes = font.variation_axes.value }
 end
 
 function M.new(first)
 	--: is(first, Fields)
-	--: returns(Look)
+	--: returns(AppearanceLayers)
 	local noted, own, known, held, is_blurred, wants_dark = changes.new(), {}, {}, {}, false, false
-	--: is(own, List(Fields)); is(known, Map(String, seens.Seen)); is(held, Map(String, Map(String, String)))
+	--: is(own, List(Fields)); is(known, Map(String, seens.Theme)); is(held, Map(String, Map(String, String)))
 	-- By what counts of what was asked: a state whose tables say nothing gives the same Seen as without it, so that nothing is drawn again when a window gets into it.
-	local settled = {} --: is(settled, Map(String, seens.Seen))
+	local settled = {} --: is(settled, Map(String, seens.Theme))
 	local function other()
 		known, held, settled = {}, {}, {}
-		noted:wrote("")
+		noted:record_change("")
 	end
 	local function scheme()
 		--: returns(String)
@@ -96,7 +96,7 @@ function M.new(first)
 	-- Only things with their own settings get their own look.
 	local function seen(type_name, key, least, states, is_paper)
 		--: is(type_name, Optional(String)); is(key, Optional(String)); is(least, Optional(Number)); is(states, List(String)); is(is_paper, Boolean)
-		--: returns(seens.Seen)
+		--: returns(seens.Theme)
 		noted:read("")
 		local own_key = nil --: is(own_key, Optional(String))
 		for _, one in ipairs(own) do if key and next(declared.fields_at(one, { "by_path", key })) ~= nil then own_key = key end end
@@ -122,7 +122,7 @@ function M.new(first)
 		local same = of .. "\0" .. (least or "") .. "\0" .. table.concat(counted, " ") .. (needs and "\0readable" or "")
 		local new = settled[same]
 		if not new then
-			local is_opacity_set = read(stack(own, shade, kind, own_key, nil, {}), {}, nil).opacity.window.own ~= nil
+			local is_opacity_set = read(stack(own, shade, kind, own_key, nil, {}), {}, nil).opacity.window.explicit_value ~= nil
 			new = seens.new(layer, is_blurred, least, M.choice_of(layer.font), M.choice_of(layer.code_font), is_opacity_set, needs)
 			settled[same] = new
 		end
@@ -136,7 +136,7 @@ function M.new(first)
 	end, own = function()
 		noted:read("")
 		return own
-	end, seen = function(type_name, key, least) return seen(type_name, key, least, NO_STATES, false) end, scheme = scheme, is_dark = is_dark, placed = function(names)
+	end, get_theme = function(type_name, key, least) return seen(type_name, key, least, NO_STATES, false) end, scheme = scheme, is_dark = is_dark, placed = function(names)
 		noted:read("")
 		local layers, at = {}, { "appearance" } --: is(layers, List(Fields)); is(at, List(String))
 		for _, one in ipairs(own) do

@@ -167,9 +167,9 @@ function M.new(o)
 		local function ask_turn()
 			if timer or is_closed then return end
 			-- With the timers' next run, which is the next turn also when this is one's end.
-			timer = clock:at(0, function()
+			timer = clock:schedule_at(0, function()
 				timer = nil
-				if turn(clock.now) then ask_turn() end
+				if turn(clock.last_run_at_ms) then ask_turn() end
 			end)
 		end
 		asking[#asking + 1] = ask_turn
@@ -178,7 +178,7 @@ function M.new(o)
 
 		local function rest()
 			if is_closed or making or o.now_ms() - used_ms < RESTS then return end
-			film:rest()
+			film:stop_idle_processes()
 		end
 		local function settle(job, strip, why)
 			--: is(job, Making); is(strip, Optional(spectrogram.Strip)); is(why, Optional(String))
@@ -211,7 +211,7 @@ function M.new(o)
 			--: is(job, Making)
 			--: returns()
 			if job.is_over or job.stop or #job.pieces >= 2 or job.asked >= job.windows then return end
-			local stride, first, is_whole = job.stride, job.asked, job.strip.is_whole
+			local stride, first, is_whole = job.stride, job.asked, job.strip.is_complete
 			local windows = min(job.windows - first, is_whole and floor(PIECE / stride) or 1)
 			-- A spectrum has its middle in the middle of its share of the column.
 			local begins = job.first + floor((first + 0.5) * stride) - SIZE / 2
@@ -246,7 +246,7 @@ function M.new(o)
 						return true
 					end
 					if not piece.is_taken then
-						reader.take(piece.samples, channels, piece.count, piece.from - job.first, job.per, job.strip)
+						reader.add_samples(piece.samples, channels, piece.count, piece.from - job.first, job.per, job.strip)
 						piece.is_taken = true
 					end
 					while piece.done < piece.windows do
@@ -278,7 +278,7 @@ function M.new(o)
 			local job = { key = wanted.key, strip = spectrogram.strip(o.memory, wanted.columns), first = wanted.first, per = wanted.per, each = each, stride = wanted.per / each,
 				windows = wanted.columns * each, asked = 0, done = 0, pieces = {}, hearing = wanted.hearing, stop = nil, is_over = false, is_working = false } --: is(job, Making)
 			-- Spectra this near are decoded through anyway.
-			job.strip.is_whole = job.stride * 2 <= PIECE
+			job.strip.is_complete = job.stride * 2 <= PIECE
 			making = job
 			ask(job)
 		end
@@ -334,7 +334,7 @@ function M.new(o)
 		local own = { width = width, height = ROWS, per = per_column, rate = rate, picture = picture, close = function()
 			is_closed = true
 			local waiting_turn = timer
-			if waiting_turn then clock:stop(waiting_turn) end
+			if waiting_turn then clock:cancel_timer(waiting_turn) end
 			timer = nil
 			for i = #asking, 1, -1 do if asking[i] == ask_turn then table.remove(asking, i) end end
 			local job = making
@@ -349,9 +349,9 @@ function M.new(o)
 end
 
 function Tiled:read(wanted, shown)
-	--: is(wanted, pictures.Wanted); is(shown, pictures.Shown)
+	--: is(wanted, pictures.ImageReadOptions); is(shown, pictures.ImageReadCallback)
 	--: returns(Asked)
-	local part = wanted.part or { x = 0, y = 0, width = self.width, height = self.height }
+	local part = wanted.crop_rectangle or { x = 0, y = 0, width = self.width, height = self.height }
 	local size = wanted.size or { width = ceil(part.width), height = ceil(part.height) }
 	-- How many of the picture's pixels one of the tile's is. The picture's height is a whole number of tiles in every step, so this is exact, which the width of the
 	-- last tile in a row isn't.
@@ -368,7 +368,7 @@ function Tiled:read(wanted, shown)
 		local rows = spectrogram.rows(self.scale, self.rate, self.height / by, part.y / by, down)
 		local px, at, ticks = self.memory.UInt32s(across * down), 0, part.y == 0 and TICKS or 0
 		local peaks, also = self.peaks, nil --: is(also, Optional(memories.Bytes))
-		if peaks and ticks > 0 and not strip.is_whole then
+		if peaks and ticks > 0 and not strip.is_complete then
 			local marked = self.memory.Bytes(across)
 			for c = 0, across - 1 do
 				for i = floor((first + c * per) / peaks.per), min(peaks.count - 1, floor((first + (c + 1) * per - 1) / peaks.per)) do
@@ -387,7 +387,7 @@ function Tiled:read(wanted, shown)
 				at = at + LOOK
 			end
 			if not request.is_cancelled then
-				local image = { px = px, w = across, h = down, number = 0, length = nil, lengths = nil, width = self.width, height = self.height, of = nil, deep = nil } --: is(image, pictures.Image)
+				local image = { px = px, w = across, h = down, number = 0, length = nil, lengths = nil, width = self.width, height = self.height, image_info = nil, rgba16_pixels = nil } --: is(image, pictures.Image)
 				shown(image, nil)
 			end
 			return true

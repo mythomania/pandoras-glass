@@ -20,7 +20,7 @@ local function short(value)
 end
 
 -- Which one somebody sees first.
-function M.of(listing)
+function M.find_default_table_name(listing)
 	--: is(listing, tables.Listing)
 	--: returns(Optional(String))
 	local first = listing.tables[1]
@@ -28,11 +28,11 @@ function M.of(listing)
 		local one = listing.tables[i]
 		if one and not one.is_hidden then first = one end
 	end
-	return listing.at_first or first and first.name
+	return listing.active_table_name or first and first.name
 end
 
 local function in_memory(tools, from, rows, shape)
-	--: is(tools, results.Tools); is(from, tables.Table); is(rows, List(tables.Row)); is(shape, Optional(tables.Shape))
+	--: is(tools, results.EventLoop); is(from, tables.Table); is(rows, List(tables.Row)); is(shape, Optional(tables.Shape))
 	--: returns(tables.Table)
 	local columns, at = {}, {}
 	--: is(columns, List(tables.Column)); is(at, Map(String, Number))
@@ -41,23 +41,23 @@ local function in_memory(tools, from, rows, shape)
 		at[row.key] = i
 		for k, value in ipairs(row.values) do row.values[k] = short(value) end
 	end
-	local blocks = { size = math.max(1, #rows), guess = function() return #rows, true end, index_of = function(key) return at[key] end, count = function(told) return results.later(tools, told, results.done(#rows)) end, read = function(i, told)
-		--: is(i, Number); is(told, results.Told(Optional(List(tables.Row))))
-		if i > 1 then return results.later(tools, told, results.done(nil)) end
-		return results.later(tools, told, results.done(rows))
+	local blocks = { size = math.max(1, #rows), guess = function() return #rows, true end, find_row_index = function(key) return at[key] end, count = function(told) return results.deliver_later(tools, told, results.success(#rows)) end, read = function(i, told)
+		--: is(i, Number); is(told, results.ResultCallback(Optional(List(tables.Row))))
+		if i > 1 then return results.deliver_later(tools, told, results.success(nil)) end
+		return results.deliver_later(tools, told, results.success(rows))
 	end } --: is(blocks, walked.Blocks)
-	local own = walked.new({ tools = tools, columns = columns, blocks = blocks })
+	local own = walked.new({ event_loop = tools, columns = columns, blocks = blocks })
 	local known = shape
-	return { name = from.name, columns = columns, kinds = {}, removes = false, read_rows = own.read_rows, count_rows = own.count_rows, read_shape = known and function(told) return results.later(tools, told, results.done(known)) end or nil }
+	return { name = from.name, columns = columns, kinds = {}, removes = false, read_rows = own.read_rows, count_rows = own.count_rows, read_shape = known and function(told) return results.deliver_later(tools, told, results.success(known)) end or nil }
 end
 
 function M.read(tools, all, told)
-	--: is(tools, results.Tools); is(all, tables.Tables); is(told, results.Told(tables.Table))
-	--: returns(results.Running)
-	local steps = results.steps()
-	steps.now(all.list(function(listed)
+	--: is(tools, results.EventLoop); is(all, tables.Tables); is(told, results.ResultCallback(tables.Table))
+	--: returns(results.Operation)
+	local steps = results.create_operation_sequence()
+	steps.set_current_operation(all.list(function(listed)
 		if listed.is ~= "done" then return told(listed) end
-		local first = M.of(listed.value)
+		local first = M.find_default_table_name(listed.value)
 		if not first then return told(results.failed("There is no table.")) end
 		-- An empty one says little about a file that has others.
 		local names = { first }
@@ -66,24 +66,24 @@ function M.read(tools, all, told)
 		local function try(i)
 			--: is(i, Number)
 			--: returns()
-			steps.now(all.open(names[i] or first, function(opened)
+			steps.set_current_operation(all.open(names[i] or first, function(opened)
 				if opened.is ~= "done" then return told(opened) end
 				local table_ = opened.value
 				local function read(shape)
 					--: is(shape, Optional(tables.Shape))
 					--: returns()
-					steps.now(table_.read_rows({ conditions = {}, order = {}, place = { is = "first" }, count = ROWS, from_column = 1, to_column = math.min(#table_.columns, COLUMNS) }, function(rows)
+					steps.set_current_operation(table_.read_rows({ conditions = {}, order = {}, row_position = { is = "first" }, count = ROWS, from_column = 1, to_column = math.min(#table_.columns, COLUMNS) }, function(rows)
 						if rows.is ~= "done" then return told(rows) end
 						local all_rows, begins = rows.value.rows, {}
 						--: is(begins, List(tables.Row))
 						if #all_rows == 0 and i < #names then return try(i + 1) end
 						for k = 1, math.min(ROWS, #all_rows) do begins[k] = all_rows[k] end
-						told(results.done(in_memory(tools, table_, begins, shape)))
+						told(results.success(in_memory(tools, table_, begins, shape)))
 					end))
 				end
 				local read_shape = table_.read_shape
 				if not read_shape then return read(nil) end
-				steps.now(read_shape(function(shape)
+				steps.set_current_operation(read_shape(function(shape)
 					if shape.is == "stopped" then return told(shape) end
 					read(shape.is == "done" and shape.value or nil)
 				end))
@@ -91,7 +91,7 @@ function M.read(tools, all, told)
 		end
 		try(1)
 	end))
-	return steps.running
+	return steps.operation
 end
 
 return M

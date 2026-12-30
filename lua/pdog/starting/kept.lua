@@ -21,7 +21,7 @@ local M = {}
 --:   sys = abilities.Computer,
 --:   state = String,
 --:   saving = savings.Saving,
---:   reach = reaching.Reach,
+--:   reach = reaching.ResourceClient,
 --:   follow = following.Follow,
 --:   is_in_trash = Function({ String }, { Boolean }),
 --:   log = Function({ String }, {}),
@@ -35,10 +35,10 @@ M.OLD = { "open.json", "open.new.json", "stores/pdog", "stores/pdog-wal", "store
 local WRITTEN = "written."
 local PIECE = 2 ^ 20
 
-function M.before(files, state, log)
+function M.back_up_previous_version_files(files, state, log)
 	--: is(files, on_disk.Files); is(state, String); is(log, Function({ String }, {}))
 	--: returns()
-	if files.kind(state .. "/" .. M.NAME) then return end
+	if files.find_file_type(state .. "/" .. M.NAME) then return end
 	local names = {} --: is(names, List(String))
 	for i, name in ipairs(M.OLD) do names[i] = name end
 	for _, entry in ipairs(files.list(state) or {}) do
@@ -47,7 +47,7 @@ function M.before(files, state, log)
 	end
 	for _, name in ipairs(names) do
 		local from, to = state .. "/" .. name, state .. "/" .. name .. M.BEFORE
-		local source = files.kind(from) == "file" and not files.kind(to) and files.open(from)
+		local source = files.find_file_type(from) == "file" and not files.find_file_type(to) and files.open(from)
 		if not source then continue end
 		local target, why = files.create(to)
 		local size, at = source:size() or 0, 0
@@ -72,12 +72,12 @@ function M.new(o)
 	local function follow(folder, name, hear)
 		--: is(folder, String); is(name, String); is(hear, following.Hear)
 		--: returns(Function({}, {}))
-		return o.follow(disk.folder_at(o.reach, folder), name, hear, nil)
+		return o.follow(disk.folder_address_from_path(o.reach, folder), name, hear, nil)
 	end
 	local own = kept_on_disk.new({ status = sys.files.status, volume = sys.files.volume, list = sys.files.list, read = function() return o.saving.read(path) end, write = function(text)
 		o.saving.replace(path, text, function(ok, why) if not ok then o.log("Can't save " .. path .. ": " .. (why or "")) end end)
-	end, random = sys.random, follow = follow, is_in_trash = o.is_in_trash, now_ms = sys.now_ms, wake = sys.wake, unix_time = sys.unix_time, log = o.log })
-	local made = { on_disk = own, keeping = keeping.new({ keeping.on_disk(own, disk.path_of, function(at) return disk.at_of(o.reach, at) end) }) } --: is(made, Kept)
+	end, random = sys.random, follow = follow, is_in_trash = o.is_in_trash, now_ms = sys.now_ms, wake = sys.schedule, unix_time = sys.unix_time, log = o.log })
+	local made = { on_disk = own, keeping = keeping.new({ keeping.on_disk(own, disk.path_from_address, function(at) return disk.entry_address_from_path(o.reach, at) end) }) } --: is(made, Kept)
 	return made
 end
 

@@ -26,7 +26,7 @@ return neighbors.each(support, WRITERS, { a_new_document_says_the_same = functio
 	local written = world.value(function(told) return own.writer.write({ format = own.format, title = "Made up", blocks = before.blocks }, told) end)
 	local after = read(world, our_reader(world), { content = written.value, format = own.format }).value
 	local lost = {}
-	for line in (named(comparing.lost(before.blocks, after.blocks)) .. "\n"):gmatch("([^\n]+)\n") do lost[#lost + 1] = line end
+	for line in (named(comparing.find_data_losses(before.blocks, after.blocks)) .. "\n"):gmatch("([^\n]+)\n") do lost[#lost + 1] = line end
 	for _, line in ipairs(lost) do assert(named(written.losses):find(line:match("^(.*) %("), 1, true), "lost, and not said: " .. line .. "\nsaid: " .. named(written.losses)) end
 	eq(after.title, "Made up", "title")
 end })

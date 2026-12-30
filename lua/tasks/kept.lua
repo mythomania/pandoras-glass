@@ -17,29 +17,29 @@ local zones = require("times.zones")
 
 local M = {}
 
---: Tools = { now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), random = Function({ Number }, { String }) }
---: extends(Tools, results.Tools)
---: Options = { tools = Tools, cards = card.Cards, format = content_lines.Format, zones_of = fields.ZonesOf, here = zones.Zone, name = String, poll_ms = Number }
+--: TaskListDependencies = { now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), random = Function({ Number }, { String }) }
+--: extends(TaskListDependencies, results.EventLoop)
+--: Options = { dependencies = TaskListDependencies, cards = card.Cards, format = content_lines.Format, zones_of = fields.ZonesOf, local_time_zone = zones.Zone, name = String, poll_ms = Number }
 --: local Component = schema.Fields
---: local Running = results.Running
+--: local Running = results.Operation
 --: local Task = tasks.Task
---: Read = { card = card.Card, whole = Component, own = Component, uid = String, part_of = String, moments = Function({ fields.Property }, { List(fields.Moment) }) }
+--: Read = { card = card.Card, whole = Component, own = Component, uid = String, part_of = String, moments = Function({ fields.Property }, { List(fields.DateOrDateTime) }) }
 
 local FAR = 100 * 366 * 86400
 
 function M.task_list(options)
 	--: is(options, Options)
 	--: returns(tasks.TaskList)
-	local tools, cards, format, here = options.tools, options.cards, options.format, options.here
+	local tools, cards, format, here = options.dependencies, options.cards, options.format, options.local_time_zone
 
 	local function read(own)
 		--: is(own, card.Card)
 		--: returns(Optional(Read))
 		local whole = schema.fields(content_lines.parse(format, own.text)[1])
-		local todo = whole and fields.inner(whole, "VTODO")[1]
+		local todo = whole and fields.list_components(whole, "VTODO")[1]
 		if not whole or not todo then return nil end
 		local part_of = ""
-		for _, one in ipairs(fields.all(todo, "RELATED-TO")) do
+		for _, one in ipairs(fields.list_properties(todo, "RELATED-TO")) do
 			local kind = fields.parameter(one, "RELTYPE"):upper()
 			if kind == "" or kind == "PARENT" then part_of = fields.plain(one.value) end
 		end
@@ -49,36 +49,36 @@ function M.task_list(options)
 	local function stamp(own)
 		--: is(own, Component)
 		--: returns()
-		local now = fields.written(math.floor(tools.unix_time()), false) .. "Z"
-		fields.put(own, "DTSTAMP", fields.property(now, nil))
-		fields.put(own, "LAST-MODIFIED", fields.property(now, nil))
-		fields.put(own, "SEQUENCE", fields.property((tonumber(fields.text(own, "SEQUENCE")) or -1) + 1, nil))
+		local now = fields.date_time_text_from_clock(math.floor(tools.unix_time()), false) .. "Z"
+		fields.set_property(own, "DTSTAMP", fields.property(now, nil))
+		fields.set_property(own, "LAST-MODIFIED", fields.property(now, nil))
+		fields.set_property(own, "SEQUENCE", fields.property((tonumber(fields.text(own, "SEQUENCE")) or -1) + 1, nil))
 	end
 	local function set_due(whole, own, due)
 		--: is(whole, Component)
 		--: is(own, Component)
-		--: is(due, tasks.Due)
+		--: is(due, tasks.DueDateOrTime)
 		--: returns(Optional(String))
 		local moment
 		if due.is == "day" then
 			if not days.is_real(due.day) then return "there is no such day" end
-			moment = { clock = days.number(due.day) * 86400, is_day = true, zone = nil } --: is(moment, fields.Moment)
+			moment = { clock = days.number(due.day) * 86400, is_day = true, zone = nil } --: is(moment, fields.DateOrDateTime)
 		else
 			local name = due.zone_name
 			local zone = name and options.zones_of(name) or not name and zones.utc or nil
 			if not zone then return "unknown time zone: " .. (name or "") end
 			moment = { clock = zones.clock(zone, math.floor(due.unix_seconds)), is_day = false, zone = zone }
-			local all, described = fields.inner(whole, "VTIMEZONE"), zone.name ~= "UTC" and fields.zone(zone) or nil
+			local all, described = fields.list_components(whole, "VTIMEZONE"), zone.name ~= "UTC" and fields.zone(zone) or nil
 			for _, one in ipairs(all) do if fields.text(one, "TZID") == zone.name then described = nil end end
 			if described then
 				all[#all + 1] = described
 				fields.put_inner(whole, "VTIMEZONE", all)
 			end
 		end
-		fields.put(own, "DUE", fields.moment(moment))
-		fields.put(own, "DURATION", nil)
+		fields.set_property(own, "DUE", fields.moment(moment))
+		fields.set_property(own, "DURATION", nil)
 		-- It has to be of the same kind as when it's due, and before it.
-		fields.put(own, "DTSTART", nil)
+		fields.set_property(own, "DTSTART", nil)
 		return nil
 	end
 	local function apply(whole, own, changes)
@@ -89,13 +89,13 @@ function M.task_list(options)
 		local title, notes, due, priority, labels = changes.title, changes.notes, changes.due, changes.priority, changes.labels
 		if title then fields.put_text(own, "SUMMARY", title) end
 		if notes then fields.put_text(own, "DESCRIPTION", notes) end
-		if labels then fields.put(own, "CATEGORIES", #labels > 0 and fields.property(fields.list(labels), nil) or nil) end
-		if changes.is_without_priority then fields.put(own, "PRIORITY", nil) end
+		if labels then fields.set_property(own, "CATEGORIES", #labels > 0 and fields.property(fields.list(labels), nil) or nil) end
+		if changes.is_without_priority then fields.set_property(own, "PRIORITY", nil) end
 		-- RFC 5545, section 3.8.1.9: 1 to 4, 5, and 6 to 9.
-		if priority then fields.put(own, "PRIORITY", fields.property(priority == "high" and 1 or priority == "normal" and 5 or 9, nil)) end
+		if priority then fields.set_property(own, "PRIORITY", fields.property(priority == "high" and 1 or priority == "normal" and 5 or 9, nil)) end
 		if changes.is_without_due then
-			if fields.first(own, "RRULE") then return "it repeats, so it needs a time" end
-			fields.put(own, "DUE", nil)
+			if fields.find_property(own, "RRULE") then return "it repeats, so it needs a time" end
+			fields.set_property(own, "DUE", nil)
 		end
 		if due then return set_due(whole, own, due) end
 		return nil
@@ -104,37 +104,37 @@ function M.task_list(options)
 		--: is(own, Component)
 		--: is(is_done, Boolean)
 		--: returns()
-		fields.put(own, "STATUS", fields.property(is_done and "COMPLETED" or "NEEDS-ACTION", nil))
-		fields.put(own, "COMPLETED", is_done and fields.property(fields.written(math.floor(tools.unix_time()), false) .. "Z", nil) or nil)
-		fields.put(own, "PERCENT-COMPLETE", is_done and fields.property(100, nil) or nil)
+		fields.set_property(own, "STATUS", fields.property(is_done and "COMPLETED" or "NEEDS-ACTION", nil))
+		fields.set_property(own, "COMPLETED", is_done and fields.property(fields.date_time_text_from_clock(math.floor(tools.unix_time()), false) .. "Z", nil) or nil)
+		fields.set_property(own, "PERCENT-COMPLETE", is_done and fields.property(100, nil) or nil)
 	end
 	-- On to when it comes back; false if it doesn't any more.
 	local function go_on(found, own)
 		--: is(found, Read)
 		--: is(own, Component)
 		--: returns(Boolean)
-		local rule_property, due, start = fields.first(own, "RRULE"), fields.first(own, "DUE"), fields.first(own, "DTSTART")
+		local rule_property, due, start = fields.find_property(own, "RRULE"), fields.find_property(own, "DUE"), fields.find_property(own, "DTSTART")
 		local base = start or due
 		local first = base and found.moments(base)[1]
 		if not rule_property or not first then return false end
-		local rule = rules.read(fields.words(rule_property), function(text)
+		local rule = rules.read(fields.rule_parts_from_property(rule_property), function(text)
 			local clock, _, is_utc = fields.clock_of(text)
 			return clock and is_utc and not first.is_day and zones.clock(first.zone or here, clock) or clock
 		end)
-		local times = rule and rule.times
+		local times = rule and rule.occurrence_count
 		if not rule or times and times <= 1 then return false end
-		rule.times = nil
+		rule.occurrence_count = nil
 		local at = repeats.clocks(rule, first.clock, first.clock + 1, first.clock + FAR)[1]
 		if not at then return false end
 		for _, name in ipairs({ "DUE", "DTSTART" }) do
-			local property = fields.first(own, name)
+			local property = fields.find_property(own, name)
 			local moment = property and found.moments(property)[1]
-			if moment then fields.put(own, name, fields.moment({ clock = moment.clock + at - first.clock, is_day = moment.is_day, zone = moment.zone })) end
+			if moment then fields.set_property(own, name, fields.moment({ clock = moment.clock + at - first.clock, is_day = moment.is_day, zone = moment.zone })) end
 		end
 		if times then
-			local words = fields.words(rule_property)
+			local words = fields.rule_parts_from_property(rule_property)
 			words.COUNT = ("%d"):format(times - 1)
-			fields.put(own, "RRULE", fields.rule(words))
+			fields.set_property(own, "RRULE", fields.property_from_rule_parts(words))
 		end
 		return true
 	end
@@ -144,16 +144,16 @@ function M.task_list(options)
 		return content_lines.write(format, { is = "object", fields = whole }, "VCALENDAR")
 	end
 	local function no(told, why)
-		--: is(told, Function({ results.Trouble }, {}))
+		--: is(told, Function({ results.ErrorResult }, {}))
 		--: is(why, String)
 		--: returns(Running)
 		local trouble = results.failed(why)
-		tools.wake(function() told(trouble) end, tools.now_ms())
-		return { stop = function() end }
+		tools.schedule(function() told(trouble) end, tools.now_ms())
+		return { cancel = function() end }
 	end
 
 	local make, add
-	local cards_add = cards.add
+	local cards_add = cards.add_card
 	-- parts: by the uid of what they are part of.
 	make = function(found, parts, depth)
 		--: is(found, Read)
@@ -167,33 +167,33 @@ function M.task_list(options)
 		if depth < 20 then for i, one in ipairs(parts[found.uid] or {}) do inner[i] = make(one, parts, depth + 1) end end
 		local function edited(edit, told)
 			--: is(edit, Function({ Component, Component }, { Optional(String) }))
-			--: is(told, results.Told(Task))
+			--: is(told, results.ResultCallback(Task))
 			--: returns(Running)
 			if not replace then return no(told, "it's read-only") end
 			local new_whole = fields.copy(whole)
-			local new = fields.inner(new_whole, "VTODO")[1] or {}
+			local new = fields.list_components(new_whole, "VTODO")[1] or {}
 			local why = edit(new_whole, new)
 			if why then return no(told, why) end
 			stamp(new)
 			return replace(text_of(new_whole), function(result)
 				if result.is ~= "done" then return told(result) end
 				local now = read(result.value)
-				if now then told(results.done(make(now, parts, depth))) else told({ is = "unclear", why = "it was written, but can't be read back" }) end
+				if now then told(results.success(make(now, parts, depth))) else told({ is = "unclear", error_message = "it was written, but can't be read back" }) end
 			end)
 		end
-		local said, due = fields.first(own, "DUE"), nil
-		--: is(due, Optional(tasks.Due))
+		local said, due = fields.find_property(own, "DUE"), nil
+		--: is(due, Optional(tasks.DueDateOrTime))
 		local moment = said and found.moments(said)[1]
 		if moment then
 			local zone = moment.zone
 			if moment.is_day then due = { is = "day", day = days.from_number(moment.clock / 86400) }
 			else due = { is = "time", unix_seconds = zones.unix_seconds(zone or here, moment.clock), zone_name = zone and zone.name } end
 		end
-		local priority, done_at = tonumber(fields.text(own, "PRIORITY")) or 0, fields.first(own, "COMPLETED")
+		local priority, done_at = tonumber(fields.text(own, "PRIORITY")) or 0, fields.find_property(own, "COMPLETED")
 		local done_moment = done_at and found.moments(done_at)[1]
 		return { key = found.card.key, title = fields.text(own, "SUMMARY"), notes = fields.text(own, "DESCRIPTION"), due = due, priority = priority >= 1 and priority <= 4 and "high" or priority == 5 and "normal" or priority >= 6 and priority <= 9 and "low" or nil,
 			labels = fields.texts(own, "CATEGORIES"), is_done = fields.text(own, "STATUS"):upper() == "COMPLETED", done_at_unix_seconds = done_moment and fields.unix_seconds(done_moment, here) or nil,
-			comes_back = fields.first(own, "RRULE") ~= nil, parts = inner,
+			is_recurring = fields.find_property(own, "RRULE") ~= nil, subtasks = inner,
 			finish = replace and function(told) return edited(function(_, new)
 				if not go_on(found, new) then set_done(new, true) end
 				return nil
@@ -205,58 +205,58 @@ function M.task_list(options)
 			change = replace and function(changes, told) return edited(function(new_whole, new) return apply(new_whole, new, changes) end, told) end or nil,
 			add_part = cards_add and function(task, told) return add(task, found.uid, told) end or nil,
 			remove = remove and function(told)
-				local steps, all = results.steps(), {}
+				local steps, all = results.create_operation_sequence(), {}
 				--: is(all, List(Task))
 				for i, one in ipairs(inner) do all[i] = one end
 				local function remove_next(result)
-					--: is(result, results.Result(results.Nothing))
+					--: is(result, results.Result(results.NoValue))
 					if result.is ~= "done" then return told(result) end
 					local part = table.remove(all)
 					local remove_part = part and part.remove
-					steps.now(remove_part and remove_part(remove_next) or remove(told))
+					steps.set_current_operation(remove_part and remove_part(remove_next) or remove(told))
 				end
-				--: is(remove_next, results.Told(results.Nothing))
-				remove_next(results.nothing)
-				return steps.running
+				--: is(remove_next, results.ResultCallback(results.NoValue))
+				remove_next(results.success_without_value)
+				return steps.operation
 			end or nil }
 	end
 
 	add = function(task, part_of, told)
 		--: is(task, tasks.NewTask)
 		--: is(part_of, String)
-		--: is(told, results.Told(Task))
+		--: is(told, results.ResultCallback(Task))
 		--: returns(Running)
 		if not cards_add then return no(told, "it's read-only") end
 		local own, whole, uid, comes_back = {}, {}, hash.hex(tools.random(16)), task.comes_back_after
 		--: is(own, Component); is(whole, Component)
-		fields.put(whole, "VERSION", fields.property("2.0", nil))
-		fields.put(whole, "PRODID", fields.property("-//pdog//tasks//EN", nil))
-		fields.put(own, "UID", fields.property(uid, nil))
+		fields.set_property(whole, "VERSION", fields.property("2.0", nil))
+		fields.set_property(whole, "PRODID", fields.property("-//pdog//tasks//EN", nil))
+		fields.set_property(own, "UID", fields.property(uid, nil))
 		stamp(own)
-		fields.put(own, "CREATED", fields.first(own, "DTSTAMP"))
-		fields.put(own, "STATUS", fields.property("NEEDS-ACTION", nil))
+		fields.set_property(own, "CREATED", fields.find_property(own, "DTSTAMP"))
+		fields.set_property(own, "STATUS", fields.property("NEEDS-ACTION", nil))
 		local why = apply(whole, own, { title = task.title, notes = task.notes, due = task.due, priority = task.priority, labels = task.labels })
 		if why then return no(told, why) end
 		if comes_back then
-			local due = fields.first(own, "DUE")
+			local due = fields.find_property(own, "DUE")
 			if not due then return no(told, "it repeats, so it needs a time") end
 			if comes_back.every < 1 or comes_back.every % 1 ~= 0 then return no(told, "it can't repeat after " .. comes_back.every) end
-			fields.put(own, "RRULE", fields.rule(rules.write(repeats.simple(comes_back.unit, comes_back.every), function() return "" end)))
+			fields.set_property(own, "RRULE", fields.property_from_rule_parts(rules.write(repeats.simple(comes_back.unit, comes_back.every), function() return "" end)))
 			-- What repeats needs it (RFC 5545, section 3.8.2.4).
-			fields.put(own, "DTSTART", due)
-			fields.put(own, "DUE", due)
+			fields.set_property(own, "DTSTART", due)
+			fields.set_property(own, "DUE", due)
 		end
-		if part_of ~= "" then fields.put(own, "RELATED-TO", fields.property(part_of, nil)) end
+		if part_of ~= "" then fields.set_property(own, "RELATED-TO", fields.property(part_of, nil)) end
 		fields.put_inner(whole, "VTODO", { own })
 		return cards_add({ uid = uid, text = text_of(whole) }, function(result)
 			if result.is ~= "done" then return told(result) end
 			local found = read(result.value)
-			if found then told(results.done(make(found, {}, 0))) else told({ is = "unclear", why = "it was written, but can't be read back" }) end
+			if found then told(results.success(make(found, {}, 0))) else told({ is = "unclear", error_message = "it was written, but can't be read back" }) end
 		end)
 	end
 
 	local function look(told)
-		--: is(told, results.Told(List(card.Card)))
+		--: is(told, results.ResultCallback(List(card.Card)))
 		--: returns(Running)
 		return cards.list({ component = "VTODO", from_unix_seconds = nil, before_unix_seconds = nil }, told)
 	end
@@ -273,32 +273,32 @@ function M.task_list(options)
 	end
 	local function read_all(listed)
 		--: is(listed, List(card.Card))
-		--: returns(List(Read), List(results.Loss))
+		--: returns(List(Read), List(results.DataLoss))
 		local all, losses = {}, {}
-		--: is(all, List(Read)); is(losses, List(results.Loss))
+		--: is(all, List(Read)); is(losses, List(results.DataLoss))
 		for _, one in ipairs(listed) do
 			local found = read(one)
-			if found then all[#all + 1] = found else losses[#losses + 1] = { what = one.key, why = "it isn't a task" } end
+			if found then all[#all + 1] = found else losses[#losses + 1] = { lost_item_description = one.key, reason = "it isn't a task" } end
 		end
 		return all, losses
 	end
 	local function find_one(key, told)
-		--: is(key, String); is(told, results.Told(Optional(Task)))
+		--: is(key, String); is(told, results.ResultCallback(Optional(Task)))
 		--: returns(Running)
-		local steps, parts, list_parts = results.steps(), {}, cards.list_parts
+		local steps, parts, list_parts = results.create_operation_sequence(), {}, cards.list_parts
 		--: is(parts, Map(String, List(Read)))
-		steps.now(cards.find_one(key, function(got)
+		steps.set_current_operation(cards.find_one(key, function(got)
 			if got.is ~= "done" then return told(got) end
 			local there = got.value
-			if not there then return told(results.done(nil)) end
+			if not there then return told(results.success(nil)) end
 			local found = read(there)
 			if not found then return told(results.failed("it isn't a task")) end
 			local outer = found
 			if not list_parts then
-				return steps.now(look(function(listed)
+				return steps.set_current_operation(look(function(listed)
 					if listed.is ~= "done" then return told(listed) end
 					put_parts(parts, (read_all(listed.value)))
-					told(results.done(make(outer, parts, 0)))
+					told(results.success(make(outer, parts, 0)))
 				end))
 			end
 			local ask, left, seen = list_parts, { outer.uid }, { [outer.uid] = true }
@@ -306,8 +306,8 @@ function M.task_list(options)
 			local function go_on()
 				--: returns()
 				local uid = table.remove(left)
-				if not uid then return told(results.done(make(outer, parts, 0))) end
-				steps.now(ask(uid, function(listed)
+				if not uid then return told(results.success(make(outer, parts, 0))) end
+				steps.set_current_operation(ask(uid, function(listed)
 					if listed.is ~= "done" then return told(listed) end
 					local own = {}
 					--: is(own, List(Read))
@@ -322,7 +322,7 @@ function M.task_list(options)
 			end
 			go_on()
 		end))
-		return steps.running
+		return steps.operation
 	end
 	local list = { name = options.name, find_one = find_one, list_tasks = function(told)
 		return look(function(listed)
@@ -336,18 +336,18 @@ function M.task_list(options)
 			told(results.with_losses(outer, losses))
 		end)
 	end, add_task = cards_add and function(task, told) return add(task, "", told) end or nil, follow_changes = function(follower)
-		return card.followed(tools, options.poll_ms, cards, { started = follower.started, interrupted = follower.interrupted, heard = function(changed)
+		return card.subscribe_by_polling(tools, options.poll_ms, cards, { started = follower.started, interrupted = follower.interrupted, on_event = function(changed)
 			local found = read(changed.card)
 			local task = found and make(found, {}, 0)
 			if not task then return end
-			if changed.is == "added" then follower.heard({ is = "added", task = task }) elseif changed.is == "changed" then follower.heard({ is = "changed", task = task }) else follower.heard({ is = "removed", task = task }) end
+			if changed.is == "added" then follower.on_event({ is = "added", task = task }) elseif changed.is == "changed" then follower.on_event({ is = "changed", task = task }) else follower.on_event({ is = "removed", task = task }) end
 		end })
 	end, remove_with_all_tasks = cards.remove_all } --: is(list, tasks.TaskList)
 	-- What it's a part of or what its parts are makes no difference to whether it's found.
-	tasks.sources[list] = card.source({ tools = tools, poll_ms = options.poll_ms, cards = cards, make = function(own)
+	tasks.sources[list] = card.source({ event_loop = tools, poll_ms = options.poll_ms, card_store = cards, item_from_card = function(own)
 		local found = read(own)
 		return found and make(found, {}, 0)
-	end, find_one = find_one, properties_of = function(task) return tasks.properties_of(task, function(clock) return zones.unix_seconds(options.here, clock) end) end })
+	end, find_one = find_one, properties_of = function(task) return tasks.properties_of(task, function(clock) return zones.unix_seconds(options.local_time_zone, clock) end) end })
 	return list
 end
 

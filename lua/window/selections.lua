@@ -11,15 +11,15 @@ local latin1 = require("window.latin1")
 -- others that ends like a drag that was canceled. On the clipboard: something else is there now.
 -- can_move: of a drag of files: other programs may move them if the person asks for that. nil: they may only copy.
 -- keeps: the types from which the others can be produced again, for a clipboard history; nil: all of them.
---: Offered = { types = List(String), write = Function({ String, Function({ Optional(String) }, {}) }, {}), ended = Optional(Function({ Boolean, Boolean }, {})), can_move = Optional(Boolean), keeps = Optional(List(String)) }
+--: DataSource = { types = List(String), write = Function({ String, Function({ Optional(String) }, {}) }, {}), on_offer_ended = Optional(Function({ Boolean, Boolean }, {})), can_move = Optional(Boolean), types_to_store = Optional(List(String)) }
 -- Received from any program. read(type, fn): fn(bytes or nil) from within poll.
 -- read_part(type, most, fn) -> stop: the same, but fn(nil) as soon as there are more than `most` bytes; not called after stop(). nil: not supported here.
 -- Only for drags: take(type): it would be accepted here, as that type; nil: it wouldn't. done(): everything needed has been read.
 -- keys() -> the modifiers held, at the drop those held then, or nil if the desktop doesn't tell; nil: not supported here. can_move() -> whether the program it's from allows moving.
 -- shows(verb): "copy", "move" or "link", for the pointer, where the program under it decides about that.
 --: Keys = { ctrl = Boolean, shift = Boolean, alt = Boolean }
---: Given = { keys = Optional(Function({}, { Optional(Keys) })), can_move = Optional(Function({}, { Boolean })), shows = Optional(Function({ String }, {})), read_part = Optional(Function({ String, Number, Function({ Optional(String) }, {}) }, { Function({}, {}) })), types = Map(String, Boolean), read = Function({ String, Function({ Optional(String) }, {}) }, {}), take = Function({ Optional(String) }, {}), done = Function({}, {}) }
---: Hear = Function({ Optional(Given) }, {})
+--: DataOffer = { keys = Optional(Function({}, { Optional(Keys) })), can_move = Optional(Function({}, { Boolean })), set_drop_effect = Optional(Function({ String }, {})), read_part = Optional(Function({ String, Number, Function({ Optional(String) }, {}) }, { Function({}, {}) })), types = Map(String, Boolean), read = Function({ String, Function({ Optional(String) }, {}) }, {}), accept_type = Function({ Optional(String) }, {}), finish_reading = Function({}, {}) }
+--: DataOfferCallback = Function({ Optional(DataOffer) }, {})
 
 
 local M = {}
@@ -29,7 +29,7 @@ local TEXT_TYPES = { "text/plain;charset=utf-8", "UTF8_STRING", "text/plain", "T
 
 local function text_of(text)
 	--: is(text, String)
-	--: returns(Offered)
+	--: returns(DataSource)
 	return { types = TEXT_TYPES, write = function(mime, give) give(mime == "STRING" and latin1.from_utf8(text) or text) end }
 end
 
@@ -43,7 +43,7 @@ local function text_type(types)
 end
 
 local function read_text(given, fn)
-	--: is(given, Given)
+	--: is(given, DataOffer)
 	--: is(fn, Function({ Optional(String) }, {}))
 	--: returns()
 	local mime = text_type(given.types) or TEXT_TYPES[1] or ""
@@ -56,15 +56,15 @@ end
 local function nothing() end
 
 function M.from_here(offered, later)
-	--: is(offered, Offered)
+	--: is(offered, DataSource)
 	--: is(later, Function({ Function({}, {}) }, {}))
-	--: returns(Given)
+	--: returns(DataOffer)
 	local types = {} --: is(types, Map(String, Boolean))
 	for _, mime in ipairs(offered.types) do types[mime] = true end
 	return { types = types, read = function(mime, fn)
 		if not types[mime] then return later(function() fn(nil) end) end
 		offered.write(mime, function(bytes) later(function() fn(bytes) end) end)
-	end, take = nothing, done = nothing }
+	end, accept_type = nothing, finish_reading = nothing }
 end
 
 M.text, M.text_type, M.read_text = text_of, text_type, read_text

@@ -10,20 +10,20 @@ local CHOICES = { most_copies = 1, sides = {}, papers = {}, trays = {}, can_choo
 --: is(CHOICES, printers.Choices)
 
 return function(tools, folder)
-	--: is(tools, results.Tools)
+	--: is(tools, results.EventLoop)
 	--: is(folder, folders.Folder)
-	return { find_choices = function(told) return results.later(tools, told, results.done(CHOICES)) end, print_pdf = function(document, told)
+	return { find_choices = function(told) return results.deliver_later(tools, told, results.success(CHOICES)) end, print_pdf = function(document, told)
 		--: is(document, printers.Pdf)
-		--: is(told, results.Told(results.Nothing))
+		--: is(told, results.ResultCallback(results.NoValue))
 		local problem = printers.problem_of_pdf(document, CHOICES)
-		if problem then return results.later(tools, told, results.failed(problem)) end
-		local title, steps = printers.shortened(document.title:gsub("[/%c]", "-"), MOST_NAME), results.steps()
+		if problem then return results.deliver_later(tools, told, results.failed(problem)) end
+		local title, steps = printers.shortened(document.title:gsub("[/%c]", "-"), MOST_NAME), results.create_operation_sequence()
 		if not title:find("%S") then title = "untitled" end
 		-- before: the name that couldn't be used the last time.
 		local function try(before)
 			--: is(before, Optional(String))
 			--: returns()
-			steps.now(results.list_all(folder.list, function(listed)
+			steps.set_current_operation(results.list_all(folder.list, function(listed)
 				--: is(listed, results.Result(List(folders.Entry)))
 				if listed.is ~= "done" then return told(listed) end
 				local taken, number, name = {}, 1, title .. ".pdf"
@@ -35,8 +35,8 @@ return function(tools, folder)
 				end
 				local add_file = folder.add_file
 				if not add_file then return told(results.failed("nothing can be put into that folder")) end
-				steps.now(add_file({ name = name, content = document.content }, function(added)
-					if added.is == "done" then return told(results.nothing) end
+				steps.set_current_operation(add_file({ name = name, content = document.content }, function(added)
+					if added.is == "done" then return told(results.success_without_value) end
 					-- Somebody can have taken the name since. If they haven't, it's the same again.
 					if added.is == "failed" and before ~= name then return try(name) end
 					told(added)
@@ -44,12 +44,12 @@ return function(tools, folder)
 			end))
 		end
 		try(nil)
-		return steps.running
+		return steps.operation
 	end, list_problems = function(told)
 		return folder.list(function(listed)
 			local none = {}
 			--: is(none, List(String))
-			if listed.is == "done" then told(results.done(none)) else told(listed) end
+			if listed.is == "done" then told(results.success(none)) else told(listed) end
 		end)
 	end }
 end

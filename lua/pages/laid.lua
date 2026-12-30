@@ -64,7 +64,7 @@ local function join(margin, value, is_usual)
 	if is_usual and value > 0 then margin.usual = max(margin.usual, value) elseif value > 0 then margin.more = max(margin.more, value) else margin.less = min(margin.less, value) end
 end
 
-function M.behind(flow, number, h)
+function M.layout_container_backgrounds(flow, number, h)
 	--: is(flow, Flow); is(number, Number); is(h, Number)
 	--: returns(List(Placed))
 	local out, leaf = {}, flow.leaves[number]
@@ -142,7 +142,7 @@ function M.new(boxed, options)
 	local function outer(style, length, of, more)
 		--: is(style, Style); is(length, values.Length); is(of, Number); is(more, Number)
 		--: returns(Number)
-		local own = placed.at(length, of)
+		local own = placed.resolve_length(length, of)
 		return style.has_border_box and max(own, more) or max(0, own) + more
 	end
 
@@ -266,7 +266,7 @@ function M.new(boxed, options)
 		local style, what = box.style, box.what
 		if not box.is_own then return inner_widths(box) end
 		local least, most = inner_widths(box)
-		local margins = placed.at(style.margin_left, 0) + placed.at(style.margin_right, 0)
+		local margins = placed.resolve_length(style.margin_left, 0) + placed.resolve_length(style.margin_right, 0)
 		local is_thing, is_table = what.is == "replaced", what.is == "table"
 		if is_thing then
 			if style.width and style.width.percent ~= 0 or style.most_w and style.most_w.percent ~= 0 then least = 0 end
@@ -478,7 +478,7 @@ function M.new(boxed, options)
 			end
 			local edges = placed.edges(style, wide)
 			local across, down = edges.left + edges.right, edges.top + edges.bottom
-			local left, right = style.margin_left and placed.at(style.margin_left, wide), style.margin_right and placed.at(style.margin_right, wide)
+			local left, right = style.margin_left and placed.resolve_length(style.margin_left, wide), style.margin_right and placed.resolve_length(style.margin_right, wide)
 			local room = wide - (left or 0) - (right or 0)
 			-- How wide it is.
 			local w, h = room, 0
@@ -508,7 +508,7 @@ function M.new(boxed, options)
 			if what.is == "replaced" then is_formula = what.kind == "formula" else end
 			if is_formula and is_simple then at = at + max(0, free / 2) end
 
-			join(margin, placed.at(style.margin_top, wide), style.has_usual_top)
+			join(margin, placed.resolve_length(style.margin_top, wide), style.has_usual_top)
 			local marker = box.marker
 			if marker then
 				local one = { marker = marker, edge = style.is_rtl and at + w or at, is_rtl = style.is_rtl, depth = #open + 1 }
@@ -553,7 +553,7 @@ function M.new(boxed, options)
 						for _, one in ipairs({ inner.lead, inner.trail }) do
 							join_all(margin, one)
 						end
-						join(margin, placed.at(style.margin_bottom, wide), style.has_usual_bottom)
+						join(margin, placed.resolve_length(style.margin_bottom, wide), style.has_usual_bottom)
 						return
 					end
 					local lead, trail = not is_holding and edges.top == 0, not is_holding and edges.bottom == 0
@@ -576,14 +576,14 @@ function M.new(boxed, options)
 						end
 						own.first, own.last = content.first and content.first + edges.top, content.last and content.last + edges.top
 						-- The last baseline of what could scroll is the edge of its margin (CSS Align 3, 9.1).
-						if style.overflow_x ~= "visible" and style.overflow_x ~= "clip" then own.last = tallest + placed.at(style.margin_bottom, wide) end
+						if style.overflow_x ~= "visible" and style.overflow_x ~= "clip" then own.last = tallest + placed.resolve_length(style.margin_bottom, wide) end
 						return own
 					end)
 					if trail and not own_h then
 						join_all(margin, inner.trail)
 					end
 				end
-				join(margin, placed.at(style.margin_bottom, wide), style.has_usual_bottom)
+				join(margin, placed.resolve_length(style.margin_bottom, wide), style.has_usual_bottom)
 				return
 			end
 
@@ -649,7 +649,7 @@ function M.new(boxed, options)
 					break
 				end
 			end
-			join(margin, placed.at(style.margin_bottom, wide), style.has_usual_bottom)
+			join(margin, placed.resolve_length(style.margin_bottom, wide), style.has_usual_bottom)
 		end
 
 		for _, one in ipairs(all) do add(one, 0, width, tall, around) end
@@ -767,7 +767,7 @@ function M.new(boxed, options)
 		local function lay(room)
 			--: is(room, Number)
 			--: returns(inline.Size)
-			local left, right, top, bottom = placed.at(style.margin_left, room), placed.at(style.margin_right, room), placed.at(style.margin_top, room), placed.at(style.margin_bottom, room)
+			local left, right, top, bottom = placed.resolve_length(style.margin_left, room), placed.resolve_length(style.margin_right, room), placed.resolve_length(style.margin_top, room), placed.resolve_length(style.margin_bottom, room)
 			if box.marker then left, right, top, bottom = 0, 0, 0, 0 end
 			local own = nil
 			--: is(own, Optional(Placed))

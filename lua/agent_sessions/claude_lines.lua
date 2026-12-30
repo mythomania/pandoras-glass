@@ -65,7 +65,7 @@ local function with_edits(path, edits)
 	return { is = "changes", files = { { is = "edited", path = path, parts = parts } } }
 end
 
-function M.doing(tool_name, input, directory, session)
+function M.parse_tool_call(tool_name, input, directory, session)
 	--: is(tool_name, String)
 	--: is(input, Json)
 	--: is(directory, Optional(String))
@@ -108,7 +108,7 @@ local function files_in(value)
 		lines[#lines + 1] = "@@"
 		for _, line in ipairs(items_of((fields_of(one) or NONE).lines) or {}) do if type(line) == "string" then lines[#lines + 1] = line end end
 	end
-	return { { is = "edited", path = path, parts = patches.parts(lines) } }
+	return { { is = "edited", path = path, parts = patches.replacements_from_diff_lines(lines) } }
 end
 
 -- How the file and the program say it when somebody refused it.
@@ -172,7 +172,7 @@ function M.new(known, session_id)
 					if thought ~= "" then tell(known.thought(id(i), thought)) end
 				elseif what == "tool_use" then
 					local tool_id, name = text_of(own.id) or "", text_of(own.name) or ""
-					all[#all + 1] = { is = "begins", tool_id = tool_id, entry = known.action(id(i), M.doing(name, own.input or "", text_of(line.cwd), find_session(tool_id)), "running", nil) }
+					all[#all + 1] = { is = "begins", tool_id = tool_id, entry = known.action(id(i), M.parse_tool_call(name, own.input or "", text_of(line.cwd), find_session(tool_id)), "running", nil) }
 				else tell(known.unknown(id(i), what, json.write(block))) end
 			elseif what == "text" and text then
 				local is_added = line.isMeta == true or line.isSynthetic == true or line.isCompactSummary == true

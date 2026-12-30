@@ -8,8 +8,8 @@ local files = require("files.file")
 local results = require("results")
 
 --: local File = files.File
---: local Running = results.Running
---: Look = {
+--: local Running = results.Operation
+--: SpectrogramInfo = {
 --:   width = Number,
 --:   height = Number,
 --:   seconds = Number,
@@ -17,8 +17,8 @@ local results = require("results")
 --:   scale = String,
 --: }
 --: Spectrograms = {
---:   look = results.Lasting(Function({ File, results.Told(Look) }, { Running })),
---:   read = results.Lasting(Function({ File, results.Told(results.Content(String)) }, { Running })),
+--:   read_info = results.ImmutableResult(Function({ File, results.ResultCallback(SpectrogramInfo) }, { Running })),
+--:   read = results.ImmutableResult(Function({ File, results.ResultCallback(results.Content(String)) }, { Running })),
 --: }
 
 return {}

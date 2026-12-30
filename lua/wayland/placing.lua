@@ -19,7 +19,7 @@ local windows = require("window.window")
 
 local M = {}
 
---: local Place = placed.Place
+--: local Place = placed.WindowPlacement
 --: local Screen = placed.Screen
 --: local Box = placed.Box
 -- A window. id: the desktop's. tag: from xdg-toplevel-tag-v1. is_own: it belongs to this program. is_visible: its workspace is visible, and it isn't in an inactive tab. at: the name of its screen; nil: unknown. is_full: it's fullscreen, so its box isn't its normal one.
@@ -46,7 +46,7 @@ local M = {}
 --:   place = Function({ Function({ Optional(Place) }, {}) }, {}),
 --:   prepare = Function({ Place }, {}),
 --:   put = Function({ Function({}, {}), Function({ Optional(String) }, {}) }, {}),
---:   reshape = Function({ windows.Within, Function({}, {}) }, {}),
+--:   reshape = Function({ windows.WindowRectCallback, Function({}, {}) }, {}),
 --:   rest = Function({}, {}),
 --:   go_to = Function({}, {}),
 --:   around = Function({ Function({ Optional(Box) }, {}) }, {}),
@@ -57,7 +57,7 @@ local NONE, ONE = "\226\128\139", "\226\128\140"
 -- Enough for 65536 windows.
 local DIGITS = 16
 
-function M.mark(n)
+function M.create_title_marker(n)
 	--: is(n, Number)
 	--: returns(String)
 	local out = {}
@@ -82,16 +82,16 @@ local function is_on(own, s)
 	return x >= s.x and y >= s.y and x < s.x + s.w and y < s.y + s.h
 end
 
-function M.stands(desktop)
+function M.create_desktop_window_service(desktop)
 	--: is(desktop, Desktop)
-	--: returns(stands.Stands)
+	--: returns(stands.DesktopWindowService)
 	-- The program's windows at the last look, by tag.
 	local ids = {} --: is(ids, Map(String, String))
-	return { pointer = nil, set_hidden = desktop.set_hidden, keeps_press = desktop.keeps_press, popups_above = desktop.popups_above, animates_gaps = false, look = function(told)
+	return { pointer = nil, set_hidden = desktop.set_hidden, has_press_relative_pointer_positions = desktop.keeps_press, popups_above = desktop.popups_above, animates_gaps = false, read_desktop_snapshot = function(told)
 		desktop.look(function(seen)
 			--: is(seen, Optional(Seen))
 			if not seen then return told(nil) end
-			local standing = { screens = {}, windows = {} } --: is(standing, stands.Standing)
+			local standing = { screens = {}, windows = {} } --: is(standing, stands.DesktopSnapshot)
 			ids = {}
 			for _, s in ipairs(seen.screens) do standing.screens[#standing.screens + 1] = { name = s.name, x = s.x, y = s.y, w = s.w, h = s.h } end
 			for _, one in ipairs(seen.windows) do
@@ -161,7 +161,7 @@ function M.window(desktop, mark, found)
 			--: is(own, Optional(Shown)); is(seen, Optional(Seen))
 			if not own or not seen or own.is_full then return told(nil) end
 			for _, s in ipairs(seen.screens) do
-				if is_on(own, s) then return told(placed.of(own, seen.screens, s, { desktop = desktop.name, workspace = own.workspace, floats = own.floats, is_sticky = own.is_sticky })) end
+				if is_on(own, s) then return told(placed.placement_from_box(own, seen.screens, s, { desktop = desktop.name, workspace = own.workspace, floats = own.floats, is_sticky = own.is_sticky })) end
 			end
 			told(nil)
 		end)

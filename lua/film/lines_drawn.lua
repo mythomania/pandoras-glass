@@ -8,7 +8,7 @@ local layout = require("text.layout")
 local M = {}
 
 --: extends(layout.Layout, display_list.Layout)
---: Options = { x = Number, y = Number, w = Number, h = Number, style = Function({ Number }, { layout.Wanted }) }
+--: Options = { x = Number, y = Number, w = Number, h = Number, style = Function({ Number }, { layout.TextStyle }) }
 --: Row = { block = layout.Layout, line = films.Line }
 
 -- The size of the letters: this part of the height, the minimum and the maximum. WIDEST: how much of the width a line can take. SHADE: behind the text.

@@ -8,7 +8,7 @@ local tags = require("documents.tags")
 
 local M = {}
 
---: Cells = { rows = List(List(tables.Value)), typed = List(Map(Number, Boolean)) }
+--: Cells = { rows = List(List(tables.Value)), is_typed_input = List(Map(Number, Boolean)) }
 
 local MOST_BYTES, MOST_CELLS, WIDEST = 2 ^ 24, 100000, 1000
 
@@ -43,7 +43,7 @@ local function text_of(source, element, is_left_out)
 		--: is(own, tags.Element)
 		--: returns()
 		for _, node in ipairs(own.nodes) do
-			if node.is == "text" then tags.decoded(source, node.from, node.to, true, add)
+			if node.is == "text" then tags.decoded(source, node.start_byte, node.end_byte, true, add)
 			elseif node.name == "br" then out[#out + 1] = "\n"
 			elseif is_seen(node) and not is_left_out(node) then
 				local is_block = BLOCKS[node.name]
@@ -83,7 +83,7 @@ local function date_of(said, shown)
 	-- Before March 1900, spreadsheets disagree.
 	if not number or not (number >= 61 and number < 2958466) then return nil end
 	local seconds = math.floor(number * 86400 + 0.5)
-	local year, month, day = tables.date_of(tables.days_of(1899, 12, 30) + math.floor(seconds / 86400))
+	local year, month, day = tables.date_of(tables.unix_days_from_date(1899, 12, 30) + math.floor(seconds / 86400))
 	local has = {} --: is(has, Map(Number, Boolean))
 	for digits in shown:gmatch("%d+") do has[tonumber(digits) or 0] = true end
 	if not (has[year] or has[year % 100]) or not has[day] or not (has[month] or shown:find("[^%d%s%p]")) then return nil end
@@ -165,7 +165,7 @@ function M.read(text)
 	end
 	if wide == 0 or wide * #rows > MOST_CELLS then return nil end
 	for _, row in ipairs(rows) do for k = #row + 1, wide do row[k] = tables.NOTHING end end
-	return { rows = rows, typed = typed }
+	return { rows = rows, is_typed_input = typed }
 end
 
 return M

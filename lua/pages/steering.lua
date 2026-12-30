@@ -30,8 +30,8 @@ local JUST_NOW_MS = 1000
 --: Request = { address = String, is_going = Boolean, answer = Answer }
 -- done: is called once the engine has dealt with it.
 --: Done = Function({}, {})
---: Hands = { evaluate = Function({ String, Function({ Optional(String) }, {}) }, {}), resize = Function({ engine.Size }, {}), point = Function({ engine.Pointed, Done }, {}), key = Function({ engine.Pressed, Done }, {}), type = Function({ String, Done }, {}), read = Function({ results.Told(engine.Spoken) }, {}), press = Function({ engine.Spoken, Done }, {}), show = Function({ engine.Spoken, Done }, {}), stop = Function({}, {}) }
---: Options = { tools = results.Tools, source = engine.Source, hearing = engine.Hearing, hands = Hands }
+--: Hands = { evaluate = Function({ String, Function({ Optional(String) }, {}) }, {}), resize = Function({ engine.Size }, {}), point = Function({ engine.Pointed, Done }, {}), key = Function({ engine.Pressed, Done }, {}), type = Function({ String, Done }, {}), read = Function({ results.ResultCallback(engine.Spoken) }, {}), press = Function({ engine.Spoken, Done }, {}), show = Function({ engine.Spoken, Done }, {}), stop = Function({}, {}) }
+--: Options = { tools = results.EventLoop, source = engine.Source, hearing = engine.Hearing, hands = Hands }
 --: Steered = { wanted = Function({ Request }, {}), ready = Function({}, {}), drew = Function({ raster.Image }, {}), ended = Function({ String }, {}), is_over = Function({}, { Boolean }), is_shown = Function({}, { Boolean }), stop = Function({}, {}) }
 
 -- Without a word of its own, everything fails before it is asked for. What is left out of `sandbox` is forbidden: opening windows, sending forms, dialogs,
@@ -53,7 +53,7 @@ local function decoded(text)
 	end))
 end
 
-function M.written(address)
+function M.original_address_from_engine_address(address)
 	--: is(address, String)
 	--: returns(String)
 	if address:sub(1, #M.ORIGIN + 1) ~= M.ORIGIN .. "/" then return address end
@@ -227,13 +227,13 @@ end
 
 function M.view(options, told)
 	--: is(options, Options)
-	--: is(told, results.Told(engine.View))
+	--: is(told, results.ResultCallback(engine.View))
 	--: returns(Steered)
 	local tools, source, hearing, hands = options.tools, options.source, options.hearing, options.hands
 	local is_over, is_ready = false, false
 	local place, acted_ms, view = 0, -math.huge, nil --: is(view, Optional(engine.View))
 	local loading, was_told = {}, {}
-	--: is(loading, Map(Request, results.Running)); is(was_told, Map(String, Boolean))
+	--: is(loading, Map(Request, results.Operation)); is(was_told, Map(String, Boolean))
 
 	local order = M.in_order()
 	local function evaluate(script, hear)
@@ -250,7 +250,7 @@ function M.view(options, told)
 
 	local function finish()
 		is_over = true
-		for _, running in pairs(loading) do running.stop() end
+		for _, running in pairs(loading) do running.cancel() end
 		loading = {}
 	end
 	local function missed(address)
@@ -275,10 +275,10 @@ function M.view(options, told)
 	local function telling(what, value, hear, read)
 		--: is(what, String)
 		--: is(value, json.Json)
-		--: is(hear, results.Told(T))
+		--: is(hear, results.ResultCallback(T))
 		--: is(read, Function({ String }, { Optional(T) }))
-		--: returns(results.Running)
-		if is_over then return results.later(tools, hear, results.failed("the page is no longer open")) end
+		--: returns(results.Operation)
+		if is_over then return results.deliver_later(tools, hear, results.failed("the page is no longer open")) end
 		local is_told = false
 		local function tell(result)
 			--: is(result, results.Result(T))
@@ -291,7 +291,7 @@ function M.view(options, told)
 			local found = text and read(text)
 			if found ~= nil then tell({ is = "done", value = found }) else tell(results.failed("the page didn't answer")) end
 		end)
-		return { stop = function() tools.wake(function() tell({ is = "stopped" }) end, tools.now_ms()) end }
+		return { cancel = function() tools.schedule(function() tell({ is = "stopped" }) end, tools.now_ms()) end }
 	end
 
 	local function found_in(text)
@@ -321,21 +321,21 @@ function M.view(options, told)
 			copy = function(hear) return telling("copy", "", hear, function(text) return text end) end,
 			select_all = function() ask("select_all", "", nothing) end,
 			read = function(hear)
-				if is_over then return results.later(tools, hear, results.failed("the page is no longer open")) end
+				if is_over then return results.deliver_later(tools, hear, results.failed("the page is no longer open")) end
 				local is_told = false
 				local function tell(result)
 					if is_told then return end
 					is_told = true
 					hear(result)
 				end
-				--: is(tell, results.Told(engine.Spoken))
+				--: is(tell, results.ResultCallback(engine.Spoken))
 				order(false, function(done)
 					hands.read(function(result)
 						tell(result)
 						done()
 					end)
 				end)
-				return { stop = function() tools.wake(function() tell({ is = "stopped" }) end, tools.now_ms()) end }
+				return { cancel = function() tools.schedule(function() tell({ is = "stopped" }) end, tools.now_ms()) end }
 			end,
 			press = function(spoken)
 				if is_over then return end
@@ -364,7 +364,7 @@ function M.view(options, told)
 	local function wanted(request)
 		--: is(request, Request)
 		--: returns()
-		local address = M.written(request.address)
+		local address = M.original_address_from_engine_address(request.address)
 		if is_over then return end
 		if request.is_going then
 			request.answer(nil, "")
@@ -400,7 +400,7 @@ function M.view(options, told)
 			if not view then
 				local own = build()
 				view = own
-				told(results.done(own))
+				told(results.success(own))
 			end
 			draw(picture)
 		end,
@@ -413,7 +413,7 @@ function M.view(options, told)
 			if is_over or view then return end
 			finish()
 			hands.stop()
-			tools.wake(function() told({ is = "stopped" }) end, tools.now_ms())
+			tools.schedule(function() told({ is = "stopped" }) end, tools.now_ms())
 		end }
 end
 

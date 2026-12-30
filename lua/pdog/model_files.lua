@@ -19,8 +19,8 @@ local min = math.min
 -- How many bytes of a file beside a model are read at once.
 local PIECE = 4 * 2 ^ 20
 
---: Beside = Function({ List(String), results.Told(files.File) }, {})
---: Options = { files = on_disk.Files, read_model = Function({ sources.From, reading.Done }, {}), wake = Function({ Function({}, {}), Optional(Number) }, {}) }
+--: Beside = Function({ List(String), results.ResultCallback(files.File) }, {})
+--: Options = { files = on_disk.Files, read_model = Function({ sources.MediaSource, reading.ModelReadCallback }, {}), wake = Function({ Function({}, {}), Optional(Number) }, {}) }
 --: ModelFiles = { on_disk = Function({ String }, { openings.File }), reached = Function({ files.File, Beside }, { openings.File }) }
 
 return function(o)
@@ -36,7 +36,7 @@ return function(o)
 	local function at_path(path)
 		--: is(path, String)
 		--: returns(openings.File)
-		local own = { read = function(done) o.read_model({ path = path, bytes = nil }, done) end, beside = function(names, into, done)
+		local own = { read = function(done) o.read_model({ path = path, bytes = nil }, done) end, read_referenced_file = function(names, into, done)
 			local real = path_beside(path, names)
 			if not real then return done("it isn't in the model's folder") end
 			local file = o.files.open(real)
@@ -45,7 +45,7 @@ return function(o)
 			local at, size = 0, into:size()
 			local function go_on()
 				local count = min(PIECE, size - at)
-				local got = count > 0 and file:fill(into:part(at, count)) or 0
+				local got = count > 0 and file:fill(into:subarray(at, count)) or 0
 				at = at + count
 				if got ~= count or at >= size then
 					file:close()
@@ -69,10 +69,10 @@ return function(o)
 				return o.wake(function() done(nil, ("Can't read this model: files over %d MiB can only be read from a disk."):format(files.MOST_AT_ONCE / 2 ^ 20)) end, 0)
 			end
 			file.read(function(content)
-				if content.is ~= "done" then return done(nil, results.why(content)) end
+				if content.is ~= "done" then return done(nil, results.error_message_from_result(content)) end
 				o.read_model({ path = nil, bytes = content.value }, done)
 			end)
-		end, beside = function(names, into, done)
+		end, read_referenced_file = function(names, into, done)
 			beside(names, function(found)
 				if found.is ~= "done" then return done("it isn't in the model's folder") end
 				local other, at, size = found.value, 0, into:size()
@@ -82,7 +82,7 @@ return function(o)
 					other.read_part({ from_byte = at, count_bytes = count }, function(part)
 						if part.is ~= "done" then return done("it can't be read") end
 						if #part.value ~= count then return done("it's shorter than the model says") end
-						into:put(at, part.value)
+						into:write_string(at, part.value)
 						at = at + count
 						o.wake(go_on, 0)
 					end)

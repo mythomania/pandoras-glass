@@ -28,31 +28,31 @@
 --   Level: peak: the largest sample since the one before, from 0 to 1
 local results = require("results")
 
---: local Running = results.Running
---: local Nothing = results.Nothing
+--: local Running = results.Operation
+--: local Nothing = results.NoValue
 --: Kind = OneOf("program", "device", "monitor", "made here")
 --: MadeBy = OneOf("system", "person")
 --: Thing = {
 --:   key = results.Key(String),
---:   gives = Boolean,
---:   kind = Kind,
+--:   is_source = Boolean,
+--:   endpoint_type = Kind,
 --:   name = String,
---:   about = Optional(String),
+--:   stream_description = Optional(String),
 --:   icon_name = Optional(String),
 --:   process_number = Optional(Number),
 --:   application_id = Optional(String),
 --:   program_file = Optional(String),
 --:   other_side = Optional(String),
---:   is_busy = Boolean,
+--:   is_active = Boolean,
 --: }
 --: Line = {
---:   from = String,
---:   to = String,
---:   is_busy = Boolean,
---:   made_by = MadeBy,
+--:   source_key = String,
+--:   destination_key = String,
+--:   is_active = Boolean,
+--:   created_by = MadeBy,
 --: }
 --: Graph = {
---:   things = List(Thing),
+--:   endpoints = List(Thing),
 --:   lines = List(Line),
 --: }
 --: Level = {
@@ -64,8 +64,8 @@ local results = require("results")
 --: }
 --: SomethingChanged = {}
 --: Pair = {
---:   from = String,
---:   to = String,
+--:   source_key = String,
+--:   destination_key = String,
 --: }
 --: Keys = {
 --:   keys = List(String),
@@ -74,11 +74,11 @@ local results = require("results")
 --:   follow = results.ReadOnly(Function({ results.Follower(Heard) }, { Running })),
 --: }
 --: SoundGraph = {
---:   look = results.ReadOnly(Function({ results.Told(Graph) }, { Running })),
+--:   read_graph = results.ReadOnly(Function({ results.ResultCallback(Graph) }, { Running })),
 --:   follow = results.ReadOnly(Function({ results.Follower(SomethingChanged) }, { Running })),
---:   connect = results.Idempotent(Function({ Pair, results.Told(Nothing) }, { Running })),
---:   disconnect = results.Idempotent(Function({ Pair, results.Told(Nothing) }, { Running })),
---:   levels = Optional(results.Lasting(Function({ Keys, results.Told(Levels) }, { Running }))),
+--:   connect = results.Idempotent(Function({ Pair, results.ResultCallback(Nothing) }, { Running })),
+--:   disconnect = results.Idempotent(Function({ Pair, results.ResultCallback(Nothing) }, { Running })),
+--:   levels = Optional(results.ImmutableResult(Function({ Keys, results.ResultCallback(Levels) }, { Running }))),
 --: }
 
 return {}

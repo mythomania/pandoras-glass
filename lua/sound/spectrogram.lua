@@ -42,10 +42,10 @@ local SIZE, BINS, FLOOR, CLIPPED = M.SIZE, M.BINS, M.FLOOR, M.CLIPPED
 --:   columns = Number,
 --:   levels = memories.Bytes,
 --:   clipped = memories.Bytes,
---:   is_whole = Boolean,
+--:   is_complete = Boolean,
 --: }
 --: Reader = {
---:   take = Function({ memories.Floats, Number, Number, Number, Number, Strip }, {}),
+--:   add_samples = Function({ memories.Floats, Number, Number, Number, Number, Strip }, {}),
 --:   measure = Function({ Number, Strip, Number }, {}),
 --: }
 -- first, last: frequencies of the spectrum, from 0. share: below 0: the row is the loudest of them; otherwise this much of `last` and the rest of `first`.
@@ -58,7 +58,7 @@ local SIZE, BINS, FLOOR, CLIPPED = M.SIZE, M.BINS, M.FLOOR, M.CLIPPED
 function M.strip(memory, columns)
 	--: is(memory, memories.Memory); is(columns, Number)
 	--: returns(Strip)
-	local strip = { columns = columns, levels = memory.Bytes(columns * BINS), clipped = memory.Bytes(columns), is_whole = false } --: is(strip, Strip)
+	local strip = { columns = columns, levels = memory.Bytes(columns * BINS), clipped = memory.Bytes(columns), is_complete = false } --: is(strip, Strip)
 	return strip
 end
 
@@ -105,7 +105,7 @@ function M.reader()
 			if level > levels:get(base + i) then levels:set(base + i, level) end
 		end
 	end
-	local reader = { take = take, measure = measure_at } --: is(reader, Reader)
+	local reader = { add_samples = take, measure = measure_at } --: is(reader, Reader)
 	return reader
 end
 

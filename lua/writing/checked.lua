@@ -43,12 +43,12 @@ local M = {}
 --: Started = {
 --:     program = commands.Program,
 --:     directory = places.Place,
---:     reads = List(places.Place),
+--:     readable_paths = List(places.Place),
 --:     environment = List(String),
 --: }
 --: Limits = { seconds = Number, output_bytes = Number }
 --: Options = {
---:     tools = results.Tools,
+--:     event_loop = results.EventLoop,
 --:     checker = Checker,
 --:     start = Function({ String, String }, { Optional(Started) }),
 --:     limits = Function({}, { Limits }),
@@ -86,22 +86,22 @@ local OLD = "this text was changed or closed since"
 
 function M.helper(options)
 	--: is(options, Options)
-	--: returns(helpers.Helper)
-	local tools, checker = options.tools, options.checker
+	--: returns(helpers.LanguageAssistant)
+	local tools, checker = options.event_loop, options.checker
 	local is_closed = false
 	local function open_text(new)
 		--: is(new, helpers.NewText)
 		--: returns(helpers.OpenText)
 		local is_old = false
 		local function list_problems(told)
-			--: is(told, results.Told(List(helpers.Problem)))
-			--: returns(results.Running)
-			if is_old then return results.later(tools, told, results.failed(OLD)) end
+			--: is(told, results.ResultCallback(List(helpers.Problem)))
+			--: returns(results.Operation)
+			if is_old then return results.deliver_later(tools, told, results.failed(OLD)) end
 			local started = checker.fits(new.name, new.content) and options.start(new.name, new.content) or nil
-			if not started then return results.later(tools, told, results.done({})) end
+			if not started then return results.deliver_later(tools, told, results.success({})) end
 			local limits = options.limits()
 			local output, said, size, is_over, is_given_up = {}, {}, 0, false, false --: is(output, List(String)); is(said, List(String))
-			local run = nil --: is(run, Optional(commands.Run))
+			local run = nil --: is(run, Optional(commands.RunningProcess))
 			local function give_up()
 				local own = run
 				if is_over or is_given_up or not own then return end
@@ -116,12 +116,12 @@ function M.helper(options)
 				into[#into + 1] = bytes
 			end
 			local why
-			run, why = started.program:run({ program = started.program.name, words = checker.words(new.name, new.content), places = started.reads }, { directory = started.directory, environment = started.environment, input = true, network = false }, {
-				output = function(bytes) take(output, bytes) end, said = function(bytes) take(said, bytes) end, ended = function(ending)
+			run, why = started.program:run({ program = started.program.name, arguments = checker.words(new.name, new.content), path_capabilities = started.readable_paths }, { directory = started.directory, environment = started.environment, input = true, network = false }, {
+				output = function(bytes) take(output, bytes) end, on_stderr = function(bytes) take(said, bytes) end, on_exit = function(ending)
 					is_over = true
 					if ending.stopped and not is_given_up then return told({ is = "stopped" }) end
 					local code = ending.code
-					if is_given_up or not code then return told(results.done({})) end
+					if is_given_up or not code then return told(results.success({})) end
 					local found, trouble = checker.read({ output = table.concat(output), said = table.concat(said), code = code }, M.lines(new.content))
 					if not found then return told(results.failed(checker.name .. ": " .. (trouble or "its output isn't understood"))) end
 					local all = {} --: is(all, List(helpers.Problem))
@@ -132,33 +132,33 @@ function M.helper(options)
 							for k, change in ipairs(fix.changes) do changes[k] = { name = new.name, from_byte = change.from_byte, to_byte = change.to_byte, text = change.text } end
 							fixes[j] = { title = fix.title, changes = changes }
 						end
-						all[i] = { from_byte = one.from_byte, to_byte = one.to_byte, kind = one.kind, message = one.message, list_fixes = function(heard) return results.later(tools, heard, results.done(fixes)) end }
+						all[i] = { from_byte = one.from_byte, to_byte = one.to_byte, diagnostic_severity = one.kind, message = one.message, list_fixes = function(heard) return results.deliver_later(tools, heard, results.success(fixes)) end }
 					end
 					table.sort(all, function(a, b) return a.from_byte < b.from_byte end)
-					told(results.done(all))
+					told(results.success(all))
 				end })
 			local own = run
-			if not own then return results.later(tools, told, results.failed(checker.name .. ": " .. (why or "it can't be started"))) end
+			if not own then return results.deliver_later(tools, told, results.failed(checker.name .. ": " .. (why or "it can't be started"))) end
 			own:write(new.content)
 			own:finish_input()
-			tools.wake(give_up, tools.now_ms() + limits.seconds * 1000)
-			return { stop = function() if not is_over then own:stop() end end }
+			tools.schedule(give_up, tools.now_ms() + limits.seconds * 1000)
+			return { cancel = function() if not is_over then own:stop() end end }
 		end
 		return { name = new.name, content = new.content, list_problems = list_problems, change = function(content, told)
-			if is_old or is_closed then return results.later(tools, told, results.failed(OLD)) end
+			if is_old or is_closed then return results.deliver_later(tools, told, results.failed(OLD)) end
 			is_old = true
-			return results.later(tools, told, results.done(open_text({ name = new.name, content = content })))
+			return results.deliver_later(tools, told, results.success(open_text({ name = new.name, content = content })))
 		end, close = function(told)
 			is_old = true
-			return results.later(tools, told, results.nothing)
+			return results.deliver_later(tools, told, results.success_without_value)
 		end, edit = nil, complete = nil, find_definitions = nil, find_uses = nil, explain = nil, rename = nil }
 	end
 	return { open = function(new, told)
-		if is_closed then return results.later(tools, told, results.failed("it's closed")) end
-		return results.later(tools, told, results.done(open_text(new)))
+		if is_closed then return results.deliver_later(tools, told, results.failed("it's closed")) end
+		return results.deliver_later(tools, told, results.success(open_text(new)))
 	end, close = function(told)
 		is_closed = true
-		return results.later(tools, told, results.nothing)
+		return results.deliver_later(tools, told, results.success_without_value)
 	end }
 end
 

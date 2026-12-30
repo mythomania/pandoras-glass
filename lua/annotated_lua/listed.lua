@@ -15,7 +15,7 @@ local function listed(files, root, is_wanted)
 			local path = below == "" and entry.name or below .. "/" .. entry.name
 			if entry.name ~= ".git" and not foreign[path] then
 				if is_wanted(path) then all[#all + 1] = path end
-				if entry.kind == "dir" then look(path) end
+				if entry.file_type == "dir" then look(path) end
 			end
 		end
 	end

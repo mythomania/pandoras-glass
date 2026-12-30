@@ -123,14 +123,14 @@ local function shown(number)
 	if number == math.floor(number) and math.abs(number) < 2 ^ 53 then return (string.format("%.0f", number):gsub("^%-0$", "0")) end
 	return (string.format("%.12g", number))
 end
-M.shown = shown
+M.format_number = shown
 
 local reading = { read = function(text)
 	local value, computed = value_of(text)
 	-- Not a number: 0/0, or the root of something negative. Without end: 1/0.
 	if not value or not computed or value ~= value or math.abs(value) == math.huge then return {} end
-	return { { is = "answer", text = shown(value), note = (text:match("^%s*(.-)%s*$") or text) .. " =" } }
-end } --: is(reading, readings.Reading)
-M.reading = reading
+	return { { is = "answer", text = shown(value), secondary_text = (text:match("^%s*(.-)%s*$") or text) .. " =" } }
+end } --: is(reading, readings.AnswerProvider)
+M.answer_provider = reading
 
 return M

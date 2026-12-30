@@ -2,7 +2,7 @@
 -- lua/annotated_lua/places.lua looks for.
 local s = require("formatting.style")
 
-local at, gap = s.at, s.gap
+local at, gap = s.position_pattern, s.gap
 local BLOCKS = "body orelse statements"
 local spelled = {} --: is(spelled, List(s.Style))
 for choice, answer in pairs({
@@ -13,7 +13,7 @@ for choice, answer in pairs({
 	spelled[#spelled + 1] = s.spelling(choice, answer)
 end
 
-return s.first({
+return s.first_match({
 	gap(at("_", BLOCKS, BLOCKS), "line"), gap(at("Call MethodCall", "_", "("), "none"), gap(at("_", "_", "_"), "space"),
-	s.depth(at("_", "_", "_"), "same"), s.run(at("_", "_", "_"), "apart"), s.first(spelled),
+	s.depth(at("_", "_", "_"), "same"), s.run(at("_", "_", "_"), "apart"), s.first_match(spelled),
 })

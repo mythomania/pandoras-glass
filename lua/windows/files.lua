@@ -68,7 +68,7 @@ return function(c, memory)
 			return n, nil
 		elseif not content then return nil, no_file("read", self) end
 		local n = math.max(0, math.min(room:size(), #content - self.at))
-		if n > 0 then room:put(0, content:sub(self.at + 1, self.at + n)) end
+		if n > 0 then room:write_string(0, content:sub(self.at + 1, self.at + n)) end
 		self.at = self.at + n
 		return n, nil
 	end
@@ -159,7 +159,7 @@ return function(c, memory)
 		--: returns(File)
 		local self = setmetatable({ own = own, path = p, at = 0, content = content }, File)
 		--: is(self.own, Optional(win.win_file)); is(self.content, Optional(String))
-		handles.note(self, function(use)
+		handles.register_handle_access(self, function(use)
 			--: is(use, Function({ win.win_file }, {}))
 			local own_file, why = made(self)
 			if not own_file then return why end
@@ -242,10 +242,10 @@ return function(c, memory)
 		--: returns(Status)
 		local kind = about:get(0)
 		local is_program = kind == c.WIN_FOLDER or kind == c.WIN_FILE and PROGRAMS[(p:match("%.(%w+)$") or ""):lower()] == true
-		return { kind = kind == c.WIN_FILE and "file" or kind == c.WIN_FOLDER and "dir" or kind == c.WIN_LINK and "link" or "other",
+		return { file_type = kind == c.WIN_FILE and "file" or kind == c.WIN_FOLDER and "dir" or kind == c.WIN_LINK and "link" or "other",
 			rights = 256 + (about:get(1) ~= 0 and 128 or 0) + (is_program and 64 or 0),
 			-- The upper 16 bits of NTFS' 64 count how often the lower ones were given to another file, and all of them don't fit into a Number: they are in `born`. When it was made can be set by programs, and a new file gets it from one of the same name that is just gone.
-			number = about:get(7) % 65536 * 2 ^ 32 + about:get(6), device = about:get(5), places = about:get(8), size = about:get(2), mtime = about:get(3), mtime_ns = about:get(4), ctime = about:get(9), ctime_ns = about:get(10),
+			number = about:get(7) % 65536 * 2 ^ 32 + about:get(6), device = about:get(5), hard_link_count = about:get(8), size = about:get(2), mtime = about:get(3), mtime_ns = about:get(4), ctime = about:get(9), ctime_ns = about:get(10),
 			born = ("%.0f %.0f.%09.0f"):format(math.floor(about:get(7) / 65536), about:get(11), about:get(12)), is_hidden = about:get(14) ~= 0 or nil }
 	end
 	function M.status(p)
@@ -257,7 +257,7 @@ return function(c, memory)
 	end
 	function M.hold(p, follows)
 		--: is(p, String); is(follows, Boolean)
-		--: returns(Optional(on_disk.Held), Optional(String))
+		--: returns(Optional(on_disk.ItemHandle), Optional(String))
 		local held, code = c.win_open(named(p), follows and c.WIN_HOLD_TARGET or c.WIN_HOLD)
 		if not held then return nil, message("cannot find", p, code) end
 		local own = held
@@ -317,7 +317,7 @@ return function(c, memory)
 			if size == 0 then break end
 			for kind, name in room:text(0, size):gmatch("(.)([^%z]+)%z") do
 				local number = kind:byte()
-				out[#out + 1] = { name = name, kind = number == c.WIN_LINK and "link" or number == c.WIN_FOLDER and "dir" or "file" }
+				out[#out + 1] = { name = name, file_type = number == c.WIN_LINK and "link" or number == c.WIN_FOLDER and "dir" or "file" }
 			end
 		end
 		c.win_list_close(list)
@@ -511,6 +511,6 @@ return function(c, memory)
 		return room:text(0, count)
 	end
 
-	local own = { open = M.open, create = M.create, in_memory = M.in_memory, read_file = M.read_file, replace_file = M.replace_file, stat = M.stat, status = M.status, kind = M.kind, is_link = M.is_link, is_free = M.is_free, list = M.list, realpath = M.realpath, cwd = M.cwd, sync_dir = M.sync_dir, make_private = M.make_private, rename = M.rename, rename_to_free = M.rename_to_free, is_encrypted = M.is_encrypted, exchange = M.exchange, hold = M.hold, add_name = M.add_name, make_link = M.make_link, read_link = M.read_link, attributes = M.attributes, set_attribute = M.set_attribute, remove_attribute = M.remove_attribute, can_write = M.can_write, set_rights = M.set_rights, make_dir = M.make_dir, remove_dir = M.remove_dir, remove = M.remove, shown = M.shown, written = M.written } --: is(own, on_disk.Files)
+	local own = { open = M.open, create = M.create, in_memory = M.in_memory, read_file = M.read_file, replace_file = M.replace_file, stat = M.stat, status = M.status, find_file_type = M.kind, is_link = M.is_link, is_free = M.is_free, list = M.list, realpath = M.realpath, cwd = M.cwd, sync_dir = M.sync_dir, make_private = M.make_private, rename = M.rename, rename_to_free = M.rename_to_free, is_encrypted = M.is_encrypted, exchange = M.exchange, open_item_handle = M.hold, add_name = M.add_name, make_link = M.make_link, read_link = M.read_link, attributes = M.attributes, set_attribute = M.set_attribute, remove_attribute = M.remove_attribute, can_write = M.can_write, set_rights = M.set_rights, make_dir = M.make_dir, remove_dir = M.remove_dir, remove = M.remove, native_path_from_path = M.shown, path_from_native_path = M.written } --: is(own, on_disk.Files)
 	return { on_disk = own, random = random, about = about }
 end

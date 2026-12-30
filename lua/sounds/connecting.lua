@@ -10,7 +10,7 @@ local connections = require("sounds.connections")
 local results = require("results")
 
 --: local Port = connections.Port
---: local Steps = results.Steps
+--: local Steps = results.OperationSequence
 --: End = { key = String, number = Number, owner_name = String, name = String, kind = connections.Kind, direction = connections.Direction }
 --: Link = { from = Number, to = Number }
 --: Graph = { ports = List(End), links = List(Link) }
@@ -26,10 +26,10 @@ local function find(graph, key)
 end
 
 function M.connections(tools, look, change, follow)
-	--: is(tools, results.Tools)
-	--: is(look, Function({ Steps, Function({ results.Trouble }, {}), Function({ Graph }, {}) }, {}))
-	--: is(change, Function({ Steps, End, End, Boolean, Function({ results.Trouble }, {}), Function({}, {}) }, {}))
-	--: is(follow, Function({ results.Follower(connections.SomethingChanged) }, { results.Running }))
+	--: is(tools, results.EventLoop)
+	--: is(look, Function({ Steps, Function({ results.ErrorResult }, {}), Function({ Graph }, {}) }, {}))
+	--: is(change, Function({ Steps, End, End, Boolean, Function({ results.ErrorResult }, {}), Function({}, {}) }, {}))
+	--: is(follow, Function({ results.Follower(connections.SomethingChanged) }, { results.Operation }))
 	--: returns(connections.Connections)
 	local ends = weak_map()
 	--: is(ends, Map(Port, End))
@@ -39,31 +39,31 @@ function M.connections(tools, look, change, follow)
 		--: is(own, End)
 		--: is(other, Port)
 		--: is(is_wanted, Boolean)
-		--: is(told, results.Told(results.Nothing))
-		--: returns(results.Running)
+		--: is(told, results.ResultCallback(results.NoValue))
+		--: returns(results.Operation)
 		local its = ends[other]
 		local why = not its and "this port is one of another server" or other.kind ~= own.kind and "one is for sound and the other for MIDI"
 			or other.direction == own.direction and (own.direction == "gives" and "both give, and none takes" or "both take, and none gives") or nil
-		if why or not its then return results.later(tools, told, results.failed(why or "")) end
+		if why or not its then return results.deliver_later(tools, told, results.failed(why or "")) end
 		local giver, taker = own.direction == "gives" and own or its, own.direction == "gives" and its or own
-		local steps = results.steps()
+		local steps = results.create_operation_sequence()
 		look(steps, told, function(graph)
 			local from, to = find(graph, giver.key), find(graph, taker.key)
 			if not from or not to then return told(results.failed("one of the ports is gone")) end
 			local is_connected = false
 			for _, one in ipairs(graph.links) do if one.from == from.number and one.to == to.number then is_connected = true end end
-			if is_connected == is_wanted then return told(results.nothing) end
-			change(steps, from, to, is_wanted, told, function() told(results.nothing) end)
+			if is_connected == is_wanted then return told(results.success_without_value) end
+			change(steps, from, to, is_wanted, told, function() told(results.success_without_value) end)
 		end)
-		return steps.running
+		return steps.operation
 	end
 
 	port_of = function(own)
 		--: is(own, End)
 		--: returns(Port)
 		local port = { owner_name = own.owner_name, name = own.name, kind = own.kind, direction = own.direction, list_connected = function(told)
-			--: is(told, results.Told(List(Port)))
-			local steps = results.steps()
+			--: is(told, results.ResultCallback(List(Port)))
+			local steps = results.create_operation_sequence()
 			look(steps, told, function(graph)
 				local now = find(graph, own.key)
 				if not now then return told(results.failed("the port is gone")) end
@@ -72,9 +72,9 @@ function M.connections(tools, look, change, follow)
 					local number = link.from == now.number and link.to or link.to == now.number and link.from or nil
 					for _, one in ipairs(graph.ports) do if one.number == number then others[#others + 1] = port_of(one) end end
 				end
-				told(results.done(others))
+				told(results.success(others))
 			end)
-			return steps.running
+			return steps.operation
 		end, connect = function(other, told) return make(own, other, true, told) end, disconnect = function(other, told) return make(own, other, false, told) end }
 		--: is(port, Port)
 		ends[port] = own
@@ -82,14 +82,14 @@ function M.connections(tools, look, change, follow)
 	end
 
 	return { list_ports = function(told)
-		--: is(told, results.Told(List(Port)))
-		local steps = results.steps()
+		--: is(told, results.ResultCallback(List(Port)))
+		local steps = results.create_operation_sequence()
 		look(steps, told, function(graph)
 			local all = {} --: is(all, List(Port))
 			for i, one in ipairs(graph.ports) do all[i] = port_of(one) end
-			told(results.done(all))
+			told(results.success(all))
 		end)
-		return steps.running
+		return steps.operation
 	end, follow = follow }
 end
 

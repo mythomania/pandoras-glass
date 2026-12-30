@@ -15,11 +15,11 @@ local LOOK = { text = "#202124", faint = "#5f6368", back = "#ffffff", raised = "
 local function shown(world, name, reading, most_bytes)
 	local place = world.directory()
 	local own = { write = place.write, folder = world.folder(place.path), colored = nil }
-	own.find = function(wanted) return world.value(function(told) return folders.find(own.folder, wanted, told) end) end
+	own.find = function(wanted) return world.value(function(told) return folders.get_entry(own.folder, wanted, told) end) end
 	own.open = function()
 		local all = support.fonts("C")
 		own.viewing = viewings.new({ fonts = fonts.new(all, { system = nil, generic = {}, last = assert(all.face(support.BUNDLED)) }), math_families = {}, look = function() return LOOK end, is_dark = function() return false end, follow = function() end,
-			load = following.beside(world.tools, own.folder, 100000), picture = nil, colored = function(block) return own.colored and own.colored(block) end })
+			load = following.create_folder_loader(world.tools, own.folder, 100000), picture = nil, colored = function(block) return own.colored and own.colored(block) end })
 		own.viewing:fit(500, 300, 1920, 1080, 1)
 		own.following = following.new({ tools = world.tools, folder = own.folder, name = name, read = reading, viewing = own.viewing, most_bytes = most_bytes or 100000 })
 	end
@@ -82,10 +82,10 @@ function CHECKS.a_page_with_pictures_beside_it(world, _, eq)
 <img src="in/a%20b.png?1"><img src="../outside.png"><img src="/etc/hostname"><img src="leads.png"><img src="in/%2e%2e/look.css"><img src="https://example.org/seen.gif"><img src="//example.org/seen.gif">]])
 	own.open()
 	world.run(function() return own.text():find("^More\ncafé") ~= nil end)
-	local function has(text) return function() return require("pages.html").written(own.viewing:html().root):find(text, 1, true) ~= nil end end
+	local function has(text) return function() return require("pages.html").serialize(own.viewing:html().root):find(text, 1, true) ~= nil end end
 	world.run(has("data:image/png;base64,"))
 	world.run(has("color: #ff0000"))
-	local source = require("pages.html").written(own.viewing:html().root)
+	local source = require("pages.html").serialize(own.viewing:html().root)
 	local _, count = source:gsub("data:image", "")
 	eq(count, 1, "only what lies beside it")
 	for _, one in ipairs({ "../outside.png", "/etc/hostname", "leads.png", "in/%2e%2e/look.css", "https://example.org/seen.gif", "//example.org/seen.gif" }) do eq(source:find('src="' .. one .. '"', 1, true) ~= nil, true, one) end
@@ -109,8 +109,8 @@ function CHECKS.colors_for_code(world, _, eq)
 	end, function() own.viewing:restyle() end)
 	own.write("notes.md", "```lua\nlocal a = 'text' -- why\nlocal function other() return 12 end\n```\n\n```cobol\nMOVE 1\n```\n\n    plain = 1\n")
 	own.open()
-	world.run(function() return require("pages.html").written(own.viewing:html().root):find('class="s-comment"', 1, true) ~= nil end)
-	local source = require("pages.html").written(own.viewing:html().root)
+	world.run(function() return require("pages.html").serialize(own.viewing:html().root):find('class="s-comment"', 1, true) ~= nil end)
+	local source = require("pages.html").serialize(own.viewing:html().root)
 	for _, one in ipairs({ [[<span class="s-text">'text'</span>]], [[<span class="s-comment">-- why</span>]], [[<span class="s-name">other</span>]], [[<span class="s-number">12</span>]], ">MOVE 1<", ">plain = 1<" }) do eq(source:find(one, 1, true) ~= nil, true, one .. " in " .. source) end
 	for _, one in ipairs(asked) do eq(one == "lua" or one == "cobol", true, one) end
 	own.following:close()

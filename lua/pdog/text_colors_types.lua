@@ -4,26 +4,26 @@ local described = require("web.described")
 local own = {
 	["pdog.text_colors.What"] = { is = "record",
 		fields = {
-			{ name = "language", kind = { is = "text", holds = "nothing private" } },
-			{ name = "around", kind = { is = "optional", of = { is = "text", holds = "nothing private" } } },
-			{ name = "text", kind = { is = "text", holds = "content" } },
+			{ name = "language", data_type = { is = "text", sensitivity = "nothing private" } },
+			{ name = "around", data_type = { is = "optional", value_type = { is = "text", sensitivity = "nothing private" } } },
+			{ name = "text", data_type = { is = "text", sensitivity = "content" } },
 		},
 		functions = {},
 		key = nil, counts_as = {  } },
 	["pdog.text_colors.Colors"] = { is = "record",
 		fields = {
-			{ name = "names", kind = { is = "list", of = { is = "text", holds = "nothing private" } } },
-			{ name = "places", kind = { is = "list", of = { is = "number" } } },
+			{ name = "names", data_type = { is = "list", element_type = { is = "text", sensitivity = "nothing private" } } },
+			{ name = "places", data_type = { is = "list", element_type = { is = "number" } } },
 		},
 		functions = {},
 		key = nil, counts_as = {  } },
 	["pdog.text_colors.TextColors"] = { is = "record",
 		fields = {},
 		functions = {
-			{ name = "read", does = "reads", destroys = false, way = "called", takes = { is = "type", name = "pdog.text_colors.What" }, gives = { is = "type", name = "pdog.text_colors.Colors" }, is_optional = false },
-			{ name = "outline", does = "reads", destroys = false, way = "called", takes = { is = "type", name = "pdog.text_colors.What" }, gives = { is = "type", name = "pdog.text_colors.Colors" }, is_optional = false },
+			{ name = "read", side_effects = "reads", destroys = false, response_type = "called", parameter_type = { is = "type", name = "pdog.text_colors.What" }, result_type = { is = "type", name = "pdog.text_colors.Colors" }, is_optional = false },
+			{ name = "outline", side_effects = "reads", destroys = false, response_type = "called", parameter_type = { is = "type", name = "pdog.text_colors.What" }, result_type = { is = "type", name = "pdog.text_colors.Colors" }, is_optional = false },
 		},
 		key = nil, counts_as = {  } },
 } --: is(own, described.Types)
 
-return described.with(own, {  })
+return described.merge(own, {  })

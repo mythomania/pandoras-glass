@@ -16,8 +16,8 @@ local M = {}
 
 --: local Image = images.Image
 -- What a program does: percent: nil for exact. about: only what is in `kept`
---: Program = { name = String, formats = List(saving.PictureFormat), kept = Function({ saving.PictureFormat }, { Set(String) }), encode = Function({ Image, saving.PictureToSave, Optional(Number), results.Told(String) }, { results.Running }),
---:   decode = Function({ String, saving.PictureFormat, Image, results.Told(Image) }, { results.Running }) }
+--: Program = { name = String, formats = List(saving.PictureFormat), kept = Function({ saving.PictureFormat }, { Set(String) }), encode = Function({ Image, saving.PictureToSave, Optional(Number), results.ResultCallback(String) }, { results.Operation }),
+--:   decode = Function({ String, saving.PictureFormat, Image, results.ResultCallback(Image) }, { results.Operation }) }
 
 local JPEG = { name = "JPEG", ending = "jpg", bits = 8, has_opacity = false, can_be_exact = false, can_be_smaller = true } --: is(JPEG, saving.PictureFormat)
 local PNG = { name = "PNG", ending = "png", bits = 16, has_opacity = true, can_be_exact = true, can_be_smaller = false } --: is(PNG, saving.PictureFormat)
@@ -32,7 +32,7 @@ local function written(memory, image, format)
 end
 
 local function saver(tools, memory, finder, program)
-	--: is(tools, results.Tools)
+	--: is(tools, results.EventLoop)
 	--: is(memory, memories.Memory)
 	--: is(finder, finding.PictureFinder)
 	--: is(program, Program)
@@ -41,11 +41,11 @@ local function saver(tools, memory, finder, program)
 		--: is(how, saving.PictureToSave)
 		local image, format, quality, is_known = how.image, how.format, how.quality, false
 		for _, one in ipairs(program.formats) do if one.name == format.name then is_known = true end end
-		if not is_known then return results.later(tools, told, results.failed(program.name .. " doesn't write " .. format.name .. " here")) end
-		if quality.is == "exact" and not format.can_be_exact then return results.later(tools, told, results.failed(format.name .. " can't be exact")) end
+		if not is_known then return results.deliver_later(tools, told, results.failed(program.name .. " doesn't write " .. format.name .. " here")) end
+		if quality.is == "exact" and not format.can_be_exact then return results.deliver_later(tools, told, results.failed(format.name .. " can't be exact")) end
 		local profile = how.icc_profile
-		if profile and not profiles.is_usable(profile) then return results.later(tools, told, results.failed("this is no ICC profile of a picture")) end
-		if image.frame.width_px < 1 or image.frame.height_px < 1 then return results.later(tools, told, results.failed("there's nothing to save")) end
+		if profile and not profiles.is_usable(profile) then return results.deliver_later(tools, told, results.failed("this is no ICC profile of a picture")) end
+		if image.frame.width_px < 1 or image.frame.height_px < 1 then return results.deliver_later(tools, told, results.failed("there's nothing to save")) end
 		local losses = saving.losses_of(how, program.kept(format))
 		local shown = format.has_opacity and image or images.on_black(memory, image)
 		local function finish(result)
@@ -53,7 +53,7 @@ local function saver(tools, memory, finder, program)
 			if result.is ~= "done" then return told(result) end
 			told(results.with_losses(result.value, losses))
 		end
-		--: is(finish, results.Told(String))
+		--: is(finish, results.ResultCallback(String))
 		if quality.is == "exact" then return program.encode(shown, how, nil, finish) end
 		if not format.can_be_smaller then
 			local most = quality.is == "at most" and quality.bytes or math.huge
@@ -62,21 +62,21 @@ local function saver(tools, memory, finder, program)
 				finish(result)
 			end)
 		end
-		local steps = results.steps()
-		steps.now(saving.search(quality, function(percent, encoded) return program.encode(shown, how, percent, encoded) end, function(content, judged)
-			local steps = results.steps()
-			steps.now(program.decode(content, format, shown, function(decoded)
+		local steps = results.create_operation_sequence()
+		steps.set_current_operation(saving.search(quality, function(percent, encoded) return program.encode(shown, how, percent, encoded) end, function(content, judged)
+			local steps = results.create_operation_sequence()
+			steps.set_current_operation(program.decode(content, format, shown, function(decoded)
 				if decoded.is ~= "done" then return judged(decoded) end
 				if steps.is_stopped() then return judged({ is = "stopped" }) end
-				steps.now(finder.measure_similarity({ one = shown, other = decoded.value }, judged))
+				steps.set_current_operation(finder.measure_similarity({ one = shown, other = decoded.value }, judged))
 			end))
-			return steps.running
+			return steps.operation
 		end, function(result)
 			-- WebP has fewer colors than pixels unless it's exact.
 			if result.is ~= "failed" or quality.is ~= "alike" or not format.can_be_exact or steps.is_stopped() then return finish(result) end
-			steps.now(program.encode(shown, how, nil, finish))
+			steps.set_current_operation(program.encode(shown, how, nil, finish))
 		end))
-		return steps.running
+		return steps.operation
 	end }
 end
 
@@ -132,14 +132,14 @@ function M.with_imagemagick(workshop, memory, finder)
 			if percent then for _, one in ipairs({ command.quality(("%d"):format(percent)), command.sampling_factor("4:4:4") }) do list[#list + 1] = one end
 			elseif format.name == "WebP" then for _, one in ipairs({ command.define("webp:lossless=true"), command.define("webp:exact=true") }) do list[#list + 1] = one end end
 			list[#list + 1] = command.raw(name)
-			bench.run(command.call(list), nil, function() bench.find(name, function(file) bench.steps.now(file.read(bench.tell)) end) end)
+			bench.run(command.call(list), nil, function() bench.find(name, function(file) bench.steps.set_current_operation(file.read(bench.tell)) end) end)
 		end, told)
 	end, decode = function(content, format, like, told)
 		return workshops.work(workshop, { { ending = format.ending, content = content }, { ending = "icc", content = profiles.srgb() } }, function(bench)
 			-- One without a profile just gets this one.
 			bench.run(command.call({ command.raw(bench.names[1] or ""), command.raw("-profile"), command.raw(bench.names[2] or ""), command.colorspace("sRGB"), command.depth("16"), command.endian("LSB"), command.raw("rgba:-") }), nil, function(output)
 				local image = images.of_text(memory, like.frame, output)
-				bench.tell(image and results.done(image) or results.failed("ImageMagick saved another size"))
+				bench.tell(image and results.success(image) or results.failed("ImageMagick saved another size"))
 			end)
 		end, told)
 	end } --: is(program, Program)
@@ -165,13 +165,13 @@ function M.with_ffmpeg(workshop, memory, finder)
 			else more = { command.c("libwebp", "v"), command.raw("-lossless"), command.raw(percent and "0" or "1"), command.q(("%d"):format(percent or 100), "v"), command.pix_fmt(percent and "yuva420p" or "bgra", nil) } end
 			for _, one in ipairs(more) do list[#list + 1] = one end
 			for _, one in ipairs({ command.frames("1", "v"), command.f("image2"), command.raw("-update"), command.raw("1"), command.raw(name) }) do list[#list + 1] = one end
-			bench.run(command.call(list), nil, function() bench.find(name, function(file) bench.steps.now(file.read(bench.tell)) end) end)
+			bench.run(command.call(list), nil, function() bench.find(name, function(file) bench.steps.set_current_operation(file.read(bench.tell)) end) end)
 		end, told)
 	end, decode = function(content, format, like, told)
 		return workshops.work(workshop, { { ending = format.ending, content = content } }, function(bench)
 			bench.run(command.call({ command.hide_banner(), command.loglevel("error"), command.i(bench.names[1] or ""), command.frames("1", "v"), command.vf("scale=flags=accurate_rnd+full_chroma_int"), command.f("rawvideo"), command.pix_fmt("rgba64le", nil), command.raw("pipe:1") }), nil, function(output)
 				local image = images.of_text(memory, like.frame, output)
-				bench.tell(image and results.done(image) or results.failed("FFmpeg saved another size"))
+				bench.tell(image and results.success(image) or results.failed("FFmpeg saved another size"))
 			end)
 		end, told)
 	end } --: is(program, Program)

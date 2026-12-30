@@ -40,7 +40,7 @@ local function own_play(world, film, speaker, painter)
 end
 local function open(world, speaker, name, folder)
 	local opener = world.library_opener(world.directory().path, require("film.player")({ memory = memory, sound = speaker, wake = world.tools.wake, now_ms = support.now_ms }))
-	local file = world.value(function(told) return folders.find(world.folder(folder or support.root .. "/data/tests/film"), name, told) end).file
+	local file = world.value(function(told) return folders.get_entry(world.folder(folder or support.root .. "/data/tests/film"), name, told) end).file
 	return world.value(function(told) return opener.films.open(file, told) end).value
 end
 
@@ -248,7 +248,7 @@ function MADE.what_was_cut_together(world)
 	local speaker = speakers(world)
 	local opened = open(world, speaker, "small.mkv")
 	local films = require("media.films")
-	local film = films.joined({ films.part(opened.film, 1, 1.5), films.part(opened.film, 0, 0.5) }, 0)
+	local film = films.concatenate_videos({ films.trim_video(opened.film, 1, 1.5), films.trim_video(opened.film, 0, 0.5) }, 0)
 	film.picture = { is = "recolored", picture = film.picture, brightness = 0.5, contrast = 1, saturation = 1, mixing = "sRGB" }
 	local player = own_play(world, film, speaker)
 	near(player.seconds, 1, 1e-9)
@@ -274,7 +274,7 @@ end
 -- What can't be painted or mixed doesn't stop the time.
 function MADE.what_cannot_be_read(world)
 	local speaker = speakers(world)
-	local function broken(told_first) return function(...) local told = select(select("#", ...), ...) return require("results").later(world.tools, told, require("results").failed("it's broken")) end end
+	local function broken(told_first) return function(...) local told = select(select("#", ...), ...) return require("results").deliver_later(world.tools, told, require("results").failed("it's broken")) end end
 	local film = { seconds = 1, picture = { is = "given", source = { width_px = 4, height_px = 4, seconds = 1, read = broken() } }, pictures_per_second = 10, sounds = { { sound = { is = "given", source = { channels = 1, samples_per_second = 8000, seconds = 1, read = broken() } } } }, subtitles = {}, chapters = {}, about = {} }
 	local player = own_play(world, film, speaker)
 	player.play()

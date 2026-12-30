@@ -16,9 +16,9 @@ local M = {}
 
 -- What the style sheet depends on, besides the look: which kinds of things there are.
 local function kinds(thing)
-	--: is(thing, things.Thing)
+	--: is(thing, things.PageElement)
 	--: returns(String)
-	local look = thing.look
+	local look = thing.style_rule
 	local name = thing.kind .. " " .. (look and look.name or "")
 	if thing.kind ~= "group" then return name end
 	local all = {} --: is(all, List(String))
@@ -27,19 +27,19 @@ local function kinds(thing)
 end
 
 -- Those of pages that are one of several, which share them.
-local shared = weak.create() --: is(shared, weak.Weak(looks.Sheet, Shared))
+local shared = weak.create() --: is(shared, weak.WeakTable(looks.Sheet, Shared))
 local count = 0
 
 -- What is in the rows of its main table says so in its rules, and isn't asked for only to be looked at here.
 local function without_rows(page)
 	--: is(page, things.Page)
 	--: returns(things.Page)
-	local main = page.main --: is(main, things.Thing)
+	local main = page.main --: is(main, things.PageElement)
 	if main.kind ~= "table" then return page end
 	local source = main.source
-	local empty = { count = function() return 0 end, key_at = function() return nil end, index_of = function() return nil, false end, name = function(id) return source.name(id) end, is_far = source.is_far } --: is(empty, controls.Source)
-	local whole = { like = main.like, kind = "table", key = main.key, look = main.look, states = main.states, row_look = main.row_look, name = main.name, columns = main.columns, source = empty, shows = main.shows, row = main.row, can_drag = main.can_drag, row_states = main.row_states, list = main.list, keys = main.keys, menu = main.menu } --: is(whole, things.Table)
-	return { menu = page.menu, title = page.title, look = page.look, top = page.top, main = whole, side = page.side, dialogs = page.dialogs }
+	local empty = { count = function() return 0 end, key_at = function() return nil end, index_of = function() return nil, false end, name = function(id) return source.name(id) end, is_partially_loaded = source.is_partially_loaded } --: is(empty, controls.Source)
+	local whole = { like = main.like, kind = "table", key = main.key, style_rule = main.style_rule, states = main.states, row_look = main.row_look, name = main.name, columns = main.columns, source = empty, content_key = main.content_key, row = main.row, can_drag = main.can_drag, row_states = main.row_states, list = main.list, keys = main.keys, menu = main.menu } --: is(whole, things.Table)
+	return { menu = page.menu, title = page.title, style_sheet = page.style_sheet, top = page.top, main = whole, sidebar = page.sidebar, dialogs = page.dialogs }
 end
 
 function M.new(browser, pictures, root)
@@ -48,12 +48,12 @@ function M.new(browser, pictures, root)
 	local worn = nil --: is(worn, Optional(String))
 	return function(page)
 		--: is(page, things.Page)
-		local names, of = { kinds(page.main) }, shared.get(page.look) or { all = {} } --: is(names, List(String)); is(of, Shared)
-		local side = page.side
+		local names, of = { kinds(page.main) }, shared.get(page.style_sheet) or { all = {} } --: is(names, List(String)); is(of, Shared)
+		local side = page.sidebar
 		if side then names[#names + 1] = kinds(side) end
 		for _, one in ipairs(page.top) do names[#names + 1] = kinds(one) end
 		for _, dialog in ipairs(page.dialogs or {}) do for _, one in ipairs(dialog.children) do names[#names + 1] = kinds(one) end end
-		shared.set(page.look, of)
+		shared.set(page.style_sheet, of)
 		local key = table.concat(names, ",")
 		local known = of.all[key]
 		if not known then

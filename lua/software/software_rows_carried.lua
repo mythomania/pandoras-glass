@@ -10,22 +10,22 @@ local property_carried = require("finding.property_carried")
 local VERSION = "bb93680e"
 local M = {}
 -- What each thing is that was given out, by its Entry; and in the page, where each came from.
-local Row_of = weak.create() --: is(Row_of, weak.Weak(carried.Entry, software_rows.Row))
-local Row_at = weak.create() --: is(Row_at, weak.Weak(software_rows.Row, String))
-local Listing_of = weak.create() --: is(Listing_of, weak.Weak(carried.Entry, software_rows.Listing))
-local Listing_at = weak.create() --: is(Listing_at, weak.Weak(software_rows.Listing, String))
+local Row_of = weak.create() --: is(Row_of, weak.WeakTable(carried.Entry, software_rows.Row))
+local Row_at = weak.create() --: is(Row_at, weak.WeakTable(software_rows.Row, String))
+local Listing_of = weak.create() --: is(Listing_of, weak.WeakTable(carried.Entry, software_rows.Listing))
+local Listing_at = weak.create() --: is(Listing_at, weak.WeakTable(software_rows.Listing, String))
 
 function M.Row(side)
-	--: is(side, carried.Side)
-	--: returns(carried.Carried(software_rows.Row))
+	--: is(side, carried.Endpoint)
+	--: returns(carried.JsonCodec(software_rows.Row))
 	local function write(value, way)
 		--: is(value, software_rows.Row)
 		--: is(way, String)
 		--: returns(String)
 		local at = Row_at.get(value)
 		if at then return carried.reference(at, {  }) end
-		local calls = {} --: is(calls, Map(String, carried.Callable))
-		local entry = side.add(way, "software.software_rows.Row", carried.join({ carried.field("key", carried.text.write(value.key, way .. "/key")), carried.field("name", carried.text.write(value.name, way .. "/name")), carried.field("properties", carried.list(property_carried.Property(side), side).write(value.properties, way .. "/properties")) }), calls)
+		local calls = {} --: is(calls, Map(String, carried.RemoteMethod))
+		local entry = side.register_object(way, "software.software_rows.Row", carried.join({ carried.field("key", carried.text.write(value.key, way .. "/key")), carried.field("name", carried.text.write(value.name, way .. "/name")), carried.field("properties", carried.list(property_carried.Property(side), side).write(value.properties, way .. "/properties")) }), calls)
 		Row_of.set(entry, value)
 		return entry.text
 	end
@@ -35,7 +35,7 @@ function M.Row(side)
 		local f = values.fields(value)
 		local at = values.text(f.at)
 		if values.is_nil(f.can) then
-			local entry = side.find(at)
+			local entry = side.find_object(at)
 			return entry and Row_of.get(entry) or values.wrong("Row")
 		end
 		local own = {
@@ -55,8 +55,8 @@ function M.Row(side)
 end
 
 function M.Changes(side)
-	--: is(side, carried.Side)
-	--: returns(carried.Carried(software_rows.Changes))
+	--: is(side, carried.Endpoint)
+	--: returns(carried.JsonCodec(software_rows.Changes))
 	local function write(value, way)
 		--: is(value, software_rows.Changes)
 		--: is(way, String)
@@ -77,29 +77,29 @@ function M.Changes(side)
 end
 
 function M.Listing(side)
-	--: is(side, carried.Side)
-	--: returns(carried.Carried(software_rows.Listing))
+	--: is(side, carried.Endpoint)
+	--: returns(carried.JsonCodec(software_rows.Listing))
 	local function write(value, way)
 		--: is(value, software_rows.Listing)
 		--: is(way, String)
 		--: returns(String)
 		local at = Listing_at.get(value)
 		if at then return carried.reference(at, {  }) end
-		local calls = {} --: is(calls, Map(String, carried.Callable))
+		local calls = {} --: is(calls, Map(String, carried.RemoteMethod))
 		local own_list = value.list
-		calls["list"] = { does = "reads", one = "find_one", call = function(_, own_way, hear)
-			return carried.give(own_list, carried.part(M.Row(side), side), own_way, hear)
+		calls["list"] = { side_effects = "reads", item_method_name = "find_one", call = function(_, own_way, hear)
+			return carried.give(own_list, carried.list_page(M.Row(side), side), own_way, hear)
 		end }
 		local own_find_one = value.find_one
-		calls["find_one"] = { does = "reads", call = function(given, own_way, hear)
+		calls["find_one"] = { side_effects = "reads", call = function(given, own_way, hear)
 			local own_given = carried.text.read(given)
 			return carried.give(function(told) return own_find_one(own_given, told) end, carried.optional(M.Row(side)), own_way, hear)
 		end }
 		local own_follow_changes = value.follow_changes
 		if own_follow_changes then
-			calls["follow_changes"] = { does = "reads", call = carried.only_followed, follow = function(own_way, hear) return carried.give_followed(own_follow_changes, M.Changes(side), own_way, hear) end }
+			calls["follow_changes"] = { side_effects = "reads", call = carried.only_followed, follow = function(own_way, hear) return carried.give_followed(own_follow_changes, M.Changes(side), own_way, hear) end }
 		end
-		local entry = side.add(way, "software.software_rows.Listing", carried.join({  }), calls)
+		local entry = side.register_object(way, "software.software_rows.Listing", carried.join({  }), calls)
 		Listing_of.set(entry, value)
 		return entry.text
 	end
@@ -109,12 +109,12 @@ function M.Listing(side)
 		local f = values.fields(value)
 		local at = values.text(f.at)
 		if values.is_nil(f.can) then
-			local entry = side.find(at)
+			local entry = side.find_object(at)
 			return entry and Listing_of.get(entry) or values.wrong("Listing")
 		end
 		local can = carried.names(f.can)
 		local own = {
-			list = function(told) return carried.ask(side, at, "list", "reads", nil, carried.part(M.Row(side), side), told) end,
+			list = function(told) return carried.ask(side, at, "list", "reads", nil, carried.list_page(M.Row(side), side), told) end,
 			find_one = function(given, told) return carried.ask(side, at, "find_one", "reads", carried.text.write(given, ""), carried.optional(M.Row(side)), told) end,
 			follow_changes = can["follow_changes"] and side.follow and function(follower) return carried.follow(side, at, "follow_changes", M.Changes(side), follower) end or nil,
 		} --: is(own, software_rows.Listing)

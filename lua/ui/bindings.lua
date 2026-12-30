@@ -37,10 +37,10 @@ local json = require("web.json")
 
 local M = {}
 
---: Binding = { id = String, scope = String, keys = Optional(List(String)), pointer = Optional(List(String)), in_text = Optional(Boolean), if_unused = Optional(Boolean), held = Optional(Boolean), runs = Optional(String), args = Optional(Map(String, json.Json)) }
+--: Binding = { id = String, scope = String, keys = Optional(List(String)), pointer = Optional(List(String)), in_text = Optional(Boolean), if_unused = Optional(Boolean), is_active_while_pressed = Optional(Boolean), command_id = Optional(String), args = Optional(Map(String, json.Json)) }
 -- key: without modifiers, as the release names it. again: a repeat. is_down: only for a held binding. input: only for the key of a pointer input: that input.
---: Event = { x = Optional(Number), y = Optional(Number), is_held = Boolean, on = Optional(String), text = Optional(String), press = Optional(String), is_unused = Optional(Boolean),
---:     holding = Optional(Holding), key = Optional(String), again = Optional(Boolean), is_down = Optional(Boolean), input = Optional(String) }
+--: Event = { x = Optional(Number), y = Optional(Number), is_button_pressed = Boolean, control_id = Optional(String), text = Optional(String), press = Optional(String), is_unused = Optional(Boolean),
+--:     holding = Optional(Holding), key = Optional(String), is_repeat = Optional(Boolean), is_down = Optional(Boolean), input = Optional(String) }
 --: Command = { run = Function({ Event }, { Boolean }), when = Optional(Function({}, { Boolean })) }
 -- late: by key, what runs the press that waits for its release. replayed: the key whose press is run now, after its release.
 --: Holding = { down = Map(String, List(Command)), late = Map(String, Function({}, {})), replayed = Optional(String) }
@@ -48,10 +48,10 @@ local M = {}
 --: Commands = Map(String, Command)
 -- by_press: by scope and input, in the order of the list. by_id: the keys of each command. in_text: whether they apply in a text. held: the ids of held bindings, also of those that
 -- hold a key for a pointer input. with_key: by scope and key, the pointer inputs that the key is held for.
---: Bound = { by_press = Map(String, List(Binding)), by_id = Map(String, String), in_text = Map(String, Boolean), held = Set(String), with_key = Map(String, List(Keyed)) }
+--: Bound = { bindings_by_input = Map(String, List(Binding)), by_id = Map(String, String), in_text = Map(String, Boolean), active_while_pressed_command_ids = Set(String), with_key = Map(String, List(Keyed)) }
 
 -- A command that always handles its input.
-function M.does(run)
+function M.command_from_function(run)
 	--: is(run, Function({}, {}))
 	--: returns(Command)
 	return { run = function()
@@ -69,7 +69,7 @@ function M.of_key(e)
 end
 
 function M.of_press(p)
-	--: is(p, controls.Press)
+	--: is(p, controls.PressEvent)
 	--: returns(String)
 	return p.device .. ":" .. (p.ctrl and "ctrl+" or "") .. (p.shift and "shift+" or "") .. (p.count == 2 and "double" or "click")
 end
@@ -78,7 +78,7 @@ function M.of_text(e)
 	--: is(e, controls.Key)
 	--: returns(Optional(String))
 	local text = e.text
-	if not text or text == "" or text == e.key or texts.first(text, 1) ~= text or text:find("^[%a%c ]$") then return nil end
+	if not text or text == "" or text == e.key or texts.first_characters(text, 1) ~= text or text:find("^[%a%c ]$") then return nil end
 	return (e.ctrl and "ctrl+" or "") .. (e.alt and "alt+" or "") .. (e.super and "super+" or "") .. text
 end
 
@@ -109,7 +109,7 @@ local function is_for_text(key)
 	--: returns(Boolean, Boolean)
 	if key:find("ctrl+", 1, true) or key:find("alt+", 1, true) or key:find("super+", 1, true) then return false, false end
 	local last = key:match("^shift%+(.+)$") or key
-	local types = last == "space" or texts.first(last, 1) == last
+	local types = last == "space" or texts.first_characters(last, 1) == last
 	return types, types or EDITS[last] == true
 end
 
@@ -123,9 +123,9 @@ function M.bind(list, own, own_pointer)
 	for _, given in ipairs(list) do
 		local keys = own[given.id] or given.keys or {}
 		local pointer = own_pointer and own_pointer[given.id] or given.pointer or {}
-		local one = { id = given.id, scope = given.scope, keys = keys, pointer = pointer, in_text = given.in_text, if_unused = given.if_unused, held = given.held, runs = given.runs, args = given.args } --: is(one, Binding)
-		local outside = { id = given.id, scope = given.scope, keys = keys, pointer = pointer, in_text = false, if_unused = given.if_unused, held = given.held, runs = given.runs, args = given.args } --: is(outside, Binding)
-		if one.held then held[one.id] = true end
+		local one = { id = given.id, scope = given.scope, keys = keys, pointer = pointer, in_text = given.in_text, if_unused = given.if_unused, is_active_while_pressed = given.is_active_while_pressed, command_id = given.command_id, args = given.args } --: is(one, Binding)
+		local outside = { id = given.id, scope = given.scope, keys = keys, pointer = pointer, in_text = false, if_unused = given.if_unused, is_active_while_pressed = given.is_active_while_pressed, command_id = given.command_id, args = given.args } --: is(outside, Binding)
+		if one.is_active_while_pressed then held[one.id] = true end
 		if not by_id[one.id] and keys[1] then by_id[one.id], in_text[one.id] = keys[1], one.in_text == true end
 		for _, presses in ipairs({ keys, pointer }) do
 			for _, press in ipairs(presses) do
@@ -135,7 +135,7 @@ function M.bind(list, own, own_pointer)
 				-- The search field's own commands can be put on Tab and the like.
 				local is_outside = presses == keys and own[one.id] ~= nil and one.scope ~= "text" and (types or edits and one.scope ~= "palette")
 				there[#there + 1], by_press[at] = is_outside and outside or one, there
-				if one.held and presses == keys and not press:find("shift+", 1, true) and press ~= "shift" then
+				if one.is_active_while_pressed and presses == keys and not press:find("shift+", 1, true) and press ~= "shift" then
 					local with = by_press[one.scope .. " shift+" .. press] or {} --: is(with, List(Binding))
 					with[#with + 1], by_press[one.scope .. " shift+" .. press] = one, with
 				end
@@ -149,13 +149,13 @@ function M.bind(list, own, own_pointer)
 			end
 		end
 	end
-		return { by_press = by_press, by_id = by_id, in_text = in_text, held = held, with_key = with_key }
+		return { bindings_by_input = by_press, by_id = by_id, in_text = in_text, active_while_pressed_command_ids = held, with_key = with_key }
 end
 
-function M.has(bound, id, scope, press)
+function M.is_bound(bound, id, scope, press)
 	--: is(bound, Bound); is(id, String); is(scope, String); is(press, String)
 	--: returns(Boolean)
-	for _, one in ipairs(bound.by_press[scope .. " " .. press] or {}) do if one.id == id then return true end end
+	for _, one in ipairs(bound.bindings_by_input[scope .. " " .. press] or {}) do if one.id == id then return true end end
 	return false
 end
 
@@ -174,10 +174,10 @@ function M.run(bound, commands, scope, press, is_in_text, event)
 	if held_in and pressed and inputs and held_in.replayed ~= pressed then
 		if held_in.late[pressed] then return true end
 		local held, is_taken = held_in.down[pressed] or {}, false --: is(held, List(Command))
-		for _, one in ipairs(event.again and {} or inputs) do
+		for _, one in ipairs(event.is_repeat and {} or inputs) do
 			local command = commands[one.id]
 			local when = command and command.when
-			if command and (not when or when()) and command.run({ x = nil, y = nil, is_held = false, on = nil, press = press, holding = held_in, key = pressed, is_down = true, input = one.input }) then
+			if command and (not when or when()) and command.run({ x = nil, y = nil, is_button_pressed = false, control_id = nil, press = press, holding = held_in, key = pressed, is_down = true, input = one.input }) then
 				held[#held + 1], is_taken = command, true
 			end
 		end
@@ -186,11 +186,11 @@ function M.run(bound, commands, scope, press, is_in_text, event)
 			return true
 		end
 	end
-	for _, one in ipairs(bound.by_press[scope .. " " .. press] or {}) do
+	for _, one in ipairs(bound.bindings_by_input[scope .. " " .. press] or {}) do
 		if (not is_in_text or one.in_text) and (one.if_unused == true) == (event.is_unused == true) then
 			local command = commands[one.id]
 			local when = command and command.when
-			if not one.held then
+			if not one.is_active_while_pressed then
 				if command and (not when or when()) and command.run(event) then return true end
 			-- A press that is run after its release holds nothing.
 			elseif not held_in or held_in.replayed ~= pressed then
@@ -200,7 +200,7 @@ function M.run(bound, commands, scope, press, is_in_text, event)
 					local is_held = false
 					for _, each in ipairs(held) do is_held = is_held or each == command end
 					if is_held then return true end
-					if command and not event.again and (not when or when()) then
+					if command and not event.is_repeat and (not when or when()) then
 						event.is_down = true
 						local took = command.run(event)
 						event.is_down = nil
@@ -236,7 +236,7 @@ function M.release(holding, key)
 		local held, late = holding.down[one], holding.late[one]
 		holding.down[one], holding.late[one] = nil, nil
 		local is_used = false
-		for _, command in ipairs(held or {}) do is_used = command.run({ x = nil, y = nil, is_held = false, on = nil, key = one, is_down = false }) or is_used end
+		for _, command in ipairs(held or {}) do is_used = command.run({ x = nil, y = nil, is_button_pressed = false, control_id = nil, key = one, is_down = false }) or is_used end
 		if late and key and not is_used then
 			holding.replayed = one
 			late()
@@ -250,7 +250,7 @@ local NAMES = { ctrl = "Ctrl", alt = "Alt", shift = "Shift", super = "Super", es
 	page_up = "Page Up", page_down = "Page Down", home = "Home", ["end"] = "End", tab = "Tab", backspace = "Backspace" }
 --: is(NAMES, Map(String, String))
 
-function M.name_of(key)
+function M.get_key_label(key)
 	--: is(key, String)
 	--: returns(String)
 	local parts = {} --: is(parts, List(String))
@@ -262,7 +262,7 @@ function M.name_of(key)
 	return table.concat(parts, "+")
 end
 
-function M.shown(bound, id, is_in_text)
+function M.find_command_key_label(bound, id, is_in_text)
 	--: is(bound, Bound)
 	--: is(id, String)
 	--: is(is_in_text, Optional(Boolean))
@@ -271,7 +271,7 @@ function M.shown(bound, id, is_in_text)
 	if not key then return nil end
 	-- What a text does with other keys, such as Ctrl+Z, is what the command does, too.
 	if is_in_text and not bound.in_text[id] and not key:match("ctrl%+") and not key:match("alt%+") and not key:match("super%+") then return nil end
-	return M.name_of(key)
+	return M.get_key_label(key)
 end
 
 return M

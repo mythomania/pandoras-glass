@@ -17,13 +17,13 @@ local MOST = 64 * 1024 * 1024
 local SLICE = 4
 
 --: Write = Function({ raster.Image, Optional(Function({}, {})) }, { String })
---: Options = { tools = results.Tools, write_jpeg = Write, write_png = Write }
---: Written = { write = Function({ raster.Image, results.Told(String), Optional(Boolean) }, { results.Running }), find = Function({ files.File, String }, { Optional(String) }), keep = Function({ files.File, String, String }, {}) }
+--: Options = { event_loop = results.EventLoop, write_jpeg = Write, write_png = Write }
+--: EncodedImageCache = { write = Function({ raster.Image, results.ResultCallback(String), Optional(Boolean) }, { results.Operation }), find_bytes = Function({ files.File, String }, { Optional(String) }), store_bytes = Function({ files.File, String, String }, {}) }
 --: Kept = { file = files.File, bytes = String }
 
 function M.new(o)
 	--: is(o, Options)
-	--: returns(Written)
+	--: returns(EncodedImageCache)
 	-- By size and time of the file, and by what of it; those in `before` are forgotten when `now` is half full.
 	local now, before, count = {}, {}, 0
 	--: is(now, Map(String, Kept))
@@ -66,8 +66,8 @@ function M.new(o)
 	local function write(image, told, is_exact)
 		--: is(is_exact, Optional(Boolean))
 		--: is(image, raster.Image)
-		--: is(told, results.Told(String))
-		--: returns(results.Running)
+		--: is(told, results.ResultCallback(String))
+		--: returns(results.Operation)
 		local bytes, is_over = "", false
 		local go_on = in_pieces(function(pause)
 			local is_opaque = not is_exact
@@ -76,21 +76,21 @@ function M.new(o)
 		end)
 		local function some()
 			if is_over then return end
-			local until_ = o.tools.now_ms() + SLICE
+			local until_ = o.event_loop.now_ms() + SLICE
 			while not go_on() do
-				if o.tools.now_ms() >= until_ then return o.tools.wake(some, 0) end
+				if o.event_loop.now_ms() >= until_ then return o.event_loop.schedule(some, 0) end
 			end
 			is_over = true
-			told(results.done(bytes))
+			told(results.success(bytes))
 		end
-		o.tools.wake(some, 0)
-		return { stop = function()
+		o.event_loop.schedule(some, 0)
+		return { cancel = function()
 			if is_over then return end
 			is_over = true
-			o.tools.wake(function() told({ is = "stopped" }) end, 0)
+			o.event_loop.schedule(function() told({ is = "stopped" }) end, 0)
 		end }
 	end
-	return { write = write, find = find, keep = keep }
+	return { write = write, find_bytes = find, store_bytes = keep }
 end
 
 return M

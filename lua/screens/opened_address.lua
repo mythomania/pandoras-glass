@@ -9,7 +9,7 @@ local results = require("results")
 local services = require("dbus.service")
 
 local PATH = "/org/freedesktop/portal/desktop"
-local OPTIONS = { within = bus_outcomes.WITHIN_MS } --: is(OPTIONS, services.Options)
+local OPTIONS = { timeout_ms = bus_outcomes.WITHIN_MS } --: is(OPTIONS, services.CallOptions)
 
 return function(service, address, told)
 	--: is(service, services.Service); is(address, String)
@@ -17,9 +17,9 @@ return function(service, address, told)
 	local object = service.object(PATH)
 	open_made.call.OpenURI(object, "", address, {}, OPTIONS, function(answer, problem)
 		--: is(answer, Optional(open_made.OpenURIAnswer)); is(problem, Optional(problems.Problem))
-		if not answer then return told("Can't open the link: " .. results.why(bus_outcomes.trouble(problem, false))) end
+		if not answer then return told("Can't open the link: " .. results.error_message_from_result(bus_outcomes.error_result_from_problem(problem, false))) end
 		local stop = nil --: is(stop, Optional(Function({}, {})))
-		stop = request_made.hear.Response(object.at(answer.handle), function(got)
+		stop = request_made.hear.Response(object.get_object(answer.handle), function(got)
 			if stop then stop() end
 			told((not got or got.response > 1) and "Can't open the link: no app opens it" or nil)
 		end)

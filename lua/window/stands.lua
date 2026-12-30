@@ -17,8 +17,8 @@
 -- All in logical pixels, in the coordinate space shared by all screens.
 
 --: Screen = { name = String, x = Number, y = Number, w = Number, h = Number }
---: Stand = { tag = Optional(String), x = Number, y = Number, w = Number, h = Number }
---: Standing = { screens = List(Screen), windows = List(Stand) }
---: Stands = { changed = Optional(Function({ Function({}, {}) }, {})), set_hidden = Optional(Function({ Boolean, Function({ Boolean }, {}) }, {})), pointer = Optional(Function({ Function({ Optional(Number), Number }, {}) }, {})), look = Function({ Function({ Optional(Standing) }, {}) }, {}), focus = Function({ String, Number, Number }, {}), keeps_press = Boolean, popups_above = Boolean, animates_gaps = Boolean }
+--: DesktopWindow = { tag = Optional(String), x = Number, y = Number, w = Number, h = Number }
+--: DesktopSnapshot = { screens = List(Screen), windows = List(DesktopWindow) }
+--: DesktopWindowService = { subscribe_to_window_changes = Optional(Function({ Function({}, {}) }, {})), set_hidden = Optional(Function({ Boolean, Function({ Boolean }, {}) }, {})), pointer = Optional(Function({ Function({ Optional(Number), Number }, {}) }, {})), read_desktop_snapshot = Function({ Function({ Optional(DesktopSnapshot) }, {}) }, {}), focus = Function({ String, Number, Number }, {}), has_press_relative_pointer_positions = Boolean, popups_above = Boolean, animates_gaps = Boolean }
 
 return {}

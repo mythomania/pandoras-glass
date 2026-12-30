@@ -21,26 +21,26 @@ local results = require("results")
 
 local M = {}
 
---: local Running = results.Running
+--: local Running = results.Operation
 --: OneContent = { is = "one content", file = files.File }
---: FolderInside = { is = "folder", folder = folders.Folder, problems = List(String), loses_if_changed = List(results.Loss) }
---: FilesInside = { is = "files", collection = collections.Collection, problems = List(String), loses_if_changed = List(results.Loss) }
+--: FolderInside = { is = "folder", folder = folders.Folder, problems = List(String), loses_if_changed = List(results.DataLoss) }
+--: FilesInside = { is = "files", collection = collections.Collection, problems = List(String), loses_if_changed = List(results.DataLoss) }
 --: Inside = OneOf(OneContent, FolderInside, FilesInside)
---: Format = { name = String, recognize = results.ReadOnly(Function({ files.File, results.Told(Boolean) }, { Running })), look_inside = results.ReadOnly(Function({ files.File, results.Told(Inside) }, { Running })) }
+--: Format = { name = String, recognize = results.ReadOnly(Function({ files.File, results.ResultCallback(Boolean) }, { Running })), look_inside = results.ReadOnly(Function({ files.File, results.ResultCallback(Inside) }, { Running })) }
 
 function M.find_formats(formats, file, told)
 	--: is(formats, List(Format))
 	--: is(file, files.File)
-	--: is(told, results.Told(List(Format)))
+	--: is(told, results.ResultCallback(List(Format)))
 	--: returns(Running)
-	local steps, found, at = results.steps(), {}, 0
+	local steps, found, at = results.create_operation_sequence(), {}, 0
 	--: is(found, List(Format))
 	local function go_on()
 		--: returns()
 		at = at + 1
 		local format = formats[at]
-		if not format then return told(results.done(found)) end
-		steps.now(format.recognize(file, function(result)
+		if not format then return told(results.success(found)) end
+		steps.set_current_operation(format.recognize(file, function(result)
 			if result.is ~= "done" then return told(result) end
 			if result.value then found[#found + 1] = format end
 			go_on()
@@ -48,10 +48,10 @@ function M.find_formats(formats, file, told)
 	end
 	if #formats > 0 then
 		go_on()
-		return steps.running
+		return steps.operation
 	end
 	-- Not before this has returned.
-	return file.read_part({ from_byte = 0, count_bytes = 1 }, function() told(results.done(found)) end)
+	return file.read_part({ from_byte = 0, count_bytes = 1 }, function() told(results.success(found)) end)
 end
 
 return M

@@ -16,21 +16,21 @@ local wire = require("dbus.wire")
 local KILL = 9
 
 return function(tools, service)
-	--: is(tools, results.Tools)
+	--: is(tools, results.EventLoop)
 	--: is(service, services.Service)
 	local units = systemd_units.new(tools, service)
 	local knowns = weak_map() --: is(knowns, Map(running.RunningProgram, Known))
 
 	local function use_of(processor, memory, read, written)
-		--: is(processor, Optional(wire.Whole))
-		--: is(memory, Optional(wire.Whole))
-		--: is(read, Optional(wire.Whole))
-		--: is(written, Optional(wire.Whole))
+		--: is(processor, Optional(wire.Integer64))
+		--: is(memory, Optional(wire.Integer64))
+		--: is(read, Optional(wire.Integer64))
+		--: is(written, Optional(wire.Integer64))
 		--: returns(results.Result(running.Use))
 		local nanoseconds, bytes = systemd_units.number(processor), systemd_units.number(memory)
 		if not bytes then return results.failed("systemd doesn't measure this one") end
 		local use = { processor_seconds = nanoseconds and nanoseconds / 1e9, memory_bytes = bytes, read_bytes = systemd_units.number(read), written_bytes = systemd_units.number(written) } --: is(use, running.Use)
-		return results.done(use)
+		return results.success(use)
 	end
 
 	local function program_of(unit, name, invocation)
@@ -40,55 +40,55 @@ return function(tools, service)
 		--: returns(running.RunningProgram)
 		-- next(nil) if it isn't there any more
 		local function look(steps, fail, next_)
-			--: is(steps, results.Steps)
-			--: is(fail, Function({ results.Trouble }, {}))
+			--: is(steps, results.OperationSequence)
+			--: is(fail, Function({ results.ErrorResult }, {}))
 			--: is(next_, Function({ Optional(unit_made.Properties) }, {}))
 			--: returns()
-			units.look(steps, name, fail, function(now)
+			units.read_unit_properties(steps, name, fail, function(now)
 				if now.InvocationID ~= invocation or now.ActiveState == "inactive" or now.ActiveState == "failed" then return next_(nil) end
 				next_(now)
 			end)
 		end
 		local function ending(told, begun)
-			--: is(told, results.Told(results.Nothing))
-			--: is(begun, Optional(Function({ results.Steps }, {})))
-			--: returns(results.Running)
-			local steps = results.steps()
+			--: is(told, results.ResultCallback(results.NoValue))
+			--: is(begun, Optional(Function({ results.OperationSequence }, {})))
+			--: returns(results.Operation)
+			local steps = results.create_operation_sequence()
 			look(steps, told, function(now)
-				if not now then return told(results.nothing) end
-				local function stop() units.run_job(steps, "stop", name, told, function() told(results.nothing) end, begun and function() begun(results.steps()) end) end
+				if not now then return told(results.success_without_value) end
+				local function stop() units.run_job(steps, "stop", name, told, function() told(results.success_without_value) end, begun and function() begun(results.create_operation_sequence()) end) end
 				if now.FreezerState == "running" then return stop() end
 				units.call(steps, function(to, options, done) return manager.call.ThawUnit(to, name, options, done) end, told, stop)
 			end)
-			return steps.running
+			return steps.operation
 		end
 		-- Freezing what is frozen is an error to systemd.
 		local function changing(from, change)
 			--: is(from, String)
-			--: is(change, Function({ results.Steps, results.Told(results.Nothing) }, {}))
-			--: returns(Function({ results.Told(results.Nothing) }, { results.Running }))
+			--: is(change, Function({ results.OperationSequence, results.ResultCallback(results.NoValue) }, {}))
+			--: returns(Function({ results.ResultCallback(results.NoValue) }, { results.Operation }))
 			return function(told)
-				--: is(told, results.Told(results.Nothing))
-				local steps = results.steps()
+				--: is(told, results.ResultCallback(results.NoValue))
+				local steps = results.create_operation_sequence()
 				look(steps, told, function(now)
 					if not now then return told(results.failed("it has ended")) end
-					if now.FreezerState ~= from then return told(results.nothing) end
+					if now.FreezerState ~= from then return told(results.success_without_value) end
 					change(steps, told)
 				end)
-				return steps.running
+				return steps.operation
 			end
 		end
 
 		local program = { name = name:gsub("%.service$", ""):gsub("%.scope$", ""), command = nil, started_at_unix_seconds = systemd_units.seconds(unit.InactiveExitTimestamp), find_state = function(told)
-			local steps = results.steps()
+			local steps = results.create_operation_sequence()
 			look(steps, told, function(now)
 				local state = "ended" --: is(state, running.State)
 				if now then state = now.FreezerState == "running" and "running" or "paused" end
-				told(results.done(state))
+				told(results.success(state))
 			end)
-			return steps.running
+			return steps.operation
 		end, measure = function(told)
-			local steps = results.steps()
+			local steps = results.create_operation_sequence()
 			look(steps, told, function(now)
 				if not now then return told(results.failed("it has ended")) end
 				if name:find("%.service$") then
@@ -99,11 +99,11 @@ return function(tools, service)
 				end
 				units.look_scope(steps, name, told, function(own) told(use_of(own.CPUUsageNSec, own.MemoryCurrent, own.IOReadBytes, own.IOWriteBytes)) end)
 			end)
-			return steps.running
+			return steps.operation
 		end, pausing = unit.CanFreeze and { pause = changing("running", function(steps, told)
-			units.call(steps, function(to, options, done) return manager.call.FreezeUnit(to, name, options, done) end, told, function() told(results.nothing) end)
+			units.call(steps, function(to, options, done) return manager.call.FreezeUnit(to, name, options, done) end, told, function() told(results.success_without_value) end)
 		end), go_on = changing("frozen", function(steps, told)
-			units.call(steps, function(to, options, done) return manager.call.ThawUnit(to, name, options, done) end, told, function() told(results.nothing) end)
+			units.call(steps, function(to, options, done) return manager.call.ThawUnit(to, name, options, done) end, told, function() told(results.success_without_value) end)
 		end) } or nil, ask_to_end = function(told) return ending(told, nil) end, end_now = function(told)
 			-- Stopped as well, or systemd starts it again.
 			return ending(told, function(steps)
@@ -119,14 +119,14 @@ return function(tools, service)
 	end
 
 	return { list = function(told)
-		--: is(told, results.Told(List(running.RunningProgram)))
-		local steps, names, all = results.steps(), {}, {}
+		--: is(told, results.ResultCallback(List(running.RunningProgram)))
+		local steps, names, all = results.create_operation_sequence(), {}, {}
 		--: is(names, List(String)); is(all, List(running.RunningProgram))
 		local function next_one()
 			--: returns()
 			local name = table.remove(names, 1)
-			if not name then return told(results.done(all)) end
-			units.look(steps, name, told, function(unit)
+			if not name then return told(results.success(all)) end
+			units.read_unit_properties(steps, name, told, function(unit)
 				local invocation, id = unit.InvocationID, unit.Id
 				-- One that did its work and counts as active without a process (RemainAfterExit) doesn't run.
 				if id == name and invocation and (unit.ActiveState == "active" or unit.ActiveState == "deactivating" or unit.ActiveState == "activating") and unit.SubState ~= "exited" and unit.SubState ~= "auto-restart" then all[#all + 1] = program_of(unit, name, invocation) end
@@ -137,6 +137,6 @@ return function(tools, service)
 			for _, one in ipairs(found) do if one.item4 ~= "inactive" and one.item4 ~= "failed" and one.item5 ~= "exited" then names[#names + 1] = one.item1 end end
 			next_one()
 		end)
-		return steps.running
+		return steps.operation
 	end }
 end

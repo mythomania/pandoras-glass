@@ -27,10 +27,10 @@ function M.read(source)
 	return build.page(source)
 end
 
-function M.piece(source, context)
+function M.parse_fragment(source, context)
 	--: is(source, String); is(context, tree.Element)
 	--: returns(tree.Element, Map(tree.Element, tree.Element))
-	return build.piece(source, context)
+	return build.parse_fragment(source, context)
 end
 
 -- Charsets: https://encoding.spec.whatwg.org/
@@ -199,7 +199,7 @@ local function escaped(text)
 	return (text:gsub("[&<>]", ESCAPES):gsub("\194\160", "&nbsp;"))
 end
 
-function M.written(element)
+function M.serialize(element)
 	--: is(element, tree.Element)
 	--: returns(String)
 	local out = {}
@@ -335,6 +335,6 @@ function M.quieted(page)
 	return page
 end
 
-M.reader, M.text, M.each = rough.reader, rough.text, rough.each
+M.reader, M.text, M.visit_elements = rough.reader, rough.text, rough.visit_elements
 
 return M

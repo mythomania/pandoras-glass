@@ -92,11 +92,11 @@ function M.read(s, found)
 		if marker ~= COM and (marker < APP0 or marker > APP15) then continue end
 		local data = s:sub(one.from, one.to)
 		founds.attempt_part(found, "Segment at " .. one.at - 1, function()
-			if marker == COM then founds.add(found, "text", "Comment", bytes.text((data:gsub("%z+$", ""))))
+			if marker == COM then founds.add_block(found, "text", "Comment", bytes.text((data:gsub("%z+$", ""))))
 			elseif marker == APP0 and data:sub(1, 5) == "JFIF\0" then
-				if #data > 14 then founds.add(found, "other", "Thumbnail (JFIF)", data:sub(15)) end
-			elseif marker == 0xE1 and data:sub(1, #EXIF) == EXIF then founds.add(found, "exif", "EXIF", data:sub(#EXIF + 2))
-			elseif marker == 0xE1 and data:sub(1, #XMP) == XMP then founds.add(found, "xmp", "XMP", data:sub(#XMP + 1))
+				if #data > 14 then founds.add_block(found, "other", "Thumbnail (JFIF)", data:sub(15)) end
+			elseif marker == 0xE1 and data:sub(1, #EXIF) == EXIF then founds.add_block(found, "exif", "EXIF", data:sub(#EXIF + 2))
+			elseif marker == 0xE1 and data:sub(1, #XMP) == XMP then founds.add_block(found, "xmp", "XMP", data:sub(#XMP + 1))
 			elseif marker == 0xE1 and data:sub(1, #EXTENDED) == EXTENDED then
 				-- The hash that all parts of one have in common, its whole size, and where this part goes.
 				local id, size, at = data:sub(#EXTENDED + 1, #EXTENDED + 32), number(data, #EXTENDED + 33, 4, false), number(data, #EXTENDED + 37, 4, false)
@@ -106,7 +106,7 @@ function M.read(s, found)
 			elseif marker == 0xE2 and data:sub(1, #ICC) == ICC then profiles[number(data, #ICC + 1, 1, false)] = data:sub(#ICC + 3)
 			elseif marker == 0xED and data:sub(1, #PHOTOSHOP) == PHOTOSHOP then resources[#resources + 1] = data:sub(#PHOTOSHOP + 1)
 			elseif marker == 0xEE and data:sub(1, 5) == "Adobe" then return
-			else founds.add(found, "other", label_of(marker, data), data) end
+			else founds.add_block(found, "other", label_of(marker, data), data) end
 		end)
 	end
 	for id, parts in pairs(extended) do
@@ -120,16 +120,16 @@ function M.read(s, found)
 				at = at + #one.bytes
 			end
 			if at ~= size + 1 then error("a part is missing", 0) end
-			founds.add(found, "xmp", "Extended XMP", table.concat(out))
+			founds.add_block(found, "xmp", "Extended XMP", table.concat(out))
 		end)
 	end
-	if next(profiles) then founds.attempt_part(found, "Color profile", function() founds.add(found, "icc", "Color profile", table.concat(profiles)) end) end
+	if next(profiles) then founds.attempt_part(found, "Color profile", function() founds.add_block(found, "icc", "Color profile", table.concat(profiles)) end) end
 	-- Resources can be spread over several segments.
 	if #resources > 0 then founds.attempt_part(found, "Photoshop resources", function() founds.resources(found, table.concat(resources)) end) end
-	if ends <= #s then founds.add(found, "other", "Data after the image", s:sub(ends)) end
+	if ends <= #s then founds.add_block(found, "other", "Data after the image", s:sub(ends)) end
 end
 
-function M.without(s, way)
+function M.remove_metadata(s, way)
 	--: is(s, String); is(way, Number)
 	--: returns(String)
 	local out, is_said = { "\255\216" }, way == 1 --: is(out, List(String)); is(is_said, Boolean)
@@ -143,7 +143,7 @@ function M.without(s, way)
 		local marker, data = one.marker, s:sub(one.from, one.from + 15)
 		if marker == APP0 and data:sub(1, 5) == "JFIF\0" then
 			-- The last two bytes are the size of a thumbnail.
-			out[#out + 1] = "\255\224\0\16" .. bytes.part(s, one.from, 12) .. "\0\0"
+			out[#out + 1] = "\255\224\0\16" .. bytes.read_byte_range(s, one.from, 12) .. "\0\0"
 			say()
 			continue
 		end

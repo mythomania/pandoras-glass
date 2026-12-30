@@ -25,8 +25,8 @@ local weak = require("web.weak")
 
 local M = {}
 
---: local Running = results.Running
---: local Nothing = results.Nothing
+--: local Running = results.Operation
+--: local Nothing = results.NoValue
 --: local Row = history_rows.Row
 --: local Changes = history_rows.Changes
 --: local Listing = history_rows.Listing
@@ -59,7 +59,7 @@ local M = {}
 --:   title = String,
 --: }
 --: Options = {
---:   tools = results.Tools,
+--:   tools = results.EventLoop,
 --:   unix_time = Function({}, { Number }),
 --: }
 --: KnownEdit = {
@@ -93,7 +93,7 @@ function M.new(o)
 	--: is(o, Options)
 	--: returns(Record)
 	local tools = o.tools
-	local known_edits = weak.create() --: is(known_edits, weak.Weak(edits.Edit, KnownEdit))
+	local known_edits = weak.create() --: is(known_edits, weak.WeakTable(edits.Edit, KnownEdit))
 	local edit_count, source_count = 0, 0
 	local entries = {} --: is(entries, List(Entry))
 	local followers = {} --: is(followers, List(results.Follower(Changes)))
@@ -113,16 +113,16 @@ function M.new(o)
 
 	local function going(source, id, is_after)
 		--: is(source, Source); is(id, String); is(is_after, Boolean)
-		--: returns(Function({ results.Told(Nothing) }, { Running }))
+		--: returns(Function({ results.ResultCallback(Nothing) }, { Running }))
 		return function(told)
-			--: is(told, results.Told(Nothing))
+			--: is(told, results.ResultCallback(Nothing))
 			local is_over = false
 			source.go(id, is_after, function(why)
 				if is_over then return end
 				is_over = true
-				if why then told(results.failed(why)) else told(results.nothing) end
+				if why then told(results.failed(why)) else told(results.success_without_value) end
 			end)
-			return { stop = function()
+			return { cancel = function()
 				if is_over then return end
 				is_over = true
 				told({ is = "stopped" })
@@ -145,7 +145,7 @@ function M.new(o)
 			local all = { property.title(title), text("thing", thing_name), text("state", state), { is = "number", name = "order", number = step.order } } --: is(all, List(property.Property))
 			local time = step.time
 			if time then all[#all + 1] = { is = "time", name = "done_at", unix_seconds = time } end
-			if note then all[#all + 1] = property.note(note) end
+			if note then all[#all + 1] = property.create_note_property(note) end
 			local can_go = i ~= last_done
 			local row = { key = entry.number .. "." .. step.id, name = title, properties = all, go_to_step = can_go and going(source, step.id, true) or nil, undo_from_step = not step.is_undone and going(source, step.id, false) or nil } --: is(row, Row)
 			found[#found + 1] = { row = row, sign = table.concat({ title, thing_name, state, tostring(step.order), tostring(time), note or "", can_go and "1" or "0" }, "\n") }
@@ -160,7 +160,7 @@ function M.new(o)
 		for from = 1, math.max(#changes.rows, 1), PART do
 			local part = { rows = {}, gone = from == 1 and changes.gone or {} } --: is(part, Changes)
 			for i = from, math.min(from + PART - 1, #changes.rows) do part.rows[#part.rows + 1] = changes.rows[i] end
-			for _, follower in ipairs({ unpack(followers) }) do follower.heard(part) end
+			for _, follower in ipairs({ unpack(followers) }) do follower.on_event(part) end
 		end
 	end
 
@@ -190,7 +190,7 @@ function M.new(o)
 	local function read_soon()
 		if is_waiting or #followers == 0 then return end
 		is_waiting = true
-		tools.wake(function()
+		tools.schedule(function()
 			is_waiting = false
 			if #followers > 0 then read_stale() end
 		end, tools.now_ms())
@@ -205,24 +205,24 @@ function M.new(o)
 	end
 
 	local listing = { list = function(told)
-		--: is(told, results.Told(results.Part(Row)))
+		--: is(told, results.ResultCallback(results.ListPage(Row)))
 		is_all_stale = true
 		read_stale()
 		local found = {} --: is(found, List(Row))
 		for _, entry in ipairs(entries) do for _, one in pairs(entry.rows) do found[#found + 1] = one.row end end
 		local function part(from)
 			--: is(from, Number)
-			--: returns(results.Done(results.Part(Row)))
+			--: returns(results.Success(results.ListPage(Row)))
 			local items = {} --: is(items, List(Row))
 			for i = from, math.min(from + PART - 1, #found) do items[#items + 1] = found[i] end
-			local more = nil --: is(more, Optional(Function({ results.Told(results.Part(Row)) }, { Running })))
-			if from + PART <= #found then more = function(hear) return results.later(tools, hear, part(from + PART)) end end
-			return results.part(items, more, {})
+			local more = nil --: is(more, Optional(Function({ results.ResultCallback(results.ListPage(Row)) }, { Running })))
+			if from + PART <= #found then more = function(hear) return results.deliver_later(tools, hear, part(from + PART)) end end
+			return results.list_page_result(items, more, {})
 		end
-		return results.later(tools, told, part(1))
+		return results.deliver_later(tools, told, part(1))
 	end, find_one = function(key, told)
 		--: is(key, String)
-		--: is(told, results.Told(Optional(Row)))
+		--: is(told, results.ResultCallback(Optional(Row)))
 		local entry = entry_of(key)
 		if entry then
 			local changes = { rows = {}, gone = {} } --: is(changes, Changes)
@@ -231,12 +231,12 @@ function M.new(o)
 			tell(changes)
 		end
 		local one = entry and entry.rows[key]
-		return results.later(tools, told, results.done(one and one.row or nil))
+		return results.deliver_later(tools, told, results.success(one and one.row or nil))
 	end, follow_changes = function(follower)
 		--: is(follower, results.Follower(Changes))
 		followers[#followers + 1] = follower
-		follower.started({ can_have_missed_some = false })
-		return { stop = function()
+		follower.started({ can_have_missed_events = false })
+		return { cancel = function()
 			for i, one in ipairs(followers) do
 				if one == follower then
 					table.remove(followers, i)

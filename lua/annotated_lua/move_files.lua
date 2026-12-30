@@ -33,8 +33,8 @@ for _ in pairs(new_path_by_path) do move_count = move_count + 1 end
 local find_names, find_new_names = new_names_checker(repository, outside.names, paths), nil
 do
 	-- The entries of `outside` are paths too.
-	local moved_repository = setmetatable({ outside = {} }, { __index = repository })
-	for path in pairs(repository.outside) do moved_repository.outside[new_path_by_path[path] or path] = true end
+	local moved_repository = setmetatable({ unrestricted_files = {} }, { __index = repository })
+	for path in pairs(repository.unrestricted_files) do moved_repository.unrestricted_files[new_path_by_path[path] or path] = true end
 	find_new_names = new_names_checker(moved_repository, outside.names, new_paths)
 end
 if #error_messages == 0 then
@@ -84,7 +84,7 @@ if is_writing and #error_messages == 0 then
 				local folder = ""
 				for part in new_path:gmatch("([^/]+)/") do
 					folder = folder .. part
-					if disk.kind(folder) ~= "dir" then disk.make_dir(folder) end
+					if disk.find_file_type(folder) ~= "dir" then disk.make_dir(folder) end
 					folder = folder .. "/"
 				end
 				local from = suffix == "" and new_path .. ".moving" or path

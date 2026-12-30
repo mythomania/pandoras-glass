@@ -56,7 +56,7 @@ return function(program, commands, from)
 	local joined = {} --: is(joined, List(Command))
 	local by_words = {} --: is(by_words, Map(String, Command))
 	for _, command in ipairs(commands) do
-		local called = table.concat(command.words, " ")
+		local called = table.concat(command.command_path, " ")
 		local known = by_words[called]
 		if known then description.join(known, command)
 		else
@@ -64,7 +64,7 @@ return function(program, commands, from)
 			joined[#joined + 1] = command
 		end
 	end
-	table.sort(joined, function(a, b) return table.concat(a.words, " ") < table.concat(b.words, " ") end)
+	table.sort(joined, function(a, b) return table.concat(a.command_path, " ") < table.concat(b.command_path, " ") end)
 
 	local out = {} --: is(out, List(String))
 	local function add(...) out[#out + 1] = table.concat({ ... }) end
@@ -78,15 +78,15 @@ return function(program, commands, from)
 	local used = {} --: is(used, Set(String))
 	for _, command in ipairs(joined) do
 		local below = {}
-		for index = 2, #command.words do below[#below + 1] = command.words[index] end
+		for index = 2, #command.command_path do below[#below + 1] = command.command_path[index] end
 		local name = #below == 0 and "itself" or identifier(table.concat(below, "_"))
 		while used[name] do name = name .. "_" end
 		used[name] = true
-		local kind = type_name(command.words)
+		local kind = type_name(command.command_path)
 		local quoted = {}
 		for index, word in ipairs(below) do quoted[index] = ("%q"):format(word) end
 		add("")
-		add("--: ", kind, " = { is = ", ("%q"):format(table.concat(command.words, " ")), ", words = List(String), places = List(Place) }")
+		add("--: ", kind, " = { is = ", ("%q"):format(table.concat(command.command_path, " ")), ", words = List(String), places = List(Place) }")
 		add("--: extends(", kind, ", words.Argument)")
 		-- A block, as a function can only have 200 locals.
 		add("do")
@@ -95,7 +95,7 @@ return function(program, commands, from)
 		add("\t\t--: is(list, List(String))")
 		add("\t\t--: is(places, List(Place))")
 		add("\t\t--: returns(", kind, ")")
-		add("\t\treturn { is = ", ("%q"):format(table.concat(command.words, " ")), ", words = list, places = places }")
+		add("\t\treturn { is = ", ("%q"):format(table.concat(command.command_path, " ")), ", words = list, places = places }")
 		add("\tend")
 		local function put(own, parameters, types, results, body)
 			--: is(own, String)

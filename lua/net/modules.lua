@@ -109,8 +109,8 @@ function M.write(service, wanted, about)
 		local parts, writes, reads, gives = {}, { "\tlocal fields = {}\n\t--: is(fields, schema.Fields)\n" }, { "\tlocal fields = schema.fields(value)\n\tif not fields then return nil end\n" }, {}
 		--: is(parts, List(String)); is(writes, List(String)); is(reads, List(String)); is(gives, List(String))
 		for i, field in ipairs(own.fields) do
-			local one, called, at = known(field.type, name .. "_" .. field.name), key(field.name)
-			local is_required = field.is_required and not can_be_null(field.type) and not field.is_answer_only
+			local one, called, at = known(field.data_type, name .. "_" .. field.name), key(field.name)
+			local is_required = field.is_required and not can_be_null(field.data_type) and not field.is_answer_only
 			parts[#parts + 1] = called .. " = " .. (is_required and one.text or "Optional(" .. one.text .. ")")
 			if is_required then writes[#writes + 1] = ("\tfields%s = M.write_%s(value%s)\n"):format(at, one.name, at)
 			else writes[#writes + 1] = ("\tlocal v%d = value%s\n\tif v%d ~= nil then fields%s = M.write_%s(v%d) end\n"):format(i, at, i, at, one.name, i) end
@@ -167,13 +167,13 @@ function M.write(service, wanted, about)
 		elseif own.is == "list" then
 			-- A list of itself, of which there is no end.
 			if called then by_name[called] = ANY end
-			result = list_of(known(own.of, hint .. "_item"))
+			result = list_of(known(own.element_type, hint .. "_item"))
 		elseif own.is == "either" then
 			local one = real_one(own)
 			if called then by_name[called] = ANY end
 			if one then result = known(one, hint) end
 		elseif own.is == "record" then
-			local others = own.others
+			local others = own.additional_fields_type
 			if #own.fields > 0 and #own.fields <= MOST_FIELDS then
 				local name = free(called or hint)
 				local made = { text = name, name = name }
@@ -205,8 +205,8 @@ function M.write(service, wanted, about)
 			--: is(parts, List(String)); is(writes, List(String))
 			local fields = operation.takes.fields
 			for i, field in ipairs(#fields <= MOST_FIELDS and fields or {}) do
-				local one, name, at = known(field.type, called .. "_" .. field.name), key(field.name)
-				local text, flat = one.text, types.flat(field.type, names)
+				local one, name, at = known(field.data_type, called .. "_" .. field.name), key(field.name)
+				local text, flat = one.text, types.flat(field.data_type, names)
 				local either = types.as_either(flat)
 				if either then
 					local real = real_one(either)
@@ -224,14 +224,14 @@ function M.write(service, wanted, about)
 						if #words > 1 then text = "OneOf(" .. table.concat(words, ", ") .. ")" end
 					end
 				else text = one.text end
-				local is_required = field.is_required and not can_be_null(field.type)
+				local is_required = field.is_required and not can_be_null(field.data_type)
 				parts[i] = name .. " = " .. (is_required and text or "Optional(" .. text .. ")")
 				writes[i] = is_required and ("\town%s = M.write_%s(arguments%s)\n"):format(at, one.name, at) or ("\tlocal v%d = arguments%s\n\tif v%d ~= nil then own%s = M.write_%s(v%d) end\n"):format(i, at, i, at, one.name, i)
 			end
 			declared[#declared + 1] = "--: " .. takes .. " = { " .. table.concat(parts, ", ") .. " }"
 			local gives = known(operation.gives, called .. "_gives")
 			local first = operation.about:match("^%s*([^\n]*)") or ""
-			bodies[#bodies + 1] = (first ~= "" and "-- " .. first:sub(1, 200):gsub("%s+$", "") .. "\n" or "") .. ("function M.%s(connection, arguments, done, hearing)\n\t--: is(connection, services.Connection)\n\t--: is(arguments, %s)\n\t--: is(done, Function({ Optional(%s), services.Outcome }, {}))\n\t--: is(hearing, Optional(Hearing))\n\t--: returns(services.Call)\n\tlocal own = {}\n\t--: is(own, services.Arguments)\n%s\treturn connection.call(%s, own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)\n\t\tif outcome.is == \"answer\" then done(M.read_%s(outcome.value), outcome) else done(nil, outcome) end\n\tend })\nend\n")
+			bodies[#bodies + 1] = (first ~= "" and "-- " .. first:sub(1, 200):gsub("%s+$", "") .. "\n" or "") .. ("function M.%s(connection, arguments, done, hearing)\n\t--: is(connection, services.Connection)\n\t--: is(arguments, %s)\n\t--: is(done, Function({ Optional(%s), services.CallOutcome }, {}))\n\t--: is(hearing, Optional(Hearing))\n\t--: returns(services.Call)\n\tlocal own = {}\n\t--: is(own, services.Arguments)\n%s\treturn connection.call(%s, own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)\n\t\tif outcome.is == \"answer\" then done(M.read_%s(outcome.value), outcome) else done(nil, outcome) end\n\tend })\nend\n")
 				:format(called, takes, gives.text, table.concat(writes), ("%q"):format(operation.name), gives.name)
 		end
 	end

@@ -15,7 +15,7 @@ return function(o)
 	local function own_layers()
 		local appearance = settings.now().appearance
 		local layers = { appearance.default, appearance.light, appearance.dark }
-		for _, all in ipairs({ appearance.by_type, appearance.by_path }) do for _, name in ipairs(all.names) do layers[#layers + 1] = all.at(name) end end
+		for _, all in ipairs({ appearance.by_type, appearance.by_path }) do for _, name in ipairs(all.names) do layers[#layers + 1] = all.get_table(name) end end
 		return layers
 	end
 	local backgrounds = require("pdog.checking_backgrounds").new({ read = sys.read_picture, home = home, told = function(text, why)
@@ -31,7 +31,7 @@ return function(o)
 		backgrounds.check_all(layers)
 		for _, one in ipairs(layers) do
 			for _, font in ipairs({ one.font, one.code_font }) do
-				local _, faults = sys.fonts.chosen(choice_of(font), font == one.code_font and "fixed" or nil, shipped_face)
+				local _, faults = sys.fonts.resolve_font_choice(choice_of(font), font == one.code_font and "fixed" or nil, shipped_face)
 				for _, why in ipairs(faults) do
 					if not wrong[why] and not fonts_told[why] then new[#new + 1] = why end
 					wrong[why] = true
@@ -48,7 +48,7 @@ return function(o)
 	end
 	local function names_changed()
 		names_changed_at = sys.now_ms()
-		sys.wake(check_names, names_changed_at + NAMES_SETTLED_MS)
+		sys.schedule(check_names, names_changed_at + NAMES_SETTLED_MS)
 	end
 	look.follow(names_changed)
 	names_changed()

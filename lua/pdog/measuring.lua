@@ -28,11 +28,11 @@ local texts = require("unicode.texts")
 
 local M = {}
 
---: local Use = space_use.Use
+--: local Use = space_use.DiskUsageEntry
 --: Options = {
 --:   listing_of = Function({ String }, { listing.Listing }),
 --:   changed = Function({}, {}),
---:   written = Optional(arranging.Written),
+--:   written = Optional(arranging.PropertyFormatter),
 --: }
 -- root: the key of the folder it measures. uses: by key from the window's folder. state: "running", "done", "stopped", or "failed" with why.
 --: Pass = {
@@ -111,9 +111,9 @@ function M.new(o)
 			--: returns(String)
 			return root == "" and own or own == "" and root or root .. "/" .. own
 		end
-		local going = running({ started = function() end, heard = function(changed)
+		local going = running({ started = function() end, on_event = function(changed)
 			if pass.state ~= "running" then return end
-			for _, key in ipairs(changed.gone) do pass.uses[key_of(key)] = nil end
+			for _, key in ipairs(changed.deleted_keys) do pass.uses[key_of(key)] = nil end
 			for _, row in ipairs(changed.rows) do
 				local use = space_use.use_of(row)
 				use.key = key_of(use.key)
@@ -125,12 +125,12 @@ function M.new(o)
 			pass.state, pass.why = "failed", why
 			tell()
 		end })
-		stop_it = going.stop
+		stop_it = going.cancel
 		local follow = going.follow_progress
 		if follow then
 			follow(function(progress)
 				if pass.state ~= "running" then return end
-				pass.files = progress.done
+				pass.files = progress.completed_count
 				if progress.total then pass.state = "done" end
 				tell()
 			end)
@@ -220,7 +220,7 @@ function M.new(o)
 		local all = pass and pass.uses[pass.root]
 		if not pass or not own_use or not all or not own_use.is_folder or pass.root == key or pass.state == "running" then return end
 		local depth = 0
-		for _ in (texts.after(key, pass.root) or ""):gmatch("/") do depth = depth + 1 end
+		for _ in (texts.strip_prefix(key, pass.root) or ""):gmatch("/") do depth = depth + 1 end
 		if own_use.bytes >= all.bytes * COARSE and depth < space_use.MOST_DEPTH / 2 then return end
 		-- The window's folder is the first and stays.
 		if #passes > MOST then
@@ -237,12 +237,12 @@ function M.new(o)
 end
 
 function M.supply(supply, measured, written)
-	--: is(supply, arranging.Supply); is(measured, Measured); is(written, Optional(arranging.Written))
+	--: is(supply, arranging.Supply); is(measured, Measured); is(written, Optional(arranging.PropertyFormatter))
 	--: returns(arranging.Supply)
 	local function is_measured(part)
 		--: is(part, String)
 		--: returns(Boolean)
-		for _, one in ipairs(arranging.parts) do if one.id == part then return one.measured == true end end
+		for _, one in ipairs(arranging.columns) do if one.id == part then return one.measured == true end end
 		return false
 	end
 	local function bytes_of(key)

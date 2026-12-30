@@ -15,9 +15,9 @@ local rows = require("things.rows")
 local schema = require("net.schema")
 local sessions = require("agent_sessions.session")
 
---: local Running = results.Running
+--: local Running = results.Operation
 --: local Fields = schema.Fields
---: Options = { tools = results.Tools, known = known_ones.Known, folder = folders.Folder, name = String, open = Function({}, { Optional(rows.Database), Optional(String) }) }
+--: Options = { tools = results.EventLoop, known = known_ones.Known, folder = folders.Folder, name = String, open = Function({}, { Optional(rows.Database), Optional(String) }) }
 --: Message = { id = String, type = String, seq = Number, updated_ms = Number, data = String }
 -- columns: those of the table of sessions
 --: Tables = { sessions = String, columns = Map(String, Boolean) }
@@ -58,13 +58,13 @@ return function(options)
 		--: is(result, results.Result(T))
 		local ok, trouble = pcall(function()
 			local all = { sessions = "session", columns = {} } --: is(all, Tables)
-			if db:query("select 1 from sqlite_master where type = 'table' and name = 'session_v2'"):one({}) then all.sessions = "session_v2" end
+			if db:query("select 1 from sqlite_master where type = 'table' and name = 'session_v2'"):read_first_row({}) then all.sessions = "session_v2" end
 			local columns = db:query("select name from pragma_table_info(?)")
-			columns:each({ all.sessions }, function()
+			columns:for_each_row({ all.sessions }, function()
 				all.columns[columns:text(1) or ""] = true
 				return false
 			end)
-			result = results.done(f(db, all))
+			result = results.success(f(db, all))
 		end)
 		db:close()
 		if not ok then return results.failed(trouble) end
@@ -164,7 +164,7 @@ return function(options)
 		--: returns(List(Message))
 		local all, query = {}, db:query("select id, type, seq, time_updated, data from session_message where session_id = ? and " .. condition)
 		--: is(all, List(Message))
-		query:each(values, function()
+		query:for_each_row(values, function()
 			local one = { id = query:text(1) or "", type = query:text(2) or "", seq = query:number(3) or 0, updated_ms = query:number(4) or 0, data = query:text(5) or "" } --: is(one, Message)
 			all[#all + 1] = one
 			return false
@@ -179,18 +179,18 @@ return function(options)
 
 		local function list(before, told)
 			--: is(before, Number)
-			--: is(told, results.Told(results.Part(sessions.Entry)))
+			--: is(told, results.ResultCallback(results.ListPage(sessions.Entry)))
 			--: returns(Running)
 			local found = read(function(db) return messages(db, "seq < ? order by seq desc limit " .. MESSAGES_AT_ONCE, { id, before }) end)
-			if found.is ~= "done" then return results.later(tools, told, found) end
+			if found.is ~= "done" then return results.deliver_later(tools, told, found) end
 			local all, last = {}, found.value[#found.value]
 			--: is(all, List(sessions.Entry))
 			for _, message in ipairs(found.value) do
 				local own = entries_of(id, message, false)
 				for i = #own, 1, -1 do all[#all + 1] = own[i] end
 			end
-			if not last or #found.value < MESSAGES_AT_ONCE then return results.later(tools, told, results.part(all, nil)) end
-			return results.later(tools, told, results.part(all, function(hear) return list(last.seq, hear) end))
+			if not last or #found.value < MESSAGES_AT_ONCE then return results.deliver_later(tools, told, results.list_page_result(all, nil)) end
+			return results.deliver_later(tools, told, results.list_page_result(all, function(hear) return list(last.seq, hear) end))
 		end
 
 		local function sums(tables)
@@ -205,11 +205,11 @@ return function(options)
 			return "select " .. table.concat(all, ", ") .. " from session_message where json_valid(data) and session_id in (select id from own)"
 		end
 		local function find_usage(told)
-			--: is(told, results.Told(sessions.Usage))
+			--: is(told, results.ResultCallback(sessions.Usage))
 			--: returns(Running)
-			return results.later(tools, told, read(function(db, tables)
+			return results.deliver_later(tools, told, read(function(db, tables)
 				local query = db:query("with recursive own(id) as (select ? union select s.id from " .. tables.sessions .. " s join own on s.parent_id = own.id) " .. sums(tables))
-				query:one({ id })
+				query:read_first_row({ id })
 				local cached, cost = query:number(2) or 0, query:number(5) or 0
 				-- A model whose price it doesn't know costs 0 there.
 				local usage = { input_tokens = (query:number(1) or 0) + cached + (query:number(3) or 0), cached_input_tokens = cached, output_tokens = query:number(4) or 0, estimated_us_dollars = cost > 0 and cost or nil } --: is(usage, sessions.Usage)
@@ -226,7 +226,7 @@ return function(options)
 			-- The data of each message as it was told, and its entries as text.
 			local told_before = {}
 			--: is(told_before, Map(String, String))
-			local steps = results.steps()
+			local steps = results.create_operation_sequence()
 			-- is_first: what is there already isn't told.
 			local function look(is_first)
 				--: is(is_first, Boolean)
@@ -237,8 +237,8 @@ return function(options)
 				end)
 				if found.is ~= "done" then
 					is_over = true
-					steps.running.stop()
-					return follower.interrupted(found.is == "failed" and found.why or "it can't be read now")
+					steps.operation.cancel()
+					return follower.interrupted(found.is == "failed" and found.error_message or "it can't be read now")
 				end
 				for _, message in ipairs(found.value) do
 					last_seq, from_ms = math.max(last_seq, message.seq), math.max(from_ms, message.updated_ms)
@@ -248,19 +248,19 @@ return function(options)
 						local before = told_before[key]
 						told_before[key] = now
 						if not is_first and before ~= now and not is_over then
-							if before then follower.heard({ is = "changed", entry = entry }) else follower.heard({ is = "added", entry = entry }) end
+							if before then follower.on_event({ is = "changed", entry = entry }) else follower.on_event({ is = "added", entry = entry }) end
 						end
 					end
 				end
 			end
-			steps.now(changes({ started = function(gap)
+			steps.set_current_operation(changes({ started = function(gap)
 				look(last_seq < 0)
 				if not is_over then follower.started(gap) end
-			end, heard = function(name)
+			end, on_event = function(name)
 				if is_waiting or name:sub(1, #options.name) ~= options.name then return end
 				is_waiting = true
 				-- Many changes come at once.
-				tools.wake(function()
+				tools.schedule(function()
 					is_waiting = false
 					if not is_over then look(false) end
 				end, tools.now_ms() + 50)
@@ -269,7 +269,7 @@ return function(options)
 				is_over = true
 				follower.interrupted(outcome)
 			end }))
-			return steps.running
+			return steps.operation
 		end
 
 		local session = { key = id, about = about, list_entries = function(told) return list(math.huge, told) end, find_usage = find_usage, follow = folder_changes and function(follower)
@@ -288,7 +288,7 @@ return function(options)
 			--: is(all, List(sessions.Session))
 			local model = "(select json_extract(m.data, '$.model.id') from session_message m where m.session_id = s.id and m.type = 'assistant' and json_valid(m.data) order by m.seq desc limit 1)"
 			local query = db:query("select id, title, directory, time_created, time_updated, " .. model .. " from " .. tables.sessions .. " s where (parent_id is null or parent_id = '') and " .. which)
-			query:each(given, function()
+			query:for_each_row(given, function()
 				local created, updated, title = query:number(4), query:number(5), query:text(2)
 				local about = { program_name = "OpenCode", title = title ~= "" and title or nil, directory = query:text(3), started_at_unix_seconds = created and created / 1000, changed_at_unix_seconds = updated and updated / 1000, model_name = query:text(6) } --: is(about, sessions.About)
 				all[#all + 1] = open_session(query:text(1) or "", about)
@@ -299,30 +299,30 @@ return function(options)
 	end
 	local function list_sessions(from, told)
 		--: is(from, Number)
-		--: is(told, results.Told(results.Part(sessions.Session)))
+		--: is(told, results.ResultCallback(results.ListPage(sessions.Session)))
 		--: returns(Running)
 		local found = read_sessions("1 order by time_updated desc, id desc limit " .. SESSIONS_AT_ONCE .. " offset ?", { from })
-		if found.is ~= "done" then return results.later(tools, told, found) end
-		if #found.value < SESSIONS_AT_ONCE then return results.later(tools, told, results.part(found.value, nil)) end
-		return results.later(tools, told, results.part(found.value, function(hear) return list_sessions(from + SESSIONS_AT_ONCE, hear) end))
+		if found.is ~= "done" then return results.deliver_later(tools, told, found) end
+		if #found.value < SESSIONS_AT_ONCE then return results.deliver_later(tools, told, results.list_page_result(found.value, nil)) end
+		return results.deliver_later(tools, told, results.list_page_result(found.value, function(hear) return list_sessions(from + SESSIONS_AT_ONCE, hear) end))
 	end
 
 	return { find_one = function(key, told)
-		local steps = results.steps()
-		steps.now(folders.find(options.folder, options.name, function(there)
+		local steps = results.create_operation_sequence()
+		steps.set_current_operation(folders.get_entry(options.folder, options.name, function(there)
 			if there.is ~= "done" then return told(there) end
 			local found = read_sessions("s.id = ?", { key })
-			if found.is == "done" then told(results.done(found.value[1])) else told(found) end
+			if found.is == "done" then told(results.success(found.value[1])) else told(found) end
 		end))
-		return steps.running
+		return steps.operation
 	end, list_sessions = function(told)
-		--: is(told, results.Told(results.Part(sessions.Session)))
-		local steps = results.steps()
+		--: is(told, results.ResultCallback(results.ListPage(sessions.Session)))
+		local steps = results.create_operation_sequence()
 		-- Opening a file that isn't there would make it.
-		steps.now(folders.find(options.folder, options.name, function(found)
+		steps.set_current_operation(folders.get_entry(options.folder, options.name, function(found)
 			if found.is ~= "done" then return told(found) end
-			steps.now(list_sessions(0, told))
+			steps.set_current_operation(list_sessions(0, told))
 		end))
-		return steps.running
+		return steps.operation
 	end }
 end

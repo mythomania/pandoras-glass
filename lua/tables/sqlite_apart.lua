@@ -12,8 +12,8 @@ local values = require("apart.values")
 
 local M = {}
 
---: Files = { kind = Function({ String }, { Optional(String) }), realpath = Function({ String }, { Optional(String) }) }
---: Options = { tools = results.Tools, start = Function({ libraries.What }, { Optional(libraries.Library), Optional(String) }), library = String, files = Files, path = String }
+--: Files = { find_file_type = Function({ String }, { Optional(String) }), realpath = Function({ String }, { Optional(String) }) }
+--: Options = { event_loop = results.EventLoop, start = Function({ libraries.LibraryDescription }, { Optional(libraries.Library), Optional(String) }), library = String, files = Files, path = String }
 -- used: goes up with each question, to see that there was none for a while
 --: Process = { library = libraries.Library, used = Number }
 --: Lane = { process = Optional(Process) }
@@ -88,8 +88,8 @@ end
 
 function M.new(o)
 	--: is(o, Options)
-	--: returns(sqlite.Asking)
-	local tools, files = o.tools, o.files
+	--: returns(sqlite.DatabaseClient)
+	local tools, files = o.event_loop, o.files
 	local quick, long, change = { process = nil }, { process = nil }, { process = nil }
 	--: is(quick, Lane); is(long, Lane); is(change, Lane)
 	local function lane_of(name)
@@ -112,15 +112,15 @@ function M.new(o)
 		local known = own.process
 		if known and known.library:state() ~= "gone" then return known, nil end
 		local path = files.realpath(o.path) or o.path
-		local may = libraries.nothing()
+		local may = libraries.no_permissions()
 		if is_change then
 			local directory = path:match("^(.*)/[^/]*$") or ""
 			may.write = { directory ~= "" and directory or "/" }
 		else
-			for _, ending in ipairs({ "", "-wal", "-shm", "-journal" }) do if files.kind(path .. ending) then may.read[#may.read + 1] = path .. ending end end
+			for _, ending in ipairs({ "", "-wal", "-shm", "-journal" }) do if files.find_file_type(path .. ending) then may.read[#may.read + 1] = path .. ending end end
 			if #may.read == 0 then return nil, "the file doesn't exist" end
 		end
-		local library, why = o.start({ how = "database", name = "SQLite", version = "", path = o.library, directories = {}, library = o.library, may = may, more = { path = { path } } })
+		local library, why = o.start({ adapter_name = "database", name = "SQLite", version = "", path = o.library, directories = {}, library = o.library, permissions = may, adapter_options = { path = { path } } })
 		if not library then return nil, why end
 		local process = { library = library, used = 0 } --: is(process, Process)
 		own.process = process
@@ -128,7 +128,7 @@ function M.new(o)
 	end
 
 	local function ask(name, statements, steps, fail, next_)
-		--: is(name, sqlite.LaneName); is(statements, List(String)); is(steps, results.Steps); is(fail, Function({ results.Trouble }, {})); is(next_, Function({ List(sqlite.Answer) }, {}))
+		--: is(name, sqlite.LaneName); is(statements, List(String)); is(steps, results.OperationSequence); is(fail, Function({ results.ErrorResult }, {})); is(next_, Function({ List(sqlite.Answer) }, {}))
 		--: returns()
 		local own, is_change = lane_of(name), name == "change"
 		local given = {}
@@ -139,7 +139,7 @@ function M.new(o)
 			--: returns()
 			local process, why = process_of(own, is_change)
 			if not process then
-				tools.wake(function() fail(results.failed(why or "")) end, tools.now_ms())
+				tools.schedule(function() fail(results.failed(why or "")) end, tools.now_ms())
 				return
 			end
 			process.used = process.used + 1
@@ -149,12 +149,12 @@ function M.new(o)
 				if is_change then finish(own, process) end
 				if is_stopped then return fail({ is = "stopped" }) end
 				if trouble then
-					if is_change and trouble.kind == "gone" then return fail({ is = "unclear", why = "the process that changed it ended: " .. trouble.text }) end
-					if not is_change and not is_again and (trouble.kind == "again" or trouble.kind == "gone") then
+					if is_change and trouble.discriminator == "gone" then return fail({ is = "unclear", error_message = "the process that changed it ended: " .. trouble.text }) end
+					if not is_change and not is_again and (trouble.discriminator == "again" or trouble.discriminator == "gone") then
 						finish(own, process)
 						return try(true)
 					end
-					if trouble.kind == "again" or trouble.text:find("database is locked", 1, true) then return fail({ is = "not now", why = trouble.text, again_in_ms = nil }) end
+					if trouble.discriminator == "again" or trouble.text:find("database is locked", 1, true) then return fail({ is = "not now", error_message = trouble.text, again_in_ms = nil }) end
 					return fail(results.failed(trouble.text))
 				end
 				local answers = {}
@@ -168,10 +168,10 @@ function M.new(o)
 					end
 				end
 				if #answers ~= #statements then return fail(results.failed("the SQLite process returned an invalid answer")) end
-				if not is_change then tools.wake(function() if process.used == used then finish(own, process) end end, tools.now_ms() + IDLE_MS) end
+				if not is_change then tools.schedule(function() if process.used == used then finish(own, process) end end, tools.now_ms() + IDLE_MS) end
 				next_(answers)
 			end)
-			steps.now({ stop = function()
+			steps.set_current_operation({ cancel = function()
 				-- A change is one transaction, which is over soon: whether it was made is known then, and not if it was stopped.
 				if is_change or is_over then return end
 				is_stopped = true

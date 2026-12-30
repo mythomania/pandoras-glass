@@ -34,8 +34,8 @@ local function condition_of(said, value)
 		return { is = "any of", conditions = all }
 	end
 	if TEXTS[name] and type(value) == "string" then return { is = "text is", name = name, text = value } end
-	if FLAGS[name] and type(value) == "boolean" then return value and { is = "is so", name = name, is_so = true } or { is = "not", condition = { is = "is so", name = name, is_so = true } } end
-	if name == "hour" and type(value) == "number" then return { is = "number from to", name = name, from = value, to = value } end
+	if FLAGS[name] and type(value) == "boolean" then return value and { is = "is so", name = name, is_true = true } or { is = "not", condition = { is = "is so", name = name, is_true = true } } end
+	if name == "hour" and type(value) == "number" then return { is = "number from to", name = name, min_number = value, max_number = value } end
 	error((TEXTS[name] or FLAGS[name] or name == "hour") and "“" .. said .. "” can't have this value" or "a rule can't depend on “" .. said .. "”", 0)
 end
 M.condition_of = condition_of
@@ -61,15 +61,15 @@ end
 local function field(name, type_, about)
 	--: is(name, String); is(type_, types.Type); is(about, Optional(String))
 	--: returns(types.Field)
-	return { name = name, type = type_, is_required = false, about = about }
+	return { name = name, data_type = type_, is_required = false, description = about }
 end
 local function either_list(one)
 	--: is(one, types.Type)
 	--: returns(types.Type)
-	return { is = "either", types = { one, { is = "list", of = one } } }
+	return { is = "either", types = { one, { is = "list", element_type = one } } }
 end
 local TEXT, SWITCH = { is = "text" }, { is = "boolean" } --: is(TEXT, types.Type); is(SWITCH, types.Type)
-M.KIND = { type = { is = "record", fields = {
+M.KIND = { data_type = { is = "record", fields = {
 	field("when", { is = "record", fields = {
 		field("program", either_list(TEXT), "App ID."),
 		field("origin", either_list({ is = "text", choices = { M.THIS, M.ANOTHER } }), nil),
@@ -77,10 +77,10 @@ M.KIND = { type = { is = "record", fields = {
 		field("secret", SWITCH, "Marked as a password."),
 		field("encrypted_disk", SWITCH, "File on an encrypted disk."),
 		field("removable_disk", SWITCH, "File on a removable disk."),
-		field("hour", either_list({ is = "number", is_whole = true, least = 0, most = 23 }), "Hour of the day."),
+		field("hour", either_list({ is = "number", is_integer = true, min_value = 0, max_value = 23 }), "Hour of the day."),
 	} }, "All conditions must match. Empty: matches everything."),
-	{ name = "remember", type = { is = "text", choices = { "no", "until the program ends", "on disk" } }, is_required = true, about = nil },
-	field("days", { is = "number", is_whole = false, least = 0, most = 36500 }, "Days it's kept. Default: until the history exceeds its size limit."),
+	{ name = "remember", data_type = { is = "text", choices = { "no", "until the program ends", "on disk" } }, is_required = true, description = nil },
+	field("days", { is = "number", is_integer = false, min_value = 0, max_value = 36500 }, "Days it's kept. Default: until the history exceeds its size limit."),
 } }, read = function(value, wrong)
 	local worked, rule_or_why = pcall(function() return rule_of(value) end)
 	if not worked then
@@ -88,7 +88,7 @@ M.KIND = { type = { is = "record", fields = {
 		return nil
 	end
 	return rule_or_why
-end, write = function(rule) return rule.said end } --: is(M.KIND, declared.Kind(Rule))
+end, write = function(rule) return rule.said end } --: is(M.KIND, declared.ValueType(Rule))
 
 local usual = {} --: is(usual, List(Rule))
 for _, one in ipairs(values.items(json.read_any([[

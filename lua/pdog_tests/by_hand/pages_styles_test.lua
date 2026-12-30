@@ -148,7 +148,7 @@ local function about(mark, into)
 	name = name:lower()
 	if name:sub(1, 2) == "--" or name == "all" or value:find("var(", 1, true) then into["*"] = true end
 	into[name] = true
-	for _, one in ipairs(properties.read(name, css.words(value, 0), true)) do
+	for _, one in ipairs(properties.read(name, css.tokenize(value, 0), true)) do
 		into[properties.physical(one.name, false)] = true
 		into[properties.physical(one.name, true)] = true
 	end
@@ -190,7 +190,7 @@ local function random_value(name, random)
 	end
 	local taken = {}
 	--: is(taken, List(String))
-	for word in pairs(known_values.taken[name] or {}) do if not word:find("^<") then taken[#taken + 1] = word end end
+	for word in pairs(known_values.accepted_keywords_by_property[name] or {}) do if not word:find("^<") then taken[#taken + 1] = word end end
 	table.sort(taken)
 	local function part()
 		local what = random(20)
@@ -317,12 +317,12 @@ function T.random_styles_are_what_chromium_says()
 	--: is(marks_seen, Set(String))
 	for i, source in ipairs(pages) do
 		local page = html.read(source)
-		local styling = styles.at(styles.open(page, {}), setting_of(800))
+		local styling = styles.create_styling(styles.open(page, {}), setting_of(800))
 		local list = {}
 		--: is(list, List(Made))
 		local all = { page.root }
 		--: is(all, List(tree.Element))
-		for _, one in ipairs(tree.all(page.root)) do all[#all + 1] = one end
+		for _, one in ipairs(tree.list_elements_by_name(page.root)) do all[#all + 1] = one end
 		for k, element in ipairs(all) do
 			local computed = styling.of(element)
 			list[k] = { element = element, computed = computed, styling = styling }

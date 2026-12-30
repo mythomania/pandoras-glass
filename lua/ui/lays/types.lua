@@ -6,7 +6,7 @@ local M = {}
 -- columns until they have their preferred width, and the rest to the shares, in proportion.
 --: Fixed = { kind = "fixed", size = Number }
 --: Fit = { kind = "fit" }
---: Share = { kind = "share", of = Number }
+--: Share = { kind = "share", flex_factor = Number }
 --: Size = OneOf(Fixed, Fit, Share)
 
 -- h: set if the height is fixed; the content then fills it, as in a page.

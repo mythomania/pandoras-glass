@@ -53,7 +53,7 @@ local function names_of(text)
 end
 
 -- at("Table", "{ ,", "items"): "_" stands for any
-function M.at(inside, after, before)
+function M.position_pattern(inside, after, before)
 	--: is(inside, String); is(after, String); is(before, String)
 	--: returns(Where)
 	local where = { inside = nil, after = nil, before = nil } --: is(where, Where)
@@ -105,7 +105,7 @@ function M.spelling(choice, text)
 	return answer(choice, nil, text, 0)
 end
 -- The answer of the first one that has any.
-function M.first(of)
+function M.first_match(of)
 	--: is(of, List(Style))
 	--: returns(Style)
 	return several("first", of)
@@ -215,12 +215,12 @@ function M.no(of)
 	--: returns(Condition)
 	return condition("no", 0, "", { of })
 end
-function M.all(of)
+function M.all_of(of)
 	--: is(of, List(Condition))
 	--: returns(Condition)
 	return condition("all", 0, "", of)
 end
-function M.any(of)
+function M.any_of(of)
 	--: is(of, List(Condition))
 	--: returns(Condition)
 	return condition("any", 0, "", of)
@@ -260,7 +260,7 @@ local function shown(one)
 	for _, inner in ipairs(one.of) do parts[#parts + 1] = "(" .. shown(inner) .. ")" end
 	return table.concat(parts, " ")
 end
-M.shown = shown
+M.format_condition = shown
 
 -- What a style says at one place: only the answers for it, and none that can't be reached. nil if there is none.
 -- numbers: of the ties that were met
@@ -306,7 +306,7 @@ function M.new_ties()
 	--: returns(Ties)
 	return { numbers = {}, count = 0 }
 end
-function M.said(style, choice, place, ties)
+function M.find_answers(style, choice, place, ties)
 	--: is(style, Style); is(choice, String); is(place, Place); is(ties, Ties)
 	--: returns(Optional(Said))
 	return said(style, choice, place, 0, ties)
@@ -581,7 +581,7 @@ function M.faults(style, questions)
 	local function ask(choice, place, name, neighbors, look)
 		--: is(choice, String); is(place, Place); is(name, String); is(neighbors, Neighbors); is(look, Optional(Function({ Said }, { Optional(String) })))
 		--: returns(Optional(Said))
-		local one = M.said(style, choice, place, ties)
+		local one = M.find_answers(style, choice, place, ties)
 		if not one then
 			fault("unanswered", choice .. " " .. name)
 			return nil
@@ -740,7 +740,7 @@ function M.met_only_generally(style, places)
 	local out, ties = {}, M.new_ties() --: is(out, List(String))
 	for _, place in ipairs(places) do
 		for _, choice in ipairs({ "gap", "depth" }) do
-			local cases = M.cases(M.said(style, choice, place, ties))
+			local cases = M.cases(M.find_answers(style, choice, place, ties))
 			local is_general, answers = #cases > 0, {} --: is(answers, List(String))
 			for _, case in ipairs(cases) do
 				is_general = is_general and case.is_general

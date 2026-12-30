@@ -86,7 +86,7 @@ function M.read(line)
 	return times, rest
 end
 
-function M.due(times, zone, from, to, most)
+function M.list_due_times(times, zone, from, to, most)
 	--: is(times, Times)
 	--: is(zone, local_times.Zone)
 	--: is(from, Number)

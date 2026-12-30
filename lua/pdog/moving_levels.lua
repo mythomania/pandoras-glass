@@ -14,15 +14,15 @@ local M = {}
 local floor, max = math.floor, math.max
 
 -- wave: the last samples, from -1 to 1. decibels: as sound.bars takes them. rate: samples a second.
---: Look = {
---:   wave = List(Number),
+--: AudioAnalysis = {
+--:   samples = List(Number),
 --:   decibels = List(Number),
 --:   rate = Number,
 --: }
 -- kind: "spectrum" (bars), "smooth" (a spectrum as one curve, with the same values), "oscilloscope" or "none". shape: sound.spectrum_shape where kind is
 -- still sound.visualization, for whoever makes the kind of both (kind_of); nothing here reads it. bars, scale, fall_ms, hold_ms: of a spectrum, as sound.bars takes them.
 --: Display = {
---:   kind = String,
+--:   visualization_type = String,
 --:   shape = Optional(String),
 --:   bars = Number,
 --:   scale = String,
@@ -33,9 +33,9 @@ local floor, max = math.floor, math.max
 --:   timers = timers.Timers,
 --:   now_ms = Function({}, { Number }),
 --:   display = Function({}, { Display }),
---:   look = Function({}, { Optional(Look) }),
+--:   read_audio_analysis = Function({}, { Optional(AudioAnalysis) }),
 --:   sounds = Function({}, { Boolean }),
---:   changed = Function({}, {}),
+--:   on_values_changed = Function({}, {}),
 --: }
 --: Moving = {
 --:   values = Function({}, { List(Number) }),
@@ -49,7 +49,7 @@ M.KINDS = { "smooth", "spectrum", "oscilloscope", "none" }
 -- What a person reads for each.
 M.NAMES = { smooth = "smooth spectrum", spectrum = "spectrum bars", oscilloscope = "oscilloscope", none = "none" } --: is(M.NAMES, Map(String, String))
 -- The kind for the settings sound.visualization and sound.spectrum_shape, and back.
-function M.kind_of(visualization, shape)
+function M.visualization_type_from_settings(visualization, shape)
 	--: is(visualization, String); is(shape, String)
 	--: returns(String)
 	return visualization == "spectrum" and shape == "smooth" and "smooth" or visualization
@@ -77,18 +77,18 @@ function M.new(o)
 	local function make()
 		local display, time = o.display(), o.now_ms()
 		local ticked_ms = made_ms or time
-		local look = display.kind ~= "none" and o.look() or nil
+		local look = display.visualization_type ~= "none" and o.read_audio_analysis() or nil
 		local out, moves = {}, false --: is(out, List(Number))
-		if display.kind == "spectrum" or display.kind == "smooth" then
-			falling.take(look and sound_bars.of(look.decibels, look.rate, display.bars, display.scale) or {}, time - ticked_ms, display.fall_ms, display.hold_ms)
+		if display.visualization_type == "spectrum" or display.visualization_type == "smooth" then
+			falling.update_levels(look and sound_bars.levels_from_spectrum(look.decibels, look.rate, display.bars, display.scale) or {}, time - ticked_ms, display.fall_ms, display.hold_ms)
 			for _, level in ipairs(falling.levels()) do out[#out + 1] = level end
 			for _, peak in ipairs(falling.peaks()) do
 				out[#out + 1] = peak
 				moves = moves or peak > 0
 			end
-		elseif display.kind == "oscilloscope" and look then
+		elseif display.visualization_type == "oscilloscope" and look then
 			-- From where the wave rises through zero, so that a tone stands still.
-			local wave, from = look.wave, 1
+			local wave, from = look.samples, 1
 			local half = floor(#wave / 2)
 			for i = 2, half do
 				if (wave[i - 1] or 0) < 0 and (wave[i] or 0) >= 0 then
@@ -100,12 +100,12 @@ function M.new(o)
 			for i = 1, POINTS do out[#out + 1] = wave[from + (i - 1) * step] or 0 end
 		end
 		-- Something plays and its samples aren't there yet, as before the first ones are heard: drawn again until they are.
-		local waits = look == nil and not moves and display.kind ~= "none" and o.sounds()
+		local waits = look == nil and not moves and display.visualization_type ~= "none" and o.sounds()
 		made_ms, moving, goes_on, pace = time, out, look ~= nil or moves or waits, waits and WAIT or FRAME
 	end
 	local function tick()
 		is_ticking = false
-		o.changed()
+		o.on_values_changed()
 	end
 	local own = { values = function()
 		local last = made_ms
@@ -115,7 +115,7 @@ function M.new(o)
 				made_ms = nil
 				-- Before anything has sounded, as in a window that opens paused: the empty display, and not nothing, which in a window would be an empty frame.
 				local display = o.display()
-				local count = (display.kind == "spectrum" or display.kind == "smooth") and 2 * display.bars or display.kind == "oscilloscope" and POINTS or 0
+				local count = (display.visualization_type == "spectrum" or display.visualization_type == "smooth") and 2 * display.bars or display.visualization_type == "oscilloscope" and POINTS or 0
 				if #moving ~= count then
 					moving = {}
 					for i = 1, count do moving[i] = 0 end
@@ -126,7 +126,7 @@ function M.new(o)
 		end
 		if goes_on and not is_ticking then
 			is_ticking = true
-			o.timers:after(pace, tick)
+			o.timers:schedule_after(pace, tick)
 		end
 		return moving
 	end } --: is(own, Moving)

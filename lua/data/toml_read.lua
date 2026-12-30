@@ -59,7 +59,7 @@ local function broken(text, from, to, why)
 	--: returns(Node)
 	while to >= from and find(sub(text, to, to), "%s") do to = to - 1 end
 	local node = tree.new("mistake", from - 1, to)
-	node.value, node.entry.why = sub(text, from, to), why
+	node.value, node.entry.error_message = sub(text, from, to), why
 	return node
 end
 
@@ -136,7 +136,7 @@ local function key_at(text, p)
 		local c = sub(text, at, at)
 		if c == '"' or c == "'" then
 			local node, after = quoted(text, at)
-			if node.kind ~= "text" or #node.style > 1 then return nil, at, node.entry.why or "A key can't span lines." end
+			if node.node_type ~= "text" or #node.style > 1 then return nil, at, node.entry.error_message or "A key can't span lines." end
 			out[#out + 1], at = { name = node.value, from = at - 1, to = after - 1 }, after
 		else
 			local name, after = text:match("^([%w_%-]+)()", at)
@@ -156,7 +156,7 @@ local function put(r, over, key, node)
 	if not names[key.name] then names[key.name] = node end
 	r.names[over] = names
 	local entry = node.entry
-	entry.name, entry.name_from, entry.name_to, entry.from, entry.first = key.name, key.from, key.to, key.from, key.from
+	entry.name, entry.name_from, entry.name_to, entry.start_byte, entry.first = key.name, key.from, key.to, key.from, key.from
 	tree.add_spot(node, { from = key.from, to = key.to })
 	node.over = over
 	-- Something may be put into what has a value already.
@@ -189,7 +189,7 @@ local function value_at(r, p)
 		local function ended(last, why)
 			--: is(last, Number); is(why, Optional(String))
 			--: returns(Node, Number)
-			node.entry.value_to, node.entry.to, node.entry.last, node.entry.why = last, last, last, why
+			node.entry.value_to, node.entry.end_byte, node.entry.full_end_byte, node.entry.error_message = last, last, last, why
 			for _, one in ipairs(node.comments) do r.comments[#r.comments + 1] = one end
 			return node, last + 1
 		end
@@ -209,7 +209,7 @@ local function value_at(r, p)
 				node.comments[#node.comments + 1] = { from = at - 1, to = last }
 				at = last + 1
 			elseif mark == "," then
-				if before and not before.comma then before.comma, before.last = at - 1, at
+				if before and not before.comma then before.comma, before.full_end_byte = at - 1, at
 				else
 					local extra = broken(text, at, at, "Extra comma.")
 					extra.entry.comma, before = at - 1, extra.entry
@@ -218,7 +218,7 @@ local function value_at(r, p)
 				at = at + 1
 			elseif mark == "]" or mark == "}" then return ended(at, "Wrong closing bracket: expected " .. closer .. ".")
 			else
-				if before and not before.comma then before.why = before.why or "Missing comma." end
+				if before and not before.comma then before.error_message = before.error_message or "Missing comma." end
 				local item, after
 				if is_list then
 					item, after = value_at(r, at)
@@ -228,7 +228,7 @@ local function value_at(r, p)
 				before, at = item.entry, after
 				-- The first of a dotted name is what is in this record.
 				local own = node.items[#node.items]
-				if own and own ~= item then own.entry.to, own.entry.last, before = item.entry.to, item.entry.last, own.entry end
+				if own and own ~= item then own.entry.end_byte, own.entry.full_end_byte, before = item.entry.end_byte, item.entry.full_end_byte, own.entry end
 			end
 		end
 	end
@@ -274,8 +274,8 @@ assign = function(r, over, p, until_)
 		if i == #keys then
 			put(r, over, key, node)
 			local entry = node.entry
-			entry.to = max(entry.value_to, key.to)
-			entry.last = entry.to
+			entry.end_byte = max(entry.value_to, key.to)
+			entry.full_end_byte = entry.end_byte
 			break
 		end
 		local names = r.names[over]
@@ -285,7 +285,7 @@ assign = function(r, over, p, until_)
 			put(r, over, key, known)
 		else
 			tree.add_spot(known, { from = key.from, to = key.to })
-			if known.kind ~= "record" or known.style == "flow" then node.entry.why = node.entry.why or "“" .. key.name .. "” already has a value and can't be extended." end
+			if known.node_type ~= "record" or known.style == "flow" then node.entry.error_message = node.entry.error_message or "“" .. key.name .. "” already has a value and can't be extended." end
 		end
 		over = known
 	end
@@ -372,8 +372,8 @@ function M.read(text, pause)
 			hand_out(now)
 			local last, why, said = finish_line(after, over)
 			if why then
-				node.kind, node.value, node.items, node.entry.value_to, node.entry.to, node.entry.last = "mistake", sub(text, node.entry.value_from + 1, last), {}, last, last, last
-				node.entry.why = node.entry.why or why
+				node.node_type, node.value, node.items, node.entry.value_to, node.entry.end_byte, node.entry.full_end_byte = "mistake", sub(text, node.entry.value_from + 1, last), {}, last, last, last
+				node.entry.error_message = node.entry.error_message or why
 			end
 			local one = node --: is(one, Optional(Node))
 			while one and one ~= now do
@@ -382,7 +382,7 @@ function M.read(text, pause)
 			end
 			-- What belongs to a dotted name is behind it, in the same line.
 			local own = now.items[#now.items]
-			if own and own ~= node and #now.items > before then own.entry.to, own.entry.last = node.entry.to, node.entry.last end
+			if own and own ~= node and #now.items > before then own.entry.end_byte, own.entry.full_end_byte = node.entry.end_byte, node.entry.full_end_byte end
 			said_to, at = said, last + 1
 			continue
 		end
@@ -419,9 +419,9 @@ function M.read(text, pause)
 				hand_out(list)
 				local item = tree.new("record", key.to + 1, key.to + 1)
 				item.style, item.over = "table", list
-				item.entry.from, item.entry.first, item.entry.name_from, item.entry.name_to, item.entry.to, item.entry.last = at - 1, at - 1, at - 1, at - 1, closed - 1, closed - 1
+				item.entry.start_byte, item.entry.first, item.entry.name_from, item.entry.name_to, item.entry.end_byte, item.entry.full_end_byte = at - 1, at - 1, at - 1, at - 1, closed - 1, closed - 1
 				list.items[#list.items + 1] = item
-				list.entry.to, list.entry.last = closed - 1, closed - 1
+				list.entry.end_byte, list.entry.full_end_byte = closed - 1, closed - 1
 				on[#on + 1], on[#on + 2] = list, item
 				over = item
 				break
@@ -436,7 +436,7 @@ function M.read(text, pause)
 				end
 				continue
 			end
-			if known and known.kind == "record" and known.style ~= "flow" then
+			if known and known.node_type == "record" and known.style ~= "flow" then
 				tree.add_spot(known, { from = key.from, to = key.to })
 				if is_last then
 					if known.style ~= "implied" then wrong = "Duplicate table." end
@@ -448,15 +448,15 @@ function M.read(text, pause)
 				known = between(key, is_last and "header" or "implied")
 				if is_last then hand_out(over) end
 				put(r, over, key, known)
-				known.entry.to, known.entry.last = closed - 1, closed - 1
+				known.entry.end_byte, known.entry.full_end_byte = closed - 1, closed - 1
 			end
 			on[#on + 1], over = known, known
 		end
 		hand_out(over)
-		if wrong then over.entry.why = over.entry.why or wrong end
+		if wrong then over.entry.error_message = over.entry.error_message or wrong end
 		now, now_on, section_from = over, on, first
 		local last, more, said = finish_line(closed, over.over or top)
-		if more then over.entry.why = over.entry.why or "Nothing is allowed after ]." end
+		if more then over.entry.error_message = over.entry.error_message or "Nothing is allowed after ]." end
 		said_to, at = said, last + 1
 	end
 	for _, one in ipairs(waiting) do

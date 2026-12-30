@@ -10,8 +10,8 @@ local kinds, texts, walks, M = {}, {}, {}, {}
 
 function kinds.Point(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(values.Point, values.Point))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(values.Point, values.Point))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Point(value)
 	--: is(value, values.Point)
@@ -21,8 +21,8 @@ end
 
 function kinds.Moving(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(values.Moving, values.Moving))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(values.Moving, values.Moving))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Moving(value)
 	--: is(value, values.Moving)
@@ -32,8 +32,8 @@ end
 
 function kinds.Value(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(values.Value, values.Value))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(values.Value, values.Value))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Value(value)
 	--: is(value, values.Value)

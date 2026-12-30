@@ -75,7 +75,7 @@ local function shown(blocks, depth)
 		elseif block.is == "table" then
 			out[#out + 1] = line
 			for _, row in ipairs(block.rows) do for _, cell in ipairs(row) do out[#out + 1] = depth .. (cell.is_heading and " head" or " cell") .. "\n" .. shown(cell.blocks, depth .. "  ") end end
-		else out[#out + 1] = line .. (#documents.inner(block) > 0 and "\n" .. shown(documents.inner(block), depth .. "  ") or "") end
+		else out[#out + 1] = line .. (#documents.get_child_blocks(block) > 0 and "\n" .. shown(documents.get_child_blocks(block), depth .. "  ") or "") end
 	end
 	return table.concat(out, "\n")
 end
@@ -128,7 +128,7 @@ end)
 
 test("writes_what_reads_the_same", function(world)
 	local lost = {}
-	local text = org.written(open(world, SAMPLE).blocks, function(what) lost[#lost + 1] = what end)
+	local text = org.serialize(open(world, SAMPLE).blocks, function(what) lost[#lost + 1] = what end)
 	eq(table.concat(lost, ", "), "", "nothing is lost")
 	eq(shown(open(world, text).blocks, ""):gsub("list\n item\n  paragraph \"other", " item\n  paragraph \"other"), SHOWN:gsub("list\n item\n  paragraph \"other", " item\n  paragraph \"other"), "read again")
 end)
@@ -138,12 +138,12 @@ test("signs_are_only_text", function(world)
 	local document = open(world, SAMPLE)
 	for _, text in ipairs(ODD) do
 		for _, wanted in ipairs({ "Last", "Second", "inner", "Pear", "words" }) do
-			local found = documents.find(document.blocks, wanted, false)[1]
+			local found = documents.find_text(document.blocks, wanted, false)[1]
 			local told = world.ask(function(told) return document.change({ { is = "new text", block = found.block, from_byte = found.from_byte, to_byte = found.to_byte, text = text } }, told) end)
-			if told.is == "done" then assert(#documents.find(told.value.value.blocks, text, false) >= 1, wanted .. ": " .. text)
+			if told.is == "done" then assert(#documents.find_text(told.value.value.blocks, text, false) >= 1, wanted .. ": " .. text)
 			else assert(wanted == "Pear" and text:find("|") or told.why:find("only one line"), wanted .. ": " .. text .. ": " .. told.why) end
 		end
-		local written = org.written({ { is = "paragraph", text = text, marks = {} }, { is = "heading", level = 1, text = text, marks = {} }, { is = "code", text = text, marks = {} } }, function(what) error(what) end)
+		local written = org.serialize({ { is = "paragraph", text = text, marks = {} }, { is = "heading", level = 1, text = text, marks = {} }, { is = "code", text = text, marks = {} } }, function(what) error(what) end)
 		local again = open(world, written).blocks
 		eq(#again .. again[1].text .. "|" .. again[2].text .. "|" .. again[3].text, "3" .. text .. "|" .. text .. "|" .. text, "written: " .. written)
 	end
@@ -152,7 +152,7 @@ end)
 test("changes_only_what_was_asked_for", function(world)
 	local document = open(world, SAMPLE)
 	local function change(wanted, make)
-		local found = documents.find(document.blocks, wanted, false)[1]
+		local found = documents.find_text(document.blocks, wanted, false)[1]
 		return world.value(function(told) return document.change({ make(found) }, told) end).value.content
 	end
 	eq(change("Last", function(at) return { is = "new text", block = at.block, from_byte = at.from_byte, to_byte = at.to_byte, text = "First" } end), (SAMPLE:gsub("Last words", "First words")), "a word")

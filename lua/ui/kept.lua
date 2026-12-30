@@ -33,12 +33,12 @@ local timers = require("ui.timer")
 local M = {}
 
 -- The path of the focused element; by_key: it got the focus by Tab, so a focus indicator is shown.
---: Focus = { path = String, by_key = Boolean }
---: Saved = { choices = Map(String, choices.Saved), places = Map(String, spots.At), fields = Map(String, fields.Saved), focus = Map(String, Focus), planes = Optional(Map(String, planes.Saved)) }
+--: Focus = { path = String, is_focused_by_keyboard = Boolean }
+--: UiStateSnapshot = { choices = Map(String, choices.Saved), scroll_positions = Map(String, spots.ScrollAnchor), fields = Map(String, fields.SavedFieldState), focus = Map(String, Focus), planes = Optional(Map(String, planes.Saved)) }
 
 -- saved: loaded state that hasn't been used yet.
 -- waiting: the same for planes.
---: Store = { planes = Map(String, planes.Plane), waiting = Map(String, planes.Saved), asking = asking.Asking, timers = timers.Timers, saved = Saved, choices = Map(String, choices.Choice), places = Map(String, spots.Place), fields = Map(String, fields.Field), focus = Map(String, Focus), states = Map(String, states.State), heard = Optional(Heard) }
+--: Store = { planes = Map(String, planes.Plane), waiting = Map(String, planes.Saved), asking = asking.Asking, timers = timers.Timers, saved = UiStateSnapshot, choices = Map(String, choices.Choice), places = Map(String, spots.Place), fields = Map(String, fields.Field), focus = Map(String, Focus), states = Map(String, states.State), heard = Optional(Heard) }
 --: Heard = Function({ String, String, edits.Edit, fields.Field }, {})
 
 local Kept = {}
@@ -47,16 +47,16 @@ Kept.__index = Kept
 local function empty()
 	local by_choice, by_place, by_field, by_focus = {}, {}, {}, {}
 	--: is(by_choice, Map(String, choices.Saved))
-	--: is(by_place, Map(String, spots.At))
-	--: is(by_field, Map(String, fields.Saved))
+	--: is(by_place, Map(String, spots.ScrollAnchor))
+	--: is(by_field, Map(String, fields.SavedFieldState))
 	--: is(by_focus, Map(String, Focus))
-	local saved = { choices = by_choice, places = by_place, fields = by_field, focus = by_focus }
-	--: is(saved, Saved)
+	local saved = { choices = by_choice, scroll_positions = by_place, fields = by_field, focus = by_focus }
+	--: is(saved, UiStateSnapshot)
 	return saved
 end
 
 function M.new(saved)
-	--: is(saved, Optional(Saved))
+	--: is(saved, Optional(UiStateSnapshot))
 	--: returns(Kept)
 	local waiting, by_choice, by_place, by_field, by_focus, by_window, by_plane, of_planes = empty(), {}, {}, {}, {}, {}, {}, {}
 	--: is(by_plane, Map(String, planes.Plane))
@@ -68,7 +68,7 @@ function M.new(saved)
 	--: is(by_focus, Map(String, Focus))
 	if saved then
 		for name, value in pairs(saved.choices) do waiting.choices[name] = value end
-		for name, value in pairs(saved.places) do waiting.places[name] = value end
+		for name, value in pairs(saved.scroll_positions) do waiting.scroll_positions[name] = value end
 		for name, value in pairs(saved.fields) do waiting.fields[name] = value end
 		for name, value in pairs(saved.focus) do by_focus[name] = value end
 		for name, value in pairs(saved.planes or {}) do of_planes[name] = value end
@@ -78,7 +78,7 @@ function M.new(saved)
 	return setmetatable({ store = store, inside = "" }, Kept)
 end
 
-function Kept:under(name)
+function Kept:get_scoped_state(name)
 	--: is(name, String)
 	--: returns(Kept)
 	return setmetatable({ store = self.store, inside = self.inside .. name .. "/" }, Kept)
@@ -97,21 +97,21 @@ function Kept:choice(name)
 	return choice
 end
 
-function Kept:place(name)
+function Kept:get_scroll_position(name)
 	--: is(name, String)
 	--: returns(spots.Place)
 	local store = self.store
 	name = self.inside .. name
 	local place = store.places[name]
 	if not place then
-		place = spots.new(store.saved.places[name])
-		store.places[name], store.saved.places[name] = place, nil
+		place = spots.new(store.saved.scroll_positions[name])
+		store.places[name], store.saved.scroll_positions[name] = place, nil
 	end
 	return place
 end
 
 -- Has to be called when a view is removed. Its position is only kept if it isn't at the start.
-function Kept:let_go(name)
+function Kept:release_scroll_position(name)
 	--: is(name, String)
 	--: returns()
 	name = self.inside .. name
@@ -146,7 +146,7 @@ function Kept:field(name, options, beside)
 		field = fields.new(options, not beside and store.saved.fields[name] or nil, beside)
 		if not options.password then
 			local own = field
-			own.on.heard = function(how, edit)
+			own.edited_text.on_edit_history_changed = function(how, edit)
 				local heard = store.heard
 				if heard then heard(name, how, edit, own) end
 			end
@@ -158,7 +158,7 @@ function Kept:field(name, options, beside)
 	return field
 end
 
-function Kept:hear(heard)
+function Kept:set_field_edit_callback(heard)
 	--: is(heard, Heard)
 	--: returns()
 	self.store.heard = heard
@@ -167,7 +167,7 @@ end
 function Kept:stroke(how)
 	--: is(how, String)
 	--: returns()
-	for _, field in pairs(self.store.fields) do field.on:together(how == "begins", how == "gives up") end
+	for _, field in pairs(self.store.fields) do field.edited_text:together(how == "begins", how == "gives up") end
 end
 
 function Kept:state()
@@ -177,15 +177,15 @@ function Kept:state()
 	return state
 end
 
-function Kept:asking() return self.store.asking end
+function Kept:get_item_queries() return self.store.asking end
 
 function Kept:timers() return self.store.timers end
 
 function Kept:guest(is_quiet)
 	--: is(is_quiet, Boolean)
-	--: returns(elements.Guest)
+	--: returns(elements.NestedUiContext)
 	local own = self
-	return { stroke = function(how) own:stroke(how) end, at = nil, is_quiet = is_quiet, place = function(name) return own:place(name) end, let_go = function(name) own:let_go(name) end, state = own:state(), timers = own:timers(), asking = own:asking() }
+	return { stroke = function(how) own:stroke(how) end, part_path = nil, is_quiet = is_quiet, place = function(name) return own:get_scroll_position(name) end, let_go = function(name) own:release_scroll_position(name) end, state = own:state(), timers = own:timers(), asking = own:get_item_queries() }
 end
 
 -- The focus, or nil.
@@ -195,7 +195,7 @@ function Kept:set_focus(path, by_key)
 	--: is(path, Optional(String))
 	--: is(by_key, Boolean)
 	--: returns()
-	local focus = path and { path = path, by_key = by_key } or nil
+	local focus = path and { path = path, is_focused_by_keyboard = by_key } or nil
 	--: is(focus, Optional(Focus))
 	self.store.focus[self.inside] = focus
 end
@@ -224,13 +224,13 @@ function Kept:forget(name)
 	forget_in(store.planes, name)
 	forget_in(store.waiting, name)
 	forget_in(store.saved.choices, name)
-	forget_in(store.saved.places, name)
+	forget_in(store.saved.scroll_positions, name)
 	forget_in(store.saved.fields, name)
 end
 
-function Kept:out(is_without_fields)
+function Kept:create_snapshot(is_without_fields)
 	--: is(is_without_fields, Optional(Boolean))
-	--: returns(Saved)
+	--: returns(UiStateSnapshot)
 	local store, out, seen, any = self.store, empty(), {}, false
 	--: is(seen, Map(String, planes.Saved))
 	for name, value in pairs(store.waiting) do seen[name], any = value, true end
@@ -239,7 +239,7 @@ function Kept:out(is_without_fields)
 	end
 	if any then out.planes = seen end
 	for name, value in pairs(store.saved.choices) do out.choices[name] = value end
-	for name, value in pairs(store.saved.places) do out.places[name] = value end
+	for name, value in pairs(store.saved.scroll_positions) do out.scroll_positions[name] = value end
 	if not is_without_fields then
 		for name, value in pairs(store.saved.fields) do out.fields[name] = value end
 		for name, field in pairs(store.fields) do out.fields[name] = field:out() end
@@ -248,9 +248,9 @@ function Kept:out(is_without_fields)
 		if choice.active or choice.count > 0 then out.choices[name] = choice:out() end
 	end
 	for name, place in pairs(store.places) do
-		if not place:at_start() then out.places[name] = place:out() end
+		if not place:at_start() then out.scroll_positions[name] = place:get_scroll_anchor() end
 	end
-	for name, focus in pairs(store.focus) do out.focus[name] = { path = focus.path, by_key = focus.by_key } end
+	for name, focus in pairs(store.focus) do out.focus[name] = { path = focus.path, is_focused_by_keyboard = focus.is_focused_by_keyboard } end
 	return out
 end
 

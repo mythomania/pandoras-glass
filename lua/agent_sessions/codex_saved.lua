@@ -18,9 +18,9 @@ local schema = require("net.schema")
 local sessions = require("agent_sessions.session")
 local times = require("services.times")
 
---: local Running = results.Running
+--: local Running = results.Operation
 --: local Fields = schema.Fields
---: Options = { tools = results.Tools, known = known_ones.Known, folder = folders.Folder }
+--: Options = { tools = results.EventLoop, known = known_ones.Known, folder = folders.Folder }
 -- What became of a call: how, result and files: nil where it isn't said
 --: Outcome = { how = Optional(sessions.How), result = Optional(String), files = Optional(List(sessions.FileChange)) }
 -- What is said after a line and is about it. seen: ids of what was told already. said: texts of the person that were told, and how often. point: the turn that ended, until its last
@@ -81,7 +81,7 @@ return function(options)
 			return { how = code == 0 and "done" or "failed", result = text_of(event.aggregated_output) or text_of(event.formatted_output) }
 		end
 		if kind == "patch_apply_end" then
-			local does = items.doing({ type = "FileChange", changes = event.changes or false }, find_session)
+			local does = items.parse_tool_item({ type = "FileChange", changes = event.changes or false }, find_session)
 			return { how = event.success == true and "done" or "failed", result = text_of(event.stdout), files = does and does.is == "changes" and #does.files > 0 and does.files or nil }
 		end
 		return nil
@@ -213,9 +213,9 @@ return function(options)
 		local function list(before, end_byte, told)
 			--: is(before, State)
 			--: is(end_byte, Optional(Number))
-			--: is(told, results.Told(results.Part(sessions.Entry)))
+			--: is(told, results.ResultCallback(results.ListPage(sessions.Entry)))
 			--: returns(Running)
-			local steps, all = results.steps(), {}
+			local steps, all = results.create_operation_sequence(), {}
 			--: is(all, List(sessions.Entry))
 			-- Whoever asks for the same part twice gets the same.
 			local state = { outcomes = {}, seen = {}, said = {}, point = before.point, goes_back = before.goes_back } --: is(state, State)
@@ -241,17 +241,17 @@ return function(options)
 			local function go(stop)
 				--: is(stop, Optional(Number))
 				--: returns()
-				steps.now(lines.before(source, stop, function(result)
+				steps.set_current_operation(lines.read_lines_before(source, stop, function(result)
 					if result.is ~= "done" then return told(result) end
 					for _, line in ipairs(result.value.lines) do take(line) end
 					local more = result.value.more
-					if not more then return told(results.part(all, nil)) end
+					if not more then return told(results.list_page_result(all, nil)) end
 					if #all == 0 then return go(more) end
-					told(results.part(all, function(hear) return list(state, more, hear) end))
+					told(results.list_page_result(all, function(hear) return list(state, more, hear) end))
 				end))
 			end
 			go(end_byte)
-			return steps.running
+			return steps.operation
 		end
 		local function new_state()
 			--: returns(State)
@@ -259,16 +259,16 @@ return function(options)
 		end
 
 		local function find_usage(told)
-			--: is(told, results.Told(sessions.Usage))
+			--: is(told, results.ResultCallback(sessions.Usage))
 			--: returns(Running)
-			local steps, usage, left, was_there = results.steps(), { input_tokens = 0, cached_input_tokens = 0, output_tokens = 0 }, { source }, {}
+			local steps, usage, left, was_there = results.create_operation_sequence(), { input_tokens = 0, cached_input_tokens = 0, output_tokens = 0 }, { source }, {}
 			--: is(usage, sessions.Usage); is(left, List(lines.Source)); is(was_there, Set(String))
 			local function next_one()
 				--: returns()
 				local one = table.remove(left)
-				if not one then return told(results.done(usage)) end
+				if not one then return told(results.success(usage)) end
 				local is_found = false
-				steps.now(lines.each(one, function(text)
+				steps.set_current_operation(lines.for_each_line_reversed(one, function(text)
 					local payload = fields_of((fields_of((json.read(text, 200))) or NONE).payload) or NONE
 					local total = payload.type == "token_count" and fields_of((fields_of(payload.info) or NONE).total_token_usage)
 					-- Each has all until then, and the last comes first.
@@ -286,7 +286,7 @@ return function(options)
 				end, function(result) if result.is == "done" then next_one() else told(result) end end))
 			end
 			next_one()
-			return steps.running
+			return steps.operation
 		end
 
 		local folder_changes = source.folder.follow_changes
@@ -297,7 +297,7 @@ return function(options)
 			-- What becomes of a call comes after it here, so it's told as a change.
 			local state, calls, last = new_state(), {}, nil
 			--: is(calls, Map(String, { place = known_ones.Id, payload = Fields })); is(last, Optional(sessions.Entry))
-			return lines.follow(changes, source, { started = follower.started, interrupted = follower.interrupted, heard = function(line)
+			return lines.follow(changes, source, { started = follower.started, interrupted = follower.interrupted, on_event = function(line)
 				--: is(line, lines.Line)
 				local own = fields_of((json.read(line.text, 200)))
 				local payload = fields_of((own or NONE).payload) or NONE
@@ -311,7 +311,7 @@ return function(options)
 					local entry = look(state, line)
 					if entry then
 						last = entry
-						follower.heard({ is = "changed", entry = entry })
+						follower.on_event({ is = "changed", entry = entry })
 					end
 					return
 				end
@@ -320,20 +320,20 @@ return function(options)
 					local id_of = known.entry_id(entry)
 					if id_of then calls[call] = { place = id_of, payload = payload } end
 					local begun = id_of and entry.is == "action" and known.action(id_of, entry.does, "running", nil) or entry
-					return follower.heard({ is = "added", entry = begun })
+					return follower.on_event({ is = "added", entry = begun })
 				end
 				local open_call = call and calls[call]
 				if call and open_call and what:find("_output$") then
 					calls[call] = nil
 					state.seen[call] = true
-					return follower.heard({ is = "changed", entry = call_entry(open_call.place, open_call.payload, about.directory, state.outcomes[call]) })
+					return follower.on_event({ is = "changed", entry = call_entry(open_call.place, open_call.payload, about.directory, state.outcomes[call]) })
 				end
 				local point, before = state.point, last and last.is == "text" and last
 				state.point = nil
-				if point and before and before.by == "agent" then follower.heard({ is = "changed", entry = known.with_point(before, point) }) end
+				if point and before and before.by == "agent" then follower.on_event({ is = "changed", entry = known.with_point(before, point) }) end
 				if entry then
 					last = entry
-					follower.heard({ is = "added", entry = entry })
+					follower.on_event({ is = "added", entry = entry })
 				end
 			end })
 		end
@@ -347,11 +347,11 @@ return function(options)
 
 	local function find_about(found, told)
 		--: is(found, listing.Found)
-		--: is(told, results.Told(listing.Made(sessions.Session)))
+		--: is(told, results.ResultCallback(listing.Made(sessions.Session)))
 		--: returns(Running)
-		local steps, source = results.steps(), found.source
+		local steps, source = results.create_operation_sequence(), found.source
 		local about = { program_name = "Codex", changed_at_unix_seconds = found.changed_at_unix_seconds } --: is(about, sessions.About)
-		steps.now(lines.beginning(source, BEGINNING, function(beginning)
+		steps.set_current_operation(lines.beginning(source, BEGINNING, function(beginning)
 			if beginning.is ~= "done" then return told(beginning) end
 			local id, is_delegated, first = nil, false, nil
 			--: is(id, Optional(String)); is(first, Optional(String))
@@ -366,40 +366,40 @@ return function(options)
 					about.started_at_unix_seconds = stamp and times.seconds(stamp)
 				elseif own.type == "turn_context" then about.model_name = about.model_name or text_of(payload.model)
 				elseif payload.type == "user_message" then first = first or text_of(payload.message)
-				elseif item and items.kind(item) == "usermessage" then first = first or output_of(item.content) end
+				elseif item and items.normalized_type_from_item(item) == "usermessage" then first = first or output_of(item.content) end
 			end
 			about.title = first and first:match("%S[^\n]*") or nil
 			if #beginning.value == 0 then return told(results.failed("there is no whole line in it")) end
 			local listed = {} --: is(listed, listing.Made(sessions.Session))
 			if not is_delegated then listed.item = open(source, id or (source.name:gsub("%.jsonl$", "")), about) end
-			told(results.done(listed))
+			told(results.success(listed))
 		end))
-		return steps.running
+		return steps.operation
 	end
 
 	return { find_one = function(key, told)
-		--: is(key, String); is(told, results.Told(Optional(sessions.Session)))
-		if not key:find("^%x+%-%x+%-%x+%-%x+%-%x+$") then return results.later(tools, told, results.done(nil)) end
-		local steps = results.steps()
+		--: is(key, String); is(told, results.ResultCallback(Optional(sessions.Session)))
+		if not key:find("^%x+%-%x+%-%x+%-%x+%-%x+$") then return results.deliver_later(tools, told, results.success(nil)) end
+		local steps = results.create_operation_sequence()
 		-- The name begins with a time that the key doesn't say. So all are listed, but only this one is read.
-		steps.now(listing.newest_first(folder, "^rollout%-.*" .. key:gsub("%-", "%%-") .. "%.jsonl$", 3, function(result)
+		steps.set_current_operation(listing.newest_first(folder, "^rollout%-.*" .. key:gsub("%-", "%%-") .. "%.jsonl$", 3, function(result)
 			if result.is ~= "done" then return told(result) end
 			local one, loss = result.value.value[1], result.value.losses[1]
-			if not one then return told(loss and results.failed("it isn't in what could be read: " .. loss.why) or results.done(nil)) end
-			steps.now(find_about(one, function(made) if made.is == "done" then told(results.done(made.value.item)) else told(made) end end))
+			if not one then return told(loss and results.failed("it isn't in what could be read: " .. loss.reason) or results.success(nil)) end
+			steps.set_current_operation(find_about(one, function(made) if made.is == "done" then told(results.success(made.value.item)) else told(made) end end))
 		end))
-		return steps.running
+		return steps.operation
 	end, list_sessions = function(told)
-		--: is(told, results.Told(results.Part(sessions.Session)))
-		local steps = results.steps()
-		steps.now(listing.newest_first(folder, "^rollout%-.*%.jsonl$", 3, function(result)
+		--: is(told, results.ResultCallback(results.ListPage(sessions.Session)))
+		local steps = results.create_operation_sequence()
+		steps.set_current_operation(listing.newest_first(folder, "^rollout%-.*%.jsonl$", 3, function(result)
 			if result.is ~= "done" then return told(result) end
 			for _, found in ipairs(result.value.value) do
 				local id = found.source.name:match("(%x+%-%x+%-%x+%-%x+%-%x+)%.jsonl$")
 				if id then sources[id] = found end
 			end
-			steps.now(listing.parts(result.value.value, AT_ONCE, result.value.losses, find_about, told))
+			steps.set_current_operation(listing.load_pages(result.value.value, AT_ONCE, result.value.losses, find_about, told))
 		end))
-		return steps.running
+		return steps.operation
 	end }
 end

@@ -29,26 +29,26 @@ local COMPILED = { node = true, exe = true, dll = true, so = true, dylib = true 
 local BEGINS = { ["\127ELF"] = true, ["\207\250\237\254"] = true, ["\206\250\237\254"] = true, ["\202\254\186\190"] = true } --: is(BEGINS, Set(String))
 
 function M.find_inside(folder, told)
-	--: is(folder, folders.Folder); is(told, results.Told(folders.Folder))
-	--: returns(results.Running)
+	--: is(folder, folders.Folder); is(told, results.ResultCallback(folders.Folder))
+	--: returns(results.Operation)
 	return folder.find_one("extension", function(found)
 		if found.is ~= "done" then return told(found) end
 		local entry = found.value
 		if not entry or entry.is ~= "folder" then return told(results.failed("it has no folder “extension”")) end
-		told(results.done(entry))
+		told(results.success(entry))
 	end)
 end
 
 function M.read(folder, told)
-	--: is(folder, folders.Folder); is(told, results.Told(ExtensionPackage))
-	--: returns(results.Running)
-	local steps = results.steps()
+	--: is(folder, folders.Folder); is(told, results.ResultCallback(ExtensionPackage))
+	--: returns(results.Operation)
+	local steps = results.create_operation_sequence()
 
 	-- The text of a file, at most this much of it, and whether that is all.
 	local function read_text(file, most, next_)
 		--: is(file, files.File); is(most, Number); is(next_, Function({ String, Boolean }, {}))
 		--: returns()
-		steps.now(file.read_part({ from_byte = 0, count_bytes = most + 1 }, function(read)
+		steps.set_current_operation(file.read_part({ from_byte = 0, count_bytes = most + 1 }, function(read)
 			if read.is ~= "done" then return told(read) end
 			next_(read.value:sub(1, most), #read.value <= most)
 		end))
@@ -67,9 +67,9 @@ function M.read(folder, told)
 			local one = nameless[i]
 			if not one then
 				table.sort(package.compiled_files)
-				return told(results.done(package))
+				return told(results.success(package))
 			end
-			steps.now(one.nameless_file.read_part({ from_byte = 0, count_bytes = 4 }, function(read)
+			steps.set_current_operation(one.nameless_file.read_part({ from_byte = 0, count_bytes = 4 }, function(read)
 				if read.is == "stopped" then return told(read) end
 				if read.is == "done" and BEGINS[read.value:sub(1, 4)] then package.compiled_files[#package.compiled_files + 1] = one.nameless_path else end
 				look_into(i + 1)
@@ -79,7 +79,7 @@ function M.read(folder, told)
 			--: returns()
 			local place = table.remove(waiting)
 			if not place then return look_into(1) end
-			steps.now(results.list_all(place.unread_folder.list, function(listed)
+			steps.set_current_operation(results.list_all(place.unread_folder.list, function(listed)
 				if listed.is ~= "done" then return told(listed) end
 				for _, entry in ipairs(listed.value) do
 					if package.file_count >= MOST_FILES then
@@ -103,7 +103,7 @@ function M.read(folder, told)
 		look()
 	end
 
-	steps.now(results.list_all(folder.list, function(listed)
+	steps.set_current_operation(results.list_all(folder.list, function(listed)
 		if listed.is ~= "done" then return told(listed) end
 		local manifest_file, translations, readme = nil, nil, nil --: is(manifest_file, Optional(folders.PlacedFile)); is(translations, Optional(folders.PlacedFile)); is(readme, Optional(folders.PlacedFile))
 		for _, entry in ipairs(listed.value) do
@@ -134,7 +134,7 @@ function M.read(folder, told)
 			read_text(file.file, MOST_JSON, function(translated, is_whole) go_on(is_whole and translated or nil) end)
 		end)
 	end))
-	return steps.running
+	return steps.operation
 end
 
 return M

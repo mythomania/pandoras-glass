@@ -15,7 +15,7 @@ local terminal = require("terminals.terminal")
 
 local M = {}
 
---: local Running = results.Running
+--: local Running = results.Operation
 --: local Screen = terminal.Screen
 --: local Terminal = terminal.Terminal
 --: local Line = terminal.Line
@@ -24,10 +24,10 @@ local M = {}
 --: HasText = { stretches = List(terminal.Stretch) }
 --: extends(terminal.Row, HasText); extends(terminal.Line, HasText)
 
-function M.text_of(row)
+function M.text_from_row(row)
 	--: is(row, HasText)
 	--: returns(String)
-	return rows.text_of(row.stretches)
+	return rows.text_from_runs(row.stretches)
 end
 
 function M.texts(screen)
@@ -35,11 +35,11 @@ function M.texts(screen)
 	--: returns(List(String))
 	local out = {}
 	--: is(out, List(String))
-	for i, row in ipairs(screen.rows) do out[i] = M.text_of(row) end
+	for i, row in ipairs(screen.rows) do out[i] = M.text_from_row(row) end
 	return out
 end
 
-function M.find(screen, text)
+function M.find_text(screen, text)
 	--: is(screen, Screen)
 	--: is(text, String)
 	--: returns(List(Found))
@@ -77,11 +77,11 @@ end
 
 -- Follows it until tell(result) or, after so many ms, `late` is told.
 local function followed(tools, own, most_ms, late, told, begin)
-	--: is(tools, results.Tools)
+	--: is(tools, results.EventLoop)
 	--: is(own, Terminal)
 	--: is(most_ms, Number)
 	--: is(late, String)
-	--: is(told, results.Told(Screen))
+	--: is(told, results.ResultCallback(Screen))
 	--: is(begin, Function({ Function({ results.Result(Screen) }, {}) }, { Function({ Screen }, {}) }))
 	--: returns(Running)
 	local is_over, running = false, nil
@@ -91,46 +91,46 @@ local function followed(tools, own, most_ms, late, told, begin)
 		--: returns()
 		if is_over then return end
 		is_over = true
-		if running then running.stop() end
+		if running then running.cancel() end
 		told(result)
 	end
 	local heard = begin(tell)
-	running = own.follow({ started = function() end, interrupted = function() end, heard = function(one)
+	running = own.follow({ started = function() end, interrupted = function() end, on_event = function(one)
 		if one.is ~= "seen" or is_over then return end
 		heard(one.screen)
 	end })
-	tools.wake(function() tell({ is = "not now", why = late, again_in_ms = nil }) end, tools.now_ms() + most_ms)
-	return { stop = function() tell({ is = "stopped" }) end }
+	tools.schedule(function() tell({ is = "not now", error_message = late, again_in_ms = nil }) end, tools.now_ms() + most_ms)
+	return { cancel = function() tell({ is = "stopped" }) end }
 end
 
 function M.wait_until(tools, own, is_so, most_ms, told)
-	--: is(tools, results.Tools)
+	--: is(tools, results.EventLoop)
 	--: is(own, Terminal)
 	--: is(is_so, Function({ Screen }, { Boolean }))
 	--: is(most_ms, Number)
-	--: is(told, results.Told(Screen))
+	--: is(told, results.ResultCallback(Screen))
 	--: returns(Running)
 	return followed(tools, own, most_ms, "it wasn't to be seen in time", told, function(tell)
 		return function(screen)
-			if is_so(screen) then tell(results.done(screen)) elseif screen.ending then tell(results.failed("the program has ended")) end
+			if is_so(screen) then tell(results.success(screen)) elseif screen.ending then tell(results.failed("the program has ended")) end
 		end
 	end)
 end
 
 function M.wait_until_still(tools, own, still_ms, most_ms, told)
-	--: is(tools, results.Tools)
+	--: is(tools, results.EventLoop)
 	--: is(own, Terminal)
 	--: is(still_ms, Number)
 	--: is(most_ms, Number)
-	--: is(told, results.Told(Screen))
+	--: is(told, results.ResultCallback(Screen))
 	--: returns(Running)
 	return followed(tools, own, most_ms, "it has gone on changing", told, function(tell)
 		local count = 0
 		return function(screen)
 			count = count + 1
 			local number = count
-			if screen.ending then return tell(results.done(screen)) end
-			tools.wake(function() if number == count then tell(results.done(screen)) end end, tools.now_ms() + still_ms)
+			if screen.ending then return tell(results.success(screen)) end
+			tools.schedule(function() if number == count then tell(results.success(screen)) end end, tools.now_ms() + still_ms)
 		end
 	end)
 end
@@ -138,24 +138,24 @@ end
 function M.find_in_history(own, text, told)
 	--: is(own, Terminal)
 	--: is(text, String)
-	--: is(told, results.Told(results.Part(Line)))
+	--: is(told, results.ResultCallback(results.ListPage(Line)))
 	--: returns(Running)
 	local history = own.history
 	if not history then error("this terminal keeps no history") end
 	local function sieve(own_told)
-		--: is(own_told, results.Told(results.Part(Line)))
-		--: returns(results.Told(results.Part(Line)))
+		--: is(own_told, results.ResultCallback(results.ListPage(Line)))
+		--: returns(results.ResultCallback(results.ListPage(Line)))
 		local function hear(result)
-			--: is(result, results.Result(results.Part(Line)))
+			--: is(result, results.Result(results.ListPage(Line)))
 			if result.is ~= "done" then return own_told(result) end
 			local list, more = {}, result.value.list_more
 			--: is(list, List(Line))
-			for _, line in ipairs(result.value.items) do if M.text_of(line):find(text, 1, true) then list[#list + 1] = line end end
-			local next_part = nil --: is(next_part, Optional(Function({ results.Told(results.Part(Line)) }, { Running })))
+			for _, line in ipairs(result.value.items) do if M.text_from_row(line):find(text, 1, true) then list[#list + 1] = line end end
+			local next_part = nil --: is(next_part, Optional(Function({ results.ResultCallback(results.ListPage(Line)) }, { Running })))
 			if more then next_part = function(later_told) return more(sieve(later_told)) end end
-			own_told(results.part(list, next_part))
+			own_told(results.list_page_result(list, next_part))
 		end
-		--: is(hear, results.Told(results.Part(Line)))
+		--: is(hear, results.ResultCallback(results.ListPage(Line)))
 		return hear
 	end
 	return history.list_lines(sieve(told))

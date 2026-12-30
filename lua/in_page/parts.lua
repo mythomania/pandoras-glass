@@ -30,8 +30,8 @@ local thing_windows = require("pdog.thing_window")
 local things = require("ui.things")
 local ways = require("pdog.way")
 
---: local Own = thing_windows.Own
---: local Thing = thing.Thing
+--: local Own = thing_windows.ResourceWindow
+--: local Thing = thing.Resource
 --: Above = { name = String, to = String }
 -- For what is shown in a part of the window `owner`: `inside` has its place there. close(): closes that window.
 --: Docked = { owner = String, inside = browsers.Element, close = Function({}, {}) }
@@ -50,12 +50,12 @@ local ways = require("pdog.way")
 -- language_of(name): what `color` calls the language that the text of a document calls so. picture_at(from, address, told): the file that a picture in the thing at `from` has as its address, or nil. file_at(at, told): the file of the thing there, or nil. file_of(part): of a thing that is one
 --: FileAt = Function({ String, Function({ Optional(files.File) }, {}) }, {})
 --: DocumentOptions = { documents = Function({ Function({ rendered_texts.RenderedTexts }, {}) }, {}), color = Color, language_of = Function({ String }, { Optional(String) }), pictures = pictures.Pictures, picture_at = Function({ String, String, Function({ Optional(files.File) }, {}) }, {}), file_at = FileAt, file_of = Function({ Thing }, { files.File }) }
---: Helping = { name = String, wants = Function({}, { seens.Help }), colors = Function({}, { markings.Colors }), ask = Function({ Function({ text_helping.TextHelping }, { results.Running }) }, { results.Running }) }
+--: Helping = { name = String, wants = Function({}, { seens.TextAssistanceSettings }), colors = Function({}, { markings.Colors }), ask = Function({ Function({ text_helping.TextHelping }, { results.Operation }) }, { results.Operation }) }
 -- canvas_shown(is, wants, put): a document that is a canvas, which in_page.drawn puts there: put(canvas) then, and wants(w, h) when it has this size in device pixels. put_there(put): a document that is a <div>, for elements: put(node) then. picture_at(address, w, h): a picture as the page has them. image_of(address, told): told(that of a data: URL, later), or told(nil) if the browser can't show it. let_go(picture): nobody shows it any more.
 -- bytes, is_old_wanted: for in_page.asking.
---: Color = Function({ text_colors.What, results.Told(text_colors.Colors) }, { results.Running })
+--: Color = Function({ text_colors.TextAnalysisRequest, results.ResultCallback(text_colors.Colors) }, { results.Operation })
 --: local PictureAt = Function({ String, Number, Number }, { paints.Image })
---: Parts = { person_of = Function({ Function({}, { seens.Seen }) }, { elements.Person }), colorer = Function({ Color }, { colorers.Colorer }), picture_of = Function({ String, Number, Number }, { paints.Image }), bytes = asking.Bytes, is_old_wanted = Function({}, { Boolean }), bridge = Bridge,
---:   put_there = Function({ Function({ browsers.Element }, {}) }, { documents.Shown }), canvas_shown = Function({ Function({}, { controls.Is }), Function({ Number, Number }, {}), Function({ browsers.HTMLCanvasElement }, {}) }, { documents.Shown }), picture_at = PictureAt, image_of = Function({ String, Function({ Optional(paints.Image) }, {}) }, {}), let_go = Function({ paints.Image }, {}), drawing_documents = Function({ DocumentOptions }, { document_way.Drawing }), framed_pdf = Optional(pdf.NewFramed), font_specimen = opening_fonts.NewSpecimen, help_with = Function({ fields.Field, Helping }, {}) }
+--: Parts = { person_of = Function({ Function({}, { seens.Theme }) }, { elements.Person }), colorer = Function({ Color }, { colorers.Colorer }), picture_of = Function({ String, Number, Number }, { paints.Image }), bytes = asking.Bytes, is_old_wanted = Function({}, { Boolean }), bridge = Bridge,
+--:   put_there = Function({ Function({ browsers.Element }, {}) }, { documents.DocumentView }), canvas_shown = Function({ Function({}, { controls.ControlProperties }), Function({ Number, Number }, {}), Function({ browsers.HTMLCanvasElement }, {}) }, { documents.DocumentView }), picture_at = PictureAt, image_of = Function({ String, Function({ Optional(paints.Image) }, {}) }, {}), let_go = Function({ paints.Image }, {}), drawing_documents = Function({ DocumentOptions }, { document_way.Drawing }), framed_pdf = Optional(pdf.NewFramed), font_specimen = opening_fonts.NewSpecimen, help_with = Function({ fields.Field, Helping }, {}) }
 
 return {}

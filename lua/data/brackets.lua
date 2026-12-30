@@ -10,7 +10,7 @@ local pieces = require("text.pieces")
 
 local M = {}
 
---: local Pieces = pieces.Pieces
+--: local Pieces = pieces.PieceTree
 -- count: how many are in it, as the commas say. is_plain: only values with one comma between any two: no comments, names, or anything missing.
 --: Close = { at = Optional(Number), count = Number, is_plain = Boolean }
 -- What a piece does if it's begun in a certain state: how the depth is after it, the lowest in it, and how many commas and irregularities are at the lowest. Then the state after it.

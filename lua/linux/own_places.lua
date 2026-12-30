@@ -77,11 +77,11 @@ return function(c, memory, files, getenv, name)
 		return function() folder:close() end
 	end
 
-	local chosen, used = {}, {} --: is(chosen, Map(String, own_places.OwnPlace)); is(used, Map(String, Function({}, {})))
+	local chosen, used = {}, {} --: is(chosen, Map(String, own_places.AppFolder)); is(used, Map(String, Function({}, {})))
 	-- One that several instances share.
 	local function shared_place(which, at, begins)
 		--: is(which, OwnFolder); is(at, String); is(begins, stand_ins.BeginsWith)
-		--: returns(own_places.OwnPlace)
+		--: returns(own_places.AppFolder)
 		local tries = 0
 		while true do
 			tries = tries + 1
@@ -97,7 +97,7 @@ return function(c, memory, files, getenv, name)
 					end
 					return place
 				end
-				local left = place.left_over()
+				local left = place.find_unmerged_fallback_folder()
 				local release = left and use(left, true)
 				-- While another instance goes on in the stand-in, a later start takes over what is in it.
 				if not left or not release then return place end
@@ -122,18 +122,18 @@ return function(c, memory, files, getenv, name)
 	end
 	local function own_place(which)
 		--: is(which, OwnFolder)
-		--: returns(Optional(own_places.OwnPlace), Optional(String))
+		--: returns(Optional(own_places.AppFolder), Optional(String))
 		if not name then return nil, "this app has no directories of its own" end
 		local known = chosen[which]
 		if known then return known end
 		local at, begins = name == earlier_name.NAME and earlier_name.path_in(on_disk, folder_of_all(which)) or path.join(folder_of_all(which), name), BEGINS[which]
 
 		-- What can't be written to the settings file is kept with the state (pdog.settings), so that one needs no stand-in.
-		local own = not begins and own_places.here(on_disk, at) or begins and (which == "state" and choose(at, begins) or shared_place(which, at, begins)) or own_places.here(on_disk, at)
+		local own = not begins and own_places.app_folder_from_path(on_disk, at) or begins and (which == "state" and choose(at, begins) or shared_place(which, at, begins)) or own_places.app_folder_from_path(on_disk, at)
 		chosen[which] = own
 		return own
 	end
-	local own = { own_place = own_place, folder_of_all = folder_of_all, state_place_for = function(at) return choose(at, own_places.begins_state) end, release_all = function()
+	local own = { resolve_app_folder = own_place, folder_of_all = folder_of_all, state_place_for = function(at) return choose(at, own_places.begins_state) end, release_all = function()
 		for which, release in pairs(used) do
 			release()
 			used[which] = nil
@@ -147,6 +147,6 @@ return function(c, memory, files, getenv, name)
 		if not is_alone then return end
 		taking.remove_stand_in(place.place_path)
 		is_alone()
-	end } --: is(own, own_places.OwnPlaces)
+	end } --: is(own, own_places.AppFolders)
 	return own
 end

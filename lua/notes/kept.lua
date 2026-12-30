@@ -26,15 +26,15 @@ local source = require("documents.source")
 local sources = require("finding.sources")
 local tasks = require("tasks.task")
 
---: local Running = results.Running
---: local Nothing = results.Nothing
+--: local Running = results.Operation
+--: local Nothing = results.NoValue
 --: local Head = keepings.Head
 --: local Index = keepings.Index
 --: local Write = keepings.Write
 --: local Note = notebooks.Note
 --: local Page = notebooks.Page
---: Unfinished = { read = Function({ results.Told(String) }, { Running }), write = Function({ String, results.Told(Nothing) }, { Running }) }
---: Options = { tools = results.Tools, name = String, keeping = keepings.Keeping, notation = keepings.Notation, unfinished = Optional(Unfinished) }
+--: Unfinished = { read = Function({ results.ResultCallback(String) }, { Running }), write = Function({ String, results.ResultCallback(Nothing) }, { Running }) }
+--: Options = { tools = results.EventLoop, name = String, keeping = keepings.Keeping, notation = keepings.Notation, unfinished = Optional(Unfinished) }
 -- Who a note is stays the same when it gets another key here.
 --: Told = { who = String, key = String, content = String }
 --: Seen = { version = String, head = Optional(Head) }
@@ -76,7 +76,7 @@ local function twin(before, now, wanted)
 		if not other then return nil end
 		if block == wanted then return other end
 		local go = twin
-		local found = go(documents.inner(block), documents.inner(other), wanted)
+		local found = go(documents.get_child_blocks(block), documents.get_child_blocks(other), wanted)
 		if found then return found end
 	end
 	return nil
@@ -85,7 +85,7 @@ end
 local function by_place(a, b)
 	--: is(a, source.Edit); is(b, source.Edit)
 	--: returns(Boolean)
-	return a.from_source < b.from_source
+	return a.source_start_byte < b.source_start_byte
 end
 -- edits: of one text, none in another.
 local function edited(text, edits)
@@ -95,9 +95,9 @@ local function edited(text, edits)
 	local out, at = {}, 0
 	--: is(out, List(String))
 	for _, one in ipairs(edits) do
-		out[#out + 1] = text:sub(at + 1, one.from_source)
+		out[#out + 1] = text:sub(at + 1, one.source_start_byte)
 		out[#out + 1] = one.text
-		at = one.to_source
+		at = one.source_end_byte
 	end
 	out[#out + 1] = text:sub(at + 1)
 	return table.concat(out)
@@ -187,7 +187,7 @@ return function(options)
 		if key and current and keeping.find_one then to_look_at[key] = count_heard else current, to_look_at = nil, {} end
 	end
 	local readers = {}
-	--: is(readers, Map(String, Function({ results.Told(String) }, { Running })))
+	--: is(readers, Map(String, Function({ results.ResultCallback(String) }, { Running })))
 	local names_of_files = {}
 	--: is(names_of_files, Map(String, String))
 
@@ -209,14 +209,14 @@ return function(options)
 		whos[key], whos[new_key], keys[who] = nil, who, new_key
 	end
 	local function later(told, result)
-		--: is(told, results.Told(T)); is(result, results.Result(T))
+		--: is(told, results.ResultCallback(T)); is(result, results.Result(T))
 		--: returns(Running)
-		return results.later(tools, told, result)
+		return results.deliver_later(tools, told, result)
 	end
 
 	-- One after the other, or in one step where that's possible. What was done is taken back if one fails: fail, then. next_(wrote)
 	local function write_all(steps, writes, fail_with, go_on_with)
-		--: is(steps, results.Steps); is(writes, List(Write)); is(fail_with, Function({ results.Trouble }, {})); is(go_on_with, Function({ List(keepings.Wrote) }, {}))
+		--: is(steps, results.OperationSequence); is(writes, List(Write)); is(fail_with, Function({ results.ErrorResult }, {})); is(go_on_with, Function({ List(keepings.Wrote) }, {}))
 		--: returns()
 		local at_once = keeping.write_all
 		local function heard_of(wrote)
@@ -233,13 +233,13 @@ return function(options)
 			go_on_with(done)
 		end
 		local function fail(trouble)
-			--: is(trouble, results.Trouble)
+			--: is(trouble, results.ErrorResult)
 			--: returns()
 			heard_something(nil)
 			fail_with(trouble)
 		end
 		if at_once and #writes > 0 then
-			return steps.now(at_once(writes, function(done) if done.is == "done" then next_(done.value) else fail(done) end end))
+			return steps.set_current_operation(at_once(writes, function(done) if done.is == "done" then next_(done.value) else fail(done) end end))
 		end
 		local done, at = {}, 0
 		--: is(done, List(keepings.Wrote))
@@ -251,7 +251,7 @@ return function(options)
 			unfinished.write("", function() after() end)
 		end
 		local function take_back(trouble)
-			--: is(trouble, results.Trouble)
+			--: is(trouble, results.ErrorResult)
 			--: returns()
 			local left, number = {}, 0
 			--: is(left, List(Write))
@@ -268,10 +268,10 @@ return function(options)
 				if one then
 					keeping.write(one, function(result)
 						if result.is == "done" then return go_on() end
-						stays[#stays + 1] = (one.key or "") .. ": " .. results.why(result)
+						stays[#stays + 1] = (one.key or "") .. ": " .. results.error_message_from_result(result)
 						go_on()
 					end)
-				elseif #stays > 0 then fail({ is = "unclear", why = results.why(trouble) .. ". The changes made before that couldn't be undone: " .. table.concat(stays, "; ") })
+				elseif #stays > 0 then fail({ is = "unclear", error_message = results.error_message_from_result(trouble) .. ". The changes made before that couldn't be undone: " .. table.concat(stays, "; ") })
 				elseif trouble.is == "unclear" then fail(trouble)
 				else clear(function() fail(trouble) end) end
 			end
@@ -283,23 +283,23 @@ return function(options)
 			local one = writes[at]
 			if not one then return clear(function() next_(done) end) end
 			if steps.is_stopped() then return take_back({ is = "stopped" }) end
-			steps.now(keeping.write(one, function(result)
+			steps.set_current_operation(keeping.write(one, function(result)
 				if result.is ~= "done" then return take_back(result) end
 				done[at] = result.value
 				go_on()
 			end))
 		end
 		if not unfinished or #writes < 2 then return go_on() end
-		steps.now(unfinished.write(written(writes), function(result) if result.is == "done" then go_on() else fail(result) end end))
+		steps.set_current_operation(unfinished.write(written(writes), function(result) if result.is == "done" then go_on() else fail(result) end end))
 	end
 
 	-- What a program that ended in the middle has left is taken back, but for what somebody has changed since.
 	local function make_whole(steps, fail, next_)
-		--: is(steps, results.Steps); is(fail, Function({ results.Trouble }, {})); is(next_, Function({}, {}))
+		--: is(steps, results.OperationSequence); is(fail, Function({ results.ErrorResult }, {})); is(next_, Function({}, {}))
 		--: returns()
 		if is_whole or not unfinished then return next_() end
 		local own = unfinished
-		steps.now(own.read(function(text)
+		steps.set_current_operation(own.read(function(text)
 			if text.is ~= "done" then return fail(text) end
 			local writes = text.value ~= "" and read_writes(text.value) or nil
 			if not writes then
@@ -308,7 +308,7 @@ return function(options)
 			end
 			local after = {}
 			--: is(after, List(keepings.Wrote))
-			for i, one in ipairs(writes) do after[i] = keepings.wrote(one.after and (one.new_key or one.key or "") or "") end
+			for i, one in ipairs(writes) do after[i] = keepings.create_write_result(one.after and (one.new_key or one.key or "") or "") end
 			local left, at = reversed(writes, after), 0
 			local function go_on()
 				--: returns()
@@ -316,12 +316,12 @@ return function(options)
 				local one = left[at]
 				if one then
 					-- It fails for all that wasn't changed yet, or is another by now.
-					steps.now(keeping.write(one, function(result)
+					steps.set_current_operation(keeping.write(one, function(result)
 						if result.is == "not now" or result.is == "stopped" or result.is == "unclear" then return fail(result) end
 						go_on()
 					end))
 				else
-					steps.now(own.write("", function(cleared)
+					steps.set_current_operation(own.write("", function(cleared)
 						if cleared.is ~= "done" then return fail(cleared) end
 						is_whole = true
 						next_()
@@ -335,10 +335,10 @@ return function(options)
 	-- All that is there now.
 	-- next_(what it is now, or nil: it's gone since it was listed)
 	local function look_at(steps, one, fail, next_)
-		--: is(steps, results.Steps); is(one, keepings.Listed); is(fail, Function({ results.Trouble }, {})); is(next_, Function({ Optional(Seen) }, {}))
+		--: is(steps, results.OperationSequence); is(one, keepings.Listed); is(fail, Function({ results.ErrorResult }, {})); is(next_, Function({ Optional(Seen) }, {}))
 		--: returns()
 		local key, known = one.key, seen[one.key]
-		steps.now(one.read(function(content)
+		steps.set_current_operation(one.read(function(content)
 			if content.is == "failed" then return next_(nil) end
 			if content.is ~= "done" then return fail(content) end
 			local head = known and known.head
@@ -381,15 +381,15 @@ return function(options)
 	end
 
 	local function load(steps, fail, next_)
-		--: is(steps, results.Steps); is(fail, Function({ results.Trouble }, {})); is(next_, Function({ Index }, {}))
+		--: is(steps, results.OperationSequence); is(fail, Function({ results.ErrorResult }, {})); is(next_, Function({ Index }, {}))
 		--: returns()
 		local known_index, before, find_one = current, count_heard, keeping.find_one
 		local key, heard_at = next(to_look_at)
-		if known_index and not key then return steps.now(later(function() next_(known_index) end, results.nothing)) end
+		if known_index and not key then return steps.set_current_operation(later(function() next_(known_index) end, results.success_without_value)) end
 		if known_index and key and find_one then
 			local again = load
 			local function lose(trouble)
-				--: is(trouble, results.Trouble)
+				--: is(trouble, results.ErrorResult)
 				--: returns()
 				heard_something(nil)
 				fail(trouble)
@@ -404,7 +404,7 @@ return function(options)
 				end
 				again(steps, fail, next_)
 			end
-			return steps.now(find_one(key, function(found)
+			return steps.set_current_operation(find_one(key, function(found)
 				if found.is ~= "done" then return lose(found) end
 				local one, known = found.value, seen[key]
 				readers[key], names_of_files[key] = one and one.read or nil, one and one.name or nil
@@ -421,7 +421,7 @@ return function(options)
 			end))
 		end
 		make_whole(steps, fail, function()
-			steps.now(keeping.list(function(listed)
+			steps.set_current_operation(keeping.list(function(listed)
 				if listed.is ~= "done" then return fail(listed) end
 				local all, at, files, heads, now = listed.value, 0, {}, {}, {}
 				--: is(files, List(String)); is(heads, List(Head)); is(now, Map(String, Seen))
@@ -470,7 +470,7 @@ return function(options)
 		local who, read = who_of(head.key), head.read
 		-- As it is now, wherever that is.
 		local function find(steps, told, next_)
-			--: is(steps, results.Steps); is(told, Function({ results.Trouble }, {})); is(next_, Function({ Index, Head }, {}))
+			--: is(steps, results.OperationSequence); is(told, Function({ results.ErrorResult }, {})); is(next_, Function({ Index, Head }, {}))
 			--: returns()
 			load(steps, told, function(index)
 				local now = index.by_key[keys[who] or ""]
@@ -479,12 +479,12 @@ return function(options)
 			end)
 		end
 		local own = { key = head.key, title = read.title, properties = read.properties, day = read.day, read = function(told)
-			local steps = results.steps()
-			find(steps, told, function(index, now) told(results.done(make_page(index, now))) end)
-			return steps.running
+			local steps = results.create_operation_sequence()
+			find(steps, told, function(index, now) told(results.success(make_page(index, now))) end)
+			return steps.operation
 		end, list_links_here = function(told)
-			--: is(told, results.Told(List(notebooks.Reference)))
-			local steps = results.steps()
+			--: is(told, results.ResultCallback(List(notebooks.Reference)))
+			local steps = results.create_operation_sequence()
 			find(steps, told, function(index, now)
 				local all = {}
 				--: is(all, List(notebooks.Reference))
@@ -496,9 +496,9 @@ return function(options)
 					local there = own.links[one.number]
 					if there then all[#all + 1] = { page = own, link = there } end
 				end
-				told(results.done(all))
+				told(results.success(all))
 			end)
-			return steps.running
+			return steps.operation
 		end } --: is(own, Note)
 		notes_told[own] = { who = who, key = head.key, content = head.content }
 		return own
@@ -508,13 +508,13 @@ return function(options)
 		--: is(key, String)
 		--: returns(notebooks.AttachedFile)
 		local own = { name = names_of_files[key] or key:match("[^/]*$") or key, is_same_as = function(other) return files_told[other] == key end, read = function(told)
-			local steps = results.steps()
+			local steps = results.create_operation_sequence()
 			load(steps, told, function()
 				local read = readers[key]
 				if not read then return told(results.failed(GONE)) end
-				steps.now(read(told))
+				steps.set_current_operation(read(told))
 			end)
-			return steps.running
+			return steps.operation
 		end } --: is(own, notebooks.AttachedFile)
 		files_told[own] = key
 		return own
@@ -522,7 +522,7 @@ return function(options)
 
 	-- Writes these, and then looks again: next_(Index, keys). undo is what takes it back.
 	local function perform(steps, writes, fail, next_)
-		--: is(steps, results.Steps); is(writes, List(Write)); is(fail, Function({ results.Trouble }, {})); is(next_, Function({ Index, List(keepings.Wrote) }, {}))
+		--: is(steps, results.OperationSequence); is(writes, List(Write)); is(fail, Function({ results.ErrorResult }, {})); is(next_, Function({ Index, List(keepings.Wrote) }, {}))
 		--: returns()
 		write_all(steps, writes, fail, function(done)
 			for i, one in ipairs(writes) do
@@ -530,13 +530,13 @@ return function(options)
 				if one.before and key and now and now.key ~= "" then moved(key, now.key) end
 			end
 			-- It's there, whatever becomes of looking at it.
-			load(steps, function(trouble) fail({ is = "unclear", why = "it was written, but then an error occurred: " .. results.why(trouble) }) end, function(index) next_(index, done) end)
+			load(steps, function(trouble) fail({ is = "unclear", error_message = "it was written, but then an error occurred: " .. results.error_message_from_result(trouble) }) end, function(index) next_(index, done) end)
 		end)
 	end
 
 	-- The same, where notes that got their key only by that are linked: with that key, as a second change. `done` is then what came of both.
 	local function perform_named(steps, writes, items, of, fail, next_)
-		--: is(steps, results.Steps); is(writes, List(Write)); is(items, List(Item)); is(of, Map(Item, Number)); is(fail, Function({ results.Trouble }, {})); is(next_, Function({ Index, List(keepings.Wrote) }, {}))
+		--: is(steps, results.OperationSequence); is(writes, List(Write)); is(items, List(Item)); is(of, Map(Item, Number)); is(fail, Function({ results.ErrorResult }, {})); is(next_, Function({ Index, List(keepings.Wrote) }, {}))
 		--: returns()
 		perform(steps, writes, fail, function(index, done)
 			local real, more, whose = {}, {}, {}
@@ -555,7 +555,7 @@ return function(options)
 			end
 			if #more == 0 then return next_(index, done) end
 			perform(steps, more, function(trouble)
-				write_all(steps, reversed(writes, done), function(other) fail({ is = "unclear", why = "the notes were saved, but not the links between them: " .. results.why(trouble) .. "; " .. results.why(other) }) end, function() fail(trouble) end)
+				write_all(steps, reversed(writes, done), function(other) fail({ is = "unclear", error_message = "the notes were saved, but not the links between them: " .. results.error_message_from_result(trouble) .. "; " .. results.error_message_from_result(other) }) end, function() fail(trouble) end)
 			end, function(last, wrote)
 				for i, number in ipairs(whose) do
 					local own, change = wrote[i], more[i]
@@ -568,25 +568,25 @@ return function(options)
 
 	local function undoing(writes, done)
 		--: is(writes, List(Write)); is(done, List(keepings.Wrote))
-		--: returns(Function({ results.Told(Nothing) }, { Running }))
+		--: returns(Function({ results.ResultCallback(Nothing) }, { Running }))
 		return function(told)
-			--: is(told, results.Told(Nothing))
-			local steps, back = results.steps(), reversed(writes, done)
+			--: is(told, results.ResultCallback(Nothing))
+			local steps, back = results.create_operation_sequence(), reversed(writes, done)
 			load(steps, told, function(index)
 				for _, one in ipairs(back) do
 					local now = index.by_key[one.key or ""]
 					if (now and now.content or nil) ~= one.before then return told(results.failed((one.key or "a note") .. ": " .. CHANGED)) end
 				end
-				perform(steps, back, told, function() told(results.nothing) end)
+				perform(steps, back, told, function() told(results.success_without_value) end)
 			end)
-			return steps.running
+			return steps.operation
 		end
 	end
 
 	local function do_task(key_then, content_then, task, doing, told)
-		--: is(key_then, String); is(content_then, String); is(task, keepings.RawTask); is(doing, keepings.Doing); is(told, results.Told(tasks.Task))
+		--: is(key_then, String); is(content_then, String); is(task, keepings.RawTask); is(doing, keepings.Doing); is(told, results.ResultCallback(tasks.Task))
 		--: returns(Running)
-		local steps, who, line = results.steps(), who_of(key_then), content_then:sub(task.from_source + 1, task.to_source)
+		local steps, who, line = results.create_operation_sequence(), who_of(key_then), content_then:sub(task.from_source + 1, task.to_source)
 		load(steps, told, function(index)
 			local head = index.by_key[keys[who] or ""]
 			if not head then return told(results.failed(GONE)) end
@@ -608,13 +608,13 @@ return function(options)
 				local there = now.by_key[head.key]
 				local page = there and make_page(now, there)
 				local own = page and page.tasks[math.min(number, #page.tasks)]
-				local gone = { key = "", title = task.title, notes = "", labels = task.labels, is_done = task.is_done, comes_back = false, parts = {} } --: is(gone, tasks.Task)
-				if doing.is == "remove" then told(results.done(gone))
-				elseif own then told(results.done(own.task))
-				else told({ is = "unclear", why = CHANGED }) end
+				local gone = { key = "", title = task.title, notes = "", labels = task.labels, is_done = task.is_done, is_recurring = false, subtasks = {} } --: is(gone, tasks.Task)
+				if doing.is == "remove" then told(results.success(gone))
+				elseif own then told(results.success(own.task))
+				else told({ is = "unclear", error_message = CHANGED }) end
 			end)
 		end)
-		return steps.running
+		return steps.operation
 	end
 
 	-- key: which of the note's
@@ -623,13 +623,13 @@ return function(options)
 		--: returns(tasks.Task)
 		local function doing(what)
 			--: is(what, keepings.Doing)
-			--: returns(Function({ results.Told(tasks.Task) }, { Running }))
+			--: returns(Function({ results.ResultCallback(tasks.Task) }, { Running }))
 			return function(told) return do_task(head.key, head.content, raw, what, told) end
 		end
-		return { key = key .. " " .. head.key, title = raw.title, notes = "", due = raw.due, priority = raw.priority, labels = raw.labels, is_done = raw.is_done, done_at_unix_seconds = raw.done_at_unix_seconds, comes_back = raw.comes_back, parts = {},
+		return { key = key .. " " .. head.key, title = raw.title, notes = "", due = raw.due, priority = raw.priority, labels = raw.labels, is_done = raw.is_done, done_at_unix_seconds = raw.done_at_unix_seconds, is_recurring = raw.comes_back, subtasks = {},
 			finish = raw.can_finish and doing({ is = "finish" }) or nil, reopen = doing({ is = "reopen" }), change = function(changes, told) return doing({ is = "change", changes = changes })(told) end, remove = function(told)
-				--: is(told, results.Told(Nothing))
-				return doing({ is = "remove" })(function(result) if result.is == "done" then told(results.nothing) else told(result) end end)
+				--: is(told, results.ResultCallback(Nothing))
+				return doing({ is = "remove" })(function(result) if result.is == "done" then told(results.success_without_value) else told(result) end end)
 			end }
 	end
 
@@ -645,17 +645,17 @@ return function(options)
 			if meaning.is == "note" then
 				local who, part = who_of(meaning.key), meaning.part
 				to = { is = "note", part = part, open = function(told)
-					--: is(told, results.Told(notebooks.Spot))
-					local steps = results.steps()
+					--: is(told, results.ResultCallback(notebooks.Spot))
+					local steps = results.create_operation_sequence()
 					load(steps, told, function(now)
 						local there = now.by_key[keys[who] or ""]
 						if not there then return told(results.failed(GONE)) end
 						local page = make_page(now, there)
 						local block = part and notation.find_part(there.read, part) or nil
 						local spot = { page = page, block = block, is_part_lost = part ~= nil and block == nil } --: is(spot, notebooks.Spot)
-						told(results.done(spot))
+						told(results.success(spot))
 					end)
-					return steps.running
+					return steps.operation
 				end }
 			elseif meaning.is == "file" then to = { is = "file", file = make_file(meaning.key) }
 			elseif meaning.is == "address" then to = { is = "address", address = meaning.address }
@@ -672,18 +672,18 @@ return function(options)
 
 	-- foreseen: nil: it's done, and told says so. Otherwise it's only told what would be.
 	local function change_or_foresee(edits, told, foreseen)
-		--: is(edits, List(notebooks.Edit)); is(told, results.Told(notebooks.Changed)); is(foreseen, Optional(results.Told(notebooks.Foreseen)))
+		--: is(edits, List(notebooks.Edit)); is(told, results.ResultCallback(notebooks.Changed)); is(foreseen, Optional(results.ResultCallback(notebooks.Foreseen)))
 		--: returns(Running)
-		local steps = results.steps()
+		local steps = results.create_operation_sequence()
 		load(steps, told, function(before)
 			local items, by_key, losses, made = {}, {}, {}, {}
 			--: is(made, Map(List(documents.Block), Item))
 			-- As index_now makes it, as long as no note has another name.
 			local current = nil
 			--: is(current, Optional(Index))
-			--: is(items, List(Item)); is(by_key, Map(String, Item)); is(losses, List(results.Loss))
-			local function lose(what, why, content) losses[#losses + 1] = { what = what, content = content, why = why } end
-			--: is(lose, html.Lose)
+			--: is(items, List(Item)); is(by_key, Map(String, Item)); is(losses, List(results.DataLoss))
+			local function lose(what, why, content) losses[#losses + 1] = { lost_item_description = what, content = content, reason = why } end
+			--: is(lose, html.DataLossCallback)
 			local function item_of(head)
 				--: is(head, Head)
 				--: returns(Item)
@@ -806,14 +806,14 @@ return function(options)
 				if is_there then
 					local pieces = source.covered(place, edit.from_byte, edit.to_byte)
 					local first, last = pieces[1], pieces[#pieces]
-					if first and last then from, till = first.from_source, last.to_source end
+					if first and last then from, till = first.source_start_byte, last.source_end_byte end
 				else
-					from = source.where(place, edit.from_byte) or place.empty_at
+					from = source.find_source_position(place, edit.from_byte) or place.empty_at
 					till = from
 				end
 				if not from or not till then return "nothing can be inserted there" end
 				-- There "|" ends the cell.
-				if place.kind == "cell" then link = link:gsub("\\?|", "\\|") end
+				if place.syntax_context == "cell" then link = link:gsub("\\?|", "\\|") end
 				local count_before, text_before = #read.links, block.text
 				local bad = put(item, { key = item.key, content = item.content:sub(1, from) .. link .. item.content:sub(till + 1) }, nil)
 				if bad then return bad end
@@ -886,7 +886,7 @@ return function(options)
 				elseif edit.is == "new content" then
 					local known = notes_told[edit.page.note]
 					local head = known and before.by_key[keys[known.who] or ""]
-					if edit.joins and known and head and head.content ~= known.content and not by_key[head.key] then
+					if edit.should_merge and known and head and head.content ~= known.content and not by_key[head.key] then
 						local both, conflicts = joining.join(known.content, edit.document.content, head.content)
 						local first = conflicts[1]
 						if not both then return next_("the same text was also changed elsewhere: " .. (first and (first.theirs ~= "" and first.theirs or first.was) or "")) end
@@ -933,9 +933,9 @@ return function(options)
 					for i, one in ipairs(documents.texts(edit.page.document.blocks)) do if one == block then number = i end end
 					local all = { { is = "new text", block = block, from_byte = 0, to_byte = #block.text, text = edit.text } }
 					--: is(all, List(documents.Change))
-					steps.now(do_change(all, function(result)
-						if result.is ~= "done" then return next_(results.why(result)) end
-						for _, loss in ipairs(result.value.losses) do lose(loss.what, loss.why, loss.content) end
+					steps.set_current_operation(do_change(all, function(result)
+						if result.is ~= "done" then return next_(results.error_message_from_result(result)) end
+						for _, loss in ipairs(result.value.losses) do lose(loss.lost_item_description, loss.reason, loss.content) end
 						local bad = put(item, { key = item.key, content = result.value.value.content }, nil)
 						if bad then return next_(bad) end
 						local now = documents.texts(item.read.document.blocks)[number]
@@ -989,7 +989,7 @@ return function(options)
 								if not same_meaning(notation.meaning(now, key, link.address), meant) then
 									local link_text, why = notation.relink(now, key, content:sub(link.from_source + 1, link.to_source), meant)
 									if not link_text then return (why or "a link can't be changed") .. ", in " .. read.title end
-									changes[#changes + 1] = { part = 1, from_source = link.from_source, to_source = link.to_source, text = link_text }
+									changes[#changes + 1] = { part_index = 1, source_start_byte = link.from_source, source_end_byte = link.to_source, text = link_text }
 									wanted[i] = meant
 								end
 							end
@@ -1044,7 +1044,7 @@ return function(options)
 						local item = made[edit.blocks]
 						if item then own.pages[#own.pages + 1] = make_page(index, head_of(item)) end
 					end
-					return foreseen(results.done(own))
+					return foreseen(results.success(own))
 				end
 				perform_named(steps, writes, items, of, told, function(index, done)
 					local all = {}
@@ -1057,7 +1057,7 @@ return function(options)
 						end
 					end
 					local changed = { notes = all, count_others = count_others, losses = losses, undo = undoing(writes, done) } --: is(changed, notebooks.Changed)
-					told(results.done(changed))
+					told(results.success(changed))
 				end)
 			end
 			local at = 0
@@ -1071,24 +1071,24 @@ return function(options)
 			end
 			go_on(nil)
 		end)
-		return steps.running
+		return steps.operation
 	end
 	local function change(edits, told)
-		--: is(edits, List(notebooks.Edit)); is(told, results.Told(notebooks.Changed))
+		--: is(edits, List(notebooks.Edit)); is(told, results.ResultCallback(notebooks.Changed))
 		--: returns(Running)
 		return change_or_foresee(edits, told, nil)
 	end
 	local function foresee(edits, told)
-		--: is(edits, List(notebooks.Edit)); is(told, results.Told(notebooks.Foreseen))
+		--: is(edits, List(notebooks.Edit)); is(told, results.ResultCallback(notebooks.Foreseen))
 		--: returns(Running)
 		return change_or_foresee(edits, function(result) if result.is ~= "done" then told(result) else return end end, told)
 	end
 
 	-- One note that is there, or a new one: make(Index) says what it's to be.
 	local function place(make, told)
-		--: is(make, Function({ Index }, { Optional(keepings.Placed), Optional(String) })); is(told, results.Told(Note))
+		--: is(make, Function({ Index }, { Optional(keepings.Placed), Optional(String) })); is(told, results.ResultCallback(Note))
 		--: returns(Running)
-		local steps, times = results.steps(), 0
+		local steps, times = results.create_operation_sequence(), 0
 		local function try()
 			--: returns()
 			times = times + 1
@@ -1097,7 +1097,7 @@ return function(options)
 				if not placed then return told(results.failed(why or "it can't be written here")) end
 				local there = index.by_key[placed.key or ""]
 				local write = { key = placed.key, before = there and there.content, after = placed.content, new_key = nil } --: is(write, Write)
-				if there and there.content == placed.content then return told(results.done(make_note(there))) end
+				if there and there.content == placed.content then return told(results.success(make_note(there))) end
 				perform(steps, { write }, function(trouble)
 					-- Somebody else has just written there.
 					if trouble.is == "failed" and times < TIMES then return try() end
@@ -1105,12 +1105,12 @@ return function(options)
 				end, function(now, done)
 					local first = done[1]
 					local head = now.by_key[first and first.key or ""]
-					if head then told(results.done(make_note(head))) else told({ is = "unclear", why = "it was written, but no longer exists" }) end
+					if head then told(results.success(make_note(head))) else told({ is = "unclear", error_message = "it was written, but no longer exists" }) end
 				end)
 			end)
 		end
 		try()
-		return steps.running
+		return steps.operation
 	end
 
 	local function text_of(head)
@@ -1118,9 +1118,9 @@ return function(options)
 		--: returns(property.Property)
 		return { is = "text", name = "text", text = documents.plain(head.read.document.blocks) }
 	end
-	local own = { name = options.name, change = change, foresee = foresee, find = function(wanted, told)
-		--: is(wanted, List(property.Condition)); is(told, results.Told(results.Part(Note)))
-		local steps = results.steps()
+	local own = { name = options.name, change = change, foresee = foresee, find_items = function(wanted, told)
+		--: is(wanted, List(property.Condition)); is(told, results.ResultCallback(results.ListPage(Note)))
+		local steps = results.create_operation_sequence()
 		load(steps, told, function(index)
 			local all = {}
 			--: is(all, List(Note))
@@ -1130,23 +1130,23 @@ return function(options)
 				known[#known + 1] = text_of(head)
 				if property.fits(known, wanted) then all[#all + 1] = note end
 			end
-			told(results.part(all, nil))
+			told(results.list_page_result(all, nil))
 		end)
-		return steps.running
+		return steps.operation
 	end, find_one = function(key, told)
-		local steps = results.steps()
+		local steps = results.create_operation_sequence()
 		load(steps, told, function(index)
 			local head = index.by_key[key]
-			told(results.done(head and make_note(head)))
+			told(results.success(head and make_note(head)))
 		end)
-		return steps.running
+		return steps.operation
 	end, write_down = function(text, told)
 		return place(function(index) return notation.jot(index, text) end, told)
 	end } --: is(own, notebooks.Notebook)
 
 	if notation.has_days then
 		own.note_of_day = function(day, told)
-			--: is(day, days.Day); is(told, results.Told(Note))
+			--: is(day, days.Day); is(told, results.ResultCallback(Note))
 			--: returns(Running)
 			if not days.is_real(day) then return later(told, results.failed("there is no such day")) end
 			return place(function(index)
@@ -1160,8 +1160,8 @@ return function(options)
 	local add_file = keeping.add_file
 	if add_file then
 		own.add_file = function(file, told)
-			--: is(told, results.Told(notebooks.AttachedFile))
-			return add_file(file, function(added) if added.is == "done" then told(results.done(make_file(added.value))) else told(added) end end)
+			--: is(told, results.ResultCallback(notebooks.AttachedFile))
+			return add_file(file, function(added) if added.is == "done" then told(results.success(make_file(added.value))) else told(added) end end)
 		end
 	end
 
@@ -1190,22 +1190,22 @@ return function(options)
 				end
 				local wanted, is_all = heard, is_any
 				heard, is_any = {}, false
-				load(results.steps(), function(trouble)
+				load(results.create_operation_sequence(), function(trouble)
 					if is_over then return end
 					is_any = true
-					steady.interrupted(results.why(trouble))
+					steady.interrupted(results.error_message_from_result(trouble))
 					ended()
 				end, function(index)
 					if is_over then return end
 					local last = known
 					if last and not is_all then
-						steady.started({ can_have_missed_some = false })
+						steady.started({ can_have_missed_events = false })
 						for key in pairs(wanted) do
 							local old, head = last[key], index.by_key[key]
 							last[key] = head
-							if old and not head then steady.heard({ is = "removed", note = make_note(old) })
-							elseif head and not old then steady.heard({ is = "added", note = make_note(head) })
-							elseif old and head and old.content ~= head.content then steady.heard({ is = "changed", note = make_note(head) }) end
+							if old and not head then steady.on_event({ is = "removed", note = make_note(old) })
+							elseif head and not old then steady.on_event({ is = "added", note = make_note(head) })
+							elseif old and head and old.content ~= head.content then steady.on_event({ is = "changed", note = make_note(head) }) end
 							if is_over then return end
 						end
 						return ended()
@@ -1214,13 +1214,13 @@ return function(options)
 					--: is(now, Map(String, Head))
 					for _, head in ipairs(index.heads) do now[head.key] = head end
 					known = now
-					steady.started({ can_have_missed_some = false })
+					steady.started({ can_have_missed_events = false })
 					if last then
-						for key, head in pairs(last) do if not now[key] then steady.heard({ is = "removed", note = make_note(head) }) end end
+						for key, head in pairs(last) do if not now[key] then steady.on_event({ is = "removed", note = make_note(head) }) end end
 						for _, head in ipairs(index.heads) do
 							local old = last[head.key]
-							if not old then steady.heard({ is = "added", note = make_note(head) })
-							elseif old.content ~= head.content then steady.heard({ is = "changed", note = make_note(head) }) end
+							if not old then steady.on_event({ is = "added", note = make_note(head) })
+							elseif old.content ~= head.content then steady.on_event({ is = "changed", note = make_note(head) }) end
 							if is_over then return end
 						end
 					end
@@ -1237,15 +1237,15 @@ return function(options)
 				heard_something(nil)
 				count_following = count_following - 1
 				if is_over then return end
-				steady.interrupted(results.why(trouble))
+				steady.interrupted(results.error_message_from_result(trouble))
 			end)
 			look()
-			return { stop = function()
+			return { cancel = function()
 				if is_over then return end
 				is_over = true
 				heard_something(nil)
 				count_following = count_following - 1
-				if following then following.stop() end
+				if following then following.cancel() end
 			end }
 		end
 	end
@@ -1253,50 +1253,50 @@ return function(options)
 	local heads_of, follow_changes = weak_map(), own.follow_changes
 	--: is(heads_of, Map(Note, Head))
 	local follow_all, is_hearing = nil, nil
-	--: is(follow_all, Optional(sources.Follow)); is(is_hearing, Optional(Function({}, { Boolean })))
+	--: is(follow_all, Optional(sources.SubscribeToChanges)); is(is_hearing, Optional(Function({}, { Boolean })))
 	if follow_changes then follow_all, is_hearing = sources.following(follow_changes, function(happening) return happening.note.key end) end
 	local function whole(head)
 		--: is(head, Head)
-		--: returns(changes.Changed(Note))
+		--: returns(changes.ChangedItem(Note))
 		local note, known = make_note(head), seen[head.key]
 		heads_of[note] = head
-		return { key = head.key, stamp = known and known.version or "", thing = note }
+		return { key = head.key, stamp = known and known.version or "", item = note }
 	end
 	notebooks.sources[own] = { list_changes = function(known, told)
-		local steps = results.steps()
+		local steps = results.create_operation_sequence()
 		load(steps, told, function(index)
 			local listed = {}
-			--: is(listed, List(changes.Listed))
+			--: is(listed, List(changes.StampedKey))
 			for i, head in ipairs(index.heads) do
 				local last = seen[head.key]
 				listed[i] = { key = head.key, stamp = last and last.version or "" }
 			end
-			steps.now(changes.compare(known, listed, told, function(same, others)
-				local new = changes.none(true) --: is(new, changes.Changes(Note))
-				new.same = same
+			steps.set_current_operation(changes.compare(known, listed, told, function(same, others)
+				local new = changes.none(true) --: is(new, changes.ChangeSet(Note))
+				new.unchanged_keys = same
 				for _, one in ipairs(others) do
 					local head = index.by_key[one.key]
-					if head then new.changed[#new.changed + 1] = whole(head) end
+					if head then new.changed_items[#new.changed_items + 1] = whole(head) end
 				end
-				told(results.done(new))
+				told(results.success(new))
 			end))
 		end)
-		return steps.running
-	end, find_several = function(wanted, told)
-		local steps = results.steps()
+		return steps.operation
+	end, find_by_keys = function(wanted, told)
+		local steps = results.create_operation_sequence()
 		load(steps, told, function(index)
-			local found = { there = {}, losses = {} } --: is(found, sources.Found(Note))
+			local found = { items_by_key = {}, losses = {} } --: is(found, sources.FetchedItems(Note))
 			for _, key in ipairs(wanted) do
 				local head = index.by_key[key]
-				if head then found.there[key] = whole(head) end
+				if head then found.items_by_key[key] = whole(head) end
 			end
-			told(results.done(found))
+			told(results.success(found))
 		end)
-		return steps.running
+		return steps.operation
 	end, ask_for = function(_, note, _, next_)
 		local known, head = notebooks.properties_of(note), heads_of[note]
 		if head then known[#known + 1] = text_of(head) end
 		return next_(known, nil)
-	end, follow = follow_all, is_heard = function() return is_hearing ~= nil and is_hearing() and not keeping.is_heard_late end, again_ms = sources.AGAIN_MS, is_tree = false, version = "1" }
+	end, follow = follow_all, is_notified_immediately = function() return is_hearing ~= nil and is_hearing() and not keeping.is_heard_late end, again_ms = sources.AGAIN_MS, is_tree = false, version = "1" }
 	return own
 end

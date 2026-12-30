@@ -757,7 +757,7 @@ end
 function M.thread_start(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Thread_start_takes)
-	--: is(done, Function({ Optional(Thread_start_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(Thread_start_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
@@ -792,7 +792,7 @@ function M.thread_start(connection, arguments, done, hearing)
 	if v14 ~= nil then own.sessionStartSource = M.write_text(v14) end
 	local v15 = arguments.threadSource
 	if v15 ~= nil then own.threadSource = M.write_text(v15) end
-	return connection.call("thread/start", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("thread/start", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_Thread_start_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -800,7 +800,7 @@ end
 function M.thread_resume(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Thread_resume_takes)
-	--: is(done, Function({ Optional(Thread_resume_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(Thread_resume_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
@@ -830,7 +830,7 @@ function M.thread_resume(connection, arguments, done, hearing)
 	local v12 = arguments.serviceTier
 	if v12 ~= nil then own.serviceTier = M.write_text(v12) end
 	own.threadId = M.write_text(arguments.threadId)
-	return connection.call("thread/resume", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("thread/resume", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_Thread_resume_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -838,7 +838,7 @@ end
 function M.thread_fork(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Thread_fork_takes)
-	--: is(done, Function({ Optional(Thread_fork_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(Thread_fork_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
@@ -872,7 +872,7 @@ function M.thread_fork(connection, arguments, done, hearing)
 	own.threadId = M.write_text(arguments.threadId)
 	local v15 = arguments.threadSource
 	if v15 ~= nil then own.threadSource = M.write_text(v15) end
-	return connection.call("thread/fork", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("thread/fork", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_Thread_fork_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -880,7 +880,7 @@ end
 function M.turn_start(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Turn_start_takes)
-	--: is(done, Function({ Optional(Turn_start_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(Turn_start_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
@@ -921,7 +921,7 @@ function M.turn_start(connection, arguments, done, hearing)
 	if v18 ~= nil then own.toolOutput = M.write_TurnToolOutput(v18) end
 	local v19 = arguments.turnTrigger
 	if v19 ~= nil then own.turnTrigger = M.write_text(v19) end
-	return connection.call("turn/start", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("turn/start", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_Turn_start_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -929,7 +929,7 @@ end
 function M.turn_steer(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Turn_steer_takes)
-	--: is(done, Function({ Optional(Turn_steer_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(Turn_steer_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
@@ -939,7 +939,7 @@ function M.turn_steer(connection, arguments, done, hearing)
 	own.expectedTurnId = M.write_text(arguments.expectedTurnId)
 	own.input = M.write_List_of_any(arguments.input)
 	own.threadId = M.write_text(arguments.threadId)
-	return connection.call("turn/steer", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("turn/steer", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_Turn_steer_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -947,14 +947,14 @@ end
 function M.turn_interrupt(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Turn_interrupt_takes)
-	--: is(done, Function({ Optional(Map(String, Json)), services.Outcome }, {}))
+	--: is(done, Function({ Optional(Map(String, Json)), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.threadId = M.write_text(arguments.threadId)
 	own.turnId = M.write_text(arguments.turnId)
-	return connection.call("turn/interrupt", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("turn/interrupt", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_Map_of_any(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end

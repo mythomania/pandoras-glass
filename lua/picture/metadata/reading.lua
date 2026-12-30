@@ -27,8 +27,8 @@ local stealth = require("picture.metadata.stealth")
 local M = {}
 
 --: Read = { container = Optional(containers.Container), found = founds.Found, hidden = Optional(stealth.Hidden), sections = List(entries.Entry), contents = List(String) }
---: Options = { memory = memories.Memory, open = Optional(Function({ sources.From, pictures.Opened }, { pictures.Request })), chunk = Function({ String, String }, { String }), flattened = Optional(flattened_reading.Reading) }
---: Reading = { properties = file_finding.ReadProperties, read = Function({ String, Function({ Read }, {}) }, {}) }
+--: Options = { memory = memories.Memory, open = Optional(Function({ sources.MediaSource, pictures.ImageOpenedCallback }, { pictures.Request })), chunk = Function({ String, String }, { String }), flattened = Optional(flattened_reading.Reading) }
+--: MetadataReader = { properties = file_finding.ReadProperties, read = Function({ String, Function({ Read }, {}) }, {}) }
 
 -- Has to change when `properties` returns something else for the same file.
 local VERSION = "image metadata 4"
@@ -41,7 +41,7 @@ end
 
 function M.new(o)
 	--: is(o, Options)
-	--: returns(Reading)
+	--: returns(MetadataReader)
 	local inflate = bytes_.inflater(o.memory)
 	local all = containers(inflate, o.chunk)
 	local function found_in(s)
@@ -106,40 +106,40 @@ function M.new(o)
 		end)
 	end
 	local function read_properties(file, name, told)
-		--: is(file, files.File); is(name, Optional(String)); is(told, results.Told(Optional(List(property.Property))))
-		if name and kinds.of(name) ~= "image" then
-			told(results.done(nil))
-			return { stop = function() end }
+		--: is(file, files.File); is(name, Optional(String)); is(told, results.ResultCallback(Optional(List(property.Property))))
+		if name and kinds.category_id_from_file_name(name) ~= "image" then
+			told(results.success(nil))
+			return { cancel = function() end }
 		end
 		local packed = o.flattened
 		local function read_packed(with)
 			--: is(with, flattened_reading.Reading)
-			--: returns(results.Running)
+			--: returns(results.Operation)
 			return with.read_facts(file, function(read_, why)
 				local _, _, all = interpret_packed(read_, why, file.size_bytes or 0)
-				told(results.done(read_ and all or nil))
+				told(results.success(read_ and all or nil))
 			end)
 		end
 		-- By its name, or without one by how it begins: a search reads each image, and one more read of each would be felt.
 		if packed and name and flattened.has_ending(name) then return read_packed(packed) end
-		local steps = results.steps()
-		steps.now(in_parts(file, function(part)
+		local steps = results.create_operation_sequence()
+		steps.set_current_operation(in_parts(file, function(part)
 			-- Without metadata, the file can still be found by its name.
-			if part.is == "failed" then return told(results.done(nil)) end
+			if part.is == "failed" then return told(results.success(nil)) end
 			if part.is ~= "done" then return told(part) end
 			local s = part.value
-			if s and packed and packed.begins(s:sub(1, 4096)) then return steps.now(read_packed(packed)) end
-			if not s then return told(results.done(nil)) end
+			if s and packed and packed.begins(s:sub(1, 4096)) then return steps.set_current_operation(read_packed(packed)) end
+			if not s then return told(results.success(nil)) end
 			local worked, all = pcall(function()
 				local _, found = found_in(s)
 				return interpreting.interpret(found, nil, #s).properties
 			end)
-			told(results.done(worked and all or nil))
+			told(results.success(worked and all or nil))
 		end))
-		return steps.running
+		return steps.operation
 	end
 	--: is(read_properties, file_finding.ReadPropertiesOf)
-	local new = { read = read, properties = { version = VERSION, read = read_properties } } --: is(new, Reading)
+	local new = { read = read, properties = { version = VERSION, read = read_properties } } --: is(new, MetadataReader)
 	return new
 end
 

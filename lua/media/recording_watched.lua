@@ -26,10 +26,10 @@ local saving = require("media.saving")
 local saving_watched = require("media.saving_watched")
 
 --: Place = OneOf("About", "File.read", "File.read_part", "File.replace", "Font.content", "Image.values", "Line.text", "NewFile.content", "NewFileWriting.write", "PictureSaver.save", "PictureToSave.exif", "PictureToSave.icc_profile", "Samples.values", "Svg.content", "Text.text", "TextHas.text", "TextIs.text", "UnreadText.read", "Writing.write")
---: Recorder_record = { does = "recording.Recorder.record", on = recording.Recorder, given = recording.Recording, result = Optional(results.Result(watching.SeenWithLosses(recording.Recorded))) }
+--: Recorder_record = { does = "recording.Recorder.record", on = recording.Recorder, given = recording.Recording, result = Optional(results.Result(watching.ObservedWithDataLosses(recording.Recorded))) }
 --: Call = OneOf(Recorder_record, property_watched.Call, file_watched.Writing_write, file_watched.Writing_finish, file_watched.Writing_give_up, file_watched.File_read, file_watched.File_read_part, file_watched.File_replace, file_watched.File_replace_in_pieces, file_watched.File_set_is_program, file_watched.File_set_changed_at, file_watched.File_delete_everywhere, file_watched.File_list_properties, file_watched.File_set_property, file_watched.File_add_another_property, file_watched.File_remove_property, folder_watched.NewFileWriting_write, folder_watched.NewFileWriting_finish, folder_watched.NewFileWriting_give_up, folder_watched.PlacedFile_remove, folder_watched.PlacedFile_rename, folder_watched.PlacedFile_move_to, folder_watched.PlacedFile_make_separate, folder_watched.Folder_list, folder_watched.Folder_find_one, folder_watched.Folder_add_file, folder_watched.Folder_add_file_in_pieces, folder_watched.Folder_add_same_file, folder_watched.Folder_add_folder, folder_watched.Folder_add_link, folder_watched.Folder_follow_changes, folder_watched.Subfolder_remove_if_empty, folder_watched.Subfolder_rename, folder_watched.Subfolder_move_to, folder_watched.Subfolder_list, folder_watched.Subfolder_find_one, folder_watched.Subfolder_add_file, folder_watched.Subfolder_add_file_in_pieces, folder_watched.Subfolder_add_same_file, folder_watched.Subfolder_add_folder, folder_watched.Subfolder_add_link, folder_watched.Subfolder_follow_changes, folder_watched.Link_remove, folder_watched.Other_remove, folder_watched.InAnother_remove_if_empty, folder_watched.InAnother_rename, folder_watched.InAnother_move_to, sounds_watched.Call, live_watched.On_picture, live_watched.On_sound, live_watched.On_missed, live_watched.Live_follow, pictures_watched.Call, films_watched.GivenTexts_read, saving_watched.PictureSaver_save, saving_watched.NewFile_begin_writing, saving_watched.FilmSaver_save, saving_watched.FilmCutter_cut, saving_watched.FilmCutter_join)
---: Watcher = { began = watching.Began(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
---: Visitor = { Recorder = Optional(Function({ recording.Recorder }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), Writing = Optional(Function({ file.Writing }, {})), File = Optional(Function({ file.File }, {})), NewFileWriting = Optional(Function({ folder.NewFileWriting }, {})), PlacedFile = Optional(Function({ folder.PlacedFile }, {})), Folder = Optional(Function({ folder.Folder }, {})), Subfolder = Optional(Function({ folder.Subfolder }, {})), Link = Optional(Function({ folder.Link }, {})), Other = Optional(Function({ folder.Other }, {})), InAnother = Optional(Function({ folder.InAnother }, {})), SoundSource = Optional(Function({ sounds.SoundSource }, {})), On = Optional(Function({ live.On }, {})), Live = Optional(Function({ live.Live }, {})), PictureSource = Optional(Function({ pictures.PictureSource }, {})), GivenTexts = Optional(Function({ films.GivenTexts }, {})), PictureSaver = Optional(Function({ saving.PictureSaver }, {})), NewFile = Optional(Function({ saving.NewFile }, {})), FilmSaver = Optional(Function({ saving.FilmSaver }, {})), FilmCutter = Optional(Function({ saving.FilmCutter }, {})) }
+--: Watcher = { began = watching.CallStartedCallback(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
+--: Visitor = { Recorder = Optional(Function({ recording.Recorder }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), Writing = Optional(Function({ file.Writing }, {})), File = Optional(Function({ file.File }, {})), NewFileWriting = Optional(Function({ folder.NewFileWriting }, {})), PlacedFile = Optional(Function({ folder.PlacedFile }, {})), Folder = Optional(Function({ folder.Folder }, {})), Subfolder = Optional(Function({ folder.Subfolder }, {})), Link = Optional(Function({ folder.Link }, {})), Other = Optional(Function({ folder.OtherEntry }, {})), InAnother = Optional(Function({ folder.SubfolderOnlyFields }, {})), SoundSource = Optional(Function({ sounds.SoundSource }, {})), On = Optional(Function({ live.On }, {})), Live = Optional(Function({ live.Live }, {})), PictureSource = Optional(Function({ pictures.PictureSource }, {})), GivenTexts = Optional(Function({ films.GivenTexts }, {})), PictureSaver = Optional(Function({ saving.PictureSaver }, {})), NewFile = Optional(Function({ saving.NewFile }, {})), FilmSaver = Optional(Function({ saving.FilmSaver }, {})), FilmCutter = Optional(Function({ saving.FilmCutter }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
 -- What each wrapped one was, for when it's given back.
@@ -83,7 +83,7 @@ local function walk_folder_Folder(value, visitor)
 end
 local function kind_folder_Folder(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(folder.Folder, folder.Folder))
+	--: returns(watching.ValueWrapper(folder.Folder, folder.Folder))
 	return folder_watched.kinds.Folder(folder_watcher(watcher))
 end
 
@@ -128,7 +128,7 @@ local function walk_live_Live(value, visitor)
 end
 local function kind_live_Live(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(live.Live, live.Live))
+	--: returns(watching.ValueWrapper(live.Live, live.Live))
 	return live_watched.kinds.Live(live_watcher(watcher))
 end
 
@@ -172,14 +172,14 @@ local function saving_visitor(visitor)
 end
 local function kind_saving_Exact(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(saving.Exact, saving.Exact))
+	--: returns(watching.ValueWrapper(saving.Exact, saving.Exact))
 	return saving_watched.kinds.Exact(saving_watcher(watcher))
 end
 
 function kinds.PictureBits(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(recording.PictureBits, recording.PictureBits))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(recording.PictureBits, recording.PictureBits))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.PictureBits(value)
 	--: is(value, recording.PictureBits)
@@ -189,8 +189,8 @@ end
 
 function kinds.RecordingQuality(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(recording.RecordingQuality, recording.RecordingQuality))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(recording.RecordingQuality, recording.RecordingQuality))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.RecordingQuality(value)
 	--: is(value, recording.RecordingQuality)
@@ -201,7 +201,7 @@ end
 
 function kinds.Recording(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(recording.Recording, recording.Recording))
+	--: returns(watching.ValueWrapper(recording.Recording, recording.Recording))
 	local function unwrap(value)
 		--: is(value, recording.Recording)
 		--: returns(recording.Recording)
@@ -218,7 +218,7 @@ function kinds.Recording(watcher)
 			pictures_per_second = value.pictures_per_second,
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Recording(value)
 	--: is(value, recording.Recording)
@@ -235,8 +235,8 @@ end
 
 function kinds.Recorded(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(recording.Recorded, recording.Recorded))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(recording.Recorded, recording.Recorded))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Recorded(value)
 	--: is(value, recording.Recorded)
@@ -246,7 +246,7 @@ end
 
 function kinds.Recorder(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(recording.Recorder, recording.Recorder))
+	--: returns(watching.ValueWrapper(recording.Recorder, recording.Recorder))
 	local function unwrap(value)
 		--: is(value, recording.Recorder)
 		--: returns(recording.Recorder)
@@ -262,8 +262,8 @@ function kinds.Recorder(watcher)
 			name = value.name,
 			has_pictures = value.has_pictures,
 			record = function(given, told)
-			local given_noted = kinds.Recording(watcher).note(given)
-			return watching.called(function(own_told) return own_record(kinds.Recording(watcher).unwrap(given), own_told) end, watching.with_losses(kinds.Recorded(watcher)), watcher.began, function(result)
+			local given_noted = kinds.Recording(watcher).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_record(kinds.Recording(watcher).unwrap(given), own_told) end, watching.with_losses(kinds.Recorded(watcher)), watcher.began, function(result)
 				local call = { does = "recording.Recorder.record", on = on(), given = given_noted, result = result } --: is(call, Recorder_record)
 				return call
 			end)(told)
@@ -273,7 +273,7 @@ function kinds.Recorder(watcher)
 		Recorder_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Recorder(value)
 	--: is(value, recording.Recorder)

@@ -544,12 +544,12 @@ end
 function M.capability(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Capability_takes)
-	--: is(done, Function({ Optional(Capability_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(Capability_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
-	return connection.call("capability", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("capability", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_Capability_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -557,12 +557,12 @@ end
 function M.noop(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Noop_takes)
-	--: is(done, Function({ Optional(Noop_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(Noop_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
-	return connection.call("noop", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("noop", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_Noop_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -570,7 +570,7 @@ end
 function M.append(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Append_takes)
-	--: is(done, Function({ Optional(Append_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(Append_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
@@ -581,7 +581,7 @@ function M.append(connection, arguments, done, hearing)
 	local v3 = arguments["date-time"]
 	if v3 ~= nil then own["date-time"] = M.write_text(v3) end
 	own.literal = M.write_text(arguments.literal)
-	return connection.call("append", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("append", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_Append_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -589,13 +589,13 @@ end
 function M.create(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Create_takes)
-	--: is(done, Function({ Optional(Create_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(Create_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.mailbox = M.write_any(arguments.mailbox)
-	return connection.call("create", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("create", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_Create_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -603,13 +603,13 @@ end
 function M.delete(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Delete_takes)
-	--: is(done, Function({ Optional(Delete_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(Delete_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.mailbox = M.write_any(arguments.mailbox)
-	return connection.call("delete", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("delete", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_Delete_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -617,7 +617,7 @@ end
 function M.list(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, List_takes)
-	--: is(done, Function({ Optional(List_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(List_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
@@ -628,7 +628,7 @@ function M.list(connection, arguments, done, hearing)
 	own["mbox-or-pat"] = M.write_any(arguments["mbox-or-pat"])
 	local v4 = arguments["list-return-opts"]
 	if v4 ~= nil then own["list-return-opts"] = M.write_List_return_opts(v4) end
-	return connection.call("list", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("list", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_List_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -636,13 +636,13 @@ end
 function M.rename(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Rename_takes)
-	--: is(done, Function({ Optional(Rename_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(Rename_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.mailbox = M.write_List_of_any(arguments.mailbox)
-	return connection.call("rename", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("rename", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_Rename_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -650,13 +650,13 @@ end
 function M.select(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Select_takes)
-	--: is(done, Function({ Optional(Select_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(Select_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.mailbox = M.write_any(arguments.mailbox)
-	return connection.call("select", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("select", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_Select_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -664,14 +664,14 @@ end
 function M.uid_move(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Uid_move_takes)
-	--: is(done, Function({ Optional(Uid_move_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(Uid_move_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own["sequence-set"] = M.write_text(arguments["sequence-set"])
 	own.mailbox = M.write_any(arguments.mailbox)
-	return connection.call("uid move", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("uid move", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_Uid_move_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -679,14 +679,14 @@ end
 function M.uid_fetch(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Uid_fetch_takes)
-	--: is(done, Function({ Optional(Uid_fetch_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(Uid_fetch_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own["sequence-set"] = M.write_text(arguments["sequence-set"])
 	own.word = M.write_any(arguments.word)
-	return connection.call("uid fetch", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("uid fetch", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_Uid_fetch_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -694,7 +694,7 @@ end
 function M.uid_search(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Uid_search_takes)
-	--: is(done, Function({ Optional(Uid_search_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(Uid_search_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
@@ -702,7 +702,7 @@ function M.uid_search(connection, arguments, done, hearing)
 	local v1 = arguments["search-return-opts"]
 	if v1 ~= nil then own["search-return-opts"] = M.write_Search_return_opts(v1) end
 	own["search-program"] = M.write_Search_program(arguments["search-program"])
-	return connection.call("uid search", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("uid search", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_Uid_search_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -710,14 +710,14 @@ end
 function M.uid_store(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Uid_store_takes)
-	--: is(done, Function({ Optional(Uid_store_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(Uid_store_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own["sequence-set"] = M.write_text(arguments["sequence-set"])
 	own["store-att-flags"] = M.write_Store_att_flags(arguments["store-att-flags"])
-	return connection.call("uid store", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("uid store", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_Uid_store_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -725,13 +725,13 @@ end
 function M.uid_expunge(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Uid_expunge_takes)
-	--: is(done, Function({ Optional(Uid_expunge_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(Uid_expunge_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own["sequence-set"] = M.write_text(arguments["sequence-set"])
-	return connection.call("uid expunge", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("uid expunge", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_Uid_expunge_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end

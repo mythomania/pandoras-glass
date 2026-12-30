@@ -2139,7 +2139,7 @@ lua/web/server.lua:88 places listen_addresses
 lua/web/server.lua:88 reached get_root_writers
 lua/web/server.lua:88 things get_shared_objects
 lua/web/server.lua:88 keep save_devices
-lua/web/weak.lua:6 Weak WeakMap
+lua/web/weak.lua:6 Weak WeakTable
 lua/weights/tensor.lua:20 Need ByteRangeReader
 lua/window/placed.lua:22 about monitor_description
 lua/window/placed.lua:24 Place WindowPlacement

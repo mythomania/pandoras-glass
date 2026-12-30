@@ -12,12 +12,12 @@ local folder_carried = require("folders.folder_carried")
 local VERSION = "2d353622"
 local M = {}
 -- What each thing is that was given out, by its Entry; and in the page, where each came from.
-local PictureEdits_of = weak.create() --: is(PictureEdits_of, weak.Weak(carried.Entry, picture_edits.PictureEdits))
-local PictureEdits_at = weak.create() --: is(PictureEdits_at, weak.Weak(picture_edits.PictureEdits, String))
+local PictureEdits_of = weak.create() --: is(PictureEdits_of, weak.WeakTable(carried.Entry, picture_edits.PictureEdits))
+local PictureEdits_at = weak.create() --: is(PictureEdits_at, weak.WeakTable(picture_edits.PictureEdits, String))
 
 function M.Area(_)
-	--: is(_, carried.Side)
-	--: returns(carried.Carried(picture_edits.Area))
+	--: is(_, carried.Endpoint)
+	--: returns(carried.JsonCodec(picture_edits.Area))
 	local function write(value, way)
 		--: is(value, picture_edits.Area)
 		--: is(way, String)
@@ -38,19 +38,19 @@ function M.Area(_)
 end
 
 function M.Jpeg(_)
-	--: is(_, carried.Side)
-	--: returns(carried.Carried(picture_edits.Jpeg))
+	--: is(_, carried.Endpoint)
+	--: returns(carried.JsonCodec(picture_edits.Jpeg))
 	local function write(value, way)
 		--: is(value, picture_edits.Jpeg)
 		--: is(way, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("way", carried.number.write(value.way, way .. "/way")), carried.field("width", carried.number.write(value.width, way .. "/width")), carried.field("height", carried.number.write(value.height, way .. "/height")), carried.field("step_x", carried.number.write(value.step_x, way .. "/step_x")), carried.field("step_y", carried.number.write(value.step_y, way .. "/step_y")) }) .. "}"
+		return "{" .. carried.join({ carried.field("way", carried.number.write(value.exif_orientation, way .. "/way")), carried.field("width", carried.number.write(value.width, way .. "/width")), carried.field("height", carried.number.write(value.height, way .. "/height")), carried.field("step_x", carried.number.write(value.step_x, way .. "/step_x")), carried.field("step_y", carried.number.write(value.step_y, way .. "/step_y")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(picture_edits.Jpeg)
 		local f = values.fields(value)
-		return { way = carried.number.read(f.way), width = carried.number.read(f.width), height = carried.number.read(f.height), step_x = carried.number.read(f.step_x), step_y = carried.number.read(f.step_y) }
+		return { exif_orientation = carried.number.read(f.way), width = carried.number.read(f.width), height = carried.number.read(f.height), step_x = carried.number.read(f.step_x), step_y = carried.number.read(f.step_y) }
 	end
 	local function key()
 		--: returns(Optional(String))
@@ -60,17 +60,17 @@ function M.Jpeg(_)
 end
 
 function M.Look(side)
-	--: is(side, carried.Side)
-	--: returns(carried.Carried(picture_edits.Look))
+	--: is(side, carried.Endpoint)
+	--: returns(carried.JsonCodec(picture_edits.ImageFormatInfo))
 	local function write(value, way)
-		--: is(value, picture_edits.Look)
+		--: is(value, picture_edits.ImageFormatInfo)
 		--: is(way, String)
 		--: returns(String)
 		return "{" .. carried.join({ carried.field("is_png", carried.boolean.write(value.is_png, way .. "/is_png")), carried.field("is_jpeg", carried.boolean.write(value.is_jpeg, way .. "/is_jpeg")), carried.field("formats", carried.optional(carried.list(carried.text, side)).write(value.formats, way .. "/formats")), carried.field("jpeg", carried.optional(M.Jpeg(side)).write(value.jpeg, way .. "/jpeg")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
-		--: returns(picture_edits.Look)
+		--: returns(picture_edits.ImageFormatInfo)
 		local f = values.fields(value)
 		return { is_png = carried.boolean.read(f.is_png), is_jpeg = carried.boolean.read(f.is_jpeg), formats = carried.optional(carried.list(carried.text, side)).read(f.formats), jpeg = carried.optional(M.Jpeg(side)).read(f.jpeg) }
 	end
@@ -82,19 +82,19 @@ function M.Look(side)
 end
 
 function M.Wanted(side)
-	--: is(side, carried.Side)
-	--: returns(carried.Carried(picture_edits.Wanted))
+	--: is(side, carried.Endpoint)
+	--: returns(carried.JsonCodec(picture_edits.Wanted))
 	local function write(value, way)
 		--: is(value, picture_edits.Wanted)
 		--: is(way, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("file", file_carried.File(side).write(value.file, way .. "/file")), carried.field("part", carried.optional(M.Area(side)).write(value.part, way .. "/part")), carried.field("is_bare", carried.boolean.write(value.is_bare, way .. "/is_bare")), carried.field("is_png", carried.boolean.write(value.is_png, way .. "/is_png")), carried.field("is_jpeg", carried.optional(carried.boolean).write(value.is_jpeg, way .. "/is_jpeg")), carried.field("format", carried.optional(carried.text).write(value.format, way .. "/format")), carried.field("step", carried.optional(carried.text).write(value.step, way .. "/step")), carried.field("most_bytes", carried.optional(carried.number).write(value.most_bytes, way .. "/most_bytes")), carried.field("number", carried.optional(carried.number).write(value.number, way .. "/number")), carried.field("enlarged_by", carried.optional(carried.number).write(value.enlarged_by, way .. "/enlarged_by")), carried.field("shapes", carried.optional(carried.list(board_carried.Item(side), side)).write(value.shapes, way .. "/shapes")) }) .. "}"
+		return "{" .. carried.join({ carried.field("file", file_carried.File(side).write(value.file, way .. "/file")), carried.field("part", carried.optional(M.Area(side)).write(value.crop_rectangle, way .. "/part")), carried.field("is_bare", carried.boolean.write(value.should_remove_metadata, way .. "/is_bare")), carried.field("is_png", carried.boolean.write(value.is_png, way .. "/is_png")), carried.field("is_jpeg", carried.optional(carried.boolean).write(value.is_jpeg, way .. "/is_jpeg")), carried.field("format", carried.optional(carried.text).write(value.format, way .. "/format")), carried.field("step", carried.optional(carried.text).write(value.quality_preset, way .. "/step")), carried.field("most_bytes", carried.optional(carried.number).write(value.most_bytes, way .. "/most_bytes")), carried.field("number", carried.optional(carried.number).write(value.number, way .. "/number")), carried.field("enlarged_by", carried.optional(carried.number).write(value.enlarged_by, way .. "/enlarged_by")), carried.field("shapes", carried.optional(carried.list(board_carried.Item(side), side)).write(value.shapes, way .. "/shapes")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(picture_edits.Wanted)
 		local f = values.fields(value)
-		return { file = file_carried.File(side).read(f.file), part = carried.optional(M.Area(side)).read(f.part), is_bare = carried.boolean.read(f.is_bare), is_png = carried.boolean.read(f.is_png), is_jpeg = carried.optional(carried.boolean).read(f.is_jpeg), format = carried.optional(carried.text).read(f.format), step = carried.optional(carried.text).read(f.step), most_bytes = carried.optional(carried.number).read(f.most_bytes), number = carried.optional(carried.number).read(f.number), enlarged_by = carried.optional(carried.number).read(f.enlarged_by), shapes = carried.optional(carried.list(board_carried.Item(side), side)).read(f.shapes) }
+		return { file = file_carried.File(side).read(f.file), crop_rectangle = carried.optional(M.Area(side)).read(f.part), should_remove_metadata = carried.boolean.read(f.is_bare), is_png = carried.boolean.read(f.is_png), is_jpeg = carried.optional(carried.boolean).read(f.is_jpeg), format = carried.optional(carried.text).read(f.format), quality_preset = carried.optional(carried.text).read(f.step), most_bytes = carried.optional(carried.number).read(f.most_bytes), number = carried.optional(carried.number).read(f.number), enlarged_by = carried.optional(carried.number).read(f.enlarged_by), shapes = carried.optional(carried.list(board_carried.Item(side), side)).read(f.shapes) }
 	end
 	local function key()
 		--: returns(Optional(String))
@@ -104,19 +104,19 @@ function M.Wanted(side)
 end
 
 function M.Made(_)
-	--: is(_, carried.Side)
-	--: returns(carried.Carried(picture_edits.Made))
+	--: is(_, carried.Endpoint)
+	--: returns(carried.JsonCodec(picture_edits.Made))
 	local function write(value, way)
 		--: is(value, picture_edits.Made)
 		--: is(way, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("id", carried.text.write(value.id, way .. "/id")), carried.field("is_png", carried.boolean.write(value.is_png, way .. "/is_png")), carried.field("format", carried.optional(carried.text).write(value.format, way .. "/format")), carried.field("said", carried.optional(carried.text).write(value.said, way .. "/said")) }) .. "}"
+		return "{" .. carried.join({ carried.field("id", carried.text.write(value.id, way .. "/id")), carried.field("is_png", carried.boolean.write(value.is_png, way .. "/is_png")), carried.field("format", carried.optional(carried.text).write(value.format, way .. "/format")), carried.field("said", carried.optional(carried.text).write(value.message, way .. "/said")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(picture_edits.Made)
 		local f = values.fields(value)
-		return { id = carried.text.read(f.id), is_png = carried.boolean.read(f.is_png), format = carried.optional(carried.text).read(f.format), said = carried.optional(carried.text).read(f.said) }
+		return { id = carried.text.read(f.id), is_png = carried.boolean.read(f.is_png), format = carried.optional(carried.text).read(f.format), message = carried.optional(carried.text).read(f.said) }
 	end
 	local function key()
 		--: returns(Optional(String))
@@ -126,8 +126,8 @@ function M.Made(_)
 end
 
 function M.ToAdd(side)
-	--: is(side, carried.Side)
-	--: returns(carried.Carried(picture_edits.ToAdd))
+	--: is(side, carried.Endpoint)
+	--: returns(carried.JsonCodec(picture_edits.ToAdd))
 	local function write(value, way)
 		--: is(value, picture_edits.ToAdd)
 		--: is(way, String)
@@ -148,8 +148,8 @@ function M.ToAdd(side)
 end
 
 function M.ToReplace(side)
-	--: is(side, carried.Side)
-	--: returns(carried.Carried(picture_edits.ToReplace))
+	--: is(side, carried.Endpoint)
+	--: returns(carried.JsonCodec(picture_edits.ToReplace))
 	local function write(value, way)
 		--: is(value, picture_edits.ToReplace)
 		--: is(way, String)
@@ -170,8 +170,8 @@ function M.ToReplace(side)
 end
 
 function M.Before(_)
-	--: is(_, carried.Side)
-	--: returns(carried.Carried(picture_edits.Before))
+	--: is(_, carried.Endpoint)
+	--: returns(carried.JsonCodec(picture_edits.Before))
 	local function write(value, way)
 		--: is(value, picture_edits.Before)
 		--: is(way, String)
@@ -192,41 +192,41 @@ function M.Before(_)
 end
 
 function M.PictureEdits(side)
-	--: is(side, carried.Side)
-	--: returns(carried.Carried(picture_edits.PictureEdits))
+	--: is(side, carried.Endpoint)
+	--: returns(carried.JsonCodec(picture_edits.PictureEdits))
 	local function write(value, way)
 		--: is(value, picture_edits.PictureEdits)
 		--: is(way, String)
 		--: returns(String)
 		local at = PictureEdits_at.get(value)
 		if at then return carried.reference(at, {  }) end
-		local calls = {} --: is(calls, Map(String, carried.Callable))
-		local own_look = value.look
-		calls["look"] = { does = "reads", lasts = true, call = function(given, own_way, hear)
+		local calls = {} --: is(calls, Map(String, carried.RemoteMethod))
+		local own_look = value.read_format_info
+		calls["look"] = { side_effects = "reads", is_immutable = true, call = function(given, own_way, hear)
 			local own_given = file_carried.File(side).read(given)
 			return carried.give(function(told) return own_look(own_given, told) end, M.Look(side), own_way, hear)
 		end }
-		local own_make = value.make
-		calls["make"] = { does = "changes", call = function(given, own_way, hear)
+		local own_make = value.create_edited_image
+		calls["make"] = { side_effects = "changes", call = function(given, own_way, hear)
 			local own_given = M.Wanted(side).read(given)
 			return carried.give(function(told) return own_make(own_given, told) end, M.Made(side), own_way, hear)
 		end }
 		local own_read = value.read
-		calls["read"] = { does = "reads", call = function(given, own_way, hear)
+		calls["read"] = { side_effects = "reads", call = function(given, own_way, hear)
 			local own_given = carried.text.read(given)
 			return carried.give(function(told) return own_read(own_given, told) end, carried.content, own_way, hear)
 		end }
-		local own_add = value.add
-		calls["add"] = { does = "changes", call = function(given, own_way, hear)
+		local own_add = value.save_as_new_file
+		calls["add"] = { side_effects = "changes", call = function(given, own_way, hear)
 			local own_given = M.ToAdd(side).read(given)
-			return carried.give(function(told) return own_add(own_given, told) end, carried.nothing, own_way, hear)
+			return carried.give(function(told) return own_add(own_given, told) end, carried.no_value, own_way, hear)
 		end }
 		local own_replace = value.replace
-		calls["replace"] = { does = "changes", call = function(given, own_way, hear)
+		calls["replace"] = { side_effects = "changes", call = function(given, own_way, hear)
 			local own_given = M.ToReplace(side).read(given)
 			return carried.give(function(told) return own_replace(own_given, told) end, M.Before(side), own_way, hear)
 		end }
-		local entry = side.add(way, "pdog.picture_edits.PictureEdits", carried.join({  }), calls)
+		local entry = side.register_object(way, "pdog.picture_edits.PictureEdits", carried.join({  }), calls)
 		PictureEdits_of.set(entry, value)
 		return entry.text
 	end
@@ -236,14 +236,14 @@ function M.PictureEdits(side)
 		local f = values.fields(value)
 		local at = values.text(f.at)
 		if values.is_nil(f.can) then
-			local entry = side.find(at)
+			local entry = side.find_object(at)
 			return entry and PictureEdits_of.get(entry) or values.wrong("PictureEdits")
 		end
 		local own = {
-			look = function(given, told) return carried.ask(side, at, "look", "reads", file_carried.File(side).write(given, ""), M.Look(side), told) end,
-			make = function(given, told) return carried.ask(side, at, "make", "changes", M.Wanted(side).write(given, ""), M.Made(side), told) end,
+			read_format_info = function(given, told) return carried.ask(side, at, "look", "reads", file_carried.File(side).write(given, ""), M.Look(side), told) end,
+			create_edited_image = function(given, told) return carried.ask(side, at, "make", "changes", M.Wanted(side).write(given, ""), M.Made(side), told) end,
 			read = function(given, told) return carried.ask(side, at, "read", "reads", carried.text.write(given, ""), carried.content, told) end,
-			add = function(given, told) return carried.ask(side, at, "add", "changes", M.ToAdd(side).write(given, ""), carried.nothing, told) end,
+			save_as_new_file = function(given, told) return carried.ask(side, at, "add", "changes", M.ToAdd(side).write(given, ""), carried.no_value, told) end,
 			replace = function(given, told) return carried.ask(side, at, "replace", "changes", M.ToReplace(side).write(given, ""), M.Before(side), told) end,
 		} --: is(own, picture_edits.PictureEdits)
 		PictureEdits_at.set(own, at)

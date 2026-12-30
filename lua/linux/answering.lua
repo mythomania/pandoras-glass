@@ -19,7 +19,7 @@ local WAITING, LINE = 8, 4096
 -- Between two attempts to connect (ms).
 local AGAIN_MS = 30
 
---: Waiter = { answer = Function({ String }, {}), end_unanswered = Function({}, {}), gone = Function({ Function({}, {}) }, {}), process = Optional(Number) }
+--: RequestConnection = { send_response = Function({ String }, {}), end_unanswered = Function({}, {}), set_disconnect_callback = Function({ Function({}, {}) }, {}), process = Optional(Number) }
 
 local function address(c, path)
 	--: is(c, libc.Library); is(path, String)
@@ -31,7 +31,7 @@ end
 function M.answering(c, memory, socket, log)
 	--: is(c, libc.Library); is(memory, memories.Memory); is(socket, sockets.M); is(log, Function({ String }, {}))
 	return function(path, came)
-		--: is(path, String); is(came, Function({ String, Waiter }, {}))
+		--: is(path, String); is(came, Function({ String, RequestConnection }, {}))
 		if #path > 107 then return nil, "the path of the socket is too long: " .. path end
 		local fd, reason = c.socket(c.AF_UNIX, c.SOCK_STREAM + c.SOCK_CLOEXEC + c.SOCK_NONBLOCK, 0)
 		if not fd then return nil, "no socket: " .. (reason and c.strerror(reason) or "") end
@@ -53,7 +53,7 @@ function M.answering(c, memory, socket, log)
 			local credentials = memory.Bytes(12)
 			if c.getsockopt_SO_PEERCRED(new, c.SOL_SOCKET, credentials) then process = credentials:get(0) + credentials:get(1) * 256 + credentials:get(2) * 65536 + credentials:get(3) * 16777216 end
 			if process == 0 then process = nil end
-			local waiter = { process = process, answer = function(text)
+			local waiter = { process = process, send_response = function(text)
 				if is_over then return end
 				is_over = true
 				local sent, trouble = one:send(text)
@@ -63,7 +63,7 @@ function M.answering(c, memory, socket, log)
 				if is_over then return end
 				is_over = true
 				one:close()
-			end, gone = function(fn) heard = fn end } --: is(waiter, Waiter)
+			end, set_disconnect_callback = function(fn) heard = fn end } --: is(waiter, RequestConnection)
 			local is_asked = false
 			socket.watch(new, function()
 				local got, trouble = one:recv(LINE, 0)

@@ -18,8 +18,8 @@ local M = {}
 --: local Screen = placed.Screen
 --: local Shown = placing.Shown
 --: local Seen = placing.Seen
---: Ask = Function({ Number, String, Function({ Optional(String) }, {}) }, {})
---: Options = { ask = Ask, pid = Number, log = Function({ String }, {}) }
+--: SwayRequestFunction = Function({ Number, String, Function({ Optional(String) }, {}) }, {})
+--: Options = { ask = SwayRequestFunction, pid = Number, log = Function({ String }, {}) }
 -- How a tiled container stands in its parent. outer: with sway's border, which is what sway's commands size and move. before, after: the ids of the containers beside it; nil: none.
 -- layout: its parent's (sway-ipc(7)).
 --: Above = {
@@ -142,7 +142,7 @@ function M.new(o)
 			end
 			if is_screen then
 				local about = values.text(f.make) .. " " .. values.text(f.model) .. " " .. values.text(f.serial)
-				now.screens[#now.screens + 1] = { name = name, about = about:find("^Unknown") and "" or about, x = box.x, y = box.y, w = box.w, h = box.h, work = work, is_active = in_use ~= was }
+				now.screens[#now.screens + 1] = { name = name, monitor_description = about:find("^Unknown") and "" or about, x = box.x, y = box.y, w = box.w, h = box.h, work = work, is_active = in_use ~= was }
 			end
 		end
 		now.on = on

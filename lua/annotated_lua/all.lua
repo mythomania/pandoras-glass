@@ -35,7 +35,7 @@ for _, folder in ipairs(repository.foreign) do is_foreign[folder .. "/"] = true 
 local function count(folder)
 	for _, name in ipairs(programs.names(programs.root .. "/" .. folder)) do
 		local path = folder .. name
-		if programs.files.kind(programs.root .. "/" .. path) == "dir" and not programs.files.is_link(programs.root .. "/" .. path) then
+		if programs.files.find_file_type(programs.root .. "/" .. path) == "dir" and not programs.files.is_link(programs.root .. "/" .. path) then
 			if name ~= ".git" and not is_foreign[path .. "/"] then count(path .. "/") end
 		elseif path:sub(-4) == ".lua" then
 			wanted["check_names.lua"] = wanted["check_names.lua"] + 1

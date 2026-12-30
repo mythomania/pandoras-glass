@@ -53,8 +53,8 @@ end
 local function text_chunk(name, text)
 	--: is(name, String); is(text, String)
 	--: returns(Chunk)
-	if text:find("[\128-\255]") then return { kind = "iTXt", data = keyword(name) .. "\0\0\0\0\0" .. text } end
-	return { kind = "tEXt", data = keyword(name) .. "\0" .. text }
+	if text:find("[\128-\255]") then return { chunk_type = "iTXt", data = keyword(name) .. "\0\0\0\0\0" .. text } end
+	return { chunk_type = "tEXt", data = keyword(name) .. "\0" .. text }
 end
 
 -- Removes pictures in Base64, which some ComfyUI nodes have as an input. JSON stays valid.
@@ -67,13 +67,13 @@ local function without_pictures(name, text)
 	return new == content and text or hash.base64(new)
 end
 
-function M.turned(way)
+function M.create_orientation_part(way)
 	--: is(way, Number)
 	--: returns(Part)
 	return { kind = "exif", name = "", bytes = tiffs.orientation(way) }
 end
 
-function M.kept(read, w, h, way)
+function M.filter_for_cropped_image(read, w, h, way)
 	--: is(read, readings.Read); is(w, Number); is(h, Number); is(way, Optional(Number))
 	--: returns(List(Part), Optional(String))
 	local out, names, left, is_left, damaged = {}, {}, {}, {}, {} --: is(out, List(Part)); is(names, Set(String)); is(left, List(String)); is(is_left, Set(String)); is(damaged, List(String))
@@ -131,7 +131,7 @@ function M.kept(read, w, h, way)
 	if hidden then
 		for name, text in pairs(generators.fields_in(hidden.text) or { parameters = hidden.text }) do if not names[name] then add_text(name, text) end end
 	end
-	if is_turned then out[#out + 1] = M.turned(way or 1) end
+	if is_turned then out[#out + 1] = M.create_orientation_part(way or 1) end
 	local said = {} --: is(said, List(String))
 	if not read.container then said[1] = "Metadata of this format isn't copied." end
 	if #left > 0 then said[#said + 1] = words.lines("Removed (could show the cropped area): ", left) end
@@ -144,8 +144,8 @@ function M.chunks(parts)
 	--: returns(List(Chunk))
 	local out = {} --: is(out, List(Chunk))
 	for i, one in ipairs(parts) do
-		out[i] = one.kind == "exif" and { kind = "eXIf", data = one.bytes } or one.kind == "xmp" and { kind = "iTXt", data = "XML:com.adobe.xmp\0\0\0\0\0" .. one.bytes }
-			or one.kind == "iptc" and { kind = "tEXt", data = "Raw profile type iptc\0" .. founds.raw_profile("iptc", one.bytes) } or text_chunk(one.name, one.bytes)
+		out[i] = one.kind == "exif" and { chunk_type = "eXIf", data = one.bytes } or one.kind == "xmp" and { chunk_type = "iTXt", data = "XML:com.adobe.xmp\0\0\0\0\0" .. one.bytes }
+			or one.kind == "iptc" and { chunk_type = "tEXt", data = "Raw profile type iptc\0" .. founds.raw_profile("iptc", one.bytes) } or text_chunk(one.name, one.bytes)
 	end
 	return out
 end

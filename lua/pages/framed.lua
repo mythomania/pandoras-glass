@@ -38,7 +38,7 @@ function M.html(page, links_at)
 	--: is(links_at, String)
 	--: returns(String, List(String))
 	local links = {} --: is(links, List(String))
-	for _, element in ipairs(tree.all(html.quieted(page).root, nil)) do
+	for _, element in ipairs(tree.list_elements_by_name(html.quieted(page).root, nil)) do
 		local name, attributes = element.name:lower(), element.attributes
 		if name == "a" or name == "area" or name == "form" or name == "button" or name == "input" then
 			local written = (name == "a" or name == "area") and (attributes.href or attributes["xlink:href"]) or nil
@@ -50,7 +50,7 @@ function M.html(page, links_at)
 			end
 		end
 	end
-	return (TYPES[page.quirks] or "") .. html.written(page.root), links
+	return (TYPES[page.quirks] or "") .. html.serialize(page.root), links
 end
 
 return M

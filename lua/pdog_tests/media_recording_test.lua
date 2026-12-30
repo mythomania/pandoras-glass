@@ -99,7 +99,7 @@ end
 -- A source that says all at once. what: a list of { picture = red } or { samples = count, value }, with at_seconds
 local function scripted(world, what, ends_with)
 	return { pictures = { width_px = 4, height_px = 2, pictures_per_second = 10 }, sound = { channels = 1, samples_per_second = 1000 }, follow = function(on, told)
-		return results.later(world.tools, function(result)
+		return results.deliver_later(world.tools, function(result)
 			for _, one in ipairs(what) do
 				if one.samples then
 					local all = mixing.new(memory, 1000, 1, one.samples)
@@ -123,7 +123,7 @@ local SCRIPT = { { at_seconds = 0, samples = 300, value = 0.25 }, { at_seconds =
 
 function CHECKS.what_did_not_come(world, recorder)
 	local folder = world.folder(world.directory().path)
-	local both = world.value(function(told) return recorder.record(wanted(scripted(world, SCRIPT, results.nothing), folder, { seconds_per_piece = 0.5 }), told) end)
+	local both = world.value(function(told) return recorder.record(wanted(scripted(world, SCRIPT, results.success_without_value), folder, { seconds_per_piece = 0.5 }), told) end)
 	near(both.value.seconds, 1.2, 1e-6)
 	eq(both.value.count_pieces, 3)
 	local own = whole(world, folder)
@@ -142,8 +142,8 @@ function CHECKS.what_breaks_in_the_middle(world, recorder)
 	eq(why, "the cable")
 	near((whole(world, folder)).seconds, 1.2, 0.06)
 	-- What is there already isn't replaced.
-	eq(world.ask(function(told) return recorder.record(wanted(scripted(world, SCRIPT, results.nothing), folder), told) end).is, "failed")
-	eq(world.ask(function(told) return recorder.record(wanted(scripted(world, {}, results.nothing), world.folder(world.directory().path)), told) end).is, "failed")
+	eq(world.ask(function(told) return recorder.record(wanted(scripted(world, SCRIPT, results.success_without_value), folder), told) end).is, "failed")
+	eq(world.ask(function(told) return recorder.record(wanted(scripted(world, {}, results.success_without_value), world.folder(world.directory().path)), told) end).is, "failed")
 	-- With one missing, only those before it belong together.
 	for _, one in ipairs(world.value(function(told) return results.list_all(folder.list, told) end)) do if one.name:find("^000002") then world.value(one.remove) end end
 	eq(#world.value(function(told) return recording.list_pieces(folder, told) end), 1)

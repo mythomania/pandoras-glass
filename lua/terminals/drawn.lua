@@ -26,7 +26,7 @@ local band, bor, floor, lshift, max, min = bit.band, bit.bor, math.floor, bit.ls
 --: local Cursor = terminal.Cursor
 --: local ChangedColors = terminal.ChangedColors
 --: Colors = { text = Number, back = Number, cursor = Number, selection = Number, found = Number, sixteen = List(Number) }
---: Style = Function({ Number }, { layouts.Wanted })
+--: Style = Function({ Number }, { layouts.TextStyle })
 -- found: what is marked
 --: Span = { from = Number, to = Number }
 --: Shown = { found = List(Span), columns = Number, changed = ChangedColors, from = Number, to = Number, cursor = Optional(Cursor), is_used = Boolean }
@@ -77,7 +77,7 @@ local function back_of(colors, changed)
 	--: returns(Number)
 	return solid(changed.back or colors.back)
 end
-M.back = back_of
+M.get_background_color = back_of
 
 local function rgb_of(colors, changed, color)
 	--: is(colors, Colors)
@@ -111,7 +111,7 @@ local function add(self, pieces, text, place, cells, look, direction)
 	--: returns(Boolean)
 	local plain = self.style(look.is_bold and 700 or 400)
 	local style = { fonts = plain.fonts, size = plain.size, direction = direction, language = plain.language }
-	--: is(style, layouts.Wanted)
+	--: is(style, layouts.TextStyle)
 	local layout, wide = layouts.new(text, style), cells * self.cell_width
 	local line, own = layout.lines[1], layout.width
 	if not line then return true end
@@ -173,7 +173,7 @@ local function lay(self, row)
 	if not turns then return laid end
 	local places, columns, place = {}, {}, 1
 	--: is(places, List(Number)); is(columns, List(Number))
-	for _, run in ipairs(bidi.runs(bidi.paragraph(codes, "ltr"), 1, #codes)) do
+	for _, run in ipairs(bidi.get_visual_runs(bidi.paragraph(codes, "ltr"), 1, #codes)) do
 		local is_back = run.level % 2 == 1
 		local from, to, by = run.first, run.last, 1
 		if is_back then from, to, by = run.last, run.first, -1 end
@@ -289,19 +289,19 @@ function Drawn:row(list, row, shown)
 			local is_covered = over and over.x < x + one.cells * wide and over.x + over.w > x
 			if one.by == 1 and not look.is_italic then
 				local turned = nil
-				--: is(turned, Optional(display.Over))
-				if over and is_covered then turned = { color = back_of(self.colors, changed), rects = { { x = over.x - x - one.shift, y = -one.top, w = over.w, h = high } } } end
+				--: is(turned, Optional(display.TextColorOverride))
+				if over and is_covered then turned = { color = back_of(self.colors, changed), recolored_rects = { { x = over.x - x - one.shift, y = -one.top, w = over.w, h = high } } } end
 				list:text(one.layout, x + one.shift, one.top, color, turned)
 			else
 				local own, slant = display.new(), look.is_italic and SLANT or 0
 				own:text(one.layout, 0, one.top, color)
-				list:group(own, { map = { one.by, 0, -slant, 1, x + one.shift + slant * self.ascent, 0 }, solid = nil, blend = nil, cut = nil })
+				list:group(own, { map = { one.by, 0, -slant, 1, x + one.shift + slant * self.ascent, 0 }, solid = nil, blend = nil, clip_shape = nil })
 				if over and is_covered then
 					local again = display.new()
 					again:text(one.layout, 0, one.top, back_of(self.colors, changed))
 					local cut = display.new()
-					cut:group(again, { map = { one.by, 0, -slant, 1, x + one.shift + slant * self.ascent, 0 }, solid = nil, blend = nil, cut = nil })
-					list:group(cut, { map = nil, solid = nil, blend = nil, cut = { x = over.x, y = over.y, w = over.w, h = over.h } })
+					cut:group(again, { map = { one.by, 0, -slant, 1, x + one.shift + slant * self.ascent, 0 }, solid = nil, blend = nil, clip_shape = nil })
+					list:group(cut, { map = nil, solid = nil, blend = nil, clip_shape = { x = over.x, y = over.y, w = over.w, h = over.h } })
 				end
 			end
 		end

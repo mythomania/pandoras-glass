@@ -12,14 +12,14 @@ local NAME = "org.kde.JobViewServer"
 local call = {}
 
 function call.requestView(object, appName, appIconName, capabilities, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(appName, String)
 	--: is(appIconName, String)
 	--: is(capabilities, Number)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(requestViewAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "requestView", signature = "ssi", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "requestView", signature = "ssi", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(appName)

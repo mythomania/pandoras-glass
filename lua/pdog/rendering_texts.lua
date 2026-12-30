@@ -23,10 +23,10 @@ local tree = require("pages.tree")
 local way = require("pdog.way")
 
 
---: Web = { may = Function({ Optional(String), String }, { Boolean }), get = Function({ String, Optional(String), Boolean, remote_pictures.Heard }, { results.Running }), allow = Function({ String, Function({ Optional(String) }, {}) }, {}) }
+--: Web = { may = Function({ Optional(String), String }, { Boolean }), get = Function({ String, Optional(String), Boolean, remote_pictures.Heard }, { results.Operation }), allow = Function({ String, Function({ Optional(String) }, {}) }, {}) }
 --: Held = { format = String, file = files.File, changed = Optional(Number), size = Optional(Number), document = documents.Document }
---: extends(zips.Tools, results.Tools)
---: Options = { tools = zips.Tools, path_of = Function({ files.File }, { Optional(String) }), web = Optional(Web), can_change = Boolean }
+--: extends(zips.ZipFormatDependencies, results.EventLoop)
+--: Options = { tools = zips.ZipFormatDependencies, path_of = Function({ files.File }, { Optional(String) }), web = Optional(Web), can_change = Boolean }
 
 -- In bytes. Nothing else is done meanwhile, which is about a second here.
 local LONGEST = 4 * 2 ^ 20
@@ -36,8 +36,8 @@ local CHAT = "sillytavern_chat"
 
 
 local function sheet()
-	local css = from_document.sheet({ text = "inherit", faint = "var(--pale)", back = "none", raised = "var(--raised)", line = "var(--line)", accent = "var(--accent)", text_px = 16, families = "FONT", fixed_part = 0.9, fixed_families = "var(--code-font, ui-monospace, monospace)",
-		word = "inherit", number = "inherit", comment = "inherit", name = "inherit", added = "transparent", removed = "transparent", marked = "transparent" })
+	local css = from_document.sheet({ text = "inherit", faint = "var(--pale)", background_color = "none", raised = "var(--raised)", line = "var(--line)", accent = "var(--accent)", text_px = 16, families = "FONT", fixed_part = 0.9, fixed_families = "var(--code-font, ui-monospace, monospace)",
+		word = "inherit", number = "inherit", comment = "inherit", name = "inherit", added = "transparent", removed = "transparent", comment_highlight_color = "transparent" })
 	return (css:gsub("html {[^}]*}", ":host { line-height: 1.5 }", 1):gsub("\nbody {", "\n.body {", 1))
 end
 
@@ -62,41 +62,41 @@ return function(o)
 		return file and o.path_of(file) or nil
 	end
 	local function fail(told, why)
-		--: is(told, Function({ results.Trouble }, {})); is(why, String)
-		--: returns(results.Running)
-		tools.wake(function() told({ is = "failed", why = why }) end, tools.now_ms())
-		return { stop = function() end }
+		--: is(told, Function({ results.ErrorResult }, {})); is(why, String)
+		--: returns(results.Operation)
+		tools.schedule(function() told({ is = "failed", error_message = why }) end, tools.now_ms())
+		return { cancel = function() end }
 	end
 	local TOO_LARGE, UNKNOWN = "This file is too large to format.", "Unsupported format."
 	-- The document in an archive. is_kept: for its pictures.
 	local function read_packed(file, format, is_kept, told)
-		--: is(file, files.File); is(format, String); is(is_kept, Boolean); is(told, results.Told(documents.Document))
-		--: returns(results.Running)
-		local one, now, steps = readers[format], held, results.steps()
-		if now and now.format == format and now.file.is_same_as(file) and now.changed == file.changed_at_unix_seconds and now.size == file.size_bytes then return results.later(tools, told, results.done(now.document)) end
+		--: is(file, files.File); is(format, String); is(is_kept, Boolean); is(told, results.ResultCallback(documents.Document))
+		--: returns(results.Operation)
+		local one, now, steps = readers[format], held, results.create_operation_sequence()
+		if now and now.format == format and now.file.is_same_as(file) and now.changed == file.changed_at_unix_seconds and now.size == file.size_bytes then return results.deliver_later(tools, told, results.success(now.document)) end
 		if not one then return fail(told, UNKNOWN) end
 		if (file.size_bytes or 0) > LONGEST_PACKED then return fail(told, TOO_LARGE) end
-		steps.now(file.read(function(content)
+		steps.set_current_operation(file.read(function(content)
 			if content.is ~= "done" then return told(content) end
-			steps.now(one.reader.read({ content = content.value, format = one.format }, function(result)
+			steps.set_current_operation(one.reader.read({ content = content.value, format = one.format }, function(result)
 				if result.is ~= "done" then return told(result) end
 				if is_kept then held = { format = format, file = file, changed = file.changed_at_unix_seconds, size = file.size_bytes, document = result.value.value } end
-				told(results.done(result.value.value))
+				told(results.success(result.value.value))
 			end))
 		end))
-		return steps.running
+		return steps.operation
 	end
 	-- found(body, sources, document)
 	local function rendered_of(text, format, file, instead, told, found)
-		--: is(text, String); is(format, String); is(file, Optional(files.File)); is(instead, Optional(from_document.Instead)); is(told, Function({ results.Trouble }, {})); is(found, Function({ tree.Element, Map(tree.Element, documents.Block), documents.Document }, {}))
-		--: returns(results.Running)
+		--: is(text, String); is(format, String); is(file, Optional(files.File)); is(instead, Optional(from_document.GetImageReplacement)); is(told, Function({ results.ErrorResult }, {})); is(found, Function({ tree.Element, Map(tree.Element, documents.Block), documents.Document }, {}))
+		--: returns(results.Operation)
 		local one = readers[format]
 		if #text > LONGEST then return fail(told, TOO_LARGE) end
 		local function render(document)
 			--: is(document, documents.Document)
 			--: returns()
 			local page, sources = from_document.page(document, { colored = function() return nil end, instead = instead })
-			local body = tree.all(page.root, "body")[1]
+			local body = tree.list_elements_by_name(page.root, "body")[1]
 			if not body then return told(results.failed("It's empty.")) end
 			found(body, sources, document)
 		end
@@ -108,7 +108,7 @@ return function(o)
 	local function first_text(element, sources)
 		--: is(element, tree.Element); is(sources, Map(tree.Element, documents.Block))
 		--: returns(Optional(documents.TextBlock))
-		for _, one in ipairs(tree.all(element, nil)) do
+		for _, one in ipairs(tree.list_elements_by_name(element, nil)) do
 			local block = sources[one]
 			if not block then continue end
 			if block.is == "paragraph" then if block.text ~= "" then return block end
@@ -123,12 +123,12 @@ return function(o)
 		--: is(body, tree.Element); is(after, Optional(String))
 		--: returns(rendered_texts.Rendered)
 		body.name, body.attributes.class = "div", "body"
-		for _, element in ipairs(tree.all(body, nil)) do
+		for _, element in ipairs(tree.list_elements_by_name(body, nil)) do
 			local at = element.attributes
 			if element.name == "img" then at["data-src"], at.src = at.src, nil end
 			if at.href and not links.is_followed(at.href) then at.href = nil end
 		end
-		local rendered = { html = html.written(body), css = css, next = after } --: is(rendered, rendered_texts.Rendered)
+		local rendered = { html = html.serialize(body), css = css, next = after } --: is(rendered, rendered_texts.Rendered)
 		return rendered
 	end
 	local own = { read = function(what, told)
@@ -137,55 +137,55 @@ return function(o)
 			local remote = links.loaded(address)
 			if not remote or not web or what.is_once or web.may(path, remote) then return nil end
 			local offer = links.offer(remote)
-			local own = { says = offer.says, to = o.can_change and offer.to or nil } --: is(own, Optional(from_document.Offer))
+			local own = { label = offer.label, target_url = o.can_change and offer.target_url or nil } --: is(own, Optional(from_document.ImageReplacementLink))
 			return own
 		end
-		--: is(instead, from_document.Instead)
+		--: is(instead, from_document.GetImageReplacement)
 		local file = what.file
 		if what.format == CHAT and file then
-			local steps = results.steps()
-			steps.now(chat_pieces.read(file, what.from, function(piece)
+			local steps = results.create_operation_sequence()
+			steps.set_current_operation(chat_pieces.read(file, what.from, function(piece)
 				if piece.is ~= "done" then return told(piece) end
-				steps.now(rendered_of(piece.value.markdown, "chat_markdown", nil, instead, told, function(body) told(results.done(handed_out(body, piece.value.next))) end))
+				steps.set_current_operation(rendered_of(piece.value.markdown, "chat_markdown", nil, instead, told, function(body) told(results.success(handed_out(body, piece.value.next))) end))
 			end))
-			return steps.running
+			return steps.operation
 		end
-		return rendered_of(what.text, what.format, file, instead, told, function(body) told(results.done(handed_out(body, nil))) end)
+		return rendered_of(what.text, what.format, file, instead, told, function(body) told(results.success(handed_out(body, nil))) end)
 	end, read_beginning = function(wanted, told)
-		local file, one, steps = wanted.file, readers[wanted.format == CHAT and "chat_markdown" or wanted.format], results.steps()
+		local file, one, steps = wanted.file, readers[wanted.format == CHAT and "chat_markdown" or wanted.format], results.create_operation_sequence()
 		if not one then return fail(told, UNKNOWN) end
 		local function render(document)
 			--: is(document, documents.Document)
 			--: returns()
-			local body = tree.all(from_document.page(formats.beginning(document), { colored = function() return nil end, instead = nil }).root, "body")[1]
+			local body = tree.list_elements_by_name(from_document.page(formats.beginning(document), { colored = function() return nil end, instead = nil }).root, "body")[1]
 			if not body or #document.blocks == 0 then return told(results.failed("It's empty.")) end
-			for _, element in ipairs(tree.all(body, "img")) do
+			for _, element in ipairs(tree.list_elements_by_name(body, "img")) do
 				local alt = element.attributes.alt
 				element.name, element.attributes = "span", {}
-				if alt then tree.add(element, tree.text(alt)) end
+				if alt then tree.append_child(element, tree.text(alt)) end
 			end
-			told(results.done(handed_out(body, nil)))
+			told(results.success(handed_out(body, nil)))
 		end
 		if wanted.format == CHAT then
-			steps.now(file.read_part({ from_byte = 0, count_bytes = recognized.MOST_BYTES }, function(begins)
+			steps.set_current_operation(file.read_part({ from_byte = 0, count_bytes = recognized.MOST_BYTES }, function(begins)
 				if begins.is ~= "done" then return told(begins) end
 				if not recognized.is(begins.value, CHAT) then return told(results.failed("It isn't a chat.")) end
-				steps.now(chat_pieces.read(file, nil, function(piece)
+				steps.set_current_operation(chat_pieces.read(file, nil, function(piece)
 					if piece.is ~= "done" then return told(piece) end
-					steps.now(one.reader.read({ content = piece.value.markdown, format = one.format }, function(result) if result.is == "done" then render(result.value.value) else told(result) end end))
+					steps.set_current_operation(one.reader.read({ content = piece.value.markdown, format = one.format }, function(result) if result.is == "done" then render(result.value.value) else told(result) end end))
 				end))
 			end))
-			return steps.running
+			return steps.operation
 		end
 		if formatted.PACKED[wanted.format] then return read_packed(file, wanted.format, false, function(result) if result.is == "done" then render(result.value) else told(result) end end) end
 		local function read(bytes)
 			--: is(bytes, Number)
 			--: returns()
-			steps.now(file.read_part({ from_byte = 0, count_bytes = bytes }, function(part)
+			steps.set_current_operation(file.read_part({ from_byte = 0, count_bytes = bytes }, function(part)
 				if part.is ~= "done" then return told(part) end
 				local content = text_files.whole_letters(part.value, #part.value)
 				if not text_files.is_text(content) then return told(results.failed("Its encoding isn't UTF-8.")) end
-				steps.now(one.reader.read({ content = content, format = one.format }, function(result)
+				steps.set_current_operation(one.reader.read({ content = content, format = one.format }, function(result)
 					if result.is ~= "done" then return told(result) end
 					-- Such as a page with a long head.
 					if #result.value.value.blocks == 0 and bytes < LONGEST and #part.value == bytes then return read(LONGEST) end
@@ -194,7 +194,7 @@ return function(o)
 			end))
 		end
 		read(way.BEGINS)
-		return steps.running
+		return steps.operation
 	end, find_block = function(wanted, told)
 		return rendered_of(wanted.text, wanted.format, nil, nil, told, function(body, sources, document)
 			local count, block = 0, nil --: is(count, Number); is(block, Optional(documents.TextBlock))
@@ -205,42 +205,42 @@ return function(o)
 				else end
 			end
 			local find = document.find_in_source
-			if not find or not block then return told(results.done(nil)) end
+			if not find or not block then return told(results.success(nil)) end
 			local text, to = block.text, 1
 			while to < #text and (text:byte(to + 1) or 0) >= 0x80 and (text:byte(to + 1) or 0) < 0xC0 do to = to + 1 end
 			find({ block = block, from_byte = 0, to_byte = to }, function(result)
-				if result.is == "done" then told(results.done(result.value.from_byte)) else told(result) end
+				if result.is == "done" then told(results.success(result.value.from_byte)) else told(result) end
 			end)
 		end)
 	end, load_picture = function(wanted, told)
 		local remote, file = links.loaded(wanted.address), wanted.file
 		if not remote and file and formatted.PACKED[wanted.format] then
-			local steps = results.steps()
-			steps.now(read_packed(file, wanted.format, true, function(result)
+			local steps = results.create_operation_sequence()
+			steps.set_current_operation(read_packed(file, wanted.format, true, function(result)
 				if result.is ~= "done" then return told(result) end
 				local one, read = formats.pictures(result.value)[wanted.address], result.value.read_picture
 				if not one or not read then return told(results.failed("It isn't in the document.")) end
-				steps.now(read(one, function(found)
+				steps.set_current_operation(read(one, function(found)
 					if found.is ~= "done" then return told(found) end
 					if not is_picture(found.value) then return told(results.failed("Unsupported image format.")) end
-					told(results.done(in_memory(tools, found.value)))
+					told(results.success(in_memory(tools, found.value)))
 				end))
 			end))
-			return steps.running
+			return steps.operation
 		end
-		if not web or not remote then return results.later(tools, told, results.failed("It isn't on the web.")) end
-		if wanted.is_once and not o.can_change then return results.later(tools, told, results.failed("This device can only view.")) end
+		if not web or not remote then return results.deliver_later(tools, told, results.failed("It isn't on the web.")) end
+		if wanted.is_once and not o.can_change then return results.deliver_later(tools, told, results.failed("This device can only view.")) end
 		return web.get(remote, path_of(wanted.file), wanted.is_once, function(bytes, why)
 			if not bytes then return told(results.failed(why or "It can't be loaded.")) end
 			if not is_picture(bytes) then return told(results.failed("Unsupported image format.")) end
-			told(results.done(in_memory(tools, bytes)))
+			told(results.success(in_memory(tools, bytes)))
 		end)
 	end } --: is(own, rendered_texts.RenderedTexts)
 	if web and o.can_change then own.allow_pictures = function(file, told)
 		local path = path_of(file)
-		if not path then return results.later(tools, told, results.failed("It isn't a file on the computer.")) end
-		web.allow(path, function(why) told(why and results.failed(why) or results.nothing) end)
-		return { stop = function() end }
+		if not path then return results.deliver_later(tools, told, results.failed("It isn't a file on the computer.")) end
+		web.allow(path, function(why) told(why and results.failed(why) or results.success_without_value) end)
+		return { cancel = function() end }
 	end end
 	return own
 end

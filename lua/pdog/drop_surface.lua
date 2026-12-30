@@ -20,7 +20,7 @@ local ui_windows = require("ui.window")
 
 local M = {}
 
---: Options = { windows = ui_windows.Windows, person = elements.Person, stands = Function({}, { Optional(stands.Stands) }), seen = Function({}, { seens.Seen }), takes = Function({ selections.Given }, { Optional(String) }), take = Function({ selections.Given, Optional(presentations.Spot) }, {}), problem = Function({ String }, {}), log = Function({ String }, {}), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}) }
+--: Options = { windows = ui_windows.Windows, person = elements.Person, stands = Function({}, { Optional(stands.DesktopWindowService) }), seen = Function({}, { seens.Theme }), takes = Function({ selections.DataOffer }, { Optional(String) }), take = Function({ selections.DataOffer, Optional(presentations.Spot) }, {}), problem = Function({ String }, {}), log = Function({ String }, {}), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}) }
 --: DropSurface = { open = Function({}, {}), close = Function({}, {}) }
 
 -- How often it's checked whether a screen was added (ms).
@@ -31,7 +31,7 @@ local EMPTY = { kind = "drawing", w = 0, h = 0, draw = function() end, args = {}
 function M.new(o)
 	--: is(o, Options)
 	--: returns(DropSurface)
-	local is_open, all = false, {} --: is(all, Map(String, ui_windows.Opened))
+	local is_open, all = false, {} --: is(all, Map(String, ui_windows.WindowContentHandle))
 
 	-- name: of the screen; "": the desktop chooses.
 	local function open_on(name)
@@ -43,14 +43,14 @@ function M.new(o)
 			return is_over and o.seen().line or nil, 0
 		end)
 		local where = { is = "pinned", level = "behind windows", edges = { top = true, right = true, bottom = true, left = true }, room = { is = "ignores" }, screen = name ~= "" and name or nil, keyboard = "never" } --: is(where, places.Pinned)
-		local window, why = o.windows:open({ title = "Drop on the desktop", person = o.person, kept = keeping.new(nil), bare = true, size = function() return 1, 1 end, min_w = 1, min_h = 1,
+		local window, why = o.windows:open({ title = "Drop on the desktop", person = o.person, ui_state = keeping.new(nil), bare = true, size = function() return 1, 1 end, min_w = 1, min_h = 1,
 			frame = function(root) return root end, paused = function() end, log = o.log, root = function() return line(EMPTY, false, true) end,
-			passing = { lifted = function() return nil, nil end, copied = function() return nil end, takes = function(given) return o.takes(given) end, over = function(now)
+			passing = { find_draggable_content = function() return nil, nil end, create_clipboard_data_source = function() return nil end, find_accepted_media_type = function(given) return o.takes(given) end, on_drag_over_changed = function(now)
 				if now == is_over then return end
 				is_over = now
-				noted:wrote("over")
-			end, take = function(given, x, y) o.take(given, x and y and name ~= "" and { screen = name, x = x, y = y } or nil) end },
-			closed = function() all[name] = nil end }, where)
+				noted:record_change("over")
+			end, on_drop_or_paste = function(given, x, y) o.take(given, x and y and name ~= "" and { screen = name, x = x, y = y } or nil) end },
+			on_closed = function() all[name] = nil end }, where)
 		if not window then
 			is_open = false
 			return o.problem(why or "this desktop doesn't allow it")
@@ -66,7 +66,7 @@ function M.new(o)
 			if not all[""] then open_on("") end
 			return
 		end
-		desktop.look(function(standing)
+		desktop.read_desktop_snapshot(function(standing)
 			for _, screen in ipairs(standing and standing.screens or {}) do if is_open and not all[screen.name] then open_on(screen.name) end end
 			if is_open then o.wake(look, o.now_ms() + AGAIN_MS) end
 		end)
@@ -77,7 +77,7 @@ function M.new(o)
 	end, close = function()
 		is_open = false
 		o.wake(look, nil)
-		local open = {} --: is(open, List(ui_windows.Opened))
+		local open = {} --: is(open, List(ui_windows.WindowContentHandle))
 		for _, one in pairs(all) do open[#open + 1] = one end
 		for _, one in ipairs(open) do one.close() end
 	end }

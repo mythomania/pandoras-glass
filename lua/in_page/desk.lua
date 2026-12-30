@@ -27,10 +27,10 @@ local LEAST_PART, BETWEEN = 120, 8
 --: Entry = { root = browsers.Element, keep = Function({}, {}), moved = Function({}, {}), y = Number, is_shown = Boolean }
 --: At = { x = Number, y = Number, is_filling = Boolean }
 --: Held = { pointer = Number, x = Number, y = Number, by = Function({ Number, Number }, {}), done = Function({}, {}) }
---: Edge = { id = String, at = stacks.Placed, across = Number, down = Number }
+--: Edge = { id = String, at = stacks.WindowGeometry, across = Number, down = Number }
 -- grows: it makes the window wider. grown: how wide the window became for it, while it has that; before: how wide it was.
 --: Dock = { grows = Boolean, grown = Optional(Number), before = Number, root = Optional(browsers.Element), inside = browsers.Element, width = Function({}, { Number }), resized = Function({ Number }, {}), dragged = Optional(Number) }
---: Desk = { show = Function({ String, browsers.Element }, { Optional(Entry) }), dock = Function({ String, browsers.Element, Function({}, { Number }), Function({ Number }, {}), Boolean }, { Function({}, {}) }), add = Function({ String, browsers.Element, Number, Number, Optional(At) }, { Entry }), remove = Function({ String }, { Boolean }), activate = Function({ String }, {}), active = Function({}, { Optional(String) }), is_single = Function({}, { Boolean }), stands = Function({ String }, { Optional(stacks.One) }), fill = Function({ String }, {}), move = Function({ String, browsers.PointerEvent }, { Boolean }), drag = Function({ browsers.PointerEvent }, {}), place = Function({}, {}), focus = Function({}, {}) }
+--: Desk = { show = Function({ String, browsers.Element }, { Optional(Entry) }), dock = Function({ String, browsers.Element, Function({}, { Number }), Function({ Number }, {}), Boolean }, { Function({}, {}) }), add = Function({ String, browsers.Element, Number, Number, Optional(At) }, { Entry }), remove = Function({ String }, { Boolean }), activate = Function({ String }, {}), active = Function({}, { Optional(String) }), is_single = Function({}, { Boolean }), stands = Function({ String }, { Optional(stacks.StackedWindow) }), fill = Function({ String }, {}), move = Function({ String, browsers.PointerEvent }, { Boolean }), drag = Function({ browsers.PointerEvent }, {}), place = Function({}, {}), focus = Function({}, {}) }
 
 function M.new(browser, activated)
 	--: is(browser, browsers.Window); is(activated, Function({ Optional(String) }, {}))
@@ -55,7 +55,7 @@ function M.new(browser, activated)
 	local function grow(id, dock)
 		--: is(id, String); is(dock, Dock)
 		--: returns()
-		local one = stack:find(id)
+		local one = stack:find_window(id)
 		if not one or not dock.grows or dock.grown or one.is_filling then return end
 		local w = math.max(one.w, math.min(one.w + dock.width() + BETWEEN, page.clientWidth))
 		dock.before, dock.grown = one.w, w
@@ -65,7 +65,7 @@ function M.new(browser, activated)
 	local function shrink(id, dock)
 		--: is(id, String); is(dock, Dock)
 		--: returns()
-		local now, grown = stack:find(id), dock.grown
+		local now, grown = stack:find_window(id), dock.grown
 		dock.grown = nil
 		if now and grown and now.w == grown then stack:resize(id, now.x, now.y, dock.before, now.h) end
 	end
@@ -86,7 +86,7 @@ function M.new(browser, activated)
 		end
 		node.classList.toggle("overlaps", not is_single)
 		for id, one in pairs(all) do
-			local at, root = stack:placed(id), one.root
+			local at, root = stack:get_window_geometry(id), one.root
 			if at then
 				local style = root.style
 				local function put(name, value)
@@ -94,7 +94,7 @@ function M.new(browser, activated)
 					--: returns()
 					if is_single then style.removeProperty(name) else style.setProperty(name, value) end
 				end
-				root.hidden = not at.is_shown
+				root.hidden = not at.is_visible
 				root.classList.toggle("active", id == active)
 				root.classList.toggle("filling", at.is_filling)
 				put("left", at.x .. "px")
@@ -105,7 +105,7 @@ function M.new(browser, activated)
 				put("width", (dock and at.w - docked - BETWEEN or at.w) .. "px")
 				if dock then
 					local own = dock.inside.style
-					dock.inside.hidden = is_single or not at.is_shown
+					dock.inside.hidden = is_single or not at.is_visible
 					own.setProperty("left", at.x + at.w - docked .. "px")
 					own.setProperty("top", at.y .. "px")
 					own.setProperty("width", docked .. "px")
@@ -114,8 +114,8 @@ function M.new(browser, activated)
 				end
 				put("height", at.h .. "px")
 				put("z-index", tostring(at.order))
-				if is_single and at.is_shown and not one.is_shown then page.scrollTop = one.y end
-				one.is_shown = is_single and at.is_shown
+				if is_single and at.is_visible and not one.is_shown then page.scrollTop = one.y end
+				one.is_shown = is_single and at.is_visible
 			end
 		end
 	end
@@ -147,7 +147,7 @@ function M.new(browser, activated)
 		if browser.Element.of(e.target) ~= node or stack:is_single() then return nil end
 		local x, y, found = e.clientX, e.clientY, nil --: is(found, Optional(Edge))
 		for id in pairs(all) do
-			local at = stack:placed(id)
+			local at = stack:get_window_geometry(id)
 			if at and not at.is_filling and not (found and found.at.order > at.order) and x >= at.x - EDGE and x <= at.x + at.w + EDGE and y >= at.y - EDGE and y <= at.y + at.h + EDGE then
 				found = { id = id, at = at, across = x < at.x and -1 or x > at.x + at.w and 1 or 0, down = y < at.y and -1 or y > at.y + at.h and 1 or 0 }
 			end
@@ -160,7 +160,7 @@ function M.new(browser, activated)
 		--: returns(Optional(String), Optional(Dock))
 		if browser.Element.of(e.target) ~= node or stack:is_single() then return nil, nil end
 		for id in pairs(docks) do
-			local at, dock = stack:placed(id), dock_of(id)
+			local at, dock = stack:get_window_geometry(id), dock_of(id)
 			local x = at and dock and at.x + at.w - docked_width(dock, at.w) or 0
 			if at and dock and e.clientX >= x - BETWEEN and e.clientX <= x and e.clientY >= at.y and e.clientY <= at.y + at.h then return id, dock end
 		end
@@ -183,7 +183,7 @@ function M.new(browser, activated)
 		local edge = nil --: is(edge, Optional(Edge))
 		local docked_to, dock = between_at(e)
 		if docked_to and dock and e.button == 0 then
-			local at = stack:placed(docked_to)
+			local at = stack:get_window_geometry(docked_to)
 			local before = docked_width(dock, at and at.w or 0)
 			activate(docked_to)
 			return hold(e, function(dx) dock.dragged = before - dx end, function()
@@ -243,7 +243,7 @@ function M.new(browser, activated)
 		end
 	end, add = function(id, root, w, h, at)
 		for _, one in pairs(all) do one.keep() end
-		stack:add(id, w, h)
+		stack:add_window(id, w, h)
 		if at then
 			stack:move(id, at.x, at.y)
 			stack:fill(id, at.is_filling)
@@ -281,16 +281,16 @@ function M.new(browser, activated)
 		local own = id and all[id]
 		if own then own.root.focus({ preventScroll = true }) end
 	end, stands = function(id)
-		local one = stack:find(id)
+		local one = stack:find_window(id)
 		return one
 	end, fill = function(id)
-		local at, own = stack:placed(id), all[id]
+		local at, own = stack:get_window_geometry(id), all[id]
 		if not at or not own then return end
 		stack:fill(id, not at.is_filling)
 		place()
 		own.moved()
 	end, move = function(id, e)
-		local at, own = stack:placed(id), all[id]
+		local at, own = stack:get_window_geometry(id), all[id]
 		if not at or not own or at.is_filling then return false end
 		hold(e, function(dx, dy) stack:move(id, at.x + dx, at.y + dy) end, function() own.moved() end)
 		return true

@@ -5,16 +5,16 @@ local watching = require("watching")
 local plan = require("plans.plan")
 local plan_watched = require("plans.plan_watched")
 
---: Holding_hold = { does = "task.Holding.hold", on = task.Holding, result = Optional(results.Result(results.Nothing)) }
---: Holding_let_go = { does = "task.Holding.let_go", on = task.Holding, result = Optional(results.Result(results.Nothing)) }
+--: Holding_hold = { does = "task.Holding.hold", on = task.Holding, result = Optional(results.Result(results.NoValue)) }
+--: Holding_let_go = { does = "task.Holding.let_go", on = task.Holding, result = Optional(results.Result(results.NoValue)) }
 --: NotingEnds_plan_change = { does = "task.NotingEnds.plan_change", on = task.NotingEnds, given = Boolean, result = Optional(results.Result(plan.Plan)) }
 --: Task_list_due = { does = "task.Task.list_due", on = task.Task, given = task.Span, result = Optional(results.Result(List(Number))) }
 --: Task_list_runs = { does = "task.Task.list_runs", on = task.Task, result = Optional(results.Result(task.History)) }
---: Task_run_now = { does = "task.Task.run_now", on = task.Task, result = Optional(results.Result(results.Nothing)) }
+--: Task_run_now = { does = "task.Task.run_now", on = task.Task, result = Optional(results.Result(results.NoValue)) }
 --: Tasks_list = { does = "task.Tasks.list", on = task.Tasks, result = Optional(results.Result(List(task.Task))) }
 --: Call = OneOf(Holding_hold, Holding_let_go, NotingEnds_plan_change, Task_list_due, Task_list_runs, Task_run_now, Tasks_list, plan_watched.Plan_carry_out, plan_watched.Plan_give_up, plan_watched.Earlier_plan_return)
---: Watcher = { began = watching.Began(Call) }
---: Visitor = { Holding = Optional(Function({ task.Holding }, {})), NotingEnds = Optional(Function({ task.NotingEnds }, {})), Task = Optional(Function({ task.Task }, {})), Tasks = Optional(Function({ task.Tasks }, {})), Plan = Optional(Function({ plan.Plan }, {})), Earlier = Optional(Function({ plan.Earlier }, {})) }
+--: Watcher = { began = watching.CallStartedCallback(Call) }
+--: Visitor = { Holding = Optional(Function({ task.Holding }, {})), NotingEnds = Optional(Function({ task.NotingEnds }, {})), Task = Optional(Function({ task.Task }, {})), Tasks = Optional(Function({ task.Tasks }, {})), Plan = Optional(Function({ plan.Plan }, {})), Earlier = Optional(Function({ plan.Snapshot }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
 -- What each wrapped one was, for when it's given back.
@@ -41,14 +41,14 @@ local function walk_plan_Plan(value, visitor)
 end
 local function kind_plan_Plan(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(plan.Plan, plan.Plan))
+	--: returns(watching.ValueWrapper(plan.Plan, plan.Plan))
 	return plan_watched.kinds.Plan(plan_watcher(watcher))
 end
 
 function kinds.Outcome(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(task.Outcome, task.Outcome))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(task.Outcome, task.Outcome))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Outcome(value)
 	--: is(value, task.Outcome)
@@ -58,8 +58,8 @@ end
 
 function kinds.Run(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(task.Run, task.Run))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(task.Run, task.Run))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Run(value)
 	--: is(value, task.Run)
@@ -69,8 +69,8 @@ end
 
 function kinds.History(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(task.History, task.History))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(task.History, task.History))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.History(value)
 	--: is(value, task.History)
@@ -80,8 +80,8 @@ end
 
 function kinds.Span(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(task.Span, task.Span))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(task.Span, task.Span))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Span(value)
 	--: is(value, task.Span)
@@ -91,7 +91,7 @@ end
 
 function kinds.Holding(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(task.Holding, task.Holding))
+	--: returns(watching.ValueWrapper(task.Holding, task.Holding))
 	local function unwrap(value)
 		--: is(value, task.Holding)
 		--: returns(task.Holding)
@@ -106,11 +106,11 @@ function kinds.Holding(watcher)
 		local function on() return kept[1] or value end
 		local wrapped = {
 			is_held = value.is_held,
-			hold = watching.called(own_hold, watching.nothing, watcher.began, function(result)
+			hold = watching.wrap_async_function(own_hold, watching.no_value, watcher.began, function(result)
 				local call = { does = "task.Holding.hold", on = on(), result = result } --: is(call, Holding_hold)
 				return call
 			end),
-			let_go = watching.called(own_let_go, watching.nothing, watcher.began, function(result)
+			let_go = watching.wrap_async_function(own_let_go, watching.no_value, watcher.began, function(result)
 				local call = { does = "task.Holding.let_go", on = on(), result = result } --: is(call, Holding_let_go)
 				return call
 			end),
@@ -119,7 +119,7 @@ function kinds.Holding(watcher)
 		Holding_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Holding(value)
 	--: is(value, task.Holding)
@@ -136,7 +136,7 @@ end
 
 function kinds.NotingEnds(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(task.NotingEnds, task.NotingEnds))
+	--: returns(watching.ValueWrapper(task.NotingEnds, task.NotingEnds))
 	local function unwrap(value)
 		--: is(value, task.NotingEnds)
 		--: returns(task.NotingEnds)
@@ -151,8 +151,8 @@ function kinds.NotingEnds(watcher)
 		local wrapped = {
 			is_noted = value.is_noted,
 			plan_change = function(given, told)
-			local given_noted = watching.boolean.note(given)
-			return watching.called(function(own_told) return own_plan_change(watching.boolean.unwrap(given), own_told) end, kind_plan_Plan(watcher), watcher.began, function(result)
+			local given_noted = watching.boolean.create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_plan_change(watching.boolean.unwrap(given), own_told) end, kind_plan_Plan(watcher), watcher.began, function(result)
 				local call = { does = "task.NotingEnds.plan_change", on = on(), given = given_noted, result = result } --: is(call, NotingEnds_plan_change)
 				return call
 			end)(told)
@@ -162,7 +162,7 @@ function kinds.NotingEnds(watcher)
 		NotingEnds_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.NotingEnds(value)
 	--: is(value, task.NotingEnds)
@@ -179,7 +179,7 @@ end
 
 function kinds.Task(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(task.Task, task.Task))
+	--: returns(watching.ValueWrapper(task.Task, task.Task))
 	local function unwrap(value)
 		--: is(value, task.Task)
 		--: returns(task.Task)
@@ -199,17 +199,17 @@ function kinds.Task(watcher)
 			times = value.times,
 			makes_up_for_missed = value.makes_up_for_missed,
 			list_due = function(given, told)
-			local given_noted = kinds.Span(watcher).note(given)
-			return watching.called(function(own_told) return own_list_due(kinds.Span(watcher).unwrap(given), own_told) end, watching.list(watching.number), watcher.began, function(result)
+			local given_noted = kinds.Span(watcher).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_list_due(kinds.Span(watcher).unwrap(given), own_told) end, watching.list(watching.number), watcher.began, function(result)
 				local call = { does = "task.Task.list_due", on = on(), given = given_noted, result = result } --: is(call, Task_list_due)
 				return call
 			end)(told)
 		end,
-			list_runs = own_list_runs and watching.called(own_list_runs, kinds.History(watcher), watcher.began, function(result)
+			list_runs = own_list_runs and watching.wrap_async_function(own_list_runs, kinds.History(watcher), watcher.began, function(result)
 				local call = { does = "task.Task.list_runs", on = on(), result = result } --: is(call, Task_list_runs)
 				return call
 			end) or nil,
-			run_now = watching.called(own_run_now, watching.nothing, watcher.began, function(result)
+			run_now = watching.wrap_async_function(own_run_now, watching.no_value, watcher.began, function(result)
 				local call = { does = "task.Task.run_now", on = on(), result = result } --: is(call, Task_run_now)
 				return call
 			end),
@@ -220,7 +220,7 @@ function kinds.Task(watcher)
 		Task_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Task(value)
 	--: is(value, task.Task)
@@ -239,7 +239,7 @@ end
 
 function kinds.Tasks(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(task.Tasks, task.Tasks))
+	--: returns(watching.ValueWrapper(task.Tasks, task.Tasks))
 	local function unwrap(value)
 		--: is(value, task.Tasks)
 		--: returns(task.Tasks)
@@ -252,7 +252,7 @@ function kinds.Tasks(watcher)
 		local kept = {} --: is(kept, List(task.Tasks))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			list = watching.called(own_list, watching.list(kinds.Task(watcher)), watcher.began, function(result)
+			list = watching.wrap_async_function(own_list, watching.list(kinds.Task(watcher)), watcher.began, function(result)
 				local call = { does = "task.Tasks.list", on = on(), result = result } --: is(call, Tasks_list)
 				return call
 			end),
@@ -261,7 +261,7 @@ function kinds.Tasks(watcher)
 		Tasks_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Tasks(_)
 	--: is(_, task.Tasks)
@@ -278,8 +278,8 @@ end
 
 function kinds.WentWell(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(task.WentWell, task.WentWell))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(task.WentWell, task.WentWell))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.WentWell(value)
 	--: is(value, task.WentWell)
@@ -289,8 +289,8 @@ end
 
 function kinds.Failed(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(task.Failed, task.Failed))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(task.Failed, task.Failed))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Failed(value)
 	--: is(value, task.Failed)
@@ -300,8 +300,8 @@ end
 
 function kinds.Unknown(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(task.Unknown, task.Unknown))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(task.Unknown, task.Unknown))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Unknown(value)
 	--: is(value, task.Unknown)
@@ -311,8 +311,8 @@ end
 
 function kinds.Verdict(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(task.Verdict, task.Verdict))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(task.Verdict, task.Verdict))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Verdict(value)
 	--: is(value, task.Verdict)
@@ -324,8 +324,8 @@ end
 
 function kinds.NoneMissed(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(task.NoneMissed, task.NoneMissed))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(task.NoneMissed, task.NoneMissed))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.NoneMissed(value)
 	--: is(value, task.NoneMissed)
@@ -335,8 +335,8 @@ end
 
 function kinds.SomeMissed(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(task.SomeMissed, task.SomeMissed))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(task.SomeMissed, task.SomeMissed))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.SomeMissed(value)
 	--: is(value, task.SomeMissed)
@@ -346,8 +346,8 @@ end
 
 function kinds.MissedUnknown(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(task.MissedUnknown, task.MissedUnknown))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(task.MissedUnknown, task.MissedUnknown))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.MissedUnknown(value)
 	--: is(value, task.MissedUnknown)
@@ -357,8 +357,8 @@ end
 
 function kinds.Missed(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(task.Missed, task.Missed))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(task.Missed, task.Missed))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Missed(value)
 	--: is(value, task.Missed)

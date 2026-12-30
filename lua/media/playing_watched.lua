@@ -17,7 +17,7 @@ local films_watched = require("media.films_watched")
 
 --: Place = OneOf("About", "Font.content", "Image.values", "Line.text", "Samples.values", "Svg.content", "Text.text")
 --: Seen = { image = Optional(images_watched.Image), lines = List(films_watched.Line), at_seconds = Number, is_playing = Boolean, is_over = Boolean, problem = Optional(String) }
---: Player_look = { does = "playing.Player.look", on = playing.Player, answer = Optional(watching.Answer(Seen)) }
+--: Player_look = { does = "playing.Player.look", on = playing.Player, answer = Optional(watching.ReturnValue(Seen)) }
 --: Player_play = { does = "playing.Player.play", on = playing.Player }
 --: Player_pause = { does = "playing.Player.pause", on = playing.Player }
 --: Player_go_to = { does = "playing.Player.go_to", on = playing.Player, given = Number }
@@ -29,7 +29,7 @@ local films_watched = require("media.films_watched")
 --: Player_choose_subtitles = { does = "playing.Player.choose_subtitles", on = playing.Player, given = Optional(Number) }
 --: Player_close = { does = "playing.Player.close", on = playing.Player }
 --: Call = OneOf(Player_look, Player_play, Player_pause, Player_go_to, Player_drag_to, Player_step, Player_set_speed, Player_set_volume, Player_choose_sound, Player_choose_subtitles, Player_close, pictures_watched.Call, sounds_watched.Call, films_watched.GivenTexts_read)
---: Watcher = { began = watching.Began(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
+--: Watcher = { began = watching.CallStartedCallback(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
 --: Visitor = { Player = Optional(Function({ playing.Player }, {})), PictureSource = Optional(Function({ pictures.PictureSource }, {})), SoundSource = Optional(Function({ sounds.SoundSource }, {})), GivenTexts = Optional(Function({ films.GivenTexts }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
@@ -63,7 +63,7 @@ local function images_watcher(watcher)
 end
 local function kind_images_Image(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(images.Image, images_watched.Image))
+	--: returns(watching.ValueWrapper(images.Image, images_watched.Image))
 	return images_watched.kinds.Image(images_watcher(watcher))
 end
 
@@ -101,19 +101,19 @@ local function films_visitor(visitor)
 end
 local function kind_films_Line(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(films.Line, films_watched.Line))
+	--: returns(watching.ValueWrapper(films.Line, films_watched.Line))
 	return films_watched.kinds.Line(films_watcher(watcher))
 end
 local function kind_films_Chapter(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(films.Chapter, films.Chapter))
+	--: returns(watching.ValueWrapper(films.Chapter, films.Chapter))
 	return films_watched.kinds.Chapter(films_watcher(watcher))
 end
 
 function kinds.Choice(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(playing.Choice, playing.Choice))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(playing.Choice, playing.Choice))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Choice(value)
 	--: is(value, playing.Choice)
@@ -123,14 +123,14 @@ end
 
 function kinds.Seen(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(playing.Seen, Seen))
+	--: returns(watching.ValueWrapper(playing.Seen, Seen))
 	local function note(value)
 		--: is(value, playing.Seen)
 		--: returns(Seen)
-		local own = { image = watching.optional(kind_images_Image(watcher)).note(value.image), lines = watching.list(kind_films_Line(watcher)).note(value.lines), at_seconds = value.at_seconds, is_playing = value.is_playing, is_over = value.is_over, problem = value.problem } --: is(own, Seen)
+		local own = { image = watching.optional(kind_images_Image(watcher)).create_observed_value(value.image), lines = watching.list(kind_films_Line(watcher)).create_observed_value(value.lines), at_seconds = value.at_seconds, is_playing = value.is_playing, is_over = value.is_over, problem = value.problem } --: is(own, Seen)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.Seen(value)
 	--: is(value, Seen)
@@ -140,7 +140,7 @@ end
 
 function kinds.Player(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(playing.Player, playing.Player))
+	--: returns(watching.ValueWrapper(playing.Player, playing.Player))
 	local function unwrap(value)
 		--: is(value, playing.Player)
 		--: returns(playing.Player)
@@ -168,7 +168,7 @@ function kinds.Player(watcher)
 			subtitles = value.subtitles,
 			chapters = value.chapters,
 			look = function()
-			return watching.answered(function() return own_look() end, kinds.Seen(watcher), watcher.began, function(answer)
+			return watching.wrap_sync_function(function() return own_look() end, kinds.Seen(watcher), watcher.began, function(answer)
 				local call = { does = "playing.Player.look", on = on(), answer = answer } --: is(call, Player_look)
 				return call
 			end)()
@@ -184,43 +184,43 @@ function kinds.Player(watcher)
 			own_pause()
 		end,
 			go_to = function(given)
-			local given_noted = watching.number.note(given)
+			local given_noted = watching.number.create_observed_value(given)
 			local call = { does = "playing.Player.go_to", on = on(), given = given_noted } --: is(call, Player_go_to)
 			watcher.began(call)
 			own_go_to(watching.number.unwrap(given))
 		end,
 			drag_to = function(given)
-			local given_noted = watching.number.note(given)
+			local given_noted = watching.number.create_observed_value(given)
 			local call = { does = "playing.Player.drag_to", on = on(), given = given_noted } --: is(call, Player_drag_to)
 			watcher.began(call)
 			own_drag_to(watching.number.unwrap(given))
 		end,
 			step = own_step and function(given)
-			local given_noted = watching.number.note(given)
+			local given_noted = watching.number.create_observed_value(given)
 			local call = { does = "playing.Player.step", on = on(), given = given_noted } --: is(call, Player_step)
 			watcher.began(call)
 			own_step(watching.number.unwrap(given))
 		end or nil,
 			set_speed = function(given)
-			local given_noted = watching.number.note(given)
+			local given_noted = watching.number.create_observed_value(given)
 			local call = { does = "playing.Player.set_speed", on = on(), given = given_noted } --: is(call, Player_set_speed)
 			watcher.began(call)
 			own_set_speed(watching.number.unwrap(given))
 		end,
 			set_volume = function(given)
-			local given_noted = watching.number.note(given)
+			local given_noted = watching.number.create_observed_value(given)
 			local call = { does = "playing.Player.set_volume", on = on(), given = given_noted } --: is(call, Player_set_volume)
 			watcher.began(call)
 			own_set_volume(watching.number.unwrap(given))
 		end,
 			choose_sound = function(given)
-			local given_noted = watching.optional(watching.number).note(given)
+			local given_noted = watching.optional(watching.number).create_observed_value(given)
 			local call = { does = "playing.Player.choose_sound", on = on(), given = given_noted } --: is(call, Player_choose_sound)
 			watcher.began(call)
 			own_choose_sound(watching.optional(watching.number).unwrap(given))
 		end,
 			choose_subtitles = function(given)
-			local given_noted = watching.optional(watching.number).note(given)
+			local given_noted = watching.optional(watching.number).create_observed_value(given)
 			local call = { does = "playing.Player.choose_subtitles", on = on(), given = given_noted } --: is(call, Player_choose_subtitles)
 			watcher.began(call)
 			own_choose_subtitles(watching.optional(watching.number).unwrap(given))
@@ -235,7 +235,7 @@ function kinds.Player(watcher)
 		Player_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Player(value)
 	--: is(value, playing.Player)

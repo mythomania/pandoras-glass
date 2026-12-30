@@ -14,15 +14,15 @@
 --   colorer.first(marks, byte) -> the number of the first one that ends after this byte, or one more than there are
 local M = {}
 
---: Mark = { from_byte = Number, to_byte = Number, name = String }
+--: HighlightedRange = { from_byte = Number, to_byte = Number, name = String }
 -- At the byte `at`, `removed` bytes went and `added` came.
---: Edit = { at = Number, removed = Number, added = String }
---: Told = Function({ List(Mark), Optional(Boolean) }, {})
---: Colored = { change = Function({ List(Edit) }, {}), ask = Function({ Number, Number, Told }, {}), close = Function({}, {}) }
---: Colorer = { open = Function({ String, Function({ Number }, { Optional(String) }), Optional(String) }, { Optional(Colored) }) }
+--: Edit = { start_byte = Number, removed = Number, added = String }
+--: Told = Function({ List(HighlightedRange), Optional(Boolean) }, {})
+--: HighlightingSession = { change = Function({ List(Edit) }, {}), ask = Function({ Number, Number, Told }, {}), close = Function({}, {}) }
+--: Colorer = { open = Function({ String, Function({ Number }, { Optional(String) }), Optional(String) }, { Optional(HighlightingSession) }) }
 
-function M.first(marks, byte)
-	--: is(marks, List(Mark)); is(byte, Number)
+function M.find_first_index_after(marks, byte)
+	--: is(marks, List(HighlightedRange)); is(byte, Number)
 	--: returns(Number)
 	local from, to = 1, #marks + 1
 	while from < to do
@@ -33,14 +33,14 @@ function M.first(marks, byte)
 	return from
 end
 
-function M.moved(marks, edits)
-	--: is(marks, List(Mark)); is(edits, List(Edit))
-	--: returns(List(Mark))
+function M.apply_edits(marks, edits)
+	--: is(marks, List(HighlightedRange)); is(edits, List(Edit))
+	--: returns(List(HighlightedRange))
 	for _, edit in ipairs(edits) do
-		local at, ends, by = edit.at, edit.at + edit.removed, #edit.added - edit.removed
+		local at, ends, by = edit.start_byte, edit.start_byte + edit.removed, #edit.added - edit.removed
 		-- A new word isn't part of the one before.
 		local grows = edit.added ~= "" and not edit.added:find("^[%s%p]")
-		local out = {} --: is(out, List(Mark))
+		local out = {} --: is(out, List(HighlightedRange))
 		for _, one in ipairs(marks) do
 			local from, to = one.from_byte, one.to_byte
 			if to < at or to == at and not grows then out[#out + 1] = one

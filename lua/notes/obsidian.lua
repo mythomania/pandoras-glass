@@ -39,7 +39,7 @@ local M = {}
 --: local Placed = keepings.Placed
 --: HeadingThere = { level = Number, text = String, block = documents.Block }
 --: Settings = Map(String, String)
---: Options = { tools = results.Tools, clock = day_names.Clock, settings = Settings, boards = readers.Reader }
+--: Options = { event_loop = results.EventLoop, clock = day_names.Clock, settings = Settings, boards = readers.BoardCodec }
 
 local APP, DAILY = ".obsidian/app.json", ".obsidian/daily-notes.json"
 local RULES = { lists = { tag = true, alias = true, cssclasses = true }, written = { tag = "tags", alias = "aliases" } } --: is(RULES, front.Rules)
@@ -89,11 +89,11 @@ function M.take_tag(text, at)
 end
 --: is(M.take_tag, boxes.Take)
 
-local OWN = { around = noted.around, guard = function(text)
+local OWN = { serialize_mark = noted.delimiters_from_mark, guard = function(text)
 	local said = (" " .. text):gsub("([%s(])#(%S)", "%1\\#%2"):gsub("==", "\\=\\="):gsub("%%%%", "\\%%\\%%"):gsub("%^([%w%-]+)$", "\\^%1"):gsub("%^([%w%-]+\n)", "\\^%1")
 	return said:sub(2)
-end } --: is(OWN, markdown.Own)
-local PARTS = noted.parts({ noted.comment_block }, { noted.block_name, noted.wikilink, noted.highlight("=="), noted.comment, noted.tag(M.take_tag) }, OWN, true)
+end } --: is(OWN, markdown.MarkdownSerializerExtension)
+local PARTS = noted.create_syntax_rules({ noted.comment_block }, { noted.block_name, noted.wikilink, noted.highlight("=="), noted.comment, noted.tag(M.take_tag) }, OWN, true)
 
 -- What isn't only a text there is written so that it is one; notes.own has the same signs.
 M.OWN = OWN
@@ -124,7 +124,7 @@ end
 function M.notation(options)
 	--: is(options, Options)
 	--: returns(keepings.Notation)
-	local tools, clock, settings = options.tools, options.clock, options.settings
+	local tools, clock, settings = options.event_loop, options.clock, options.settings
 	local app, daily = fields_of(settings, APP), fields_of(settings, DAILY)
 	local link_format, uses_markdown = schema.text(app.newLinkFormat) or "shortest", app.useMarkdownLinks == true
 	local new_folder = schema.text(app.newFileLocation) == "folder" and schema.text(app.newFileFolderPath) or ""
@@ -261,7 +261,7 @@ function M.notation(options)
 		--: is(index, Index); is(key, String); is(meant, keepings.Meaning); is(text, String); is(is_embedded, Boolean)
 		--: returns(Optional(String), Optional(String))
 		if M.is_canvas(key) then return nil, "a link on a canvas is a card of the board, or in the text of one" end
-		if meant.is == "address" then return (is_embedded and "!" or "") .. "[" .. text:gsub("[%[%]\\*_`]", "\\%0") .. "](" .. noted.outside(meant.address) .. ")", nil end
+		if meant.is == "address" then return (is_embedded and "!" or "") .. "[" .. text:gsub("[%[%]\\*_`]", "\\%0") .. "](" .. noted.percent_encode_external_url(meant.address) .. ")", nil end
 		local target, part = goal_of(index, key, meant, link_format == "relative")
 		if not target then return nil, "links can't point there" end
 		if text:find("[%[%]\n]") then return nil, "this text can't be in a link in Obsidian" end
@@ -269,9 +269,9 @@ function M.notation(options)
 		--: is(problem, Optional(String))
 		if meant.is == "nothing yet" then problem = paths.problem(target, "#^[]") else problem = nil end
 		if problem then return nil, problem end
-		if uses_markdown then return noted.written({ is_embedded = is_embedded, is_wiki = false, target = in_markdown(target, meant), part = part and noted.encoded(part), text = text, tail = "" }), nil end
+		if uses_markdown then return noted.serialize_link({ is_embedded = is_embedded, is_wiki = false, target = in_markdown(target, meant), part = part and noted.encoded(part), text = text, tail = "" }), nil end
 		local whole = target .. (part and "#" .. part or "")
-		return noted.written({ is_embedded = is_embedded, is_wiki = true, target = target, part = part, text = (text ~= whole and not (is_embedded and text == paths.name(target))) and text or nil, tail = "" }), nil
+		return noted.serialize_link({ is_embedded = is_embedded, is_wiki = true, target = target, part = part, text = (text ~= whole and not (is_embedded and text == paths.name(target))) and text or nil, tail = "" }), nil
 	end
 
 	local function relink_text(index, key, written, meant)
@@ -285,7 +285,7 @@ function M.notation(options)
 			form.target, form.part = target, part
 			if form.target == "" and not part then form.target = called(index, key, key, false) end
 		else form.target, form.part = in_markdown(target, meant), part and noted.encoded(part) end
-		return noted.written(form), nil
+		return noted.serialize_link(form), nil
 	end
 	local function relink(index, key, written, meant)
 		--: is(index, Index); is(key, String); is(written, String); is(meant, keepings.Meaning)
@@ -424,7 +424,7 @@ function M.notation(options)
 			local template = schema.text(daily.template) or ""
 			local own = settings[M.is_note(template) and template or template .. ".md"]
 			if own then
-				local _, hour, minute = clock.at(clock.now())
+				local _, hour, minute = clock.local_time_from_unix_seconds(clock.now_unix_seconds())
 				local filled = own:gsub("{{%s*title%s*}}", function() return title or "" end):gsub("{{%s*date%s*}}", function() return date_written(day) end):gsub("{{%s*time%s*}}", function() return ("%02d:%02d"):format(hour, minute) end)
 				text = filled:gsub("{{%s*date%s*:([^{}]*)}}", function(format)
 					local other = day_names.moment(tostring(format))
@@ -470,9 +470,9 @@ function M.notation(options)
 		local key = paths.join(paths.folder(head.key), title .. (head.key:match("%.%w+$") or ".md"))
 		if is_taken(index, key, head.key) then return nil, "there is already a note with this title" end
 		return { key = key, content = head.content }, nil
-	end, set = set, add = add, write_blocks = function(blocks, lose) return markdown.written(blocks, lose, 1, OWN) end, jot = function(index, text)
-		local written = noted.typed(text, OWN)
-		local today = (clock.at(clock.now()))
+	end, set = set, add = add, write_blocks = function(blocks, lose) return markdown.serialize(blocks, lose, 1, OWN) end, jot = function(index, text)
+		local written = noted.markdown_from_plain_text(text, OWN)
+		local today = (clock.local_time_from_unix_seconds(clock.now_unix_seconds()))
 		if not names then return add(index, { title = nil, day = nil, text = written, properties = {} }) end
 		for _, head in ipairs(index.heads) do
 			local day = head.read.day
@@ -481,29 +481,29 @@ function M.notation(options)
 		local placed, why = add(index, { title = nil, day = today, text = "", properties = {} })
 		if not placed then return nil, why end
 		return { key = placed.key, content = noted.appended(placed.content, written) }, nil
-	end, has_days = names ~= nil, say = function() return nil, "parts of notes can't have properties in Obsidian" end, do_task = function(content, task, doing) return boxes.changed(content, task, doing, OWN, M.take_tag, clock) end } --: is(own, keepings.Notation)
+	end, has_days = names ~= nil, say = function() return nil, "parts of notes can't have properties in Obsidian" end, do_task = function(content, task, doing) return boxes.apply_task_change(content, task, doing, OWN, M.take_tag, clock) end } --: is(own, keepings.Notation)
 	return own
 end
 
 -- What a vault needs to be opened. unfinished: as in notes.kept
---: Vault = { tools = results.Tools, clock = day_names.Clock, name = String, folder = folders.Folder, boards = readers.Reader, unfinished = Optional(kept.Unfinished) }
+--: Vault = { tools = results.EventLoop, clock = day_names.Clock, name = String, folder = folders.Folder, boards = readers.BoardCodec, unfinished = Optional(kept.Unfinished) }
 function M.open(vault, told)
-	--: is(vault, Vault); is(told, results.Told(notebooks.Notebook))
-	--: returns(results.Running)
-	local steps, tools = results.steps(), vault.tools
-	steps.now(in_folder.read(tools, vault.folder, M.settings_needed({}), function(first)
+	--: is(vault, Vault); is(told, results.ResultCallback(notebooks.Notebook))
+	--: returns(results.Operation)
+	local steps, tools = results.create_operation_sequence(), vault.tools
+	steps.set_current_operation(in_folder.read(tools, vault.folder, M.settings_needed({}), function(first)
 		if first.is ~= "done" then return told(first) end
 		local settings = first.value
-		steps.now(in_folder.read(tools, vault.folder, M.settings_needed(settings), function(more)
+		steps.set_current_operation(in_folder.read(tools, vault.folder, M.settings_needed(settings), function(more)
 			if more.is ~= "done" then return told(more) end
 			for path, content in pairs(more.value) do settings[path] = content end
 			-- "./": beside the note that shows it; but here it's for all of them.
 			local files_in = (schema.text(fields_of(settings, APP).attachmentFolderPath) or ""):gsub("^%./.*$", ""):gsub("^/+", ""):gsub("/+$", "")
-			local keeping = in_folder.keeping({ tools = tools, unix_time = vault.clock.now, folder = vault.folder, is_note = function(path) return M.is_note(path) or M.is_canvas(path) end, is_hidden = M.is_hidden, trash = ".trash", files_in = files_in })
-			told(results.done(kept({ tools = tools, name = vault.name, keeping = keeping, notation = M.notation({ tools = tools, clock = vault.clock, settings = settings, boards = vault.boards }), unfinished = vault.unfinished })))
+			local keeping = in_folder.create_notebook_backend({ tools = tools, unix_time = vault.clock.now_unix_seconds, folder = vault.folder, is_note = function(path) return M.is_note(path) or M.is_canvas(path) end, is_hidden = M.is_hidden, trash = ".trash", files_in = files_in })
+			told(results.success(kept({ tools = tools, name = vault.name, keeping = keeping, notation = M.notation({ event_loop = tools, clock = vault.clock, settings = settings, boards = vault.boards }), unfinished = vault.unfinished })))
 		end))
 	end))
-	return steps.running
+	return steps.operation
 end
 
 return M

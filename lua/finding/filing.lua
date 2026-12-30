@@ -26,22 +26,22 @@ local telling = require("finding.telling")
 
 local M = {}
 
---: local Running = results.Running
+--: local Running = results.Operation
 --: Keeping = { is_working = Function({}, { Boolean }), ask = Function({ String, String, List(String) }, { List(String) }), stop = Function({ String }, {}), close = Function({}, {}) }
 --: Listen = Function({ String, Optional(Function({ List(String) }, {})) }, {})
 --: Options = { wake = Optional(Function({ Function({}, {}), Optional(Number) }, {})), keeping = Optional(Function({ Ask, Function({ List(String) }, {}) }, { Keeping })), library = c_sqlite.Library, now_ms = Function({}, { Number }), wait = Function({ Number }, { Optional(List(String)) }), say = Function({ String }, {}), remove = Function({ String }, {}), is_only_read = Boolean }
---: Counts = { count = Number, count_unread = Number, count_failed = Number, so = Map(String, Number) }
---: Ask = Function({ List(String), Boolean, results.Told(List(String)) }, { Running })
+--: Counts = { count = Number, count_unread = Number, count_failed = Number, true_counts_by_name = Map(String, Number) }
+--: Ask = Function({ List(String), Boolean, results.ResultCallback(List(String)) }, { Running })
 --: Begun = { token = String, is_whole = Boolean }
---: Answer = { found = List(filed.Found), looked_at_unix_seconds = Optional(Number), unread = List(filed.Unread), go_on = Optional(Function({ results.Told(Answer) }, { Running })) }
+--: Answer = { found = List(filed.Found), looked_at_unix_seconds = Optional(Number), unread = List(filed.Unread), go_on = Optional(Function({ results.ResultCallback(Answer) }, { Running })) }
 -- count: how many things the next part has at most
 --: Searching = { search = filed.Search, count = Number }
---: local Nothing = results.Nothing
---: Filed = { kept = Function({ String, List(String), results.Told(List(String)) }, { Running }), heard = Function({ Optional(Function({ List(String) }, {})) }, {}), begin_pass = Function({ results.Told(Begun) }, { Running }), stamps = Function({ List(String), results.Told(List(String)) }, { Running }), put = Function({ List(filed.Thing), results.Told(Nothing) }, { Running }),
---:     keep = Function({ List(String), results.Told(Nothing) }, { Running }), keep_below = Function({ List(String), results.Told(Nothing) }, { Running }), take_out = Function({ List(String), Boolean, results.Told(Nothing) }, { Running }),
---:     end_pass = Function({ String, Boolean, Number, results.Told(Nothing) }, { Running }), list_unread = Function({ Number, results.Told(List(String)) }, { Running }), list_left = Function({ Number, results.Told(List(String)) }, { Running }), give_up = Function({ String, results.Told(Nothing) }, { Running }),
---:     search = Function({ List(property.Condition), String, results.Told(Answer) }, { Running }), count = Function({ List(String), results.Told(Counts) }, { Running }), close = Function({}, {}), delete = Function({ results.Told(Nothing) }, { Running }),
---:     look_up = Function({ List(String), List(String), results.Told(List(filed.Known)) }, { Running }) }
+--: local Nothing = results.NoValue
+--: IndexFileClient = { kept = Function({ String, List(String), results.ResultCallback(List(String)) }, { Running }), heard = Function({ Optional(Function({ List(String) }, {})) }, {}), begin_pass = Function({ results.ResultCallback(Begun) }, { Running }), stamps = Function({ List(String), results.ResultCallback(List(String)) }, { Running }), put = Function({ List(filed.Thing), results.ResultCallback(Nothing) }, { Running }),
+--:     keep = Function({ List(String), results.ResultCallback(Nothing) }, { Running }), keep_below = Function({ List(String), results.ResultCallback(Nothing) }, { Running }), take_out = Function({ List(String), Boolean, results.ResultCallback(Nothing) }, { Running }),
+--:     end_pass = Function({ String, Boolean, Number, results.ResultCallback(Nothing) }, { Running }), list_unread = Function({ Number, results.ResultCallback(List(String)) }, { Running }), list_left = Function({ Number, results.ResultCallback(List(String)) }, { Running }), give_up = Function({ String, results.ResultCallback(Nothing) }, { Running }),
+--:     search = Function({ List(property.Condition), String, results.ResultCallback(Answer) }, { Running }), count = Function({ List(String), results.ResultCallback(Counts) }, { Running }), close = Function({}, {}), delete = Function({ results.ResultCallback(Nothing) }, { Running }),
+--:     look_up = Function({ List(String), List(String), results.ResultCallback(List(filed.IndexedItem)) }, { Running }) }
 
 -- An answer is sent once it has this many things, or after this time with whatever has been found.
 local COUNT, MOST, MS = 16, 256, 30
@@ -240,9 +240,9 @@ function M.serve(options)
 			wake(function()
 				if is_over then return end
 				is_over = true
-				told(results.done(reply(question)))
+				told(results.success(reply(question)))
 			end, options.now_ms())
-			return { stop = function()
+			return { cancel = function()
 				if is_over then return end
 				is_over = true
 				told({ is = "stopped" })
@@ -275,9 +275,9 @@ local count_searches = 0
 
 function M.file(ask, path, ask_to_search, listen)
 	--: is(ask, Ask); is(path, String); is(ask_to_search, Ask); is(listen, Optional(Listen))
-	--: returns(Filed)
+	--: returns(IndexFileClient)
 	local function send_to(whom, what, rest, is_urgent, told)
-		--: is(whom, Ask); is(what, String); is(rest, List(String)); is(is_urgent, Boolean); is(told, results.Told(List(String)))
+		--: is(whom, Ask); is(what, String); is(rest, List(String)); is(is_urgent, Boolean); is(told, results.ResultCallback(List(String)))
 		--: returns(Running)
 		local question = { path, what }
 		for i, one in ipairs(rest) do question[i + 2] = one end
@@ -285,36 +285,36 @@ function M.file(ask, path, ask_to_search, listen)
 			if answer.is ~= "done" then return told(answer) end
 			local own = answer.value
 			if own[1] == "done" then return told(answer) end
-			if own[1] == "again" then return told({ is = "not now", why = own[2] or "", again_in_ms = 0 }) end
+			if own[1] == "again" then return told({ is = "not now", error_message = own[2] or "", again_in_ms = 0 }) end
 			told(results.failed(own[2] or ""))
 		end)
 	end
 	local function send(what, rest, is_urgent, told)
-		--: is(what, String); is(rest, List(String)); is(is_urgent, Boolean); is(told, results.Told(List(String)))
+		--: is(what, String); is(rest, List(String)); is(is_urgent, Boolean); is(told, results.ResultCallback(List(String)))
 		--: returns(Running)
 		return send_to(ask, what, rest, is_urgent, told)
 	end
 	local function nothing(what, rest, told)
-		--: is(what, String); is(rest, List(String)); is(told, results.Told(Nothing))
+		--: is(what, String); is(rest, List(String)); is(told, results.ResultCallback(Nothing))
 		--: returns(Running)
-		return send(what, rest, false, function(answer) if answer.is == "done" then told(results.nothing) else told(answer) end end)
+		return send(what, rest, false, function(answer) if answer.is == "done" then told(results.success_without_value) else told(answer) end end)
 	end
 	-- The keys in an answer, after its first text.
 	local function list(told)
-		--: is(told, results.Told(List(String)))
-		--: returns(results.Told(List(String)))
+		--: is(told, results.ResultCallback(List(String)))
+		--: returns(results.ResultCallback(List(String)))
 		return function(answer)
 			--: is(answer, results.Result(List(String)))
 			if answer.is ~= "done" then return told(answer) end
 			local all = {}
 			--: is(all, List(String))
 			for i = 2, #answer.value do all[i - 1] = answer.value[i] end
-			told(results.done(all))
+			told(results.success(all))
 		end
 	end
 	local function hear(id, told)
-		--: is(id, String); is(told, results.Told(Answer))
-		--: returns(results.Told(List(String)))
+		--: is(id, String); is(told, results.ResultCallback(Answer))
+		--: returns(results.ResultCallback(List(String)))
 		return function(answer)
 			--: is(answer, results.Result(List(String)))
 			if answer.is ~= "done" then return told(answer) end
@@ -330,14 +330,14 @@ function M.file(ask, path, ask_to_search, listen)
 			for i = 2 + 3 + count * 3, #answer.value, 2 do found[#found + 1] = { key = answer.value[i] or "", stamp = answer.value[i + 1] or "" } end
 			local own = { found = found, looked_at_unix_seconds = looked_at, unread = unread, go_on = nil } --: is(own, Answer)
 			if not is_end then own.go_on = function(told_more) return send_to(ask_to_search, "go on", { id }, true, hear(id, told_more)) end end
-			told(results.done(own))
+			told(results.success(own))
 		end
 	end
 	return { kept = function(what, rest, told) return send("kept " .. what, rest, true, list(told)) end, heard = function(hear) if listen then listen(path, hear) end end, begin_pass = function(told)
 		return send("begin", {}, false, function(answer)
 			if answer.is ~= "done" then return told(answer) end
 			local begun = { token = answer.value[2] or "", is_whole = answer.value[3] == "yes" } --: is(begun, Begun)
-			told(results.done(begun))
+			told(results.success(begun))
 		end)
 	end, stamps = function(keys, told) return send("stamps", keys, false, list(told)) end, put = function(things, told)
 		--: is(things, List(filed.Thing))
@@ -354,7 +354,7 @@ function M.file(ask, path, ask_to_search, listen)
 		take_out = function(keys, is_tree, told)
 			local rest = { is_tree and "tree" or "" }
 			for i, key in ipairs(keys) do rest[i + 1] = key end
-			return send("take out", rest, true, function(answer) if answer.is == "done" then told(results.nothing) else told(answer) end end)
+			return send("take out", rest, true, function(answer) if answer.is == "done" then told(results.success_without_value) else told(answer) end end)
 		end, end_pass = function(token, is_all, looked_at, told) return nothing("end", { token, is_all and "all" or "", ("%.0f"):format(looked_at) }, told) end,
 		look_up = function(keys, names, told)
 			local rest = { tostring(#keys) } --: is(rest, List(String))
@@ -362,12 +362,12 @@ function M.file(ask, path, ask_to_search, listen)
 			for _, name in ipairs(names) do rest[#rest + 1] = name end
 			return send_to(ask_to_search, "look up", rest, true, function(answer)
 				if answer.is ~= "done" then return told(answer) end
-				local taker, all = telling.taker(answer.value, 2), {} --: is(all, List(filed.Known))
+				local taker, all = telling.taker(answer.value, 2), {} --: is(all, List(filed.IndexedItem))
 				for i = 1, #keys do
 					local stamp = taker.text()
 					all[i] = { stamp = stamp, properties = taker.properties() }
 				end
-				told(results.done(all))
+				told(results.success(all))
 			end)
 		end,
 		list_unread = function(count, told) return send("unread", { tostring(count) }, false, list(told)) end, list_left = function(count, told) return send_to(ask_to_search, "unread", { tostring(count) }, true, list(told)) end, give_up = function(key, told) return nothing("give up", { key }, told) end,
@@ -375,9 +375,9 @@ function M.file(ask, path, ask_to_search, listen)
 			return send_to(ask_to_search, "count", names, true, function(answer)
 				if answer.is ~= "done" then return told(answer) end
 				local own = answer.value
-				local counts = { count = tonumber(own[2]) or 0, count_unread = tonumber(own[3]) or 0, count_failed = tonumber(own[4]) or 0, so = {} } --: is(counts, Counts)
-				for i, name in ipairs(names) do counts.so[name] = tonumber(own[i + 4]) or 0 end
-				told(results.done(counts))
+				local counts = { count = tonumber(own[2]) or 0, count_unread = tonumber(own[3]) or 0, count_failed = tonumber(own[4]) or 0, true_counts_by_name = {} } --: is(counts, Counts)
+				for i, name in ipairs(names) do counts.true_counts_by_name[name] = tonumber(own[i + 4]) or 0 end
+				told(results.success(counts))
 			end)
 		end,
 		search = function(conditions, below, told)

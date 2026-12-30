@@ -13,9 +13,9 @@ local results = require("results")
 local schedules = require("schedules.service")
 local sv = require("commands.made.sv")
 
---: Tools = { now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), unix_time = Function({}, { Number }) }
---: extends(Tools, results.Tools)
---: Options = { tools = Tools, program = commands.Program, place = places.Place, folder = folders.Folder }
+--: EventLoopWithUnixTime = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), unix_time = Function({}, { Number }) }
+--: extends(EventLoopWithUnixTime, results.EventLoop)
+--: Options = { event_loop = EventLoopWithUnixTime, program = commands.Program, service_folder_location = places.Place, folder = folders.Folder }
 
 local DOWN = "down"
 local SUPERVISE = "supervise"
@@ -29,38 +29,38 @@ local SETTLED_MS = 3000
 local function new(options)
 	--: is(options, Options)
 	--: returns(schedules.Services)
-	local tools, folder = options.tools, options.folder
+	local tools, folder = options.event_loop, options.folder
 
 	-- It says everything on its standard output, also what went wrong.
 	local function say(steps, what, name, is_change, fail, next_)
-		--: is(steps, results.Steps)
+		--: is(steps, results.OperationSequence)
 		--: is(what, String)
 		--: is(name, String)
 		--: is(is_change, Boolean)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ String }, {}))
 		--: returns()
 		local said = {} --: is(said, List(String))
 		local function hear(bytes) said[#said + 1] = bytes end
 		local own, why = options.program:run(sv.itself.call({ sv.itself.w(tostring(PATIENCE_SECONDS)), sv.itself.text(what), sv.itself.text(name) }),
-			{ directory = options.place, environment = { "SVDIR=" .. options.place.path }, input = nil, network = nil, notes_files = nil }, { output = hear, said = hear, ended = function(ending)
+			{ directory = options.service_folder_location, environment = { "SVDIR=" .. options.service_folder_location.path }, input = nil, network = nil, notes_files = nil }, { output = hear, on_stderr = hear, on_exit = function(ending)
 				local text = table.concat(said):gsub("%s+$", "")
 				if ending.code == 0 then return next_(text) end
-				if is_change and (not ending.code or text:find("^timeout:")) then return fail({ is = "unclear", why = "it was told to, but hasn't yet" }) end
+				if is_change and (not ending.code or text:find("^timeout:")) then return fail({ is = "unclear", error_message = "it was told to, but hasn't yet" }) end
 				if ending.stopped then return fail({ is = "stopped" }) end
 				-- What nobody looks after now can be looked after later.
-				if text:find("runsv not running", 1, true) or text:find("unable to open supervise", 1, true) then return fail({ is = "not now", why = "runsv doesn't look after it", again_in_ms = nil }) end
+				if text:find("runsv not running", 1, true) or text:find("unable to open supervise", 1, true) then return fail({ is = "not now", error_message = "runsv doesn't look after it", again_in_ms = nil }) end
 				fail(results.failed(text ~= "" and text or "sv returned no message"))
 			end })
 		if not own then return fail(results.failed(why or "sv can't be started")) end
-		steps.now({ stop = function() own:stop() end })
+		steps.set_current_operation({ cancel = function() own:stop() end })
 	end
 
 	-- "run: NAME: (pid 5) 7s, normally down, got TERM", "down: NAME: 7s, normally up, want up", "finish: NAME: ..."; with a log service, that comes after ";".
 	local function look(steps, name, fail, next_)
-		--: is(steps, results.Steps)
+		--: is(steps, results.OperationSequence)
 		--: is(name, String)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ schedules.ServiceState }, {}))
 		--: returns()
 		say(steps, "status", name, false, fail, function(text)
@@ -83,42 +83,42 @@ local function new(options)
 		local function change(what, wanted, told)
 			--: is(what, String)
 			--: is(wanted, schedules.Phase)
-			--: is(told, results.Told(results.Nothing))
-			--: returns(results.Running)
-			local steps = results.steps()
+			--: is(told, results.ResultCallback(results.NoValue))
+			--: returns(results.Operation)
+			local steps = results.create_operation_sequence()
 			local again, is_over = function() end, false
 			local function finish(result)
-				--: is(result, results.Result(results.Nothing))
+				--: is(result, results.Result(results.NoValue))
 				--: returns()
 				if is_over then return end
 				is_over = true
-				tools.wake(again, nil)
+				tools.schedule(again, nil)
 				told(result)
 			end
 			local last = nil --: is(last, Optional(Number))
 			again = function()
 				look(steps, name, finish, function(state)
-					if state.is_now == wanted then return finish(results.nothing) end
+					if state.is_now == wanted then return finish(results.success_without_value) end
 					local now = tools.now_ms()
 					local ends = last or now + SETTLED_MS
 					last = ends
 					if now > ends then return finish(results.failed(wanted == "running" and "it ends again at once" or "it doesn't end")) end
-					tools.wake(again, tools.now_ms() + 20)
+					tools.schedule(again, tools.now_ms() + 20)
 				end)
 			end
 			say(steps, what, name, true, finish, function() again() end)
-			return { stop = function()
+			return { cancel = function()
 				if is_over then return end
-				steps.running.stop()
-				finish({ is = "unclear", why = "it was told to, and nobody waits for it any more" })
+				steps.operation.cancel()
+				finish({ is = "unclear", error_message = "it was told to, and nobody waits for it any more" })
 			end }
 		end
 		local function find_down(steps, fail, next_)
-			--: is(steps, results.Steps)
-			--: is(fail, Function({ results.Trouble }, {}))
+			--: is(steps, results.OperationSequence)
+			--: is(fail, Function({ results.ErrorResult }, {}))
 			--: is(next_, Function({ Optional(folders.Entry) }, {}))
 			--: returns()
-			steps.now(results.list_all(own_folder.list, function(listed)
+			steps.set_current_operation(results.list_all(own_folder.list, function(listed)
 				--: is(listed, results.Result(List(folders.Entry)))
 				if listed.is ~= "done" then return fail(listed) end
 				for _, one in ipairs(listed.value) do if one.name == DOWN then return next_(one) end end
@@ -126,35 +126,35 @@ local function new(options)
 			end))
 		end
 		local own = { name = name, about = nil, find_state = function(told)
-			local steps = results.steps()
-			look(steps, name, told, function(state) told(results.done(state)) end)
-			return steps.running
+			local steps = results.create_operation_sequence()
+			look(steps, name, told, function(state) told(results.success(state)) end)
+			return steps.operation
 		end, start = function(told) return change("start", "running", told) end, stop = function(told) return change("stop", "stopped", told) end, restart = function(told) return change("restart", "running", told) end, at_start = { find_whether = function(told)
-			local steps = results.steps()
-			find_down(steps, told, function(down) told(results.done(down == nil)) end)
-			return steps.running
+			local steps = results.create_operation_sequence()
+			find_down(steps, told, function(down) told(results.success(down == nil)) end)
+			return steps.operation
 		end, change = function(whether, told)
 			--: is(whether, Boolean)
-			--: is(told, results.Told(results.Nothing))
-			local steps = results.steps()
+			--: is(told, results.ResultCallback(results.NoValue))
+			local steps = results.create_operation_sequence()
 			find_down(steps, told, function(down)
-				if whether == (down == nil) then return told(results.nothing) end
+				if whether == (down == nil) then return told(results.success_without_value) end
 				if not down then
 					local add_file = own_folder.add_file
 					if not add_file then return told(results.failed("nothing can be written there")) end
-					return steps.now(add_file({ name = DOWN, content = "" }, function(added)
-						if added.is == "done" then told(results.nothing) else told(added) end
+					return steps.set_current_operation(add_file({ name = DOWN, content = "" }, function(added)
+						if added.is == "done" then told(results.success_without_value) else told(added) end
 					end))
 				end
 				if down.is == "folder" then return told(results.failed("`down` is a folder here")) end
 				local remove = down.remove
 				if not remove then return told(results.failed("nothing can be removed there")) end
-				steps.now(remove(told))
+				steps.set_current_operation(remove(told))
 			end)
-			return steps.running
+			return steps.operation
 		end }, follow = function(follower)
 			--: is(follower, results.Follower(schedules.ServiceState))
-			local steady, steps = results.steady(follower), results.steps()
+			local steady, steps = results.steady(follower), results.create_operation_sequence()
 			local is_stopped, is_looking, is_wanted = false, false, false
 			local last = nil --: is(last, Optional(schedules.Phase))
 			local ask = function() end
@@ -169,7 +169,7 @@ local function new(options)
 				look(steps, name, function(trouble)
 					is_looking, last = false, nil
 					if is_stopped then return end
-					steady.interrupted(results.why(trouble))
+					steady.interrupted(results.error_message_from_result(trouble))
 					if is_wanted then
 						is_wanted = false
 						ask()
@@ -177,10 +177,10 @@ local function new(options)
 				end, function(state)
 					is_looking = false
 					if is_stopped then return end
-					steady.started({ can_have_missed_some = false })
+					steady.started({ can_have_missed_events = false })
 					if state.is_now ~= last then
 						last = state.is_now
-						steady.heard(state)
+						steady.on_event(state)
 					end
 					if is_wanted then
 						is_wanted = false
@@ -188,22 +188,22 @@ local function new(options)
 					end
 				end)
 			end
-			local following = nil --: is(following, Optional(results.Running))
-			steps.now(own_folder.find_one(SUPERVISE, function(found)
+			local following = nil --: is(following, Optional(results.Operation))
+			steps.set_current_operation(own_folder.find_one(SUPERVISE, function(found)
 				if is_stopped then return end
 				local entry = found.is == "done" and found.value or nil
 				local follow_changes = entry and entry.is == "folder" and entry.follow_changes or nil
 				if not follow_changes then return steady.interrupted("runsv doesn't look after it") end
-				following = follow_changes({ started = function() ask() end, interrupted = function(why) steady.interrupted(why) end, heard = function(changed)
+				following = follow_changes({ started = function() ask() end, interrupted = function(why) steady.interrupted(why) end, on_event = function(changed)
 					-- Asking opens files there too, which must not make it ask again.
 					if changed == STATUS then ask() end
 				end })
 			end))
-			return { stop = function()
+			return { cancel = function()
 				is_stopped = true
-				steps.running.stop()
+				steps.operation.cancel()
 				local own_following = following
-				if own_following then own_following.stop() end
+				if own_following then own_following.cancel() end
 			end }
 		end }
 		--: is(own, schedules.Service)
@@ -211,7 +211,7 @@ local function new(options)
 	end
 
 	return { list = function(told)
-		--: is(told, results.Told(List(schedules.Service)))
+		--: is(told, results.ResultCallback(List(schedules.Service)))
 		return results.list_all(folder.list, function(listed)
 			--: is(listed, results.Result(List(folders.Entry)))
 			if listed.is ~= "done" then return told(listed) end
@@ -223,7 +223,7 @@ local function new(options)
 				else end
 			end
 			table.sort(all, function(a, b) return a.name < b.name end)
-			told(results.done(all))
+			told(results.success(all))
 		end)
 	end }
 end

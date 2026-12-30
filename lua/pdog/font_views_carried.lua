@@ -10,12 +10,12 @@ local file_carried = require("files.file_carried")
 local VERSION = "5d13563f"
 local M = {}
 -- What each thing is that was given out, by its Entry; and in the page, where each came from.
-local FontViews_of = weak.create() --: is(FontViews_of, weak.Weak(carried.Entry, font_views.FontViews))
-local FontViews_at = weak.create() --: is(FontViews_at, weak.Weak(font_views.FontViews, String))
+local FontViews_of = weak.create() --: is(FontViews_of, weak.WeakTable(carried.Entry, font_views.FontViews))
+local FontViews_at = weak.create() --: is(FontViews_at, weak.WeakTable(font_views.FontViews, String))
 
 function M.Section(_)
-	--: is(_, carried.Side)
-	--: returns(carried.Carried(font_views.Section))
+	--: is(_, carried.Endpoint)
+	--: returns(carried.JsonCodec(font_views.Section))
 	local function write(value, way)
 		--: is(value, font_views.Section)
 		--: is(way, String)
@@ -36,8 +36,8 @@ function M.Section(_)
 end
 
 function M.ToDescribe(side)
-	--: is(side, carried.Side)
-	--: returns(carried.Carried(font_views.ToDescribe))
+	--: is(side, carried.Endpoint)
+	--: returns(carried.JsonCodec(font_views.ToDescribe))
 	local function write(value, way)
 		--: is(value, font_views.ToDescribe)
 		--: is(way, String)
@@ -58,17 +58,17 @@ function M.ToDescribe(side)
 end
 
 function M.Described(side)
-	--: is(side, carried.Side)
-	--: returns(carried.Carried(font_views.Described))
+	--: is(side, carried.Endpoint)
+	--: returns(carried.JsonCodec(font_views.FontDescription))
 	local function write(value, way)
-		--: is(value, font_views.Described)
+		--: is(value, font_views.FontDescription)
 		--: is(way, String)
 		--: returns(String)
 		return "{" .. carried.join({ carried.field("faces", carried.number.write(value.faces, way .. "/faces")), carried.field("names", carried.list(carried.text, side).write(value.names, way .. "/names")), carried.field("face", carried.content.write(value.face, way .. "/face")), carried.field("sections", carried.list(M.Section(side), side).write(value.sections, way .. "/sections")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
-		--: returns(font_views.Described)
+		--: returns(font_views.FontDescription)
 		local f = values.fields(value)
 		return { faces = carried.number.read(f.faces), names = carried.list(carried.text, side).read(f.names), face = carried.content.read(f.face), sections = carried.list(M.Section(side), side).read(f.sections) }
 	end
@@ -80,8 +80,8 @@ function M.Described(side)
 end
 
 function M.Codes(side)
-	--: is(side, carried.Side)
-	--: returns(carried.Carried(font_views.Codes))
+	--: is(side, carried.Endpoint)
+	--: returns(carried.JsonCodec(font_views.Codes))
 	local function write(value, way)
 		--: is(value, font_views.Codes)
 		--: is(way, String)
@@ -102,8 +102,8 @@ function M.Codes(side)
 end
 
 function M.Named(side)
-	--: is(side, carried.Side)
-	--: returns(carried.Carried(font_views.Named))
+	--: is(side, carried.Endpoint)
+	--: returns(carried.JsonCodec(font_views.Named))
 	local function write(value, way)
 		--: is(value, font_views.Named)
 		--: is(way, String)
@@ -124,8 +124,8 @@ function M.Named(side)
 end
 
 function M.Letters(_)
-	--: is(_, carried.Side)
-	--: returns(carried.Carried(font_views.Letters))
+	--: is(_, carried.Endpoint)
+	--: returns(carried.JsonCodec(font_views.Letters))
 	local function write(value, way)
 		--: is(value, font_views.Letters)
 		--: is(way, String)
@@ -146,31 +146,31 @@ function M.Letters(_)
 end
 
 function M.FontViews(side)
-	--: is(side, carried.Side)
-	--: returns(carried.Carried(font_views.FontViews))
+	--: is(side, carried.Endpoint)
+	--: returns(carried.JsonCodec(font_views.FontViews))
 	local function write(value, way)
 		--: is(value, font_views.FontViews)
 		--: is(way, String)
 		--: returns(String)
 		local at = FontViews_at.get(value)
 		if at then return carried.reference(at, {  }) end
-		local calls = {} --: is(calls, Map(String, carried.Callable))
+		local calls = {} --: is(calls, Map(String, carried.RemoteMethod))
 		local own_describe = value.describe
-		calls["describe"] = { does = "reads", lasts = true, call = function(given, own_way, hear)
+		calls["describe"] = { side_effects = "reads", is_immutable = true, call = function(given, own_way, hear)
 			local own_given = M.ToDescribe(side).read(given)
 			return carried.give(function(told) return own_describe(own_given, told) end, M.Described(side), own_way, hear)
 		end }
 		local own_names = value.names
-		calls["names"] = { does = "reads", call = function(given, own_way, hear)
+		calls["names"] = { side_effects = "reads", call = function(given, own_way, hear)
 			local own_given = M.Codes(side).read(given)
 			return carried.give(function(told) return own_names(own_given, told) end, M.Named(side), own_way, hear)
 		end }
 		local own_letters = value.letters
-		calls["letters"] = { does = "reads", lasts = true, call = function(given, own_way, hear)
+		calls["letters"] = { side_effects = "reads", is_immutable = true, call = function(given, own_way, hear)
 			local own_given = file_carried.File(side).read(given)
 			return carried.give(function(told) return own_letters(own_given, told) end, M.Letters(side), own_way, hear)
 		end }
-		local entry = side.add(way, "pdog.font_views.FontViews", carried.join({  }), calls)
+		local entry = side.register_object(way, "pdog.font_views.FontViews", carried.join({  }), calls)
 		FontViews_of.set(entry, value)
 		return entry.text
 	end
@@ -180,7 +180,7 @@ function M.FontViews(side)
 		local f = values.fields(value)
 		local at = values.text(f.at)
 		if values.is_nil(f.can) then
-			local entry = side.find(at)
+			local entry = side.find_object(at)
 			return entry and FontViews_of.get(entry) or values.wrong("FontViews")
 		end
 		local own = {

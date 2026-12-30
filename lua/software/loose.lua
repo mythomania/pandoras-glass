@@ -15,10 +15,10 @@ local results = require("results")
 local sources = require("software.source")
 
 --: Options = {
---:   tools = results.Tools,
+--:   event_loop = results.EventLoop,
 --:   disk = sources.Disk,
 --:   folders = List(String),
---:   home = String,
+--:   home_folder_path = String,
 --:   find_program = Function({ String }, { Optional(String) }),
 --: }
 
@@ -35,12 +35,12 @@ return function(o)
 		--: returns(Optional(sources.Package))
 		local own = entries.read(disk.read_file(path) or "")
 		if own.Type ~= "Application" or own.Hidden == "true" then return nil end
-		local words = entries.words(own.Exec or "")
+		local words = entries.parse_exec_without_field_codes(own.Exec or "")
 		local first = words and words[1]
 		if not first then return nil end
 		local found = first:sub(1, 1) == "/" and first or o.find_program(first)
 		local program = found and disk.real(found)
-		if not program or disk.kind(program) ~= "file" then return nil end
+		if not program or disk.find_file_type(program) ~= "file" then return nil end
 		local begins = disk.read_beginning(program, 16)
 		local is_image = begins ~= nil and begins:sub(1, 4) == "\127ELF" and begins:sub(9, 10) == "AI"
 		local place = program
@@ -48,16 +48,16 @@ return function(o)
 			local folder = program:match("^(.*)/[^/]+$") or ""
 			if folder:match("[^/]+$") == "bin" then folder = folder:match("^(.*)/[^/]+$") or "" end
 			local last = folder:match("[^/]+$")
-			if folder ~= "" and folder ~= o.home and last and not SHARED[last] and folder ~= o.home .. "/.local" then place = folder end
+			if folder ~= "" and folder ~= o.home_folder_path and last and not SHARED[last] and folder ~= o.home_folder_path .. "/.local" then place = folder end
 		end
 		local package = { key = file, name = own.Name or file, version = own["X-AppImage-Version"], about = own.Comment or own.GenericName, size_bytes = place == program and disk.size(program) or nil,
-			installed_unix_seconds = disk.changed(program), is_requested = true, is_request_guessed = nil, origin = disk.origin(program), folders = { place }, settings = nil, needs = {}, program = program, entry = path }
+			installed_unix_seconds = disk.read_modified_unix_seconds(program), is_requested = true, is_request_guessed = nil, origin = disk.origin(program), folders = { place }, settings = nil, needs = {}, program = program, entry = path }
 		--: is(package, sources.Package)
 		return package
 	end
 
 	local own = { id = "files", name = "Files", list = function(told)
-		--: is(told, results.Told(results.WithLosses(List(sources.Package))))
+		--: is(told, results.ResultCallback(results.WithDataLosses(List(sources.Package))))
 		local all, has = {}, {} --: is(all, List(sources.Package)); is(has, Set(String))
 		owners = {}
 		for _, folder in ipairs(o.folders) do
@@ -71,7 +71,7 @@ return function(o)
 				if package and place then all[#all + 1], owners[place] = package, package.key end
 			end
 		end
-		return results.later(o.tools, told, results.with_losses(all, {}))
+		return results.deliver_later(o.event_loop, told, results.with_losses(all, {}))
 	end, find_owner = function(path)
 		--: is(path, String)
 		local at = path --: is(at, Optional(String))

@@ -21,33 +21,33 @@ local source = require("film.source")
 local M = {}
 
 --: local Image = raster.Image
---: Keep = Function({ Optional(Image), Optional(pictures.Known), Function({ Optional(String) }, {}) }, {})
---: Found = { bytes = Optional(String), known = Optional(pictures.Known), has_failed = Boolean, side = Number, keep = Optional(Keep) }
---: Looks = { find = Function({ String, Number, Function({ Found }, {}) }, {}), forget = Function({ String }, {}) }
+--: Keep = Function({ Optional(Image), Optional(pictures.ImageInfo), Function({ Optional(String) }, {}) }, {})
+--: Found = { bytes = Optional(String), known = Optional(pictures.ImageInfo), has_failed = Boolean, side = Number, keep = Optional(Keep) }
+--: PreviewCache = { find = Function({ String, Number, Function({ Found }, {}) }, {}), forget = Function({ String }, {}) }
 -- known: of the picture itself, as picture.picture's Image has it in `of`.
---: Look = { picture = Optional(Image), text = Optional(String), known = Optional(pictures.Known) }
---: Small = Function({ String, Function({ results.Told(String) }, {}), Number, Function({ Optional(Look) }, {}) }, {})
+--: Look = { picture = Optional(Image), text = Optional(String), image_info = Optional(pictures.ImageInfo) }
+--: Small = Function({ String, Function({ results.ResultCallback(String) }, {}), Number, Function({ Optional(Look) }, {}) }, {})
 
---: Read = Function({ source.From, pictures.Wanted, pictures.Shown }, { pictures.Request })
+--: Read = Function({ source.MediaSource, pictures.ImageReadOptions, pictures.ImageReadCallback }, { pictures.Request })
 
 -- So much is told as the beginning.
 local BEGINS = 4096
 
-function M.around(looks, path, small)
-	--: is(looks, Looks)
+function M.wrap_with_cache(looks, path, small)
+	--: is(looks, PreviewCache)
 	--: is(path, String)
 	--: is(small, Small)
 	--: returns(Small)
 	local function around(begins, read, side, told)
 		--: is(begins, String)
-		--: is(read, Function({ results.Told(String) }, {}))
+		--: is(read, Function({ results.ResultCallback(String) }, {}))
 		--: is(side, Number)
 		--: is(told, Function({ Optional(Look) }, {}))
 		local function of_kept(bytes, hear)
 			--: is(bytes, String)
 			--: is(hear, Function({ Optional(Look) }, {}))
 			--: returns()
-			local content = results.done(bytes) --: is(content, results.Result(String))
+			local content = results.success(bytes) --: is(content, results.Result(String))
 			small(bytes:sub(1, BEGINS), function(got) got(content) end, side, hear)
 		end
 		looks.find(path, side, function(found)
@@ -70,7 +70,7 @@ function M.around(looks, path, small)
 						if image.w <= side and image.h <= side then return told(look) end
 						return small(begins, read, side, told)
 					end
-					keep(image, look and look.known, function(bytes)
+					keep(image, look and look.image_info, function(bytes)
 						if not bytes then return small(begins, read, side, told) end
 						of_kept(bytes, told)
 					end)
@@ -93,10 +93,10 @@ end
 local ASKED, MOST = 320, 1024
 
 function M.first(looks, path, read_picture, told)
-	--: is(looks, Looks)
+	--: is(looks, PreviewCache)
 	--: is(path, String)
 	--: is(read_picture, Read)
-	--: is(told, Function({ Optional(Image), Optional(pictures.Known) }, {}))
+	--: is(told, Function({ Optional(Image), Optional(pictures.ImageInfo) }, {}))
 	--: returns()
 	looks.find(path, ASKED, function(found)
 		local bytes = found.bytes

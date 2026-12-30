@@ -25,7 +25,7 @@ local LABELS = {
 }
 --: is(LABELS, Map(String, String))
 
-function M.shown(all)
+function M.list_selectable_features(all)
 	--: is(all, List(faces.Feature))
 	--: returns(List(Shown))
 	local out = {} --: is(out, List(Shown))

@@ -14,8 +14,8 @@ local terminal = require("terminals.terminal")
 local M = {}
 
 --: local Terminal = terminal.Terminal
---: local Started = programs.Started
---: Options = { start = Function({ programs.Command, programs.Size, programs.On }, { Optional(Started), Optional(String) }), tools = results.Tools, environment = List(String), history_bytes = Number, decompress = Optional(Function({ String }, { Optional(String) })), changed = Optional(Function({ Number }, {})) }
+--: local Started = programs.TerminalProcess
+--: Options = { start = Function({ programs.Command, programs.Size, programs.TerminalProcessListener }, { Optional(Started), Optional(String) }), event_loop = results.EventLoop, environment = List(String), history_bytes = Number, decompress = Optional(Function({ String }, { Optional(String) })), on_terminal_count_changed = Optional(Function({ Number }, {})) }
 
 local OWN = { TERM = "xterm-256color", COLORTERM = "truecolor", TERM_PROGRAM = "pdog" }
 --: is(OWN, Map(String, String))
@@ -49,7 +49,7 @@ end
 function M.new(options)
 	--: is(options, Options)
 	--: returns(terminal.Terminals, Function({}, {}))
-	local tools = options.tools
+	local tools = options.event_loop
 	local all, listening, ends = {}, {}, {}
 	--: is(all, List(Terminal)); is(listening, List(results.Follower(List(Terminal)))); is(ends, List(Function({}, {})))
 
@@ -64,8 +64,8 @@ function M.new(options)
 		local now = {}
 		--: is(now, List(results.Follower(List(Terminal))))
 		for i, one in ipairs(listening) do now[i] = one end
-		for _, one in ipairs(now) do one.heard(listed()) end
-		if options.changed then options.changed(#all) end
+		for _, one in ipairs(now) do one.on_event(listed()) end
+		if options.on_terminal_count_changed then options.on_terminal_count_changed(#all) end
 	end
 
 	local function begin(new)
@@ -86,13 +86,13 @@ function M.new(options)
 				end
 			end })
 		local running, is_over = own, false
-		local program, trouble = options.start({ words = new.words, directory = new.directory, environment = environment_of(options.environment, new) },
+		local program, trouble = options.start({ program_and_arguments = new.program_and_arguments, directory = new.directory, environment = environment_of(options.environment, new) },
 			{ columns = columns, rows = rows, cell_width = size.cell_width_pixels or 0, cell_height = size.cell_height_pixels or 0 }, {
 			output = running.output,
-			ended = function(how)
+			on_exit = function(how)
 				is_over = true
 				local code, signal = how.code, how.signal
-				for _, one in ipairs(new.unclear_codes) do if one.exit_code == code then return running.ended({ is = "unclear", why = one.why }) end end
+				for _, one in ipairs(new.unclear_codes) do if one.exit_code == code then return running.ended({ is = "unclear", error_message = one.why }) end end
 				if code then running.ended({ is = "returned", exit_code = code }) else running.ended({ is = "was ended", signal = signal or 0 }) end
 			end,
 		})
@@ -105,23 +105,23 @@ function M.new(options)
 	end
 
 	local terminals = {
-		list = function(told) return results.later(tools, told, results.done(listed())) end,
+		list = function(told) return results.deliver_later(tools, told, results.success(listed())) end,
 		start = function(new, told)
 			local own, why = begin(new)
-			if not own then return results.later(tools, told, results.failed(why or "it didn't start")) end
+			if not own then return results.deliver_later(tools, told, results.failed(why or "it didn't start")) end
 			all[#all + 1] = own
 			tell_list()
-			return results.later(tools, told, results.done(own))
+			return results.deliver_later(tools, told, results.success(own))
 		end,
 		follow_list = function(follower)
 			local is_stopped = false
-			tools.wake(function()
+			tools.schedule(function()
 				if is_stopped then return end
 				listening[#listening + 1] = follower
-				follower.started({ can_have_missed_some = false })
-				follower.heard(listed())
+				follower.started({ can_have_missed_events = false })
+				follower.on_event(listed())
 			end, tools.now_ms())
-			return { stop = function()
+			return { cancel = function()
 				is_stopped = true
 				for i, one in ipairs(listening) do if one == follower then table.remove(listening, i) return end end
 			end }

@@ -14,7 +14,7 @@ local function cross(list, w, h, _, status)
 end
 --: is(cross, elements.Draw)
 
-local FRAME, BAR, ON = arrange.column(0, { 0, 1 }), arrange.row(0, { 1 }), arrange.behind(0, 0)
+local FRAME, BAR, ON = arrange.column(0, { 0, 1 }), arrange.row(0, { 1 }), arrange.padded_with_background(0, 0)
 
 return function(person)
 	--: is(person, elements.Person)

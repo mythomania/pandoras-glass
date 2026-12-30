@@ -46,8 +46,8 @@ local values = require("apart.values")
 --: File = { fd = libc.Descriptor, size = Number }
 --: Sent = { done = Done, file = File }
 -- One picture that others can show. fd: a dma-buf, which whoever gets it closes. offset, pitch: in bytes. most_w, most_h: how large one like it can be
---: Modifier = { high = Number, low = Number }
---: Export = { fd = libc.Descriptor, offset = Number, pitch = Number, modifier = Modifier, most_w = Number, most_h = Number }
+--: Modifier = { modifier_hi = Number, modifier_lo = Number }
+--: Export = { fd = libc.Descriptor, offset = Number, pitch = Number, modifier = Modifier, max_width_px = Number, max_height_px = Number }
 --: Exported = Function({ Optional(Export) }, {})
 --: Options = { c = libc.Library, memory = memories.Memory, architecture = String, root = String, socket = sockets.M, now_ms = Function({}, { Number }),
 --:     log = Function({ String }, {}), files = linux_files.M, getenv = Function({ String }, { Optional(String) }), kept_in = Function({}, { Optional(String) }), told = Function({ String, Boolean }, {}),
@@ -87,17 +87,17 @@ function Card:limits(driver, kept_in)
 	--: is(driver, String)
 	--: is(kept_in, Optional(String))
 	--: returns(Value)
-	local opts, may = self.opts, libraries.nothing()
+	local opts, may = self.opts, libraries.no_permissions()
 	local files = opts.files
 	for _, path in ipairs({ opts.root .. "/data/c/kept", "/sys", "/proc", "/etc", "/run/opengl-driver" }) do
-		if files.kind(path) then may.read[#may.read + 1] = path end
+		if files.find_file_type(path) then may.read[#may.read + 1] = path end
 	end
 	local card = self.card
 	local devices = { "/dev/udmabuf" }
 	--: is(devices, List(String))
 	if card then
 		-- Drivers list what is there, but only this card can be used.
-		if files.kind("/dev/dri") then may.read[#may.read + 1] = "/dev/dri" end
+		if files.find_file_type("/dev/dri") then may.read[#may.read + 1] = "/dev/dri" end
 		for _, path in ipairs(card.paths) do devices[#devices + 1] = path end
 		if card.driver == "nvidia" then
 			for _, entry in ipairs(files.list("/dev") or {}) do
@@ -106,7 +106,7 @@ function Card:limits(driver, kept_in)
 		end
 	end
 	for _, path in ipairs(devices) do
-		if files.kind(path) then may.write[#may.write + 1] = path end
+		if files.find_file_type(path) then may.write[#may.write + 1] = path end
 	end
 	if kept_in then may.write[#may.write + 1] = kept_in end
 	return libraries.limits(opts.c, opts.architecture, opts.root, may, driver)
@@ -194,7 +194,7 @@ function Card:lose(why, is_missing)
 	self.connection, self.fd, self.own, self.other, self.waiting, self.exports, self.nodes = nil, nil, nil, nil, {}, {}, nil
 	for _, fd in ipairs(self.fds) do opts.c.close(fd) end
 	self.fds = {}
-	opts.socket.wake(self.on_late, nil)
+	opts.socket.schedule(self.on_late, nil)
 	opts.c.kill(self.pid, opts.c.SIGKILL)
 	self.programs.reap(self.pid, nil, function() end)
 	if is_missing then self:next_driver(why) elseif why ~= "" then
@@ -279,14 +279,14 @@ function Card:receive()
 		elseif message.word == "exported" then
 			local fd, done, about = table.remove(self.fds, 1), table.remove(self.exports, 1), fields_of(message)
 			if fd and done then
-				done({ fd = fd, offset = number(about.offset), pitch = number(about.pitch), modifier = { high = number(about.high), low = number(about.low) },
-					most_w = number(about.most_w), most_h = number(about.most_h) })
+				done({ fd = fd, offset = number(about.offset), pitch = number(about.pitch), modifier = { modifier_hi = number(about.high), modifier_lo = number(about.low) },
+					max_width_px = number(about.most_w), max_height_px = number(about.most_h) })
 			end
 		elseif message.word == "cannot" then
 			return self:lose(message.name, self.own == nil)
 		elseif message.word == "done" then
 			local sent = table.remove(self.waiting, 1)
-			self.opts.socket.wake(self.on_late, #self.waiting > 0 and self.opts.now_ms() + LONGEST_MS or nil)
+			self.opts.socket.schedule(self.on_late, #self.waiting > 0 and self.opts.now_ms() + LONGEST_MS or nil)
 			if sent then
 				self.has_drawn = true
 				self.files[#self.files + 1] = sent.file
@@ -302,7 +302,7 @@ function Card:writer()
 	if after_ms then
 		if not self.is_asked then
 			self.is_asked = true
-			self.opts.socket.wake(function()
+			self.opts.socket.schedule(function()
 				self.opts.starts_after_ms = nil
 				self:writer()
 			end, self.opts.now_ms() + after_ms)
@@ -365,15 +365,15 @@ function Card:export(id, w, h, modifiers, done)
 	local halves = {}
 	--: is(halves, List(Value))
 	for _, one in ipairs(modifiers) do
-		halves[#halves + 1] = one.high
-		halves[#halves + 1] = one.low
+		halves[#halves + 1] = one.modifier_hi
+		halves[#halves + 1] = one.modifier_lo
 	end
 	local asked = { w = w, h = h, modifiers = { kind = "items", items = halves } }
 	--: is(asked, Map(String, Value))
 	self.exports[#self.exports + 1] = done
 	self:say("export", id, { { kind = "fields", fields = asked } }, nil)
 end
-function Card:gone(id)
+function Card:release_image(id)
 	--: is(id, Number)
 	--: returns()
 	if self.own then self:say("gone", id, {}, nil) end
@@ -413,7 +413,7 @@ function Card:file(size)
 	return file
 end
 
-function Card:send(target, done)
+function Card:submit_commands(target, done)
 	--: is(target, Optional(libc.Descriptor))
 	--: is(done, Done)
 	--: returns()
@@ -440,7 +440,7 @@ function Card:send(target, done)
 	local sent = { done = done, file = file }
 	--: is(sent, Sent)
 	self.waiting[#self.waiting + 1] = sent
-	opts.socket.wake(self.on_late, opts.now_ms() + LONGEST_MS)
+	opts.socket.schedule(self.on_late, opts.now_ms() + LONGEST_MS)
 	local fds = { file.fd, target }
 	--: is(fds, List(libc.Descriptor))
 	self:say("order", self.last, { target ~= nil, size }, fds)

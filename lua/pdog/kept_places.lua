@@ -13,7 +13,7 @@ local written = require("pdog.written")
 
 local M = {}
 
-function M.written(raw, keeping, at_of, path_of)
+function M.wrap_edited_texts(raw, keeping, at_of, path_of)
 	--: is(raw, written.Written_); is(keeping, keepings.Keeping); is(at_of, Function({ String }, { String })); is(path_of, Function({ String }, { Optional(String) }))
 	--: returns(written.Written_)
 	local function key(place)
@@ -56,17 +56,17 @@ function M.visits(raw, keeping)
 	local function kept(entry)
 		--: is(entry, visits.Entry)
 		--: returns(visits.Entry)
-		local out = { at = keeping.key(entry.at), name = entry.name, view = entry.view, kept = entry.kept, steps = entry.steps, w = entry.w, h = entry.h, place = entry.place } --: is(out, visits.Entry)
+		local out = { address = keeping.key(entry.address), name = entry.name, view = entry.view, kept = entry.kept, steps = entry.steps, w = entry.w, h = entry.h, place = entry.place } --: is(out, visits.Entry)
 		return out
 	end
 	local own = { left = function(entry) raw.left(kept(entry)) end, next = function(is_forth)
 		local entry = raw.next(is_forth)
 		if not entry then return nil end
-		keeping.look(entry.at)
-		local out = { at = keeping.at(entry.at), name = entry.name, view = entry.view, kept = entry.kept, steps = entry.steps, w = entry.w, h = entry.h, place = entry.place } --: is(out, visits.Entry)
+		keeping.look(entry.address)
+		local out = { address = keeping.at(entry.address), name = entry.name, view = entry.view, kept = entry.kept, steps = entry.steps, w = entry.w, h = entry.h, place = entry.place } --: is(out, visits.Entry)
 		return out
-	end, went = function(is_forth, entry) raw.went(is_forth, kept(entry)) end, drop = raw.drop, moved = function(after)
-		raw.moved(function(key)
+	end, went = function(is_forth, entry) raw.went(is_forth, kept(entry)) end, drop = raw.drop, update_moved_addresses = function(after)
+		raw.update_moved_addresses(function(key)
 			local now, name = after(keeping.at(key))
 			if now then return keeping.key(now), name end
 			return nil, nil
@@ -76,44 +76,44 @@ function M.visits(raw, keeping)
 end
 
 function M.in_store(raw, keeping, hold)
-	--: is(raw, settable_in_store.InStore); is(keeping, keepings.Keeping); is(hold, Function({ List(String) }, {}))
-	--: returns(settable_in_store.InStore)
+	--: is(raw, settable_in_store.EditablePropertyStore); is(keeping, keepings.Keeping); is(hold, Function({ List(String) }, {}))
+	--: returns(settable_in_store.EditablePropertyStore)
 	-- For reading: nothing is kept anew by being asked about.
 	local function known(at)
 		--: is(at, String)
 		--: returns(String)
 		return keeping.key_at(at) or at
 	end
-	local own = { of = function(at)
-		local out = { list = function(told) return raw.of(known(at)).list(told) end, set = function(property, told) return raw.of(keeping.key(at)).set(property, told) end,
-			add_another = function(property, told) return raw.of(keeping.key(at)).add_another(property, told) end, remove = function(property, told) return raw.of(known(at)).remove(property, told) end } --: is(out, settable.Settable)
+	local own = { get_editable_properties = function(at)
+		local out = { list = function(told) return raw.get_editable_properties(known(at)).list(told) end, set = function(property, told) return raw.get_editable_properties(keeping.key(at)).set(property, told) end,
+			add_another = function(property, told) return raw.get_editable_properties(keeping.key(at)).add_another(property, told) end, remove = function(property, told) return raw.get_editable_properties(known(at)).remove(property, told) end } --: is(out, settable.EditableProperties)
 		return out
 	end, list_all = function(told)
 		raw.list_all(function(all)
 			local moves, keys = {}, {} --: is(moves, List(settable_in_store.Move)); is(keys, List(String))
 			for _, one in ipairs(all) do
 				local key = keepings.is_key(one.key) and one.key or keeping.key(one.key)
-				if key ~= one.key then moves[#moves + 1] = { from = one.key, to = key } end
+				if key ~= one.key then moves[#moves + 1] = { source_key = one.key, destination_key = key } end
 				if keepings.is_key(key) then keys[#keys + 1] = key end
 			end
 			hold(keys)
 			local function tell()
 				--: returns()
-				local out = {} --: is(out, List(settable_in_store.Held))
+				local out = {} --: is(out, List(settable_in_store.ItemProperties))
 				for i, one in ipairs(all) do out[i] = { key = keeping.at(keepings.is_key(one.key) and one.key or keeping.key(one.key)), properties = one.properties } end
 				told(out)
 			end
 			if #moves == 0 then return tell() end
-			raw.carry(moves, "Keep properties by what a thing is, not where it is", function() tell() end)
+			raw.move_properties(moves, "Keep properties by what a thing is, not where it is", function() tell() end)
 		end)
-	end, held = function(at) return raw.held(known(at)) end, put_all = function(all, says, with, told)
-		local out = {} --: is(out, List(settable_in_store.Held))
+	end, get_properties = function(at) return raw.get_properties(known(at)) end, put_all = function(all, says, with, told)
+		local out = {} --: is(out, List(settable_in_store.ItemProperties))
 		for i, one in ipairs(all) do out[i] = { key = #one.properties > 0 and keeping.key(one.key) or known(one.key), properties = one.properties } end
 		return raw.put_all(out, says, with, told)
-	end, carry = function(moves, says, told)
+	end, move_properties = function(moves, says, told)
 		local out = {} --: is(out, List(settable_in_store.Move))
-		for i, one in ipairs(moves) do out[i] = { from = known(one.from), to = keeping.key(one.to) } end
-		return raw.carry(out, says, told)
+		for i, one in ipairs(moves) do out[i] = { source_key = known(one.source_key), destination_key = keeping.key(one.destination_key) } end
+		return raw.move_properties(out, says, told)
 	end, follow = function(hear)
 		local stop = raw.follow(function(keys)
 			local out = {} --: is(out, List(String))
@@ -133,7 +133,7 @@ function M.in_store(raw, keeping, hold)
 			stop()
 			stop_moves()
 		end
-	end, note_used = raw.note_used, recent = raw.recent } --: is(own, settable_in_store.InStore)
+	end, note_used = raw.note_used, list_recent_properties = raw.list_recent_properties } --: is(own, settable_in_store.EditablePropertyStore)
 	return own
 end
 

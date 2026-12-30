@@ -24,13 +24,13 @@ local function said_all(all)
 	--: is(all, List(property.Property))
 	--: returns(String)
 	local out = {} --: is(out, List(String))
-	for i, one in ipairs(all) do out[i] = property_kind.said(one) end
+	for i, one in ipairs(all) do out[i] = property_kind.format_value(one) end
 	return table.concat(out, ", ")
 end
 M.said_all = said_all
 
 function M.value_param(kind, name, recent)
-	--: is(kind, property_kind.Kind); is(name, String); is(recent, List(property.Property))
+	--: is(kind, property_kind.PropertyType); is(name, String); is(recent, List(property.Property))
 	--: returns(invoking.Param)
 	local choices, has = {}, {} --: is(choices, List(Choice)); is(has, Set(String))
 	if kind.is == "one of" and not kind.is_list then for i, one in ipairs(kind.choices) do choices[i] = { value = one, label = one } end
@@ -38,11 +38,11 @@ function M.value_param(kind, name, recent)
 	else
 		for _, one in ipairs(recent) do
 			local text = property_kind.to_text(one)
-			if one.name == name and not has[text] and property_kind.value(kind, name, text) then choices[#choices + 1], has[text] = { value = text, label = property_kind.said(one) }, true end
+			if one.name == name and not has[text] and property_kind.value(kind, name, text) then choices[#choices + 1], has[text] = { value = text, label = property_kind.format_value(one) }, true end
 		end
 	end
 	local label = property_kind.label(kind) .. (kind.is == "date" and ", e.g. 2026-12-27" or "") .. (kind.is_list and ", with commas between them" or "")
-	local own = { name = "value", wants = "property value", label = "Value of “" .. name .. "”: " .. label:sub(1, 1):lower() .. label:sub(2), choices = choices, typed = function(words)
+	local own = { name = "value", value_type = "property value", label = "Value of “" .. name .. "”: " .. label:sub(1, 1):lower() .. label:sub(2), choices = choices, list_choices_for_input = function(words)
 		local text = trimmed(words)
 		local all = text ~= "" and property_kind.value(kind, name, text) or nil
 		local out = {} --: is(out, List(Choice))
@@ -55,58 +55,58 @@ end
 local OFFERED = { "String", "Number", "Boolean", "times.days.Day", "pdog.thing.Thing", "List(String)", "List(Number)", "List(times.days.Day)" }
 
 function M.action(kinds, names, told, changed)
-	--: is(kinds, kinds_in_store.Kinds); is(names, List(Choice)); is(told, doing.Done); is(changed, Function({}, {}))
+	--: is(kinds, kinds_in_store.PropertyTypeStore); is(names, List(Choice)); is(told, doing.Done); is(changed, Function({}, {}))
 	--: returns(invoking.Action)
 	local named, has = {}, {} --: is(named, List(Choice)); is(has, Set(String))
 	for _, name in ipairs(kinds.names()) do
-		local kind = kinds.of(name)
-		named[#named + 1], has[name] = { value = name, label = name, note = kind and property_kind.label(kind) or nil }, true
+		local kind = kinds.find_property_type(name)
+		named[#named + 1], has[name] = { value = name, label = name, secondary_text = kind and property_kind.label(kind) or nil }, true
 	end
 	for _, one in ipairs(names) do
 		local name = one.value
-		if type(name) == "string" and not has[name] then named[#named + 1], has[name] = { value = name, label = name, note = "Text" }, true end
+		if type(name) == "string" and not has[name] then named[#named + 1], has[name] = { value = name, label = name, secondary_text = "Text" }, true end
 	end
 	local function types_for(name)
 		--: is(name, String)
 		--: returns(invoking.Param)
-		local now = kinds.of(name)
+		local now = kinds.find_property_type(name)
 		local choices = {} --: is(choices, List(Choice))
 		for _, text in ipairs(OFFERED) do
 			local kind = property_kind.read(text)
-			if kind then choices[#choices + 1] = { value = text, label = property_kind.label(kind), note = text } end
+			if kind then choices[#choices + 1] = { value = text, label = property_kind.label(kind), secondary_text = text } end
 		end
-		if now then choices[#choices + 1] = { value = "", label = "No type", note = "Its values are texts" } end
-		local own = { name = "type", wants = "property type", label = "Type of “" .. name .. "”" .. (now and " (now: " .. property_kind.label(now) .. ")" or "") .. ", or choices with commas between them", choices = choices, typed = function(words)
+		if now then choices[#choices + 1] = { value = "", label = "No type", secondary_text = "Its values are texts" } end
+		local own = { name = "type", value_type = "property type", label = "Type of “" .. name .. "”" .. (now and " (now: " .. property_kind.label(now) .. ")" or "") .. ", or choices with commas between them", choices = choices, list_choices_for_input = function(words)
 			local text = trimmed(words)
 			local out = {} --: is(out, List(Choice))
 			local kind = property_kind.read(text)
 			if kind then
-				out[1] = { value = property_kind.write(kind), label = property_kind.label(kind), note = property_kind.write(kind) }
+				out[1] = { value = property_kind.write(kind), label = property_kind.label(kind), secondary_text = property_kind.write(kind) }
 				return out
 			end
 			local among = {} --: is(among, List(String))
 			for part in text:gmatch("[^,]+") do if trimmed(part) ~= "" then among[#among + 1] = trimmed(part) end end
 			if #among < 2 then return out end
 			for _, is_list in ipairs({ false, true }) do
-				local own = { is = "one of", choices = among, is_list = is_list } --: is(own, property_kind.Kind)
-				out[#out + 1] = { value = property_kind.write(own), label = property_kind.label(own), note = property_kind.write(own) }
+				local own = { is = "one of", choices = among, is_list = is_list } --: is(own, property_kind.PropertyType)
+				out[#out + 1] = { value = property_kind.write(own), label = property_kind.label(own), secondary_text = property_kind.write(own) }
 			end
 			return out
 		end } --: is(own, invoking.Param)
 		return own
 	end
-	local action = { id = "set_property_kind", needs = { { name = "name", wants = "property name", label = "Property name", choices = named, typed = function(words)
+	local action = { id = "set_property_kind", required_parameters = { { name = "name", value_type = "property name", label = "Property name", choices = named, list_choices_for_input = function(words)
 		local text = trimmed(words)
 		local out = {} --: is(out, List(Choice))
 		if text ~= "" then out[1] = { value = text, label = text } end
 		return out
-	end }, { name = "type", wants = "property type", label = "Type", choices = {}, for_given = function(given)
+	end }, { name = "type", value_type = "property type", label = "Type", choices = {}, for_given = function(given)
 		local name = given.name
 		return type(name) == "string" and types_for(name) or nil
 	end } }, run = function(given, context)
 		local name, text = given.name, given.type
 		if type(name) ~= "string" or name == "" or type(text) ~= "string" then return context.finish() end
-		local before, after = kinds.text_of(name), text ~= "" and text or nil
+		local before, after = kinds.find_property_type_text(name), text ~= "" and text or nil
 		local kind = after and property_kind.read(after) or nil
 		local function declare(new)
 			--: is(new, Optional(String))

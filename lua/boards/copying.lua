@@ -14,6 +14,7 @@ local carried = require("web.carried")
 local changing = require("boards.changing")
 local json = require("web.json")
 local painting = require("boards.painting")
+local saved_board = require("boards.saved_board")
 
 local M = {}
 
@@ -30,23 +31,23 @@ local kind = board_carried.Board(carried.DATA)
 function M.write(board)
 	--: is(board, Board)
 	--: returns(String)
-	return kind.write(board, "")
+	return saved_board.write_text(json.read_any(kind.write(board, "")) or error("what was just written can be read", 0))
 end
 
 function M.read(text)
 	--: is(text, String)
 	--: returns(Optional(Board))
-	local worked, board = pcall(function() return kind.read(json.read(text)) end)
+	local worked, board = pcall(function() return kind.read(saved_board.from_saved(json.read(text) or error("no JSON", 0))) end)
 	if not worked then board = nil end
 	return board
 end
 
-function M.text_of(board)
+function M.text_from_board(board)
 	--: is(board, Board)
 	--: returns(Optional(String))
 	local out = {} --: is(out, List(String))
 	for _, one in ipairs(board.items) do
-		local what, text = one.what, nil --: is(text, Optional(String))
+		local what, text = one.content, nil --: is(text, Optional(String))
 		if what.is == "text" or what.is == "group" then text = what.text elseif what.is == "shape" or what.is == "line" then text = what.text elseif what.is == "address" or what.is == "file" then text = what.address else end
 		if text and text ~= "" then out[#out + 1] = text end
 	end
@@ -60,10 +61,10 @@ local function suited(item, board, letters, has_colors)
 	local function can(name)
 		--: is(name, String)
 		--: returns(Boolean)
-		return boards.can_have(board, name)
+		return boards.supports_feature(board, name)
 	end
-	local what, look, own, place = item.what, item.look, item.belongs, item.place
-	local new = what --: is(new, boards.What)
+	local what, look, own, place = item.content, item.style, item.metadata, item.rectangle
+	local new = what --: is(new, boards.ItemContent)
 	if not can(what.is) or what.is == "unknown" then
 		local shape = what.is == "shape" and what or nil
 		local words = shape and shape.text
@@ -81,23 +82,23 @@ local function suited(item, board, letters, has_colors)
 	local shape = new.is == "shape" and new or nil
 	if shape and shape.text and not can("shape text") then new = { is = "shape", shape = shape.shape, text = nil } end
 	local groups = {} --: is(groups, List(String))
-	return { id = item.id, place = { x = place.x, y = place.y, width = width, height = height, turned_radians = can("turned") and place.turned_radians or 0 }, what = new,
-		look = { color = has_colors and can("color") and look.color or nil, fill = can("fill") and look.fill or nil, line_width = can("line_width") and look.line_width or nil, opacity = can("opacity") and look.opacity or nil, text_size = can("text_size") and size or nil,
+	return { id = item.id, rectangle = { x = place.x, y = place.y, width = width, height = height, turned_radians = can("turned") and place.turned_radians or 0 }, content = new,
+		style = { color = has_colors and can("color") and look.color or nil, fill = can("fill") and look.fill or nil, line_width = can("line_width") and look.line_width or nil, opacity = can("opacity") and look.opacity or nil, text_size = can("text_size") and size or nil,
 			dash = can("dash") and look.dash or nil, align = can("align") and look.align or nil, is_rounded = can("is_rounded") and look.is_rounded },
-		belongs = { groups = can("groups") and own.groups or groups, frame = can("frames") and own.frame or nil, link = can("links") and own.link or nil, is_locked = can("locked") and own.is_locked } }
+		metadata = { groups = can("groups") and own.groups or groups, frame = can("frames") and own.frame or nil, link = can("links") and own.link or nil, is_locked = can("locked") and own.is_locked } }
 end
 
 function M.fit(source, board, new_id, x, y, letters)
 	--: is(source, Board); is(board, Board); is(new_id, Function({}, { String })); is(x, Number); is(y, Number); is(letters, Number)
 	--: returns(List(Edit), List(String), Number)
 	local items, ids, none = {}, {}, {} --: is(items, List(Item)); is(ids, List(String)); is(none, List(Edit))
-	local has_colors = boards.can_have(source, "fill") == boards.can_have(board, "fill")
+	local has_colors = boards.supports_feature(source, "fill") == boards.supports_feature(board, "fill")
 	for _, one in ipairs(source.items) do
 		local new = suited(one, board, letters, has_colors)
 		if new then items[#items + 1], ids[#ids + 1] = new, new.id end
 	end
-	local from = { items = items, holds = board.holds, background = nil } --: is(from, Board)
-	local box = painting.around(from)
+	local from = { items = items, supported_features = board.supported_features, background = nil } --: is(from, Board)
+	local box = painting.find_bounding_box(from)
 	if not box then return none, {}, #source.items end
 	-- Whole units: a JSON Canvas has no others.
 	local dx, dy = math.floor(x - box.x - box.w / 2 + 0.5), math.floor(y - box.y - box.h / 2 + 0.5)
@@ -107,10 +108,10 @@ function M.fit(source, board, new_id, x, y, letters)
 	for _, edit in ipairs(edits) do
 		local item = edit.is == "add" and edit.item or nil
 		if not item then continue end
-		local own, is = item.belongs, item.what.is
+		local own, is = item.metadata, item.content.is
 		-- A frame that didn't come along is on another board, or elsewhere: it belongs to the one that it lies in now.
 		if own.frame and not is_new[own.frame] or not own.frame and is ~= "group" and is ~= "line" then
-			item.belongs = { groups = own.groups, frame = changing.frame_at(board, item.place, nil), link = own.link, is_locked = own.is_locked }
+			item.metadata = { groups = own.groups, frame = changing.frame_at(board, item.rectangle, nil), link = own.link, is_locked = own.is_locked }
 		end
 	end
 	return edits, new, #source.items - #new

@@ -8,22 +8,22 @@ local palettes = require("ui.palette")
 
 local M = {}
 
-function M.listed(title, help, param, got)
+function M.create_choice_list(title, help, param, got)
 	--: is(title, String); is(help, String); is(param, invoking.Param); is(got, Function({ json.Json }, {}))
-	--: returns(finders.Listed)
-	local choices, typed = param.choices or {}, param.typed
+	--: returns(finders.SearchableList)
+	local choices, typed = param.choices or {}, param.list_choices_for_input
 	local function item(key, one)
 		--: is(key, String); is(one, invoking.Choice)
 		--: returns(palettes.Item)
 		local value = one.value
-		local out = { key = key, label = one.label, note = one.note, run = function() got(value) end } --: is(out, palettes.Item)
+		local out = { key = key, label = one.label, secondary_text = one.secondary_text, run = function() got(value) end } --: is(out, palettes.Item)
 		return out
 	end
 	return { title = title, help = help, nothing = function(words) return "No results for “" .. words .. "”" end, ask = function(words, add)
 		--: is(words, String); is(add, Function({ List(palettes.Item) }, {}))
 		local out = {} --: is(out, List(palettes.Item))
 		for _, one in ipairs(typed and typed(words) or {}) do out[#out + 1] = item("typed " .. one.label, one) end
-		for i, one in ipairs(choices) do if finders.matches(one.label .. " " .. (one.note or ""), words) then out[#out + 1] = item("choice " .. i, one) end end
+		for i, one in ipairs(choices) do if finders.matches(one.label .. " " .. (one.secondary_text or ""), words) then out[#out + 1] = item("choice " .. i, one) end end
 		add(out)
 		return nil
 	end }

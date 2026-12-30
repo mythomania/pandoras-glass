@@ -32,7 +32,7 @@ return function(options)
 	return { read_forecast = function(position, told)
 		--: is(position, places.Position)
 		return met_norway.compact(options.connection, { lat = rough(position.latitude), lon = rough(position.longitude) }, function(answer, outcome)
-			if not answer then return told(outcomes.trouble(outcome, false)) end
+			if not answer then return told(outcomes.error_result_from_outcome(outcome, false)) end
 			local hours = {}
 			--: is(hours, List(places.Hour))
 			for _, one in ipairs(answer.properties.timeseries) do
@@ -44,7 +44,7 @@ return function(options)
 					hours[#hours + 1] = { at_unix_seconds = at, celsius = celsius, rain_millimeters = amount and amount.precipitation_amount, wind_meters_per_second = details.wind_speed, sky = sky_of(summary and summary.symbol_code) }
 				end
 			end
-			told(results.done({ made_by = "MET Norway", hours = hours }))
+			told(results.success({ made_by = "MET Norway", hours = hours }))
 		end)
 	end }
 end

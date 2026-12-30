@@ -8,23 +8,23 @@ local results = require("results")
 local visiting = require("net.visiting")
 
 return function(tools, visitor, address, place, told)
-	--: is(tools, results.Tools)
+	--: is(tools, results.EventLoop)
 	--: is(visitor, visiting.Visitor)
 	--: is(address, addresses.Address)
-	--: is(place, folders.NewPlace)
-	--: is(told, results.Told(folders.PlacedFile))
+	--: is(place, folders.EntryDestination)
+	--: is(told, results.ResultCallback(folders.PlacedFile))
 	local waiting, count, total, status, ended, writing, is_over, is_writing, hearing = {}, 0, nil, "", false, nil, false, false, {}
 	--: is(waiting, List(String)); is(total, Optional(Number)); is(writing, Optional(folders.NewFileWriting)); is(hearing, List(Function({ results.Progress }, {})))
 	local running = nil
-	--: is(running, Optional(results.Running))
+	--: is(running, Optional(results.Operation))
 	local function fail(result)
-		--: is(result, results.Trouble)
+		--: is(result, results.ErrorResult)
 		--: returns()
 		if is_over then return end
 		is_over = true
 		local own, asking = writing, running
-		if asking then asking.stop() end
-		if own then own.give_up(function() told(result) end) else tools.wake(function() told(result) end, tools.now_ms()) end
+		if asking then asking.cancel() end
+		if own then own.cancel(function() told(result) end) else tools.schedule(function() told(result) end, tools.now_ms()) end
 	end
 	local function go_on()
 		--: returns()
@@ -38,7 +38,7 @@ return function(tools, visitor, address, place, told)
 					is_writing = false
 					if begun.is ~= "done" then return fail(begun) end
 					writing = begun.value
-					if is_over then return begun.value.give_up(function() end) end
+					if is_over then return begun.value.cancel(function() end) end
 					go_on()
 				end)
 			elseif ended then
@@ -55,7 +55,7 @@ return function(tools, visitor, address, place, told)
 		if piece == "" then
 			is_over = true
 			own.finish(function(result)
-				if result.is ~= "done" then return own.give_up(function() told(result) end) end
+				if result.is ~= "done" then return own.cancel(function() told(result) end) end
 				told(result)
 			end)
 			return
@@ -73,14 +73,14 @@ return function(tools, visitor, address, place, told)
 		if status ~= "" or is_over then return end
 		count = count + #bytes
 		waiting[#waiting + 1] = bytes
-		for _, hear in ipairs(hearing) do hear({ done = count, total = total, unit = "bytes" }) end
+		for _, hear in ipairs(hearing) do hear({ completed_count = count, total = total, unit = "bytes" }) end
 		go_on()
-	end, ended = function(trouble)
+	end, on_ended = function(trouble)
 		if trouble then return fail(trouble) end
 		if status ~= "" then return fail(results.failed(status)) end
 		ended = true
 		go_on()
 	end })
-	local own = { stop = function() fail({ is = "stopped" }) end, follow_progress = function(hear) hearing[#hearing + 1] = hear end } --: is(own, results.Running)
+	local own = { cancel = function() fail({ is = "stopped" }) end, follow_progress = function(hear) hearing[#hearing + 1] = hear end } --: is(own, results.Operation)
 	return own
 end

@@ -10,10 +10,10 @@ local property = require("finding.property")
 local results = require("results")
 local text_file = require("kept.text_file")
 
---: Entry = { note = String, properties = List(property.Property), from_byte = Number, to_byte = Number }
---: Form = { read = Function({ String }, { List(Entry), List(results.Loss) }), write = Function({ String, List(property.Property) }, { Optional(String), Optional(String) }), add = Function({ String, String }, { String }) }
---: function Options(T) return { tools = results.Tools, folder = folders.Folder, file_name = String, name = String, kind = marks.Kind(T), form = Form } end
---: local Running = results.Running
+--: Entry = { reference = String, properties = List(property.Property), from_byte = Number, to_byte = Number }
+--: Form = { read = Function({ String }, { List(Entry), List(results.DataLoss) }), write = Function({ String, List(property.Property) }, { Optional(String), Optional(String) }), add = Function({ String, String }, { String }) }
+--: function Options(T) return { tools = results.EventLoop, folder = folders.Folder, file_name = String, name = String, kind = marks.Kind(T), form = Form } end
+--: local Running = results.Operation
 
 local function in_file(options)
 	--: is(options, Options(T))
@@ -21,7 +21,7 @@ local function in_file(options)
 	local tools, kind, form, file = options.tools, options.kind, options.form, text_file.open(options.folder, options.file_name)
 	local make
 	-- What was read last, and the marks of each thing in it.
-	--: AsRead = { text = String, entries = List(Entry), losses = List(results.Loss), by_note = Map(String, List(Entry)) }
+	--: AsRead = { text = String, entries = List(Entry), losses = List(results.DataLoss), by_note = Map(String, List(Entry)) }
 	local last = nil
 	--: is(last, Optional(AsRead))
 	local function read(text)
@@ -32,8 +32,8 @@ local function in_file(options)
 		local entries, losses = form.read(text)
 		local own = { text = text, entries = entries, losses = losses, by_note = {} } --: is(own, AsRead)
 		for _, one in ipairs(entries) do
-			local all = own.by_note[one.note] or {}
-			all[#all + 1], own.by_note[one.note] = one, all
+			local all = own.by_note[one.reference] or {}
+			all[#all + 1], own.by_note[one.reference] = one, all
 		end
 		last = own
 		return own
@@ -42,7 +42,7 @@ local function in_file(options)
 	local function replace(before, new, told)
 		--: is(before, String)
 		--: is(new, String)
-		--: is(told, results.Told(String))
+		--: is(told, results.ResultCallback(String))
 		--: returns(Running)
 		return file.change(function(text)
 			local entries = form.read(text)
@@ -59,56 +59,56 @@ local function in_file(options)
 		--: returns(marks.Mark(T))
 		local own = { properties = properties, open = function(told) return kind.find(note, told) end, change = function(new, told)
 			--: is(new, List(property.Property))
-			--: is(told, results.Told(marks.Mark(T)))
+			--: is(told, results.ResultCallback(marks.Mark(T)))
 			local new_text, why = form.write(note, new)
-			if not new_text then return results.later(tools, told, results.failed(why or "it can't be written")) end
-			return replace(text, new_text, function(result) if result.is == "done" then told(results.done(make(note, new, new_text))) else told(result) end end)
+			if not new_text then return results.deliver_later(tools, told, results.failed(why or "it can't be written")) end
+			return replace(text, new_text, function(result) if result.is == "done" then told(results.success(make(note, new, new_text))) else told(result) end end)
 		end, take_out = function(told)
-			--: is(told, results.Told(results.Nothing))
-			return replace(text, "", function(result) if result.is == "done" then told(results.nothing) else told(result) end end)
+			--: is(told, results.ResultCallback(results.NoValue))
+			return replace(text, "", function(result) if result.is == "done" then told(results.success_without_value) else told(result) end end)
 		end } --: is(own, marks.Mark(T))
 		return own
 	end
 	local function list(choose, told)
 		--: is(choose, Function({ AsRead }, { List(Entry) }))
-		--: is(told, results.Told(results.WithLosses(List(marks.Mark(T)))))
+		--: is(told, results.ResultCallback(results.WithDataLosses(List(marks.Mark(T)))))
 		--: returns(Running)
 		return file.read(function(result)
 			if result.is ~= "done" then return told(result) end
 			local all = {}
 			--: is(all, List(marks.Mark(T)))
 			local own = read(result.value)
-			for i, one in ipairs(choose(own)) do all[i] = make(one.note, one.properties, result.value:sub(one.from_byte, one.to_byte)) end
+			for i, one in ipairs(choose(own)) do all[i] = make(one.reference, one.properties, result.value:sub(one.from_byte, one.to_byte)) end
 			told(results.with_losses(all, own.losses))
 		end)
 	end
 	return { name = options.name, put_on = function(new, told)
 		--: is(new, marks.NewMark(T))
-		--: is(told, results.Told(marks.Mark(T)))
+		--: is(told, results.ResultCallback(marks.Mark(T)))
 		local properties = new.properties
 		local note, no = kind.note(new.thing)
-		if not note then return results.later(tools, told, results.failed(no or "it can't be noted")) end
+		if not note then return results.deliver_later(tools, told, results.failed(no or "it can't be noted")) end
 		local text, why = form.write(note, properties)
-		if not text then return results.later(tools, told, results.failed(why or "it can't be written")) end
+		if not text then return results.deliver_later(tools, told, results.failed(why or "it can't be written")) end
 		return file.change(function(before)
 			if read(before).by_note[note] then return nil, "it already exists" end
 			return form.add(before, text), nil
-		end, function(result) if result.is == "done" then told(results.done(make(note, properties, text))) else told(result) end end)
+		end, function(result) if result.is == "done" then told(results.success(make(note, properties, text))) else told(result) end end)
 	end, list_marks_of = function(thing, told)
 		--: is(thing, T)
-		--: is(told, results.Told(results.WithLosses(List(marks.Mark(T)))))
+		--: is(told, results.ResultCallback(results.WithDataLosses(List(marks.Mark(T)))))
 		local note, why = kind.note(thing)
-		if not note then return results.later(tools, told, results.failed(why or "it can't be noted")) end
+		if not note then return results.deliver_later(tools, told, results.failed(why or "it can't be noted")) end
 		return list(function(own) return own.by_note[note] or {} end, told)
-	end, find = function(conditions, told)
+	end, find_items = function(conditions, told)
 		--: is(conditions, List(property.Condition))
-		--: is(told, results.Told(results.Part(marks.Mark(T))))
+		--: is(told, results.ResultCallback(results.ListPage(marks.Mark(T))))
 		return list(function(own)
 			local fitting = {}
 			--: is(fitting, List(Entry))
 			for _, one in ipairs(own.entries) do if property.fits(one.properties, conditions) then fitting[#fitting + 1] = one end end
 			return fitting
-		end, function(result) if result.is == "done" then told(results.part(result.value.value, nil, result.value.losses)) else told(result) end end)
+		end, function(result) if result.is == "done" then told(results.list_page_result(result.value.value, nil, result.value.losses)) else told(result) end end)
 	end }
 end
 

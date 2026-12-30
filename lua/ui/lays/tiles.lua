@@ -4,11 +4,11 @@ local types = require("ui.lays.types")
 
 local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 
---: Tiles = { kind = "tiles", gap = Optional(Number), least = Number }
+--: Tiles = { kind = "tiles", gap_rem = Optional(Number), min_column_width_rem = Number }
 
 return function(o)
 	--: is(o, Tiles)
-	local gap, least = o.gap or 0, o.least
+	local gap, least = o.gap_rem or 0, o.min_column_width_rem
 	local arrangement = {
 		widths = function(kids, limits)
 			--: is(kids, types.Kids)

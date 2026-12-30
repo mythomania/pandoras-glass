@@ -24,7 +24,7 @@ local streams = require("net.streams")
 local WAITING = 32
 
 return function(c, memory, place, say, begin)
-	--: is(c, libc.Library); is(memory, memories.Memory); is(place, KeeperPlace); is(say, Function({ String }, {})); is(begin, Function({ sockets.M, results.Tools, Function({ Number }, {}) }, { KeptForAll }))
+	--: is(c, libc.Library); is(memory, memories.Memory); is(place, KeeperPlace); is(say, Function({ String }, {})); is(begin, Function({ sockets.M, results.EventLoop, Function({ Number }, {}) }, { KeptForAll }))
 	local files = linux_files(c, memory)
 	-- Its own session, so that nothing that ends the one it was started from ends this, too.
 	c.setsid()
@@ -40,7 +40,7 @@ return function(c, memory, place, say, begin)
 	local process = processes(c)
 	-- Nobody reads what goes wrong in a handler, which isn't called again then.
 	local socket = sockets(c, memory, function() end)
-	local tools = { now_ms = process.now_ms, wake = socket.wake } --: is(tools, results.Tools)
+	local tools = { now_ms = process.now_ms, schedule = socket.schedule } --: is(tools, results.EventLoop)
 	local count, connected, quiet_since = 0, 0, process.now_ms()
 	local kept = begin(socket, tools, function(now) count, quiet_since = now, process.now_ms() end)
 	local connection, path = connections(c, memory, socket), place.private_directory .. "/socket"

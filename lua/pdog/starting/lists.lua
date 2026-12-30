@@ -60,8 +60,8 @@ local trashes = require("files.trash")
 --:   folder = Function({ String }, { folders.Folder }),
 --:   interval_ms = Function({}, { Number }),
 --:   open = Function({ String, String }, {}),
---:   reach = reaching.Reach,
---:   written = arranging.Written,
+--:   reach = reaching.ResourceClient,
+--:   written = arranging.PropertyFormatter,
 --:   say = Function({ String }, {}),
 --:   notify = Function({ String, Function({}, {}) }, {}),
 --:   notifies_drives = Function({}, { Boolean }),
@@ -85,10 +85,10 @@ local RUNIT_FOLDERS = { "/var/service", "/run/runit/service", "/etc/service" }
 -- The init systems of this computer, as the sources of schedules.listed_services.
 local function service_sources(o)
 	--: is(o, Options)
-	--: returns(List(listed_services.Scoped))
+	--: returns(List(listed_services.ScopedServiceSource))
 	local sys = o.sys
-	local tools = { now_ms = sys.now_ms, wake = sys.wake, unix_time = sys.unix_time } --: is(tools, runit_services.Tools)
-	local sources = {} --: is(sources, List(listed_services.Scoped))
+	local tools = { now_ms = sys.now_ms, schedule = sys.schedule, unix_time = sys.unix_time } --: is(tools, runit_services.EventLoopWithUnixTime)
+	local sources = {} --: is(sources, List(listed_services.ScopedServiceSource))
 	local function add_source(scope, source)
 		--: is(scope, String); is(source, service_sources_of.Source)
 		--: returns()
@@ -101,7 +101,7 @@ local function service_sources(o)
 		add_source("user", systemd(tools, bus("session").service("org.freedesktop.systemd1")))
 	end
 	local installed, commands_in = sys.installed, sys.commands
-	local sv = installed and require("commands.installed").find(installed, "sv")
+	local sv = installed and require("commands.installed").find_path(installed, "sv")
 	if sv and commands_in then
 		local commands = commands_in(nil)
 		local program = commands.open(sv)
@@ -109,9 +109,9 @@ local function service_sources(o)
 		local function add(scope, path)
 			--: is(scope, String); is(path, String)
 			--: returns(Boolean)
-			if not program or taken[path] or sys.files.kind(path) ~= "dir" then return false end
+			if not program or taken[path] or sys.files.find_file_type(path) ~= "dir" then return false end
 			taken[path] = true
-			add_source(scope, service_sources_of.of_services(runit_services({ tools = tools, program = program, place = commands.place(path, "write"), folder = o.folder(path) })))
+			add_source(scope, service_sources_of.of_services(runit_services({ event_loop = tools, program = program, service_folder_location = commands.create_path_capability(path, "write"), folder = o.folder(path) })))
 			return true
 		end
 		for _, path in ipairs(RUNIT_FOLDERS) do if add("system", path) then break end end
@@ -124,7 +124,7 @@ end
 
 return function(o)
 	--: is(o, Options)
-	local begins, tools, sources = {}, {}, {} --: is(begins, Map(String, Function({ carried.Side }, { String }))); is(tools, List(programs.General)); is(sources, List(sources_of.Source))
+	local begins, tools, sources = {}, {}, {} --: is(begins, Map(String, Function({ carried.Endpoint }, { String }))); is(tools, List(programs.General)); is(sources, List(sources_of.Source))
 	-- What the window of each list is called, by its address: a window that a new start restores has nothing else to be called by.
 	local titles = {} --: is(titles, Map(String, String))
 	local function add_tool(id, at, title)
@@ -136,12 +136,12 @@ return function(o)
 	-- list(told): the listing's. said: what one row is. shows: the parts that tell rows with the same name apart. row_of(row): the same row, as one of any list
 	local function add_source(at, kind, said, shows, list, row_of)
 		--: is(at, String); is(kind, arranging.Kind); is(said, String); is(shows, List(String))
-		--: is(list, Function({ results.Told(results.Part(T)) }, { results.Running }))
+		--: is(list, Function({ results.ResultCallback(results.ListPage(T)) }, { results.Operation }))
 		--: is(row_of, Function({ T }, { listing.Row }))
 		--: returns()
 		local named = shipped.sources[at]
 		if not named then return end
-		local rows_at = o.reach.way_of(at, "list", nil) .. "/"
+		local rows_at = o.reach.create_call_address(at, "list", nil) .. "/"
 		sources[#sources + 1] = listing_source.new({ id = at, label = named.label, scope = named.scope, said = said, kind = kind, shows = shows, written = o.written, list = list,
 			row_of = row_of, at_of = function(key) return rows_at .. key end, open = o.open })
 	end
@@ -157,7 +157,7 @@ return function(o)
 		begins[PROGRAMS] = function(side) return require("running.program_rows_carried").Listing(side).write(programs(), PROGRAMS) end
 		add_tool("running_programs", PROGRAMS, "Running programs")
 		local function list_programs(told)
-			--: is(told, results.Told(results.Part(program_rows.Row)))
+			--: is(told, results.ResultCallback(results.ListPage(program_rows.Row)))
 			return programs().list(told)
 		end
 		add_source(PROGRAMS, list_kinds.programs, "Running program", { "process_number" }, list_programs, function(row) return row end)
@@ -167,7 +167,7 @@ return function(o)
 		-- Made when it's first asked for, as it connects to the buses.
 		local listing = nil --: is(listing, Optional(service_rows.Listing))
 		begins[SERVICES] = function(side)
-			local made = listing or listed_services({ tools = { now_ms = o.sys.now_ms, wake = o.sys.wake }, sources = service_sources(o), none = "Can't list services: no systemd or runit found." })
+			local made = listing or listed_services({ event_loop = { now_ms = o.sys.now_ms, schedule = o.sys.schedule }, sources = service_sources(o), none = "Can't list services: no systemd or runit found." })
 			listing = made
 			return require("schedules.service_rows_carried").Listing(side).write(made, SERVICES)
 		end
@@ -178,7 +178,7 @@ return function(o)
 		begins[SOUNDS] = function(side) return require("pdog.sound_rows_carried").Listing(side).write(sounds.listing(), SOUNDS) end
 		add_tool("sounds", SOUNDS, "Audio apps and devices")
 		local function list_sounds(told)
-			--: is(told, results.Told(results.Part(sound_rows.Row)))
+			--: is(told, results.ResultCallback(results.ListPage(sound_rows.Row)))
 			return sounds.listing().list(told)
 		end
 		add_source(SOUNDS, list_kinds.sounds, "Audio", { "app" }, list_sounds, function(row) return row end)
@@ -189,7 +189,7 @@ return function(o)
 		add_tool("installed_software", SOFTWARE, "Installed software")
 		-- From what was read last: every typed text would otherwise read all sources again.
 		local function list_software(told)
-			--: is(told, results.Told(results.Part(software_rows.Row)))
+			--: is(told, results.ResultCallback(results.ListPage(software_rows.Row)))
 			return software.listed().list_known(told)
 		end
 		add_source(SOFTWARE, list_kinds.software, "Installed", { "version", "source" }, list_software, function(row) return row end)
@@ -202,19 +202,19 @@ return function(o)
 		add_tool("app_extensions", starting.AT, starting.TITLE)
 	end
 	-- The trash, on a system whose trash can be listed (files.trash): a place like a folder, shown by pdog.ways.trash.
-	local trashed = require("files.listed_trash").new({ trash = o.trash, at = o.folder, tools = { now_ms = o.sys.now_ms, wake = o.sys.wake } })
+	local trashed = require("files.listed_trash").new({ trash = o.trash, get_folder = o.folder, event_loop = { now_ms = o.sys.now_ms, schedule = o.sys.schedule } })
 	if trashed then
 		local place = require("pdog.trash_place")
 		begins[place.PLACE] = function(side) return require("files.trashed_carried").Listing(side).write(trashed, place.PLACE) end
 		tools[#tools + 1] = { id = "trash", run = function() o.open(place.PLACE, place.TITLE) end }
 	end
 	-- The steps of all windows. The windows are handed the same record (pdog.program's `history`), which is why it's made here and given back.
-	local history = histories.new({ tools = { now_ms = o.sys.now_ms, wake = o.sys.wake }, unix_time = o.sys.unix_time })
+	local history = histories.new({ tools = { now_ms = o.sys.now_ms, schedule = o.sys.schedule }, unix_time = o.sys.unix_time })
 	begins[HISTORY] = function(side) return require("pdog.history_rows_carried").Listing(side).write(history.listing(), HISTORY) end
 	add_tool("history", HISTORY, histories.TITLE)
 	local function list_steps(told)
-		--: is(told, results.Told(results.Part(history_rows.Row)))
-		--: returns(results.Running)
+		--: is(told, results.ResultCallback(results.ListPage(history_rows.Row)))
+		--: returns(results.Operation)
 		return history.listing().list(told)
 	end
 	add_source(HISTORY, list_kinds.history, "Step", { "thing", "state" }, list_steps, function(row) return row end)
@@ -223,16 +223,16 @@ return function(o)
 	local disks_here = o.sys.drives
 	if disks_here then
 		-- Made when it's first asked for, as it connects to the system's bus.
-		local known = nil --: is(known, Optional(listed_drives.Made))
+		local known = nil --: is(known, Optional(listed_drives.DriveListService))
 		local function drives()
-			local made = known or listed_drives({ tools = { now_ms = o.sys.now_ms, wake = o.sys.wake }, disks = disks_here(o.folder), again_ms = DRIVES_AGAIN_MS, said = o.say })
+			local made = known or listed_drives({ event_loop = { now_ms = o.sys.now_ms, schedule = o.sys.schedule }, disks = disks_here(o.folder), again_ms = DRIVES_AGAIN_MS, show_message = o.say })
 			known = made
 			return made
 		end
 		begins[DRIVES] = function(side) return require("disks.drive_rows_carried").Listing(side).write(drives().listing, DRIVES) end
 		add_tool("drives", DRIVES, "Drives")
 		local function list_drives(told)
-			--: is(told, results.Told(results.Part(drive_rows.Row)))
+			--: is(told, results.ResultCallback(results.ListPage(drive_rows.Row)))
 			return drives().listing.list(told)
 		end
 		add_source(DRIVES, list_kinds.drives, "Drive", { "mounted_at" }, list_drives, function(row) return row end)
@@ -242,11 +242,11 @@ return function(o)
 			mount(path, function(result)
 				--: is(result, results.Result(String))
 				if result.is == "done" then return told(result.value, "") end
-				told(nil, results.why(result))
+				told(nil, results.error_message_from_result(result))
 			end)
 		end
 		watch_drives = function()
-			local rows_at = o.reach.way_of(DRIVES, "list", nil) .. "/"
+			local rows_at = o.reach.create_call_address(DRIVES, "list", nil) .. "/"
 			drives().watch_new(function(key, name)
 				if o.notifies_drives() then o.notify("“" .. name .. "” connected. Click to open.", function() o.open(rows_at .. key, name) end) end
 			end)

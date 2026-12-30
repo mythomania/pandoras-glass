@@ -42,8 +42,8 @@ local function sources(written)
 end
 
 function M.read(tools, reader, content, parts)
-	--: is(tools, results.Tools); is(reader, readers.Reader); is(content, String); is(parts, markdown.Parts)
-	--: returns(Optional(boards.File), Optional(documents.Document), Optional(source.Reading), Optional(List(keepings.RawLink)), Optional(String))
+	--: is(tools, results.EventLoop); is(reader, readers.BoardCodec); is(content, String); is(parts, markdown.Parts)
+	--: returns(Optional(boards.File), Optional(documents.Document), Optional(source.ParsedDocument), Optional(List(keepings.RawLink)), Optional(String))
 	local board, why = reader.read(content)
 	local root = json_places.read(content)
 	if not board or not root then return nil, nil, nil, nil, why end
@@ -76,7 +76,7 @@ function M.read(tools, reader, content, parts)
 		else continue end
 	end
 	local document = { format = M.FORMAT, content = content, title = nil, author_names = {}, blocks = blocks, change = nil, suggest = nil, read_picture = nil } --: is(document, documents.Document)
-	local reading = source.reading()
+	local reading = source.create_parsed_document()
 	reading.blocks = blocks
 	return board, document, reading, links, nil
 end

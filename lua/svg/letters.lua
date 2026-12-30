@@ -11,8 +11,8 @@ local texts = require("svg.texts")
 
 --: local Face = fonts.Face
 --: local Path = paths.Path
---: Listed = Function({ List(Face), Optional(fonts.More) }, { fonts.FontList })
---: All = { family_face = Function({ String, Optional(Number), Optional(choices.Choice) }, { Optional(Face) }), preferred_face = Function({ List(String), Optional(Number), Optional(choices.Choice) }, { Optional(Face) }), list = Listed }
+--: Listed = Function({ List(Face), Optional(fonts.FontListOptions) }, { fonts.FontList })
+--: FontProvider = { family_face = Function({ String, Optional(Number), Optional(choices.Choice) }, { Optional(Face) }), preferred_face = Function({ List(String), Optional(Number), Optional(choices.Choice) }, { Optional(Face) }), list = Listed }
 --: extends(fonts.FontList, layouts.Fonts)
 
 local GENERIC = { ["sans-serif"] = true, serif = true, monospace = true, ["system-ui"] = true, cursive = true, fantasy = true, math = true, emoji = true } --: is(GENERIC, Set(String))
@@ -67,7 +67,7 @@ local function path_of(face, gid)
 end
 
 return function(all)
-	--: is(all, All)
+	--: is(all, FontProvider)
 	local lists, outlines = {}, {} --: is(lists, Map(String, layouts.Fonts)); is(outlines, Map(String, Path))
 	local function fonts_of(families, weight, is_italic)
 		--: is(families, String); is(weight, Number); is(is_italic, Boolean)
@@ -114,7 +114,7 @@ return function(all)
 			count = count + 1
 			at[count] = tonumber(from) or 1
 		end
-		for _, run in ipairs(line.runs) do
+		for _, run in ipairs(line.glyph_runs) do
 			for _, glyph in ipairs(run.glyphs) do
 				local name = run.face.id .. " " .. glyph.gid
 				local path = outlines[name]

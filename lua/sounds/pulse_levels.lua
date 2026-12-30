@@ -62,7 +62,7 @@ end
 
 function M.levels(opts)
 	--: is(opts, Options)
-	--: returns(Function({ List(Tap), results.Follower(List(sound_graph.Level)) }, { results.Running }))
+	--: returns(Function({ List(Tap), results.Follower(List(sound_graph.Level)) }, { results.Operation }))
 	local conn = nil --: is(conn, Optional(pulse.Connection))
 	local is_in, generation = false, 0
 	local all = {} --: is(all, Set(Listening))
@@ -75,7 +75,7 @@ function M.levels(opts)
 		for _, tap in ipairs(listening.taps) do
 			local flag, number = pulse.flag, pulse.number
 			-- protocol-native.c, command_create_record_stream, for the version that sound.pulse asks for.
-			local arguments = pulse.format(RATE, 1) .. pulse.places({ 0 }) .. number(tap.of == "device" and tap.serial or ANY) .. pulse.text(tap.of == "monitor" and tap.node_name .. ".monitor" or nil)
+			local arguments = pulse.format(RATE, 1) .. pulse.encode_channel_map({ 0 }) .. number(tap.of == "device" and tap.serial or ANY) .. pulse.text(tap.of == "monitor" and tap.node_name .. ".monitor" or nil)
 				.. number(ANY) .. flag(false) .. number(4)
 				.. flag(false) .. flag(false) .. flag(false) .. flag(false) .. flag(false) .. flag(true) .. flag(false)
 				.. flag(true) .. flag(true) .. pulse.properties({ { key = "media.name", text = "Level meter" }, { key = M.MARK, text = "true" } }) .. number(tap.of == "program" and tap.serial or ANY)
@@ -113,20 +113,20 @@ function M.levels(opts)
 		if not socket then return lose(why or "no sound server") end
 		generation = generation + 1
 		local mine = generation
-		local own = pulse.connection({ socket = socket, watch = opts.watch, memory = opts.memory, key = opts.key(), name = opts.name, id = opts.id, told = function() end, let_in = function()
+		local own = pulse.connection({ socket = socket, watch = opts.watch, memory = opts.memory, key = opts.key(), name = opts.name, id = opts.id, on_server_message = function() end, on_authenticated = function()
 			local now = conn
 			if not now or mine ~= generation then return end
 			is_in = true
 			for listening in pairs(all) do
-				listening.follower.started({ can_have_missed_some = false })
+				listening.follower.started({ can_have_missed_events = false })
 				create(now, listening)
 			end
-		end, lost = function(reason) if mine == generation then lose(reason) end end, recorded = function(channel, samples)
+		end, on_disconnected = function(reason) if mine == generation then lose(reason) end end, recorded = function(channel, samples)
 			local known = keys[channel]
 			if not known or #samples < 4 then return end
 			local peak = 0
 			for at = 1, #samples - 3, 4 do peak = math.max(peak, float_at(samples, at)) end
-			known.of.follower.heard({ { key = known.key, peak = math.min(peak, 1) } })
+			known.of.follower.on_event({ { key = known.key, peak = math.min(peak, 1) } })
 		end })
 		if not own.dead then conn = own end
 	end
@@ -137,10 +137,10 @@ function M.levels(opts)
 		all[listening] = true
 		local own = conn
 		if own and is_in then
-			follower.started({ can_have_missed_some = false })
+			follower.started({ can_have_missed_events = false })
 			create(own, listening)
 		elseif not own then begin() end
-		return { stop = function()
+		return { cancel = function()
 			if listening.is_stopped then return end
 			listening.is_stopped, all[listening] = true, nil
 			local now = conn

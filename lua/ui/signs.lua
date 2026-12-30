@@ -190,7 +190,7 @@ local function draw_of(name)
 	return draw
 end
 
-function M.shown(name, color, outline)
+function M.create_icon_element(name, color, outline)
 	--: is(name, String); is(color, Number); is(outline, Number)
 	--: returns(Optional(elements.Element))
 	local draw = draw_of(name)

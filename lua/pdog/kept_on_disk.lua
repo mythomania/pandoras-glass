@@ -218,7 +218,7 @@ function M.new(o)
 		--: returns()
 		if by_path[one.path] ~= one then return end
 		by_path[one.path] = nil
-		sorted.take(one.path)
+		sorted.remove(one.path)
 		unwatch(one)
 	end
 	-- Something else has its path: from now on only its token says where it is.
@@ -243,7 +243,7 @@ function M.new(o)
 			earlier[one.path], earlier[to] = one, nil
 		end
 		one.path, by_path[to] = to, one
-		sorted.put(to)
+		sorted.insert(to)
 		set_state(one, "there")
 		since[one.id] = nil
 		watch(one)
@@ -252,7 +252,7 @@ function M.new(o)
 		--: is(one, Record); is(to, String)
 		--: returns()
 		local moves, from = {}, one.path --: is(moves, List(Move))
-		local below = sorted.from(from, from .. "/")
+		local below = sorted.find_exact_and_prefix_matches(from, from .. "/")
 		put(one, to, moves)
 		set_token(one, token_at(to) or one.token)
 		moves[#moves + 1] = { key = M.PREFIX .. one.id, from = from, to = to }
@@ -284,7 +284,7 @@ function M.new(o)
 		end
 		while depth > 0 do
 			local status = o.status(above(depth))
-			if status and status.kind == "dir" then break end
+			if status and status.file_type == "dir" then break end
 			depth = depth - 1
 		end
 		local folder, missing, rest = above(depth), names[depth + 1] or "", table.concat(names, "/", depth + 2)
@@ -300,7 +300,7 @@ function M.new(o)
 		local entries = o.list(folder)
 		if not entries or #entries > MOST_LOOKED then return nil end
 		for _, entry in ipairs(entries) do
-			if entry.name ~= missing and (rest == "" or entry.kind == "dir") and token_at(candidate(entry.name)) == one.token then
+			if entry.name ~= missing and (rest == "" or entry.file_type == "dir") and token_at(candidate(entry.name)) == one.token then
 				hints[spot], fails[spot] = entry.name, nil
 				return candidate(entry.name)
 			end
@@ -360,7 +360,7 @@ function M.new(o)
 		set_state(one, state)
 		if state ~= "lost" and not by_path[path] then
 			by_path[path] = one
-			sorted.put(path)
+			sorted.insert(path)
 		elseif state ~= "lost" then set_state(one, "lost") end
 		return one
 	end
@@ -481,11 +481,11 @@ function M.new(o)
 	end, moved = function(from, to)
 		local moves = {} --: is(moves, List(Move))
 		-- Nothing was at `to` a moment ago, so what is still recorded there is gone, unless it's the moved thing itself, which was already found there.
-		for _, path in ipairs(sorted.from(to, to .. "/")) do
+		for _, path in ipairs(sorted.find_exact_and_prefix_matches(to, to .. "/")) do
 			local one = by_path[path]
 			if one and one.token ~= "" and token_at(path) ~= one.token then lose(one, moves) end
 		end
-		for _, path in ipairs(sorted.from(from, from .. "/")) do
+		for _, path in ipairs(sorted.find_exact_and_prefix_matches(from, from .. "/")) do
 			local one = by_path[path]
 			if one then put(one, to .. path:sub(#from + 1), moves) end
 		end

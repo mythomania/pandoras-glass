@@ -6,28 +6,28 @@ local M = {}
 
 -- The item with this key starts at offset from the start of the view. index: its last known index. x: the horizontal scroll position, from
 -- the side where reading starts, for views that scroll horizontally.
---: At = { key = Optional(String), index = Number, offset = Number, x = Optional(Number) }
+--: ScrollAnchor = { key = Optional(String), index = Number, offset = Number, x = Optional(Number) }
 
 local Place = {}
 Place.__index = Place
 
 -- changes: "" is written after scrolling.
 function M.new(at)
-	--: is(at, Optional(At))
+	--: is(at, Optional(ScrollAnchor))
 	--: returns(Place)
 	return setmetatable({ key = at and at.key, index = at and at.index or 1, offset = at and at.offset or 0, x = at and at.x,
 		changes = changes.new() }, Place)
 end
 
 function Place:set(at)
-	--: is(at, At)
+	--: is(at, ScrollAnchor)
 	--: returns()
 	self.key, self.index, self.offset, self.x = at.key, at.index, at.offset, at.x
 end
 
-function Place:out()
+function Place:get_scroll_anchor()
 	local at = { key = self.key, index = self.index, offset = self.offset, x = self.x }
-	--: is(at, At)
+	--: is(at, ScrollAnchor)
 	return at
 end
 

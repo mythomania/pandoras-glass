@@ -149,7 +149,7 @@ function M.is_token(name)
 	return TOKENS[name] or false
 end
 
-function M.is_shown(parent, index)
+function M.is_child_rendered(parent, index)
 	--: is(parent, String); is(index, Number)
 	--: returns(Boolean)
 	return index == 1 or parent ~= "semantics" and parent ~= "maction"
@@ -250,7 +250,7 @@ function M.style(element)
 	return out
 end
 
-function M.outside(element)
+function M.find_unsupported_features(element)
 	--: is(element, Element)
 	--: returns(List(Outside))
 	local out = {}
@@ -293,7 +293,7 @@ function M.outside(element)
 				if own and not is_token and node.text:find("%S") then say("text in <" .. one.name .. ">", one) end
 			else
 				index = index + 1
-				if M.is_shown(one.name, index) then look(node, deep + 1) end
+				if M.is_child_rendered(one.name, index) then look(node, deep + 1) end
 			end
 		end
 	end
@@ -314,9 +314,9 @@ function M.read(source)
 			if node.is == "text" then
 				local parts = {}
 				--: is(parts, List(String))
-				tags.decoded(source, node.from, node.to, true, function(text) parts[#parts + 1] = text end)
-				trees.add(element, trees.text(table.concat(parts)))
-			else trees.add(element, made(node)) end
+				tags.decoded(source, node.start_byte, node.end_byte, true, function(text) parts[#parts + 1] = text end)
+				trees.append_child(element, trees.text(table.concat(parts)))
+			else trees.append_child(element, made(node)) end
 		end
 		return element
 	end

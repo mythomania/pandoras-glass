@@ -24,7 +24,7 @@ Timers.__index = Timers
 function M.new()
 	local waiting, new = {}, {}
 	--: is(waiting, Map(Number, Timer)); is(new, List(Timer))
-	local timers = setmetatable({ waiting = waiting, count = 0, new = new, made = 0, now = 0, added = nil }, Timers)
+	local timers = setmetatable({ waiting = waiting, count = 0, unscheduled_timers = new, made = 0, last_run_at_ms = 0, added = nil }, Timers)
 	--: is(timers.added, Optional(Function({}, {})))
 	return timers
 end
@@ -71,25 +71,25 @@ local function add(self, ms, due, f)
 	self.made = self.made + 1
 	local timer = { ms = ms, due = due, at = 0, order = self.made, place = 0, is_over = false, run = f }
 	--: is(timer, Timer)
-	self.new[#self.new + 1] = timer
+	self.unscheduled_timers[#self.unscheduled_timers + 1] = timer
 	local added = self.added
 	if added then added() end
 	return timer
 end
 
-function Timers:after(ms, f)
+function Timers:schedule_after(ms, f)
 	--: is(ms, Number); is(f, Function({}, {}))
 	--: returns(Timer)
 	return add(self, ms, nil, f)
 end
 
-function Timers:at(time, f)
+function Timers:schedule_at(time, f)
 	--: is(time, Number); is(f, Function({}, {}))
 	--: returns(Timer)
 	return add(self, 0, time, f)
 end
 
-function Timers:stop(timer)
+function Timers:cancel_timer(timer)
 	--: is(timer, Timer)
 	--: returns()
 	timer.is_over = true
@@ -99,9 +99,9 @@ end
 local function begin_new(self, now)
 	--: is(self, Timers); is(now, Number)
 	--: returns()
-	local new, none = self.new, {}
+	local new, none = self.unscheduled_timers, {}
 	--: is(none, List(Timer))
-	self.new = none
+	self.unscheduled_timers = none
 	for _, timer in ipairs(new) do
 		if not timer.is_over then
 			timer.at = timer.due or now + timer.ms
@@ -114,7 +114,7 @@ end
 function Timers:run(now)
 	--: is(now, Number)
 	--: returns(Optional(Number))
-	self.now = now
+	self.last_run_at_ms = now
 	begin_new(self, now)
 	local due, waiting = {}, self.waiting
 	--: is(due, List(Timer))

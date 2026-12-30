@@ -21,7 +21,7 @@ end
 function M.param(begins)
 	--: is(begins, Function({ invoking.Args }, { String }))
 	--: returns(invoking.Param)
-	return { name = "to", wants = M.WANTS, label = "Save as", begins = begins }
+	return { name = "to", value_type = M.WANTS, label = "Save as", get_initial_text = begins }
 end
 
 function M.read(value)

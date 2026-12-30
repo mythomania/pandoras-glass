@@ -41,17 +41,17 @@ local function record(required, optional)
 	--: returns(Type)
 	local fields = {}
 	--: is(fields, List(types.Field))
-	for name, own in pairs(required) do fields[#fields + 1] = { name = name, type = own, is_required = true } end
-	for name, own in pairs(optional) do fields[#fields + 1] = { name = name, type = own, is_required = false } end
+	for name, own in pairs(required) do fields[#fields + 1] = { name = name, data_type = own, is_required = true } end
+	for name, own in pairs(optional) do fields[#fields + 1] = { name = name, data_type = own, is_required = false } end
 	table.sort(fields, function(a, b) return a.name < b.name end)
-	return { is = "record", fields = fields, others = types.anything("extensions begin with _") }
+	return { is = "record", fields = fields, additional_fields_type = types.anything("extensions begin with _") }
 end
 local function list(of)
 	--: is(of, Type)
 	--: returns(Type)
-	return { is = "list", of = of }
+	return { is = "list", element_type = of }
 end
-local AMOUNT = { is = "number", is_whole = false }
+local AMOUNT = { is = "number", is_integer = false }
 --: is(AMOUNT, Type)
 AUTHORS = list(record({}, { name = TEXT, url = TEXT, avatar = TEXT }))
 local JSON_FEED = record({ version = TEXT, title = TEXT, items = list(record({ id = TEXT }, { url = TEXT, external_url = TEXT, title = TEXT, content_html = TEXT, content_text = TEXT, summary = TEXT, image = TEXT,
@@ -97,7 +97,7 @@ function M.read(formats, text)
 		local fields = value ~= nil and schema.fields(value) or NONE
 		local version = fields.version
 		if value == nil or type(version) ~= "string" or not version:find("jsonfeed.org", 1, true) then return nil, nil, { why or "it isn't a JSON Feed" } end
-		return "JSON feed", value, types.check(value, JSON_FEED, NO_NAMES)
+		return "JSON feed", value, types.validate_value(value, JSON_FEED, NO_NAMES)
 	end
 	local root, why = xml.read(text)
 	if not root then return nil, nil, { why or "" } end
@@ -105,15 +105,15 @@ function M.read(formats, text)
 	for _, start in ipairs(formats.starts) do
 		if start.name == root.name and start.space == root.space then
 			local value = xml_values.read(root, start.type, NO_NAMES)
-			return (start.space == ATOM and "Atom " or "RSS ") .. start.name, value, types.check(value, start.type, NO_NAMES)
+			return (start.space == ATOM and "Atom " or "RSS ") .. start.name, value, types.validate_value(value, start.type, NO_NAMES)
 		end
 	end
 	return nil, nil, { "it's " .. root.name .. ", no feed" }
 end
 
 function M.connect(tools, reach, formats, path, options)
-	--: is(tools, routes.Tools)
-	--: is(reach, streams.Reach)
+	--: is(tools, routes.HttpServiceDependencies)
+	--: is(reach, streams.Connector)
 	--: is(formats, Formats)
 	--: is(path, String)
 	--: is(options, Options)
@@ -121,16 +121,16 @@ function M.connect(tools, reach, formats, path, options)
 	local ANY = types.anything("one of the formats")
 	local BYTES = { is = "bytes" }
 	--: is(BYTES, Type)
-	local takes = { { name = "etag", type = TEXT, is_required = false }, { name = "modified", type = TEXT, is_required = false } }
+	local takes = { { name = "etag", data_type = TEXT, is_required = false }, { name = "modified", data_type = TEXT, is_required = false } }
 	--: is(takes, List(types.Field))
 	local either = {}
 	--: is(either, List(Type))
 	for _, start in ipairs(formats.starts) do either[#either + 1] = start.type end
 	either[#either + 1] = JSON_FEED
 	local gives = record({ is = TEXT }, { feed = { is = "either", types = either }, etag = TEXT, modified = TEXT, ttl = AMOUNT })
-	local about = { name = "feed", about = "", operations = { { name = "read", about = "", takes = { is = "record", fields = takes, others = nil }, gives = gives, effect = "none", is_in_parts = false, is_old = false } }, names = {}, gaps = {} }
+	local about = { name = "feed", description = "", operations = { { name = "read", about = "", takes = { is = "record", fields = takes, additional_fields_type = nil }, gives = gives, effect = "none", is_in_parts = false, is_old = false } }, names = {}, gaps = {} }
 	--: is(about, services.Service)
-	local inner = { name = "", about = "", operations = { { name = "read", about = "", takes = { is = "record", fields = takes, others = nil }, gives = ANY, effect = "none", is_in_parts = false, is_old = false } }, names = {}, gaps = {} }
+	local inner = { name = "", description = "", operations = { { name = "read", about = "", takes = { is = "record", fields = takes, additional_fields_type = nil }, gives = ANY, effect = "none", is_in_parts = false, is_old = false } }, names = {}, gaps = {} }
 	--: is(inner, services.Service)
 	local below = routes.connect(tools, reach, inner, { read = { method = "GET", path = path,
 		places = { { field = "etag", name = "If-None-Match", is = "header", style = "simple", is_exploded = false }, { field = "modified", name = "If-Modified-Since", is = "header", style = "simple", is_exploded = false } },
@@ -147,27 +147,27 @@ function M.connect(tools, reach, formats, path, options)
 		--: is(arguments, services.Arguments)
 		--: is(hearing, services.Hearing)
 		--: returns(services.Call)
-		return below.call(name, arguments, { progress = hearing.progress, ended = function(outcome)
-			if outcome.is ~= "answer" then return hearing.ended(outcome) end
+		return below.call(name, arguments, { progress = hearing.progress, on_ended = function(outcome)
+			if outcome.is ~= "answer" then return hearing.on_ended(outcome) end
 			local got = schema.fields(outcome.value) or NONE
 			local body = got.body
-			if type(body) ~= "string" then return hearing.ended(outcome) end
+			if type(body) ~= "string" then return hearing.on_ended(outcome) end
 			local kind, value, notes = M.read(formats, body)
-			if not kind or value == nil then return hearing.ended({ is = "broken", why = notes[1] or "" }) end
+			if not kind or value == nil then return hearing.on_ended({ is = "broken", error_message = notes[1] or "" }) end
 			local channel = schema.fields((schema.fields(value) or NONE).channel) or NONE
 			local fields = { is = kind, feed = value, etag = got.etag, modified = got.modified, ttl = channel.ttl }
 			--: is(fields, Fields)
-			hearing.ended({ is = "answer", value = { is = "object", fields = fields }, notes = notes })
+			hearing.on_ended({ is = "answer", value = { is = "object", fields = fields }, notes = notes })
 		end })
 	end
-	return { about = about, call = call, follow = function(hear)
+	return { service_description = about, call = call, follow = function(hear)
 		local is_over, failures, last, is_away = false, 0, {}, false
 		--: is(last, services.Arguments)
 		local current = nil
 		--: is(current, Optional(services.Call))
 		local function ask()
 			if is_over then return end
-			current = call("read", last, { ended = function(outcome)
+			current = call("read", last, { on_ended = function(outcome)
 				if is_over then return end
 				local pause = options.every_ms
 				if outcome.is == "answer" then
@@ -178,7 +178,7 @@ function M.connect(tools, reach, formats, path, options)
 					if got.is ~= "same" then
 						-- A site that has neither of these would say every time that it has changed.
 						last = { etag = got.etag, modified = got.etag == nil and got.modified or nil }
-						hear({ is = "changed", what = "feed", value = outcome.value })
+						hear({ is = "changed", event_name = "feed", value = outcome.value })
 					end
 					local ttl = got.ttl
 					if type(ttl) == "number" then pause = math.max(pause, ttl * MINUTE) end
@@ -187,20 +187,20 @@ function M.connect(tools, reach, formats, path, options)
 					pause = pause * 2 ^ failures
 					local why = outcome.is
 					if outcome.is == "not now" then
-						why = outcome.why
+						why = outcome.error_message
 						pause = math.max(pause, outcome.after_ms or 0)
-					elseif outcome.is == "refused" then why = outcome.why elseif outcome.is == "broken" then why = outcome.why else why = outcome.is end
+					elseif outcome.is == "refused" then why = outcome.error_message elseif outcome.is == "broken" then why = outcome.error_message else why = outcome.is end
 					is_away = true
-					hear({ is = "away", why = why, again_ms = pause })
+					hear({ is = "away", error_message = why, again_ms = pause })
 				end
-				tools.wake(ask, tools.now_ms() + pause)
+				tools.schedule(ask, tools.now_ms() + pause)
 			end })
 		end
-		tools.wake(ask, tools.now_ms())
+		tools.schedule(ask, tools.now_ms())
 		return function()
 			is_over = true
 			local own = current
-			if own then own.stop() end
+			if own then own.cancel() end
 		end
 	end }
 end

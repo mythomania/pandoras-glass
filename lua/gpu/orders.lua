@@ -52,7 +52,7 @@ local HEAD = 3 -- how many steps' numbers, words of data, a sign that it's an or
 local SIGN = 0x6f726431
 local FIELDS = 7
 
-local M = { over = 0, replaces = 1, plain = 2, planes = 3 }
+local M = { source_over = 0, replaces = 1, plain = 2, planes = 3 }
 
 local MAP = 6 + #interface.reals
 M.MAP = MAP
@@ -100,7 +100,7 @@ function M.pack(memory, words, count, steps, pictures)
 	all:set(1, #steps)
 	all:set(2, size)
 	for index, value in ipairs(steps) do all:set(HEAD + index - 1, value % 2 ^ 32) end
-	local order = { all:bytes(), words:part(0, count):bytes() }
+	local order = { all:bytes(), words:subarray(0, count):bytes() }
 	--: is(order, List(Bytes))
 	for _, picture in ipairs(pictures) do order[#order + 1] = picture:bytes() end
 	return order

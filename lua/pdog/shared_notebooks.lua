@@ -27,7 +27,7 @@ local function is_below(path, outer)
 	return outer == "/" or path:sub(1, #outer + 1) == outer .. "/"
 end
 
-function M.of(all, path, name, is_single)
+function M.list_shared_notebooks(all, path, name, is_single)
 	--: is(all, List(note_files.Folder)); is(path, String); is(name, String); is(is_single, Boolean)
 	--: returns(List(Shared))
 	local out, around, longest = {}, nil, -1 --: is(out, List(Shared)); is(around, Optional(note_files.Folder)); is(longest, Number)
@@ -60,14 +60,14 @@ local function folder_below(outer, names)
 	--: returns(folders.Folder)
 	if #names == 0 then return outer end
 	local function reached(steps, fail, use)
-		--: is(steps, results.Steps); is(fail, Function({ results.Trouble }, {})); is(use, Function({ folders.Folder }, {}))
+		--: is(steps, results.OperationSequence); is(fail, Function({ results.ErrorResult }, {})); is(use, Function({ folders.Folder }, {}))
 		--: returns()
 		local function go(at, i)
 			--: is(at, folders.Folder); is(i, Number)
 			--: returns()
 			local name = names[i]
 			if not name then return use(at) end
-			steps.now(at.find_one(name, function(found)
+			steps.set_current_operation(at.find_one(name, function(found)
 				if found.is ~= "done" then return fail(found) end
 				local there = found.value
 				if not there or there.is ~= "folder" then return fail(results.failed("“" .. name .. "” isn't there anymore.")) end
@@ -77,18 +77,18 @@ local function folder_below(outer, names)
 		go(outer, 1)
 	end
 	return { list = function(told)
-		local steps = results.steps()
-		reached(steps, told, function(folder) steps.now(folder.list(told)) end)
-		return steps.running
+		local steps = results.create_operation_sequence()
+		reached(steps, told, function(folder) steps.set_current_operation(folder.list(told)) end)
+		return steps.operation
 	end, find_one = function(name, told)
-		local steps = results.steps()
-		reached(steps, told, function(folder) steps.now(folder.find_one(name, told)) end)
-		return steps.running
+		local steps = results.create_operation_sequence()
+		reached(steps, told, function(folder) steps.set_current_operation(folder.find_one(name, told)) end)
+		return steps.operation
 	end }
 end
 
 function M.new(tools, reach, root, list)
-	--: is(tools, results.Tools); is(reach, reaching.Reach); is(root, looking.Root); is(list, Function({}, { List(Shared) }))
+	--: is(tools, results.EventLoop); is(reach, reaching.ResourceClient); is(root, looking.Root); is(list, Function({}, { List(Shared) }))
 	--: returns(Places)
 	return { folders = function()
 		local out = {} --: is(out, List(note_files.Folder))

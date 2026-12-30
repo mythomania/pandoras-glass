@@ -12,11 +12,11 @@ local results = require("results")
 local steps = require("picture.steps")
 
 --: local File = files.File
---: local Running = results.Running
---: Look = { width = Number, height = Number, count = Number, has_alpha = Boolean, is_small = Boolean, media_type = String, finest = Number, problem = Optional(String), shows_preview = Boolean }
---: Tile = { step = Number, column = Number, row = Number, number = Number }
+--: local Running = results.Operation
+--: TiledImageInfo = { width = Number, height = Number, count = Number, has_alpha = Boolean, is_small = Boolean, media_type = String, finest = Number, problem = Optional(String), shows_preview = Boolean }
+--: Tile = { mipmap_level = Number, column = Number, row = Number, number = Number }
 --: extends(Tile, steps.Tile)
---: Wanted = { file = File, tile = Tile }
---: Tiles = { look = results.Lasting(Function({ File, results.Told(Look) }, { Running })), read_small = results.Lasting(Function({ File, results.Told(results.Content(String)) }, { Running })), read_tile = results.Lasting(Function({ Wanted, results.Told(results.Content(String)) }, { Running })) }
+--: TileRequest = { file = File, tile = Tile }
+--: Tiles = { read_info = results.ImmutableResult(Function({ File, results.ResultCallback(TiledImageInfo) }, { Running })), read_small = results.ImmutableResult(Function({ File, results.ResultCallback(results.Content(String)) }, { Running })), read_tile = results.ImmutableResult(Function({ TileRequest, results.ResultCallback(results.Content(String)) }, { Running })) }
 
 return {}

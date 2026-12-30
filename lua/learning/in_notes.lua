@@ -24,10 +24,10 @@ local results = require("results")
 
 local M = {}
 
---: local Running = results.Running
+--: local Running = results.Operation
 --: local Card = decks.Card
 --: Rules = { ease_of_new_percent = Number, easy_bonus_factor = Number, forgetting_factor = Number, longest_days = Number }
---: Options = { tools = results.Tools, clock = day_names.Clock, notebook = notebooks.Notebook, tag = String, rules = Rules }
+--: Options = { tools = results.EventLoop, clock = day_names.Clock, notebook = notebooks.Notebook, tag = String, rules = Rules }
 -- day: nil: it was never asked. why_not: why it can't be graded here
 --: Schedule = { written = String, day = Optional(days.Day), length_days = Number, ease_percent = Number, why_not = Optional(String) }
 --: Side = { question = String, answer = String }
@@ -39,7 +39,7 @@ M.RULES = { ease_of_new_percent = 250, easy_bonus_factor = 1.3, forgetting_facto
 local NEW = "2000-01-01"
 local LOWEST_EASE = 130
 local CHANGED = "it has changed since it was loaded"
-local PARTS = noted.parts({}, { noted.wikilink, noted.highlight("==") }, obsidian.OWN, false)
+local PARTS = noted.create_syntax_rules({}, { noted.wikilink, noted.highlight("==") }, obsidian.OWN, false)
 
 local function schedules_in(comment)
 	--: is(comment, String)
@@ -203,7 +203,7 @@ function M.open(options)
 	local function graded(schedule, how)
 		--: is(schedule, Optional(Schedule)); is(how, decks.Grade)
 		--: returns(String)
-		local today = days.number((clock.at(clock.now())))
+		local today = days.number((clock.local_time_from_unix_seconds(clock.now_unix_seconds())))
 		local ease, length, late = rules.ease_of_new_percent, 1, 0
 		local day = schedule and schedule.day
 		if schedule and day then ease, length, late = schedule.ease_percent, math.max(1, schedule.length_days), math.max(0, today - days.number(day)) end
@@ -225,14 +225,14 @@ function M.open(options)
 
 	-- With another content, unless somebody has changed the note meanwhile in the same place.
 	local function rewrite(steps, page, content, told, next_)
-		--: is(steps, results.Steps); is(page, notebooks.Page); is(content, String); is(told, results.Told(T)); is(next_, Function({ notebooks.Note }, {}))
+		--: is(steps, results.OperationSequence); is(page, notebooks.Page); is(content, String); is(told, results.ResultCallback(T)); is(next_, Function({ notebooks.Note }, {}))
 		--: returns()
 		local document, _, why = noted.open(tools, content, PARTS)
 		if not document then return told(results.failed(why or "it can't be read any more")) end
-		steps.now(notebook.change({ { is = "new content", page = page, document = document, joins = true } }, function(changed)
+		steps.set_current_operation(notebook.change({ { is = "new content", page = page, document = document, should_merge = true } }, function(changed)
 			if changed.is ~= "done" then return told(changed) end
 			local note = changed.value.notes[1]
-			if note then next_(note) else told({ is = "unclear", why = "it was written, but the note no longer exists" }) end
+			if note then next_(note) else told({ is = "unclear", error_message = "it was written, but the note no longer exists" }) end
 		end))
 	end
 
@@ -248,9 +248,9 @@ function M.open(options)
 		for _, one in ipairs(page.note.properties) do if one.name == property.names.tag then all[#all + 1] = one end end
 		-- Looks again: next_ gets what is there now, if this card still says and is what it did.
 		local function again(steps, told, next_)
-			--: is(steps, results.Steps); is(told, results.Told(T)); is(next_, Function({ notebooks.Page, Asked, Number }, {}))
+			--: is(steps, results.OperationSequence); is(told, results.ResultCallback(T)); is(next_, Function({ notebooks.Page, Asked, Number }, {}))
 			--: returns()
-			steps.now(page.note.read(function(result)
+			steps.set_current_operation(page.note.read(function(result)
 				if result.is ~= "done" then return told(result) end
 				local now = result.value.document.content
 				local found, at, count = nil, 0, 0
@@ -266,29 +266,29 @@ function M.open(options)
 			end))
 		end
 		local function put(steps, there, now, at, text, told)
-			--: is(steps, results.Steps); is(there, notebooks.Page); is(now, Asked); is(at, Number); is(text, String); is(told, results.Told(Card))
+			--: is(steps, results.OperationSequence); is(there, notebooks.Page); is(now, Asked); is(at, Number); is(text, String); is(told, results.ResultCallback(Card))
 			--: returns()
 			rewrite(steps, there, there.document.content:sub(1, now.from_source) .. text .. there.document.content:sub(now.to_source + 1), told, function(note)
 				local function lost(trouble)
-					--: is(trouble, results.Trouble)
+					--: is(trouble, results.ErrorResult)
 					--: returns()
-					told({ is = "unclear", why = "it was written, but then an error occurred: " .. results.why(trouble) })
+					told({ is = "unclear", error_message = "it was written, but then an error occurred: " .. results.error_message_from_result(trouble) })
 				end
-				steps.now(note.read(function(read)
+				steps.set_current_operation(note.read(function(read)
 					if read.is ~= "done" then return lost(read) end
 					local own = asked_in(read.value.document.content)[at]
 					local card = own and make(read.value, own, at, side)
-					if card then told(results.done(card)) else lost(results.failed("it isn't there")) end
+					if card then told(results.success(card)) else lost(results.failed("it isn't there")) end
 				end))
 			end)
 		end
-		local own = { question = blocks_of(own_side.question), answer = blocks_of(own_side.answer), properties = all, comes_back_at_unix_seconds = day and clock.from(day, 0, 0) or nil,
-		is_due = not (schedule and schedule.why_not) and (not day or days.number(day) <= days.number((clock.at(clock.now())))), is_same_as = function(other)
+		local own = { question = blocks_of(own_side.question), answer = blocks_of(own_side.answer), properties = all, comes_back_at_unix_seconds = day and clock.unix_seconds_from_local_time(day, 0, 0) or nil,
+		is_due = not (schedule and schedule.why_not) and (not day or days.number(day) <= days.number((clock.local_time_from_unix_seconds(clock.now_unix_seconds())))), is_same_as = function(other)
 			local mine, theirs = { note = page.note, number = number, side = side }, origins[other]
 			return theirs ~= nil and mine.number == theirs.number and mine.side == theirs.side and mine.note.key == theirs.note.key
 		end, grade = function(how, told)
-			local steps = results.steps()
-			for _, one in ipairs(asked.schedules) do if one.why_not and one == schedule then return results.later(tools, told, results.failed(one.why_not)) end end
+			local steps = results.create_operation_sequence()
+			for _, one in ipairs(asked.schedules) do if one.why_not and one == schedule then return results.deliver_later(tools, told, results.failed(one.why_not)) end end
 			again(steps, told, function(there, now, at)
 				local parts = {}
 				--: is(parts, List(String))
@@ -298,25 +298,25 @@ function M.open(options)
 				end
 				put(steps, there, now, at, there.document.content:sub(now.from_source + 1, now.comment_from):gsub("\n$", "") .. "\n<!--SR:" .. table.concat(parts) .. "-->", told)
 			end)
-			return steps.running
+			return steps.operation
 		end, change = nil, remove = function(told)
-			local steps = results.steps()
+			local steps = results.create_operation_sequence()
 			again(steps, told, function(there, now)
 				local text = there.document.content
-				rewrite(steps, there, text:sub(1, now.from_source) .. text:sub(now.to_source + 1):gsub("^\n", ""), told, function() told(results.nothing) end)
+				rewrite(steps, there, text:sub(1, now.from_source) .. text:sub(now.to_source + 1):gsub("^\n", ""), told, function() told(results.success_without_value) end)
 			end)
-			return steps.running
+			return steps.operation
 		end, read_note = page.note.read } --: is(own, Card)
 		origins[own] = { note = page.note, number = number, side = side }
 		return own
 	end
 
 	local function list(told)
-		--: is(told, results.Told(List(Card)))
+		--: is(told, results.ResultCallback(List(Card)))
 		--: returns(Running)
-		local steps, all = results.steps(), {}
+		local steps, all = results.create_operation_sequence(), {}
 		--: is(all, List(Card))
-		steps.now(results.list_all(function(hear) return notebook.find({ { is = "text has", name = property.names.tag, text = options.tag } }, hear) end, function(listed)
+		steps.set_current_operation(results.list_all(function(hear) return notebook.find_items({ { is = "text has", name = property.names.tag, text = options.tag } }, hear) end, function(listed)
 			--: is(listed, results.Result(List(notebooks.Note)))
 			if listed.is ~= "done" then return told(listed) end
 			local at = 0
@@ -324,12 +324,12 @@ function M.open(options)
 				--: returns()
 				at = at + 1
 				local note = listed.value[at]
-				if not note then return told(results.done(all)) end
+				if not note then return told(results.success(all)) end
 				if steps.is_stopped() then return told({ is = "stopped" }) end
 				local is_one = false
 				for _, tag in ipairs(property.texts(note.properties, property.names.tag)) do is_one = is_one or (tag .. "/"):sub(1, #options.tag + 1) == options.tag .. "/" end
 				if not is_one then return go_on() end
-				steps.now(note.read(function(page)
+				steps.set_current_operation(note.read(function(page)
 					if page.is == "done" then
 						if page.value.document.format.name == markdown.FORMAT.name then
 							for number, asked in ipairs(asked_in(page.value.document.content)) do
@@ -344,7 +344,7 @@ function M.open(options)
 			end
 			go_on()
 		end))
-		return steps.running
+		return steps.operation
 	end
 
 	local function written(blocks)
@@ -352,13 +352,13 @@ function M.open(options)
 		--: returns(String, Optional(String))
 		local why = nil
 		--: is(why, Optional(String))
-		local text = markdown.written(blocks, function(what, reason) why = why or what .. ": " .. reason end, 1, obsidian.OWN):gsub("^%s+", ""):gsub("%s+$", "")
+		local text = markdown.serialize(blocks, function(what, reason) why = why or what .. ": " .. reason end, 1, obsidian.OWN):gsub("^%s+", ""):gsub("%s+$", "")
 		if text == "" then why = why or "it's empty" end
 		if text:find("\n%s*\n") then why = why or "a card in a note can't contain an empty line" end
 		return text, why
 	end
 
-	return { name = options.tag, find = function(wanted, told)
+	return { name = options.tag, find_items = function(wanted, told)
 		return list(function(listed)
 			--: is(listed, results.Result(List(Card)))
 			if listed.is ~= "done" then return told(listed) end
@@ -370,7 +370,7 @@ function M.open(options)
 				for _, own in ipairs(one.properties) do known[#known + 1] = own end
 				if property.fits(known, wanted) then all[#all + 1] = one end
 			end
-			told(results.part(all, nil))
+			told(results.list_page_result(all, nil))
 		end)
 	end, list_due = function(told)
 		return list(function(listed)
@@ -382,46 +382,46 @@ function M.open(options)
 				if one.is_due then all[#all + 1], at[one] = one, (one.comes_back_at_unix_seconds or 1e14) + i / 1e5 end
 			end
 			table.sort(all, function(a, b) return (at[a] or 0) < (at[b] or 0) end)
-			told(results.done(all))
+			told(results.success(all))
 		end)
-	end, add_card = function(card, told)
-		local steps = results.steps()
-		for _, one in ipairs(card.properties) do return results.later(tools, told, results.failed("a card in a note only has the properties of the note, and can't have its own " .. one.name)) end
+	end, add_flashcard = function(card, told)
+		local steps = results.create_operation_sequence()
+		for _, one in ipairs(card.properties) do return results.deliver_later(tools, told, results.failed("a card in a note only has the properties of the note, and can't have its own " .. one.name)) end
 		local question, why = written(card.question)
 		local answer, reason = written(card.answer)
-		if why or reason then return results.later(tools, told, results.failed(why or reason or "")) end
+		if why or reason then return results.deliver_later(tools, told, results.failed(why or reason or "")) end
 		local text = question .. "\n?\n" .. answer
 		if not (question .. answer):find("\n") and not question:find("::", 1, true) then text = question .. "::" .. answer end
 		local again = asked_in(text)
-		if #again ~= 1 or #(again[1] or { sides = {} }).sides ~= 1 then return results.later(tools, told, results.failed("it would be read as something else")) end
+		if #again ~= 1 or #(again[1] or { sides = {} }).sides ~= 1 then return results.deliver_later(tools, told, results.failed("it would be read as something else")) end
 		local function into(note)
 			--: is(note, notebooks.Note)
 			--: returns()
-			steps.now(note.read(function(page)
+			steps.set_current_operation(note.read(function(page)
 				if page.is ~= "done" then return told(page) end
 				local content = page.value.document.content
 				local before = content:gsub("%s+$", "")
 				rewrite(steps, page.value, (before == "" and "" or before .. "\n\n") .. text .. "\n", told, function(now)
-					steps.now(now.read(function(read)
+					steps.set_current_operation(now.read(function(read)
 						local all = read.is == "done" and asked_in(read.value.document.content) or {}
 						local own = all[#all]
 						local new = read.is == "done" and own and make(read.value, own, #all, 1)
-						if new then told(results.done(new)) else told({ is = "unclear", why = "it was written, but can't be found" }) end
+						if new then told(results.success(new)) else told({ is = "unclear", error_message = "it was written, but can't be found" }) end
 					end))
 				end)
 			end))
 		end
-		steps.now(results.list_all(function(hear) return notebook.find({ { is = "text is", name = property.names.tag, text = options.tag } }, hear) end, function(listed)
+		steps.set_current_operation(results.list_all(function(hear) return notebook.find_items({ { is = "text is", name = property.names.tag, text = options.tag } }, hear) end, function(listed)
 			--: is(listed, results.Result(List(notebooks.Note)))
 			if listed.is ~= "done" then return told(listed) end
 			for _, note in ipairs(listed.value) do if note.title == options.tag then return into(note) end end
-			steps.now(notebook.change({ { is = "new note", title = options.tag, blocks = {}, properties = { property.tag(options.tag) } } }, function(changed)
+			steps.set_current_operation(notebook.change({ { is = "new note", title = options.tag, blocks = {}, properties = { property.tag(options.tag) } } }, function(changed)
 				if changed.is ~= "done" then return told(changed) end
 				local note = changed.value.notes[1]
-				if note then into(note) else told({ is = "unclear", why = "a note was created for it, but no longer exists" }) end
+				if note then into(note) else told({ is = "unclear", error_message = "a note was created for it, but no longer exists" }) end
 			end))
 		end))
-		return steps.running
+		return steps.operation
 	end }
 end
 

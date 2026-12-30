@@ -184,7 +184,7 @@ if outside.arguments[1] == "--write" then
 		return table.concat(parts)
 	end
 	local text = "-- Made by lua/annotated_lua/places.lua --write from what lua/annotated_lua/syntax.lua reads. Which kinds of nodes have which neighbors in them, after what the language allows between the two; and which kinds each of their fields can have.\n"
-		.. "local M = {\n\tplaces = {\n" .. listed(lines) .. "\t},\n\tchildren = {\n" .. listed(kinds_of) .. "\t},\n}\n--: is(M, { places = List(String), children = List(String) })\n\nreturn M\n"
+		.. "local M = {\n\tgap_positions = {\n" .. listed(lines) .. "\t},\n\tchildren = {\n" .. listed(kinds_of) .. "\t},\n}\n--: is(M, { gap_positions = List(String), children = List(String) })\n\nreturn M\n"
 	-- As the other generators do it.
 	local settings = require("pdog.conventions").formatting
 	if settings.is_on then
@@ -201,7 +201,7 @@ local function fail(text)
 	failures = failures + 1
 	outside.print_error(text)
 end
-local known, gained = places.listed(), {}
+local known, gained = places.get_allowed_gaps(), {}
 for _, line in ipairs(lines) do
 	local what, key = line:match("^(%l+)\t(.*)$")
 	if not known[key] then
@@ -226,7 +226,7 @@ if #gained > 0 then
 end
 
 -- Two texts of one program.
-local lay_out, respell = layout.compile(plainest, grammar, known, spelling.looks(plainest)), spelling.compile(plainest, grammar)
+local lay_out, respell = layout.compile(plainest, grammar, known, spelling.layout_options_from_style(plainest)), spelling.compile(plainest, grammar)
 local function plain(text)
 	for _ = 1, 8 do
 		local own = respell(flat.read(text, false))

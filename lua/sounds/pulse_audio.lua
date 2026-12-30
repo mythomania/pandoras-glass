@@ -13,7 +13,7 @@ local schema = require("net.schema")
 local sound_devices = require("sounds.sound_devices")
 local words = require("commands.words")
 
---: local Steps = results.Steps
+--: local Steps = results.OperationSequence
 --: local Fields = schema.Fields
 -- What pactl calls one kind of thing, in a list and in what is done with one.
 --: Words = { list = String, one = String }
@@ -27,8 +27,8 @@ local NOT_PLUGGED = "not available"
 
 return function(runner, end_recording)
 	--: is(runner, running.Runner)
-	--: is(end_recording, Optional(Function({ Number, results.Told(results.Nothing) }, { results.Running })))
-	local tools = runner.tools
+	--: is(end_recording, Optional(Function({ Number, results.ResultCallback(results.NoValue) }, { results.Operation })))
+	local tools = runner.event_loop
 	local function call(said)
 		--: is(said, List(String))
 		--: returns(words.Call)
@@ -38,24 +38,24 @@ return function(runner, end_recording)
 	end
 	local function doing(said)
 		--: is(said, List(String))
-		--: returns(Function({ results.Told(results.Nothing) }, { results.Running }))
+		--: returns(Function({ results.ResultCallback(results.NoValue) }, { results.Operation }))
 		return function(told)
-			--: is(told, results.Told(results.Nothing))
-			local steps = results.steps()
-			running.run(runner, steps, call(said), told, function() told(results.nothing) end)
-			return steps.running
+			--: is(told, results.ResultCallback(results.NoValue))
+			local steps = results.create_operation_sequence()
+			running.run(runner, steps, call(said), told, function() told(results.success_without_value) end)
+			return steps.operation
 		end
 	end
 
 	local function ask(steps, what, fail, next_)
 		--: is(steps, Steps)
 		--: is(what, List(String))
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ json.Json }, {}))
 		--: returns()
 		local arguments = { pactl.itself.format("json") } --: is(arguments, List(pactl.OfPactl))
 		for _, one in ipairs(what) do arguments[#arguments + 1] = pactl.itself.raw(one) end
-		following.look(runner, steps, pactl.itself.call(arguments), fail, function(output)
+		following.run_read_only(runner, steps, pactl.itself.call(arguments), fail, function(output)
 			local read, why = json.read(output)
 			if read == nil then return fail(results.failed("pactl told something else than what there is: " .. (why or ""))) end
 			next_(read)
@@ -64,7 +64,7 @@ return function(runner, end_recording)
 	local function list(steps, of, fail, next_)
 		--: is(steps, Steps)
 		--: is(of, Words)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ List(Fields) }, {}))
 		--: returns()
 		ask(steps, { "list", of.list }, fail, function(read)
@@ -94,7 +94,7 @@ return function(runner, end_recording)
 		--: returns(sound_devices.Levels)
 		local function look(steps, fail, next_)
 			--: is(steps, Steps)
-			--: is(fail, Function({ results.Trouble }, {}))
+			--: is(fail, Function({ results.ErrorResult }, {}))
 			--: is(next_, Function({ Fields }, {}))
 			--: returns()
 			list(steps, of, fail, function(all)
@@ -103,30 +103,30 @@ return function(runner, end_recording)
 			end)
 		end
 		local own = { find_level = function(told)
-			--: is(told, results.Told(sound_devices.Level))
-			local steps = results.steps()
+			--: is(told, results.ResultCallback(sound_devices.Level))
+			local steps = results.create_operation_sequence()
 			look(steps, told, function(fields)
 				local most = 0
 				for _, one in ipairs(volumes(fields)) do most = math.max(most, one) end
 				told({ is = "done", value = { volume = most / FULL, is_muted = fields.mute == true } })
 			end)
-			return steps.running
+			return steps.operation
 		end, change_volume = function(volume, told)
 			--: is(volume, Number)
-			--: is(told, results.Told(results.Nothing))
-			if not (volume >= 0) then return results.later(tools, told, results.failed("a volume can't be less than 0")) end
-			local steps = results.steps()
+			--: is(told, results.ResultCallback(results.NoValue))
+			if not (volume >= 0) then return results.deliver_later(tools, told, results.failed("a volume can't be less than 0")) end
+			local steps = results.create_operation_sequence()
 			look(steps, told, function(fields)
 				local before, most = volumes(fields), 0
 				for _, one in ipairs(before) do most = math.max(most, one) end
 				local said = { "set-" .. of.one .. "-volume", tostring(number) }
 				for _, one in ipairs(before) do said[#said + 1] = ("%d"):format(math.floor(volume * FULL * (most > 0 and one / most or 1) + 0.5)) end
-				running.run(runner, steps, call(said), told, function() told(results.nothing) end)
+				running.run(runner, steps, call(said), told, function() told(results.success_without_value) end)
 			end)
-			return steps.running
+			return steps.operation
 		end, change_is_muted = function(whether, told)
 			--: is(whether, Boolean)
-			--: is(told, results.Told(results.Nothing))
+			--: is(told, results.ResultCallback(results.NoValue))
 			return doing({ "set-" .. of.one .. "-mute", tostring(number), whether and "1" or "0" })(told)
 		end }
 		--: is(own, sound_devices.Levels)
@@ -143,10 +143,10 @@ return function(runner, end_recording)
 	local numbers = weak_map() --: is(numbers, Map(sound_devices.SoundDevice, Number))
 	local function list_devices(of)
 		--: is(of, Words)
-		--: returns(Function({ results.Told(List(sound_devices.SoundDevice)) }, { results.Running }))
+		--: returns(Function({ results.ResultCallback(List(sound_devices.SoundDevice)) }, { results.Operation }))
 		return function(told)
-			--: is(told, results.Told(List(sound_devices.SoundDevice)))
-			local steps = results.steps()
+			--: is(told, results.ResultCallback(List(sound_devices.SoundDevice)))
+			local steps = results.create_operation_sequence()
 			ask(steps, { "info" }, told, function(info)
 				local server = schema.fields(info) or NONE
 				local usual = schema.text(server["default_" .. of.one .. "_name"])
@@ -174,17 +174,17 @@ return function(runner, end_recording)
 							devices[#devices + 1] = device
 						end
 					end
-					told(results.done(devices))
+					told(results.success(devices))
 				end)
 			end)
-			return steps.running
+			return steps.operation
 		end
 	end
 
 	local function list_recording(told)
-		--: is(told, results.Told(results.WithLosses(List(sound_devices.Recording))))
-		--: returns(results.Running)
-		local steps = results.steps()
+		--: is(told, results.ResultCallback(results.WithDataLosses(List(sound_devices.Recording))))
+		--: returns(results.Operation)
+		local steps = results.create_operation_sequence()
 		list(steps, INPUT, told, function(sources)
 			list(steps, RECORDING, told, function(all)
 				local recording = {} --: is(recording, List(sound_devices.Recording))
@@ -198,7 +198,7 @@ return function(runner, end_recording)
 						if from then is_of_output = is_monitor(from) end
 						recording[#recording + 1] = { program_name = schema.text(properties["application.name"]), about = schema.text(properties["media.name"]), from_name = from and (schema.text(from.description) or schema.text(from.name)) or nil,
 							is_of_output = is_of_output, stop = end_recording and function(done)
-								--: is(done, results.Told(results.Nothing))
+								--: is(done, results.ResultCallback(results.NoValue))
 								return end_recording(number, done)
 							end or nil }
 					end
@@ -206,12 +206,12 @@ return function(runner, end_recording)
 				told(results.with_losses(recording, { sound_devices.PAST_THE_SERVER }))
 			end)
 		end)
-		return steps.running
+		return steps.operation
 	end
 
 	return { list_recording = list_recording, list_outputs = list_devices(OUTPUT), list_inputs = list_devices(INPUT), list_playing = function(told)
-		--: is(told, results.Told(List(sound_devices.Playing)))
-		local steps = results.steps()
+		--: is(told, results.ResultCallback(List(sound_devices.Playing)))
+		local steps = results.create_operation_sequence()
 		list(steps, STREAM, told, function(all)
 			local playing = {} --: is(playing, List(sound_devices.Playing))
 			for _, one in ipairs(all) do
@@ -220,13 +220,13 @@ return function(runner, end_recording)
 					local levels = levels_of(STREAM, number)
 					playing[#playing + 1] = { program_name = schema.text(properties["application.name"]), about = schema.text(properties["media.name"]), levels = levels, move_to = function(device, done)
 							local to = numbers[device]
-							if not to then return results.later(tools, done, results.failed("this isn't an output of the same server")) end
+							if not to then return results.deliver_later(tools, done, results.failed("this isn't an output of the same server")) end
 							return doing({ "move-sink-input", tostring(number), tostring(to) })(done)
 						end }
 				end
 			end
-			told(results.done(playing))
+			told(results.success(playing))
 		end)
-		return steps.running
+		return steps.operation
 	end, follow = following.changes(runner, call({ "subscribe" }), function(output) return output:find("\n", 1, true) ~= nil end, call({ "info" })) }
 end

@@ -23,11 +23,11 @@ local RULES = {
 } --: is(RULES, Map(String, String))
 
 local function why(reason)
-	--: is(reason, fonts.Reason)
+	--: is(reason, fonts.FontSelectionReason)
 	--: returns(String)
-	if reason.by == "none" then return "No installed font has this character." end
-	if reason.by == "own" then return ("Chosen by your settings: font %d in your order."):format(reason.n) end
-	if reason.by == "program" then return "It's included with this app." end
+	if reason.font_source == "none" then return "No installed font has this character." end
+	if reason.font_source == "own" then return ("Chosen by your settings: font %d in your order."):format(reason.n) end
+	if reason.font_source == "program" then return "It's included with this app." end
 	local rules = reason.rules
 	-- The style only decides between the fonts of a family.
 	local rule = #rules > 1 and rules[#rules] == "style" and rules[#rules - 1] or rules[#rules]
@@ -37,7 +37,7 @@ end
 return function(o)
 	--: is(o, Options)
 	return { id = "show_font", run = function(inside, at)
-		--: is(inside, shows.Inside); is(at, Optional(presentations.Point))
+		--: is(inside, shows.WindowContext); is(at, Optional(presentations.Point))
 		local list = inside.list()
 		local found = list and letter_at(list.contents, at and at.x or inside.input.x, at and at.y or inside.input.y)
 		if not found then return o.say("No text under the pointer.") end
@@ -45,6 +45,6 @@ return function(o)
 		local file = o.shown(face.file) .. (face.index > 0 and "#" .. face.index + 1 or "")
 		local name = o.name_of(face)
 		local about = ("%s  U+%04X\n%s\n%s"):format(utf8.char(found.cp), found.cp, why(reason), file)
-		o.confirm({ question = name, about = about, yes = "Copy", no = "Close", run = function() inside.copy_text("clipboard", name .. "\n" .. about) end })
+		o.confirm({ question = name, description = about, yes = "Copy", no = "Close", run = function() inside.copy_text("clipboard", name .. "\n" .. about) end })
 	end }
 end

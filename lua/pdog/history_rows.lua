@@ -15,14 +15,14 @@ local listing = require("finding.listing")
 local property = require("finding.property")
 local results = require("results")
 
---: local Running = results.Running
---: local Nothing = results.Nothing
+--: local Running = results.Operation
+--: local Nothing = results.NoValue
 --: Row = {
 --:   key = results.Key(String),
 --:   name = String,
 --:   properties = List(property.Property),
---:   go_to_step = Optional(results.Idempotent(Function({ results.Told(Nothing) }, { Running }))),
---:   undo_from_step = Optional(results.Idempotent(Function({ results.Told(Nothing) }, { Running }))),
+--:   go_to_step = Optional(results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running }))),
+--:   undo_from_step = Optional(results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running }))),
 --: }
 --: extends(Row, listing.Row)
 --: Changes = {
@@ -30,8 +30,8 @@ local results = require("results")
 --:   gone = List(String),
 --: }
 --: Listing = {
---:   list = results.ReadOnly(Function({ results.Told(results.Part(Row)) }, { Running })),
---:   find_one = results.ReadOnly(Function({ String, results.Told(Optional(Row)) }, { Running })),
+--:   list = results.ReadOnly(Function({ results.ResultCallback(results.ListPage(Row)) }, { Running })),
+--:   find_one = results.ReadOnly(Function({ String, results.ResultCallback(Optional(Row)) }, { Running })),
 --:   follow_changes = Optional(results.ReadOnly(Function({ results.Follower(Changes) }, { Running }))),
 --: }
 

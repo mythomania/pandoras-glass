@@ -18,10 +18,10 @@ local tables = require("tables.table")
 
 local M = {}
 
---: local Running = results.Running
+--: local Running = results.Operation
 --: Sheet = { format = documents.Format, open = Function({ files.File }, { tables.Tables }) }
---: Options = { tools = results.Tools, reader = documents.Reader, sheets = List(Sheet), most_bytes = Number }
---: Texts = { read_text = Function({ files.File, Optional(String), results.Told(Optional(results.Content(String))) }, { Running }), read_document = Function({ files.File, Optional(String), results.Told(Optional(documents.Document)) }, { Running }) }
+--: Options = { tools = results.EventLoop, reader = documents.DocumentReader, sheets = List(Sheet), most_bytes = Number }
+--: Texts = { read_text = Function({ files.File, Optional(String), results.ResultCallback(Optional(results.Content(String))) }, { Running }), read_document = Function({ files.File, Optional(String), results.ResultCallback(Optional(documents.Document)) }, { Running }) }
 --: Read = { format = documents.Format, content = String }
 
 M.BEGINS = 4096
@@ -79,17 +79,17 @@ function M.new(options)
 
 	-- What it is, and all of it; next_(nil) if it's nothing of all this.
 	local function recognize(steps, file, name, fail, next_)
-		--: is(steps, results.Steps); is(file, files.File); is(name, Optional(String))
-		--: is(fail, Function({ results.Trouble }, {})); is(next_, Function({ Optional(Read) }, {}))
+		--: is(steps, results.OperationSequence); is(file, files.File); is(name, Optional(String))
+		--: is(fail, Function({ results.ErrorResult }, {})); is(next_, Function({ Optional(Read) }, {}))
 		--: returns()
-		steps.now(file.read_part({ from_byte = 0, count_bytes = M.BEGINS }, function(first)
+		steps.set_current_operation(file.read_part({ from_byte = 0, count_bytes = M.BEGINS }, function(first)
 			if first.is ~= "done" then return fail(first) end
 			local begins = first.value
 			local format, size = M.format(begins, name, formats), file.size_bytes
 			if not format then return next_(nil) end
 			if #begins < M.BEGINS and #begins <= most_bytes then return next_({ format = format, content = begins }) end
 			if size and size > most_bytes then return fail(results.failed("it's too large to be searched")) end
-			steps.now(file.read_part({ from_byte = 0, count_bytes = most_bytes + 1 }, function(all)
+			steps.set_current_operation(file.read_part({ from_byte = 0, count_bytes = most_bytes + 1 }, function(all)
 				if all.is ~= "done" then return fail(all) end
 				if #all.value > most_bytes then return fail(results.failed("it's too large to be searched")) end
 				next_({ format = format, content = all.value })
@@ -98,23 +98,23 @@ function M.new(options)
 	end
 
 	local function read_document(file, name, told)
-		--: is(file, files.File); is(name, Optional(String)); is(told, results.Told(Optional(documents.Document)))
+		--: is(file, files.File); is(name, Optional(String)); is(told, results.ResultCallback(Optional(documents.Document)))
 		--: returns(Running)
-		local steps = results.steps()
+		local steps = results.create_operation_sequence()
 		recognize(steps, file, name, told, function(read)
-			if not read then return told(results.done(nil)) end
-			steps.now(reader.read({ content = read.content, format = read.format }, function(document)
+			if not read then return told(results.success(nil)) end
+			steps.set_current_operation(reader.read({ content = read.content, format = read.format }, function(document)
 				if document.is ~= "done" then return told(document) end
-				told(results.done(document.value.value))
+				told(results.success(document.value.value))
 			end))
 		end)
-		return steps.running
+		return steps.operation
 	end
 
 	local function read_sheet(steps, sheet, file, told)
-		--: is(steps, results.Steps); is(sheet, Sheet); is(file, files.File); is(told, results.Told(Optional(String)))
+		--: is(steps, results.OperationSequence); is(sheet, Sheet); is(file, files.File); is(told, results.ResultCallback(Optional(String)))
 		--: returns()
-		steps.now(tables.open_all(sheet.open(file), function(listed)
+		steps.set_current_operation(tables.open_all(sheet.open(file), function(listed)
 			if listed.is ~= "done" then return told(listed) end
 			local lines, at = {}, 0
 			--: is(lines, List(String))
@@ -122,9 +122,9 @@ function M.new(options)
 				--: returns()
 				at = at + 1
 				local one = listed.value[at]
-				if not one then return told(results.done(table.concat(lines, "\n"))) end
+				if not one then return told(results.success(table.concat(lines, "\n"))) end
 				lines[#lines + 1] = one.name
-				steps.now(results.list_all(tables.list_rows(one, {}), function(rows)
+				steps.set_current_operation(results.list_all(tables.list_rows(one, {}), function(rows)
 					--: is(rows, results.Result(List(tables.Row)))
 					if rows.is ~= "done" then return told(rows) end
 					for _, row in ipairs(rows.value) do for _, value in ipairs(row.values) do lines[#lines + 1] = tables.text(value) end end
@@ -136,18 +136,18 @@ function M.new(options)
 	end
 
 	return { read_document = read_document, read_text = function(file, name, told)
-		local steps = results.steps()
+		local steps = results.create_operation_sequence()
 		recognize(steps, file, name, told, function(read)
-			if not read then return told(results.done(nil)) end
+			if not read then return told(results.success(nil)) end
 			for _, one in ipairs(options.sheets) do if one.format.name == read.format.name then return read_sheet(steps, one, file, told) end end
-			steps.now(reader.read({ content = read.content, format = read.format }, function(document)
+			steps.set_current_operation(reader.read({ content = read.content, format = read.format }, function(document)
 				if document.is ~= "done" then return told(document) end
 				local text = documents.plain(document.value.value.blocks)
 				if not is_utf8(text) then return told(results.failed("its text isn't UTF-8")) end
-				told(results.done(text))
+				told(results.success(text))
 			end))
 		end)
-		return steps.running
+		return steps.operation
 	end }
 end
 

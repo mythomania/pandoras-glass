@@ -218,7 +218,7 @@ function CHECKS.searching_and_free_times(world, own)
 	add(world, own, idle)
 	local findable = calendars.findable(own.calendar, MARCH, function(clock) return clock end)
 	local function found(conditions) return #world.value(function(told) return findable.find(conditions, told) end).items end
-	eq(found(property.typed("LUN ch")), 1)
+	eq(found(property.conditions_from_search_text("LUN ch")), 1)
 	eq(found({ { is = "time from before", name = "starts_at", from_unix_seconds = MONDAY + 1 }, { is = "is so", name = "is_busy", is_so = true } }), 1)
 	local free = world.value(function(told) return calendars.free_times({ own.calendar }, { from_unix_seconds = MONDAY - 1800, before_unix_seconds = MONDAY + 8 * 3600 }, 3600, function(clock) return clock end, told) end)
 	local all = {}
@@ -237,7 +237,7 @@ function tests.what_cannot_be_read_is_told()
 	own.put("broken", "nonsense\r\n")
 	local findable = calendars.findable(own.calendar, MARCH, function(clock) return clock end)
 	for _, words in ipairs({ "whole", "nothing like it" }) do
-		local found = world.value(function(told) return findable.find(property.typed(words), told) end)
+		local found = world.value(function(told) return findable.find(property.conditions_from_search_text(words), told) end)
 		eq(#found.items, words == "whole" and 1 or 0)
 		eq(#found.losses, 1)
 		assert(found.losses[1].what:find("broken", 1, true), found.losses[1].what)
@@ -257,7 +257,7 @@ function tests.what_a_page_announces()
 	local root = html.reader(xml_names)([[<script type="application/ld+json">[{"@type":"MusicEvent","name":"Concert","startDate":"2026-03-02T20:00+01:00","endDate":"2026-03-02T22:30:00+0100","url":"https://hall.example/1",
 		"location":{"@type":"Place","name":"Hall","address":{"@type":"PostalAddress","streetAddress":"Way 1","addressLocality":"Smalltown"}}},{"@type":"Festival","name":"Fair","startDate":"2026-03-05","endDate":"2026-03-07"},
 		{"@type":"Event","name":"Tea","startDate":"2026-03-04T16:00"},{"@type":"Event","name":"Some day","startDate":"soon"},{"@type":"Product","name":"Cup"}]</script>]])
-	local found = require("calendars.on_pages")({ address = "https://hall.example/", facts = require("pages.facts").of(root) })
+	local found = require("calendars.on_pages")({ address = "https://hall.example/", facts = require("pages.facts").extract_items(root) })
 	eq(#found, 3)
 	eq(found[1].place, "Hall, Way 1, Smalltown")
 	eq(found[1].link, "https://hall.example/1")
@@ -337,7 +337,7 @@ local function inviting_by_mail(watch)
 	local states = {}
 	for i, one in ipairs(list(world, bob)) do states[i] = tostring(one.is_canceled) end
 	eq(table.concat(states, " "), "false true false")
-	local nothing = world.value(function(told) return bob.invitations.read({ attachments = { { name = "a.ics", content_type = "text/calendar", read = function(told) return results.later(world.tools, told, results.done("nothing")) end }, { name = "b", content_type = "text/plain", read = function() error("nobody has to read this") end } } }, told) end)
+	local nothing = world.value(function(told) return bob.invitations.read({ attachments = { { name = "a.ics", content_type = "text/calendar", read = function(told) return results.deliver_later(world.tools, told, results.success("nothing")) end }, { name = "b", content_type = "text/plain", read = function() error("nobody has to read this") end } } }, told) end)
 	eq(#nothing.value, 0)
 	eq(#nothing.losses, 1)
 	eq(nothing.losses[1].what, "a.ics")
@@ -390,7 +390,7 @@ function tests.zones_as_others_understand_them()
 		local read = fields.moments(function() end, { VTIMEZONE = { is = "list", items = { { is = "object", fields = component } } } })
 		for day = 0, 700, 5 do
 			local clock = MONDAY + day * DAY
-			local moment = read(fields.property(fields.written(clock, false), { TZID = name }))[1]
+			local moment = read(fields.property(fields.date_time_text_from_clock(clock, false), { TZID = name }))[1]
 			eq(zones.unix_seconds(moment.zone, clock), zones.unix_seconds(zone, clock), name .. " " .. day)
 		end
 	end

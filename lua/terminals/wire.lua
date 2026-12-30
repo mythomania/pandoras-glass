@@ -20,7 +20,7 @@ local concat = table.concat
 local Out = {}
 Out.__index = Out
 
-function M.out()
+function M.create_writer()
 	--: returns(Out)
 	local self = setmetatable({ parts = {} }, Out)
 	--: is(self.parts, List(String))
@@ -59,7 +59,7 @@ end
 local From = {}
 From.__index = From
 
-function M.from(bytes)
+function M.create_reader(bytes)
 	--: is(bytes, String)
 	--: returns(From)
 	return setmetatable({ all = bytes, at = 1 }, From)
@@ -233,31 +233,31 @@ function M.take_line(from)
 	return { stretches = stretches, columns = columns, marks = marks }
 end
 
-function M.sent()
+function M.create_sent_state()
 	--: returns(Sent)
 	return { rows = {}, pictures = {}, last = 0 }
 end
-function M.got()
+function M.create_received_state()
 	--: returns(Got)
 	return { rows = {}, pictures = {} }
 end
 
 local function put_ending(out, ending)
 	--: is(out, Out)
-	--: is(ending, Optional(terminal.Ending))
+	--: is(ending, Optional(terminal.ExitStatus))
 	--: returns()
 	if not ending then return out:text("") end
 	out:text(ending.is)
-	if ending.is == "returned" then out:number(ending.exit_code) elseif ending.is == "was ended" then out:number(ending.signal) else out:text(ending.why) end
+	if ending.is == "returned" then out:number(ending.exit_code) elseif ending.is == "was ended" then out:number(ending.signal) else out:text(ending.error_message) end
 end
 local function take_ending(from)
 	--: is(from, From)
-	--: returns(Optional(terminal.Ending))
+	--: returns(Optional(terminal.ExitStatus))
 	local is = from:text()
 	if is == "" then return nil end
 	if is == "returned" then return { is = "returned", exit_code = from:number() } end
 	if is == "was ended" then return { is = "was ended", signal = from:number() } end
-	return { is = "unclear", why = from:text() }
+	return { is = "unclear", error_message = from:text() }
 end
 
 function M.put_screen(out, screen, sent)
@@ -467,7 +467,7 @@ function M.put_new(out, new)
 	--: is(new, terminal.NewTerminal)
 	--: returns()
 	out:text(new.name)
-	put_list(out, new.words, function(_, word) out:text(word) end)
+	put_list(out, new.program_and_arguments, function(_, word) out:text(word) end)
 	out:text(new.directory)
 	put_list(out, new.environment, function(_, one) out:text(one.name) out:text(one.value) end)
 	M.put_size(out, new.size)
@@ -488,32 +488,32 @@ function M.take_new(from)
 		local one = { exit_code = code, why = why } --: is(one, terminal.UnclearCode)
 		return one
 	end)
-	return { name = name, words = words, directory = directory, environment = environment, size = size, unclear_codes = codes }
+	return { name = name, program_and_arguments = words, directory = directory, environment = environment, size = size, unclear_codes = codes }
 end
 
 -- What became of something, except for the value, which comes after it if it is "done".
 function M.put_trouble(out, trouble)
 	--: is(out, Out)
-	--: is(trouble, results.Trouble)
+	--: is(trouble, results.ErrorResult)
 	--: returns()
 	out:text(trouble.is)
 	if trouble.is == "not now" then
-		out:text(trouble.why)
+		out:text(trouble.error_message)
 		out:maybe(trouble.again_in_ms)
 	elseif trouble.is == "stopped" then return
-	else out:text(trouble.why) end
+	else out:text(trouble.error_message) end
 end
 -- nil: it's done.
 function M.take_trouble(from)
 	--: is(from, From)
-	--: returns(Optional(results.Trouble))
+	--: returns(Optional(results.ErrorResult))
 	local is = from:text()
 	if is == "done" then return nil end
-	if is == "failed" then return { is = "failed", why = from:text() } end
-	if is == "unclear" then return { is = "unclear", why = from:text() } end
+	if is == "failed" then return { is = "failed", error_message = from:text() } end
+	if is == "unclear" then return { is = "unclear", error_message = from:text() } end
 	if is == "stopped" then return { is = "stopped" } end
 	local why, again = from:text(), from:maybe()
-	return { is = "not now", why = why, again_in_ms = again }
+	return { is = "not now", error_message = why, again_in_ms = again }
 end
 
 return M

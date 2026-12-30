@@ -68,7 +68,7 @@ local function words_of(query)
 	return names, by_name
 end
 
-function M.with(query, first_wins)
+function M.add_error_patterns(query, first_wins)
 	--: is(query, String); is(first_wins, Boolean)
 	--: returns(String)
 	local out = {} --: is(out, List(String))

@@ -32,7 +32,7 @@ local function shown(on)
 	--: returns(String)
 	local out, at = {}, 0
 	local function upto(place, mark)
-		out[#out + 1] = on:between(at, place) .. mark
+		out[#out + 1] = on:get_text_range(at, place) .. mark
 		at = place
 	end
 	for _, one in ipairs(on:in_order()) do
@@ -51,14 +51,14 @@ local function does(run, before, after)
 	local on = new(before)
 	run(on)
 	eq(shown(on), after)
-	if #on.done > 0 then
+	if #on.undo_stack > 0 then
 		on:undo() eq(shown(on), before)
 		on:redo() eq(shown(on), after)
 	end
 end
 
 function T.typing_at_several_places()
-	does(function(on) on:type("x") end, "a|b|\n[cd]e", "ax|bx|\nx|e")
+	does(function(on) on:type_text("x") end, "a|b|\n[cd]e", "ax|bx|\nx|e")
 	does(function(on) on:paste("1\n2\n3") end, "a|b|\n[cd]e", "a1|b2|\n3|e")
 	does(function(on) on:paste("1\n2") end, "a|b|c|", "a1\n2|b1\n2|c1\n2|")
 	local on = new("[ab] c [d]")
@@ -98,7 +98,7 @@ function T.adding_carets()
 end
 
 function T.new_lines_in_blocks()
-	local code = { unit = "\t", line = "--", blocks = { opens = { "then", "do", "else", "repeat" }, heads = { "function" }, closes = { "end", "else", "elseif", "until" } } } --: is(code, line_edits.CodeLines)
+	local code = { unit = "\t", line = "--", blocks = { block_opening_words = { "then", "do", "else", "repeat" }, block_head_words = { "function" }, block_closing_words = { "end", "else", "elseif", "until" } } } --: is(code, line_edits.CodeLines)
 	local function breaks(before, after) does(function(on) line_edits.break_line(on, code) end, before, after) end
 	breaks("if a then|", "if a then\n\t|")
 	breaks("\tx = f({|", "\tx = f({\n\t\t|")
@@ -147,7 +147,7 @@ end
 
 function T.commenting()
 	local function line(on) line_edits.comment(on, { line = "--" }) end
-	local function around(on) line_edits.comment(on, { around = { "/*", "*/" } }) end
+	local function around(on) line_edits.comment(on, { block_comment_markers = { "/*", "*/" } }) end
 	does(line, "\ta|\n", "\t-- a|\n")
 	does(line, "\t-- a|\n", "\ta|\n")
 	does(line, "[  a\n\n    b]", "[  -- a\n\n  --   b]")
@@ -167,16 +167,16 @@ function T.many_lines_at_once()
 end
 
 function T.indentation_of_a_text()
-	local function of(text) return line_edits.indentation(pieces.of(text)) end
+	local function of(text) return line_edits.indentation(pieces.from_text(text)) end
 	eq(of("a\n\tb\n"), "\t") eq(of("a\n  b\n    c\n  d\n"), "  ") eq(of("a\n    b\nc"), "    ") eq(of("a\nb"), nil)
 end
 
 function T.brackets_that_belong_together()
-	local function other(text, at) return brackets.partner(pieces.of(text), at, nil, 1000000) end
+	local function other(text, at) return brackets.partner(pieces.from_text(text), at, nil, 1000000) end
 	eq(other("(a(b)c)", 0), 6) eq(other("(a(b)c)", 6), 0) eq(other("(a(b)c)", 2), 4) eq(other("(a", 0), nil) eq(other("([)]", 1), 3)
 	local long = "{" .. ("(x)"):rep(20000) .. "}"
 	eq(other(long, 0), #long - 1) eq(other(long, #long - 1), 0)
-	eq(brackets.beside(pieces.of("a)"), 2), 1) eq(brackets.beside(pieces.of("a)"), 0), nil)
+	eq(brackets.find_adjacent(pieces.from_text("a)"), 2), 1) eq(brackets.find_adjacent(pieces.from_text("a)"), 0), nil)
 end
 
 return T

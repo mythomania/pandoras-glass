@@ -20,10 +20,10 @@ local source = require("documents.source")
 
 local M = {}
 
---: local Running = results.Running
+--: local Running = results.Operation
 --: local Json = json.Json
 --: local Card = decks.Card
---: Options = { tools = results.Tools, connection = services.Connection, secret = Optional(String), name = String, note_type = String }
+--: Options = { tools = results.EventLoop, connection = services.Connection, secret = Optional(String), name = String, note_type = String }
 --: Entry = { info = Json, tags = List(String), is_due = Boolean, back = Optional(Number) }
 
 local VERSION = 6
@@ -62,7 +62,7 @@ end
 local function blocks_of(text)
 	--: is(text, String)
 	--: returns(List(documents.Block))
-	local reading = source.reading()
+	local reading = source.create_parsed_document()
 	html.collect(reading, 1, text, false)
 	return reading.blocks
 end
@@ -71,7 +71,7 @@ local function written(blocks)
 	--: returns(String, Optional(String))
 	local why = nil
 	--: is(why, Optional(String))
-	local text = html.written(blocks, function(what, reason) why = why or what .. ": " .. reason end, 1)
+	local text = html.serialize(blocks, function(what, reason) why = why or what .. ": " .. reason end, 1)
 	return (text:gsub("%s+$", "")), why
 end
 local function in_quotes(text)
@@ -86,10 +86,10 @@ function M.open(options)
 	local tools, connection = options.tools, options.connection
 
 	local function ask(steps, action, params, is_change, fail, next_)
-		--: is(steps, results.Steps); is(action, String); is(params, schema.Fields); is(is_change, Boolean); is(fail, Function({ results.Trouble }, {})); is(next_, Function({ Optional(Json) }, {}))
+		--: is(steps, results.OperationSequence); is(action, String); is(params, schema.Fields); is(is_change, Boolean); is(fail, Function({ results.ErrorResult }, {})); is(next_, Function({ Optional(Json) }, {}))
 		--: returns()
 		if steps.is_stopped() then return fail({ is = "stopped" }) end
-		steps.now(anki_connect.ask(connection, { body = { action = action, version = VERSION, key = options.secret, params = params } }, outcomes.expect(is_change, fail, function(answer)
+		steps.set_current_operation(anki_connect.ask(connection, { body = { action = action, version = VERSION, key = options.secret, params = params } }, outcomes.expect(is_change, fail, function(answer)
 			if answer.error then return fail(results.failed(answer.error)) end
 			next_(answer.result)
 		end)))
@@ -97,7 +97,7 @@ function M.open(options)
 
 	-- What there is to say about these, in this order. Those that are gone meanwhile aren't in it.
 	local function look_at(steps, ids, fail, next_)
-		--: is(steps, results.Steps); is(ids, List(Number)); is(fail, Function({ results.Trouble }, {})); is(next_, Function({ List(Entry) }, {}))
+		--: is(steps, results.OperationSequence); is(ids, List(Number)); is(fail, Function({ results.ErrorResult }, {})); is(next_, Function({ List(Entry) }, {}))
 		--: returns()
 		if #ids == 0 then return next_({}) end
 		ask(steps, "cardsInfo", { cards = numbers(ids) }, false, fail, function(infos)
@@ -165,7 +165,7 @@ function M.open(options)
 		answer = answer:match("<hr id=[\"']?answer[\"']?>(.*)$") or answer
 		-- next_: once it's sure that it's still as it was told.
 		local function unless_changed(steps, told, next_)
-			--: is(steps, results.Steps); is(told, results.Told(T)); is(next_, Function({}, {}))
+			--: is(steps, results.OperationSequence); is(told, results.ResultCallback(T)); is(next_, Function({}, {}))
 			--: returns()
 			look_at(steps, { id }, told, function(now)
 				local there = now[1]
@@ -175,41 +175,41 @@ function M.open(options)
 			end)
 		end
 		local function tell_now(steps, told)
-			--: is(steps, results.Steps); is(told, results.Told(Card))
+			--: is(steps, results.OperationSequence); is(told, results.ResultCallback(Card))
 			--: returns()
-			look_at(steps, { id }, function(trouble) told({ is = "unclear", why = "it was done, but then an error occurred: " .. results.why(trouble) }) end, function(now)
+			look_at(steps, { id }, function(trouble) told({ is = "unclear", error_message = "it was done, but then an error occurred: " .. results.error_message_from_result(trouble) }) end, function(now)
 				local there = now[1]
-				if there then told(results.done(make(there))) else told({ is = "unclear", why = "it was done, but it no longer exists" }) end
+				if there then told(results.success(make(there))) else told({ is = "unclear", error_message = "it was done, but it no longer exists" }) end
 			end)
 		end
 		local own = { question = blocks_of(schema.text(field(info, "question")) or ""), answer = blocks_of(answer), properties = own_properties, comes_back_at_unix_seconds = entry.back, is_due = entry.is_due, is_same_as = function(other) return ids[other] == id end, read_note = nil, change = nil,
 		grade = function(how, told)
-			local steps = results.steps()
+			local steps = results.create_operation_sequence()
 			unless_changed(steps, told, function()
 				ask(steps, "answerCards", { answers = { is = "list", items = { object({ cardId = id, ease = GRADES[how] or 1 }) } } }, true, told, function(done)
 					if (schema.items(done) or {})[1] ~= true then return told(results.failed("it no longer exists")) end
 					tell_now(steps, told)
 				end)
 			end)
-			return steps.running
+			return steps.operation
 		end, remove = function(told)
-			local steps = results.steps()
-			unless_changed(steps, told, function() ask(steps, "deleteNotes", { notes = numbers({ note }) }, true, told, function() told(results.nothing) end) end)
-			return steps.running
+			local steps = results.create_operation_sequence()
+			unless_changed(steps, told, function() ask(steps, "deleteNotes", { notes = numbers({ note }) }, true, told, function() told(results.success_without_value) end) end)
+			return steps.operation
 		end } --: is(own, Card)
 		local fields = field(info, "fields")
 		if field(fields, FRONT) and field(fields, BACK) then
 			own.change = function(text, told)
-				local steps = results.steps()
+				local steps = results.create_operation_sequence()
 				local front, why = written(text.question)
 				local back, reason = written(text.answer)
-				if why or reason then return results.later(tools, told, results.failed(why or reason or "")) end
+				if why or reason then return results.deliver_later(tools, told, results.failed(why or reason or "")) end
 				-- The second card of a note asks for the front.
 				if schema.number(field(info, "ord")) == 1 then front, back = back, front end
 				unless_changed(steps, told, function()
 					ask(steps, "updateNoteFields", { note = object({ id = note, fields = object({ [FRONT] = front, [BACK] = back }) }) }, true, told, function() tell_now(steps, told) end)
 				end)
-				return steps.running
+				return steps.operation
 			end
 		end
 		ids[own] = id
@@ -217,21 +217,21 @@ function M.open(options)
 	end
 
 	local function list(query, told)
-		--: is(query, String); is(told, results.Told(List(Card)))
+		--: is(query, String); is(told, results.ResultCallback(List(Card)))
 		--: returns(Running)
-		local steps = results.steps()
+		local steps = results.create_operation_sequence()
 		ask(steps, "findCards", { query = "deck:" .. in_quotes(options.name) .. query }, false, told, function(found)
 			look_at(steps, numbers_in(found), told, function(entries)
 				local all = {}
 				--: is(all, List(Card))
 				for i, one in ipairs(entries) do all[i] = make(one) end
-				told(results.done(all))
+				told(results.success(all))
 			end)
 		end)
-		return steps.running
+		return steps.operation
 	end
 
-	return { name = options.name, find = function(wanted, told)
+	return { name = options.name, find_items = function(wanted, told)
 		return list("", function(listed)
 			--: is(listed, results.Result(List(Card)))
 			if listed.is ~= "done" then return told(listed) end
@@ -243,7 +243,7 @@ function M.open(options)
 				for _, own in ipairs(one.properties) do known[#known + 1] = own end
 				if property.fits(known, wanted) then all[#all + 1] = one end
 			end
-			told(results.part(all, nil))
+			told(results.list_page_result(all, nil))
 		end)
 	end, list_due = function(told)
 		return list(" (is:due OR is:new) -is:suspended -is:buried", function(listed)
@@ -255,38 +255,38 @@ function M.open(options)
 			--: is(at, Map(Card, Number))
 			for i, one in ipairs(all) do at[one] = (one.comes_back_at_unix_seconds or math.huge) == math.huge and 1e15 + i or one.comes_back_at_unix_seconds end
 			table.sort(all, function(a, b) return (at[a] or 0) < (at[b] or 0) end)
-			told(results.done(all))
+			told(results.success(all))
 		end)
-	end, add_card = function(card, told)
-		local steps, tags = results.steps(), {}
+	end, add_flashcard = function(card, told)
+		local steps, tags = results.create_operation_sequence(), {}
 		--: is(tags, List(Json))
 		for _, one in ipairs(card.properties) do
-			if one.name ~= property.names.tag or one.is ~= "text" then return results.later(tools, told, results.failed("cards in Anki can only have tags, not the property " .. one.name)) end
-			if one.text:find("%s") or one.text == "" then return results.later(tools, told, results.failed(("%q can't be a tag in Anki: it has a space"):format(one.text))) end
+			if one.name ~= property.names.tag or one.is ~= "text" then return results.deliver_later(tools, told, results.failed("cards in Anki can only have tags, not the property " .. one.name)) end
+			if one.text:find("%s") or one.text == "" then return results.deliver_later(tools, told, results.failed(("%q can't be a tag in Anki: it has a space"):format(one.text))) end
 			tags[#tags + 1] = one.text
 		end
 		local front, why = written(card.question)
 		local back, reason = written(card.answer)
-		if why or reason then return results.later(tools, told, results.failed(why or reason or "")) end
+		if why or reason then return results.deliver_later(tools, told, results.failed(why or reason or "")) end
 		local wanted = object({ deckName = options.name, modelName = options.note_type, fields = object({ [FRONT] = front, [BACK] = back }), tags = { is = "list", items = tags } })
 		ask(steps, "createDeck", { deck = options.name }, true, told, function()
 			ask(steps, "addNote", { note = wanted }, true, told, function(added)
 				local note = schema.number(added)
-				if not note then return told({ is = "unclear", why = "Anki didn't confirm the change" }) end
+				if not note then return told({ is = "unclear", error_message = "Anki didn't confirm the change" }) end
 				local function lost(trouble)
-					--: is(trouble, results.Trouble)
+					--: is(trouble, results.ErrorResult)
 					--: returns()
-					told({ is = "unclear", why = "it was added, but then an error occurred: " .. results.why(trouble) })
+					told({ is = "unclear", error_message = "it was added, but then an error occurred: " .. results.error_message_from_result(trouble) })
 				end
 				ask(steps, "findCards", { query = ("nid:%d"):format(note) }, false, lost, function(found)
 					look_at(steps, { numbers_in(found)[1] }, lost, function(entries)
 						local first = entries[1]
-						if first then told(results.done(make(first))) else told({ is = "unclear", why = "it was added, but no longer exists" }) end
+						if first then told(results.success(make(first))) else told({ is = "unclear", error_message = "it was added, but no longer exists" }) end
 					end)
 				end)
 			end)
 		end)
-		return steps.running
+		return steps.operation
 	end }
 end
 

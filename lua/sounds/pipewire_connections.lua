@@ -31,11 +31,11 @@ end
 return function(options)
 	--: is(options, Options)
 	local function look(steps, fail, next_)
-		--: is(steps, results.Steps)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(steps, results.OperationSequence)
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ connecting.Graph }, {}))
 		--: returns()
-		following.look(options.dump, steps, pw_dump.itself.call({ pw_dump.itself.no_colors() }), fail, function(output)
+		following.run_read_only(options.dump, steps, pw_dump.itself.call({ pw_dump.itself.no_colors() }), fail, function(output)
 			local read, why = json.read(output, DEEPEST)
 			if read == nil then return fail(results.failed("pw-dump told something else than what there is: " .. (why or ""))) end
 			local graph, names = { ports = {}, links = {} }, {}
@@ -67,11 +67,11 @@ return function(options)
 	end
 
 	local function change(steps, from, to, is_wanted, fail, next_)
-		--: is(steps, results.Steps)
+		--: is(steps, results.OperationSequence)
 		--: is(from, connecting.End)
 		--: is(to, connecting.End)
 		--: is(is_wanted, Boolean)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({}, {}))
 		--: returns()
 		local program = pw_link.itself
@@ -80,8 +80,8 @@ return function(options)
 
 	-- It writes all there is at first, and then what changed.
 	local hear = following.changes(options.dump, pw_dump.itself.call({ pw_dump.itself.monitor(), pw_dump.itself.no_colors() }), function(output) return output:find("\n]", 1, true) ~= nil end, nil)
-	return connecting.connections(options.dump.tools, look, change, function(follower)
+	return connecting.connections(options.dump.event_loop, look, change, function(follower)
 		--: is(follower, results.Follower(connections.SomethingChanged))
-		return hear({ started = follower.started, interrupted = follower.interrupted, heard = function() follower.heard({}) end })
+		return hear({ started = follower.started, interrupted = follower.interrupted, on_event = function() follower.on_event({}) end })
 	end)
 end

@@ -11,10 +11,10 @@ local usages = require("actions.usage")
 local M = {}
 
 -- began: the initial slots that these come from, as text; nil: from before that was kept.
---: Own = { ids = Map(Number, String), placed = Set(String), began = Optional(String) }
+--: Own = { ids = Map(Number, String), user_placed_action_ids = Set(String), serialized_initial_slots = Optional(String) }
 --: State = Map(String, Own)
---: Options = { is_apart = Function({ String }, { Boolean }), group = Function({ String }, { Optional(String) }), count = Number, usage = usages.Usage, state = State, changed = Function({}, {}) }
---: Slots = { arrange = Function({ List(String), List(String), Map(Number, String) }, { Map(Number, String) }), place = Function({ String, String, Number }, {}) }
+--: Options = { is_manual_placement_only = Function({ String }, { Boolean }), group = Function({ String }, { Optional(String) }), count = Number, usage = usages.Usage, state = State, on_slots_changed = Function({}, {}) }
+--: Slots = { arrange = Function({ List(String), List(String), Map(Number, String) }, { Map(Number, String) }), place_action = Function({ String, String, Number }, {}) }
 
 -- So many times as much one is used before it takes another's slot; with so many uses' weight those set by hand begin.
 local RATIO, PRIOR = 2, 5
@@ -30,22 +30,22 @@ function M.new(o)
 		local own, said = state[context], {} --: is(said, List(String))
 		for slot = 1, count do said[slot] = initial[slot] or "" end
 		local began = table.concat(said, " ")
-		if own and own.began == began then return own end
-		if own and next(own.placed) then
-			own.began = began
-			o.changed()
+		if own and own.serialized_initial_slots == began then return own end
+		if own and next(own.user_placed_action_ids) then
+			own.serialized_initial_slots = began
+			o.on_slots_changed()
 			return own
 		end
-		local new = { ids = {}, placed = {}, began = began } --: is(new, Own)
+		local new = { ids = {}, user_placed_action_ids = {}, serialized_initial_slots = began } --: is(new, Own)
 		for slot = 1, count do
 			local id = initial[slot]
 			if id then
 				new.ids[slot] = id
-				if not own then usage.use({ context }, id, PRIOR) end
+				if not own then usage.record_use({ context }, id, PRIOR) end
 			end
 		end
 		state[context] = new
-		o.changed()
+		o.on_slots_changed()
 		return new
 	end
 	return {
@@ -65,7 +65,7 @@ function M.new(o)
 			for _, id in ipairs(available) do
 				offered[id] = true
 				local group = o.group(id)
-				if not there[id] and not o.is_apart(id) and not (group and has_slot[group]) then
+				if not there[id] and not o.is_manual_placement_only(id) and not (group and has_slot[group]) then
 					waiting[#waiting + 1] = id
 					if group then has_slot[group] = true end
 				end
@@ -86,13 +86,13 @@ function M.new(o)
 				--: is(weakest, Optional(Number)); is(least, Number)
 				for slot = 1, count do
 					local id = own.ids[slot]
-					local score = id and not own.placed[id] and usage.score(contexts, id) or math.huge
+					local score = id and not own.user_placed_action_ids[id] and usage.score(contexts, id) or math.huge
 					if score < least then weakest, least = slot, score end
 				end
 				if not weakest or usage.score(contexts, best) <= RATIO * least then break end
 				own.ids[weakest], is_other = best, true
 			end
-			if is_other then o.changed() end
+			if is_other then o.on_slots_changed() end
 			for slot = 1, count do
 				local id = own.ids[slot]
 				if id and offered[id] then out[slot], offered[id] = id, nil end
@@ -110,7 +110,7 @@ function M.new(o)
 			end
 			return out
 		end,
-		place = function(context, id, slot)
+		place_action = function(context, id, slot)
 			local own, from = state[context], nil
 			--: is(from, Optional(Number))
 			if not own then return end
@@ -121,8 +121,8 @@ function M.new(o)
 			end
 			for i = 1, count do if own.ids[i] == id then from = i end end
 			if from then own.ids[from] = own.ids[slot] end
-			own.ids[slot], own.placed[id] = id, true
-			o.changed()
+			own.ids[slot], own.user_placed_action_ids[id] = id, true
+			o.on_slots_changed()
 		end,
 	}
 end

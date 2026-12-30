@@ -10,10 +10,10 @@ local LENGTH = 3
 
 local M = {}
 
---: function Pieces(T) return { add = Function({ T, List(String) }, {}), find = Function({ List(String) }, { List(T) }) } end
+--: function TrigramIndex(T) return { add = Function({ T, List(String) }, {}), find = Function({ List(String) }, { List(T) }) } end
 
 function M.new()
-	--: returns(Pieces(T))
+	--: returns(TrigramIndex(T))
 	local all, texts_of, by_piece = {}, {}, {}
 	--: is(all, List(T)); is(texts_of, List(List(String))); is(by_piece, Map(String, List(Number)))
 	local function has(texts, part)

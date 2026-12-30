@@ -10,24 +10,24 @@ local file_carried = require("files.file_carried")
 local VERSION = "d357721a"
 local M = {}
 -- What each thing is that was given out, by its Entry; and in the page, where each came from.
-local NewFileWriting_of = weak.create() --: is(NewFileWriting_of, weak.Weak(carried.Entry, folder.NewFileWriting))
-local NewFileWriting_at = weak.create() --: is(NewFileWriting_at, weak.Weak(folder.NewFileWriting, String))
-local PlacedFile_of = weak.create() --: is(PlacedFile_of, weak.Weak(carried.Entry, folder.PlacedFile))
-local PlacedFile_at = weak.create() --: is(PlacedFile_at, weak.Weak(folder.PlacedFile, String))
-local Folder_of = weak.create() --: is(Folder_of, weak.Weak(carried.Entry, folder.Folder))
-local Folder_at = weak.create() --: is(Folder_at, weak.Weak(folder.Folder, String))
-local Subfolder_of = weak.create() --: is(Subfolder_of, weak.Weak(carried.Entry, folder.Subfolder))
-local Subfolder_at = weak.create() --: is(Subfolder_at, weak.Weak(folder.Subfolder, String))
-local Link_of = weak.create() --: is(Link_of, weak.Weak(carried.Entry, folder.Link))
-local Link_at = weak.create() --: is(Link_at, weak.Weak(folder.Link, String))
-local Other_of = weak.create() --: is(Other_of, weak.Weak(carried.Entry, folder.Other))
-local Other_at = weak.create() --: is(Other_at, weak.Weak(folder.Other, String))
-local InAnother_of = weak.create() --: is(InAnother_of, weak.Weak(carried.Entry, folder.InAnother))
-local InAnother_at = weak.create() --: is(InAnother_at, weak.Weak(folder.InAnother, String))
+local NewFileWriting_of = weak.create() --: is(NewFileWriting_of, weak.WeakTable(carried.Entry, folder.NewFileWriting))
+local NewFileWriting_at = weak.create() --: is(NewFileWriting_at, weak.WeakTable(folder.NewFileWriting, String))
+local PlacedFile_of = weak.create() --: is(PlacedFile_of, weak.WeakTable(carried.Entry, folder.PlacedFile))
+local PlacedFile_at = weak.create() --: is(PlacedFile_at, weak.WeakTable(folder.PlacedFile, String))
+local Folder_of = weak.create() --: is(Folder_of, weak.WeakTable(carried.Entry, folder.Folder))
+local Folder_at = weak.create() --: is(Folder_at, weak.WeakTable(folder.Folder, String))
+local Subfolder_of = weak.create() --: is(Subfolder_of, weak.WeakTable(carried.Entry, folder.Subfolder))
+local Subfolder_at = weak.create() --: is(Subfolder_at, weak.WeakTable(folder.Subfolder, String))
+local Link_of = weak.create() --: is(Link_of, weak.WeakTable(carried.Entry, folder.Link))
+local Link_at = weak.create() --: is(Link_at, weak.WeakTable(folder.Link, String))
+local Other_of = weak.create() --: is(Other_of, weak.WeakTable(carried.Entry, folder.OtherEntry))
+local Other_at = weak.create() --: is(Other_at, weak.WeakTable(folder.OtherEntry, String))
+local InAnother_of = weak.create() --: is(InAnother_of, weak.WeakTable(carried.Entry, folder.SubfolderOnlyFields))
+local InAnother_at = weak.create() --: is(InAnother_at, weak.WeakTable(folder.SubfolderOnlyFields, String))
 
 function M.NewFile(_)
-	--: is(_, carried.Side)
-	--: returns(carried.Carried(folder.NewFile))
+	--: is(_, carried.Endpoint)
+	--: returns(carried.JsonCodec(folder.NewFile))
 	local function write(value, way)
 		--: is(value, folder.NewFile)
 		--: is(way, String)
@@ -48,8 +48,8 @@ function M.NewFile(_)
 end
 
 function M.ComingFile(_)
-	--: is(_, carried.Side)
-	--: returns(carried.Carried(folder.ComingFile))
+	--: is(_, carried.Endpoint)
+	--: returns(carried.JsonCodec(folder.ComingFile))
 	local function write(value, way)
 		--: is(value, folder.ComingFile)
 		--: is(way, String)
@@ -70,19 +70,19 @@ function M.ComingFile(_)
 end
 
 function M.NewLink(_)
-	--: is(_, carried.Side)
-	--: returns(carried.Carried(folder.NewLink))
+	--: is(_, carried.Endpoint)
+	--: returns(carried.JsonCodec(folder.NewLink))
 	local function write(value, way)
 		--: is(value, folder.NewLink)
 		--: is(way, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("name", carried.text.write(value.name, way .. "/name")), carried.field("leads_to", carried.text.write(value.leads_to, way .. "/leads_to")) }) .. "}"
+		return "{" .. carried.join({ carried.field("name", carried.text.write(value.name, way .. "/name")), carried.field("leads_to", carried.text.write(value.link_target, way .. "/leads_to")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(folder.NewLink)
 		local f = values.fields(value)
-		return { name = carried.text.read(f.name), leads_to = carried.text.read(f.leads_to) }
+		return { name = carried.text.read(f.name), link_target = carried.text.read(f.leads_to) }
 	end
 	local function key()
 		--: returns(Optional(String))
@@ -92,17 +92,17 @@ function M.NewLink(_)
 end
 
 function M.NewPlace(side)
-	--: is(side, carried.Side)
-	--: returns(carried.Carried(folder.NewPlace))
+	--: is(side, carried.Endpoint)
+	--: returns(carried.JsonCodec(folder.EntryDestination))
 	local function write(value, way)
-		--: is(value, folder.NewPlace)
+		--: is(value, folder.EntryDestination)
 		--: is(way, String)
 		--: returns(String)
 		return "{" .. carried.join({ carried.field("folder", M.Folder(side).write(value.folder, way .. "/folder")), carried.field("name", carried.text.write(value.name, way .. "/name")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
-		--: returns(folder.NewPlace)
+		--: returns(folder.EntryDestination)
 		local f = values.fields(value)
 		return { folder = M.Folder(side).read(f.folder), name = carried.text.read(f.name) }
 	end
@@ -114,8 +114,8 @@ function M.NewPlace(side)
 end
 
 function M.NewPlaceOfFile(side)
-	--: is(side, carried.Side)
-	--: returns(carried.Carried(folder.NewPlaceOfFile))
+	--: is(side, carried.Endpoint)
+	--: returns(carried.JsonCodec(folder.NewPlaceOfFile))
 	local function write(value, way)
 		--: is(value, folder.NewPlaceOfFile)
 		--: is(way, String)
@@ -136,29 +136,29 @@ function M.NewPlaceOfFile(side)
 end
 
 function M.NewFileWriting(side)
-	--: is(side, carried.Side)
-	--: returns(carried.Carried(folder.NewFileWriting))
+	--: is(side, carried.Endpoint)
+	--: returns(carried.JsonCodec(folder.NewFileWriting))
 	local function write(value, way)
 		--: is(value, folder.NewFileWriting)
 		--: is(way, String)
 		--: returns(String)
 		local at = NewFileWriting_at.get(value)
 		if at then return carried.reference(at, {  }) end
-		local calls = {} --: is(calls, Map(String, carried.Callable))
+		local calls = {} --: is(calls, Map(String, carried.RemoteMethod))
 		local own_write = value.write
-		calls["write"] = { does = "changes", call = function(given, own_way, hear)
+		calls["write"] = { side_effects = "changes", call = function(given, own_way, hear)
 			local own_given = carried.content.read(given)
-			return carried.give(function(told) return own_write(own_given, told) end, carried.nothing, own_way, hear)
+			return carried.give(function(told) return own_write(own_given, told) end, carried.no_value, own_way, hear)
 		end }
 		local own_finish = value.finish
-		calls["finish"] = { does = "changes", call = function(_, own_way, hear)
+		calls["finish"] = { side_effects = "changes", call = function(_, own_way, hear)
 			return carried.give(own_finish, M.PlacedFile(side), own_way, hear)
 		end }
-		local own_give_up = value.give_up
-		calls["give_up"] = { does = "changes", call = function(_, own_way, hear)
-			return carried.give(own_give_up, carried.nothing, own_way, hear)
+		local own_give_up = value.cancel
+		calls["give_up"] = { side_effects = "changes", call = function(_, own_way, hear)
+			return carried.give(own_give_up, carried.no_value, own_way, hear)
 		end }
-		local entry = side.add(way, "folders.folder.NewFileWriting", carried.join({  }), calls)
+		local entry = side.register_object(way, "folders.folder.NewFileWriting", carried.join({  }), calls)
 		NewFileWriting_of.set(entry, value)
 		return entry.text
 	end
@@ -168,13 +168,13 @@ function M.NewFileWriting(side)
 		local f = values.fields(value)
 		local at = values.text(f.at)
 		if values.is_nil(f.can) then
-			local entry = side.find(at)
+			local entry = side.find_object(at)
 			return entry and NewFileWriting_of.get(entry) or values.wrong("NewFileWriting")
 		end
 		local own = {
-			write = function(given, told) return carried.ask(side, at, "write", "changes", carried.content.write(given, ""), carried.nothing, told) end,
+			write = function(given, told) return carried.ask(side, at, "write", "changes", carried.content.write(given, ""), carried.no_value, told) end,
 			finish = function(told) return carried.ask(side, at, "finish", "changes", nil, M.PlacedFile(side), told) end,
-			give_up = function(told) return carried.ask(side, at, "give_up", "changes", nil, carried.nothing, told) end,
+			cancel = function(told) return carried.ask(side, at, "give_up", "changes", nil, carried.no_value, told) end,
 		} --: is(own, folder.NewFileWriting)
 		NewFileWriting_at.set(own, at)
 		return own
@@ -187,42 +187,42 @@ function M.NewFileWriting(side)
 end
 
 function M.PlacedFile(side)
-	--: is(side, carried.Side)
-	--: returns(carried.Carried(folder.PlacedFile))
+	--: is(side, carried.Endpoint)
+	--: returns(carried.JsonCodec(folder.PlacedFile))
 	local function write(value, way)
 		--: is(value, folder.PlacedFile)
 		--: is(way, String)
 		--: returns(String)
 		local at = PlacedFile_at.get(value)
 		if at then return carried.reference(at, { carried.field("is", "\"file\"") }) end
-		local calls = {} --: is(calls, Map(String, carried.Callable))
+		local calls = {} --: is(calls, Map(String, carried.RemoteMethod))
 		local own_remove = value.remove
 		if own_remove then
-			calls["remove"] = { does = "can repeat", destroys = true, call = function(_, own_way, hear)
-				return carried.give(own_remove, carried.nothing, own_way, hear)
+			calls["remove"] = { side_effects = "can repeat", destroys = true, call = function(_, own_way, hear)
+				return carried.give(own_remove, carried.no_value, own_way, hear)
 			end }
 		end
 		local own_rename = value.rename
 		if own_rename then
-			calls["rename"] = { does = "changes", call = function(given, own_way, hear)
+			calls["rename"] = { side_effects = "changes", call = function(given, own_way, hear)
 				local own_given = carried.text.read(given)
 				return carried.give(function(told) return own_rename(own_given, told) end, M.PlacedFile(side), own_way, hear)
 			end }
 		end
 		local own_move_to = value.move_to
 		if own_move_to then
-			calls["move_to"] = { does = "changes", call = function(given, own_way, hear)
+			calls["move_to"] = { side_effects = "changes", call = function(given, own_way, hear)
 				local own_given = M.NewPlace(side).read(given)
 				return carried.give(function(told) return own_move_to(own_given, told) end, M.PlacedFile(side), own_way, hear)
 			end }
 		end
 		local own_make_separate = value.make_separate
 		if own_make_separate then
-			calls["make_separate"] = { does = "can repeat", call = function(_, own_way, hear)
+			calls["make_separate"] = { side_effects = "can repeat", call = function(_, own_way, hear)
 				return carried.give(own_make_separate, M.PlacedFile(side), own_way, hear)
 			end }
 		end
-		local entry = side.add(way, "folders.folder.PlacedFile", carried.join({ carried.field("is", "\"file\""), carried.field("is_hidden", carried.optional(carried.boolean).write(value.is_hidden, way .. "/is_hidden")), carried.field("told_by", carried.text.write(value.told_by, way .. "/told_by")), carried.field("name", carried.text.write(value.name, way .. "/name")), carried.field("file", file_carried.File(side).write(value.file, way .. "/file")), carried.field("count_places", carried.optional(carried.number).write(value.count_places, way .. "/count_places")) }), calls)
+		local entry = side.register_object(way, "folders.folder.PlacedFile", carried.join({ carried.field("is", "\"file\""), carried.field("is_hidden", carried.optional(carried.boolean).write(value.is_hidden, way .. "/is_hidden")), carried.field("told_by", carried.text.write(value.entity_tag, way .. "/told_by")), carried.field("name", carried.text.write(value.name, way .. "/name")), carried.field("file", file_carried.File(side).write(value.file, way .. "/file")), carried.field("count_places", carried.optional(carried.number).write(value.count_places, way .. "/count_places")) }), calls)
 		PlacedFile_of.set(entry, value)
 		return entry.text
 	end
@@ -232,19 +232,19 @@ function M.PlacedFile(side)
 		local f = values.fields(value)
 		local at = values.text(f.at)
 		if values.is_nil(f.can) then
-			local entry = side.find(at)
+			local entry = side.find_object(at)
 			return entry and PlacedFile_of.get(entry) or values.wrong("PlacedFile")
 		end
 		local can = carried.names(f.can)
 		local own = {
 			is = "file",
 			is_hidden = carried.optional(carried.boolean).read(f.is_hidden),
-			told_by = carried.text.read(f.told_by),
+			entity_tag = carried.text.read(f.told_by),
 			name = carried.text.read(f.name),
 			file = file_carried.File(side).read(f.file),
 			is_same_place = function(other) return carried.is_same(at, PlacedFile_at.get(other)) end,
 			count_places = carried.optional(carried.number).read(f.count_places),
-			remove = can["remove"] and function(told) return carried.ask(side, at, "remove", "can repeat", nil, carried.nothing, told) end or nil,
+			remove = can["remove"] and function(told) return carried.ask(side, at, "remove", "can repeat", nil, carried.no_value, told) end or nil,
 			rename = can["rename"] and function(given, told) return carried.ask(side, at, "rename", "changes", carried.text.write(given, ""), M.PlacedFile(side), told) end or nil,
 			move_to = can["move_to"] and function(given, told) return carried.ask(side, at, "move_to", "changes", M.NewPlace(side).write(given, ""), M.PlacedFile(side), told) end or nil,
 			make_separate = can["make_separate"] and function(told) return carried.ask(side, at, "make_separate", "can repeat", nil, M.PlacedFile(side), told) end or nil,
@@ -261,64 +261,64 @@ function M.PlacedFile(side)
 end
 
 function M.Folder(side)
-	--: is(side, carried.Side)
-	--: returns(carried.Carried(folder.Folder))
+	--: is(side, carried.Endpoint)
+	--: returns(carried.JsonCodec(folder.Folder))
 	local function write(value, way)
 		--: is(value, folder.Folder)
 		--: is(way, String)
 		--: returns(String)
 		local at = Folder_at.get(value)
 		if at then return carried.reference(at, {  }) end
-		local calls = {} --: is(calls, Map(String, carried.Callable))
+		local calls = {} --: is(calls, Map(String, carried.RemoteMethod))
 		local own_list = value.list
-		calls["list"] = { does = "reads", one = "find_one", call = function(_, own_way, hear)
-			return carried.give(own_list, carried.part(M.Entry(side), side), own_way, hear)
+		calls["list"] = { side_effects = "reads", item_method_name = "find_one", call = function(_, own_way, hear)
+			return carried.give(own_list, carried.list_page(M.Entry(side), side), own_way, hear)
 		end }
 		local own_find_one = value.find_one
-		calls["find_one"] = { does = "reads", call = function(given, own_way, hear)
+		calls["find_one"] = { side_effects = "reads", call = function(given, own_way, hear)
 			local own_given = carried.text.read(given)
 			return carried.give(function(told) return own_find_one(own_given, told) end, carried.optional(M.Entry(side)), own_way, hear)
 		end }
 		local own_add_file = value.add_file
 		if own_add_file then
-			calls["add_file"] = { does = "changes", call = function(given, own_way, hear)
+			calls["add_file"] = { side_effects = "changes", call = function(given, own_way, hear)
 				local own_given = M.NewFile(side).read(given)
 				return carried.give(function(told) return own_add_file(own_given, told) end, M.PlacedFile(side), own_way, hear)
 			end }
 		end
 		local own_add_file_in_pieces = value.add_file_in_pieces
 		if own_add_file_in_pieces then
-			calls["add_file_in_pieces"] = { does = "changes", call = function(given, own_way, hear)
+			calls["add_file_in_pieces"] = { side_effects = "changes", call = function(given, own_way, hear)
 				local own_given = M.ComingFile(side).read(given)
 				return carried.give(function(told) return own_add_file_in_pieces(own_given, told) end, M.NewFileWriting(side), own_way, hear)
 			end }
 		end
 		local own_add_same_file = value.add_same_file
 		if own_add_same_file then
-			calls["add_same_file"] = { does = "changes", call = function(given, own_way, hear)
+			calls["add_same_file"] = { side_effects = "changes", call = function(given, own_way, hear)
 				local own_given = M.NewPlaceOfFile(side).read(given)
 				return carried.give(function(told) return own_add_same_file(own_given, told) end, M.PlacedFile(side), own_way, hear)
 			end }
 		end
 		local own_add_folder = value.add_folder
 		if own_add_folder then
-			calls["add_folder"] = { does = "changes", call = function(given, own_way, hear)
+			calls["add_folder"] = { side_effects = "changes", call = function(given, own_way, hear)
 				local own_given = carried.text.read(given)
 				return carried.give(function(told) return own_add_folder(own_given, told) end, M.Subfolder(side), own_way, hear)
 			end }
 		end
 		local own_add_link = value.add_link
 		if own_add_link then
-			calls["add_link"] = { does = "changes", call = function(given, own_way, hear)
+			calls["add_link"] = { side_effects = "changes", call = function(given, own_way, hear)
 				local own_given = M.NewLink(side).read(given)
 				return carried.give(function(told) return own_add_link(own_given, told) end, M.Link(side), own_way, hear)
 			end }
 		end
 		local own_follow_changes = value.follow_changes
 		if own_follow_changes then
-			calls["follow_changes"] = { does = "reads", call = carried.only_followed, follow = function(own_way, hear) return carried.give_followed(own_follow_changes, carried.text, own_way, hear) end }
+			calls["follow_changes"] = { side_effects = "reads", call = carried.only_followed, follow = function(own_way, hear) return carried.give_followed(own_follow_changes, carried.text, own_way, hear) end }
 		end
-		local entry = side.add(way, "folders.folder.Folder", carried.join({  }), calls)
+		local entry = side.register_object(way, "folders.folder.Folder", carried.join({  }), calls)
 		Folder_of.set(entry, value)
 		return entry.text
 	end
@@ -328,12 +328,12 @@ function M.Folder(side)
 		local f = values.fields(value)
 		local at = values.text(f.at)
 		if values.is_nil(f.can) then
-			local entry = side.find(at)
+			local entry = side.find_object(at)
 			return entry and Folder_of.get(entry) or values.wrong("Folder")
 		end
 		local can = carried.names(f.can)
 		local own = {
-			list = function(told) return carried.ask(side, at, "list", "reads", nil, carried.part(M.Entry(side), side), told) end,
+			list = function(told) return carried.ask(side, at, "list", "reads", nil, carried.list_page(M.Entry(side), side), told) end,
 			find_one = function(given, told) return carried.ask(side, at, "find_one", "reads", carried.text.write(given, ""), carried.optional(M.Entry(side)), told) end,
 			add_file = can["add_file"] and function(given, told) return carried.ask(side, at, "add_file", "changes", M.NewFile(side).write(given, ""), M.PlacedFile(side), told) end or nil,
 			add_file_in_pieces = can["add_file_in_pieces"] and function(given, told) return carried.ask(side, at, "add_file_in_pieces", "changes", M.ComingFile(side).write(given, ""), M.NewFileWriting(side), told) end or nil,
@@ -353,84 +353,84 @@ function M.Folder(side)
 end
 
 function M.Subfolder(side)
-	--: is(side, carried.Side)
-	--: returns(carried.Carried(folder.Subfolder))
+	--: is(side, carried.Endpoint)
+	--: returns(carried.JsonCodec(folder.Subfolder))
 	local function write(value, way)
 		--: is(value, folder.Subfolder)
 		--: is(way, String)
 		--: returns(String)
 		local at = Subfolder_at.get(value)
 		if at then return carried.reference(at, { carried.field("is", "\"folder\"") }) end
-		local calls = {} --: is(calls, Map(String, carried.Callable))
+		local calls = {} --: is(calls, Map(String, carried.RemoteMethod))
 		local own_remove_if_empty = value.remove_if_empty
 		if own_remove_if_empty then
-			calls["remove_if_empty"] = { does = "can repeat", call = function(_, own_way, hear)
-				return carried.give(own_remove_if_empty, carried.nothing, own_way, hear)
+			calls["remove_if_empty"] = { side_effects = "can repeat", call = function(_, own_way, hear)
+				return carried.give(own_remove_if_empty, carried.no_value, own_way, hear)
 			end }
 		end
 		local own_rename = value.rename
 		if own_rename then
-			calls["rename"] = { does = "changes", call = function(given, own_way, hear)
+			calls["rename"] = { side_effects = "changes", call = function(given, own_way, hear)
 				local own_given = carried.text.read(given)
 				return carried.give(function(told) return own_rename(own_given, told) end, M.Subfolder(side), own_way, hear)
 			end }
 		end
 		local own_move_to = value.move_to
 		if own_move_to then
-			calls["move_to"] = { does = "changes", call = function(given, own_way, hear)
+			calls["move_to"] = { side_effects = "changes", call = function(given, own_way, hear)
 				local own_given = M.NewPlace(side).read(given)
 				return carried.give(function(told) return own_move_to(own_given, told) end, M.Subfolder(side), own_way, hear)
 			end }
 		end
 		local own_list = value.list
-		calls["list"] = { does = "reads", one = "find_one", call = function(_, own_way, hear)
-			return carried.give(own_list, carried.part(M.Entry(side), side), own_way, hear)
+		calls["list"] = { side_effects = "reads", item_method_name = "find_one", call = function(_, own_way, hear)
+			return carried.give(own_list, carried.list_page(M.Entry(side), side), own_way, hear)
 		end }
 		local own_find_one = value.find_one
-		calls["find_one"] = { does = "reads", call = function(given, own_way, hear)
+		calls["find_one"] = { side_effects = "reads", call = function(given, own_way, hear)
 			local own_given = carried.text.read(given)
 			return carried.give(function(told) return own_find_one(own_given, told) end, carried.optional(M.Entry(side)), own_way, hear)
 		end }
 		local own_add_file = value.add_file
 		if own_add_file then
-			calls["add_file"] = { does = "changes", call = function(given, own_way, hear)
+			calls["add_file"] = { side_effects = "changes", call = function(given, own_way, hear)
 				local own_given = M.NewFile(side).read(given)
 				return carried.give(function(told) return own_add_file(own_given, told) end, M.PlacedFile(side), own_way, hear)
 			end }
 		end
 		local own_add_file_in_pieces = value.add_file_in_pieces
 		if own_add_file_in_pieces then
-			calls["add_file_in_pieces"] = { does = "changes", call = function(given, own_way, hear)
+			calls["add_file_in_pieces"] = { side_effects = "changes", call = function(given, own_way, hear)
 				local own_given = M.ComingFile(side).read(given)
 				return carried.give(function(told) return own_add_file_in_pieces(own_given, told) end, M.NewFileWriting(side), own_way, hear)
 			end }
 		end
 		local own_add_same_file = value.add_same_file
 		if own_add_same_file then
-			calls["add_same_file"] = { does = "changes", call = function(given, own_way, hear)
+			calls["add_same_file"] = { side_effects = "changes", call = function(given, own_way, hear)
 				local own_given = M.NewPlaceOfFile(side).read(given)
 				return carried.give(function(told) return own_add_same_file(own_given, told) end, M.PlacedFile(side), own_way, hear)
 			end }
 		end
 		local own_add_folder = value.add_folder
 		if own_add_folder then
-			calls["add_folder"] = { does = "changes", call = function(given, own_way, hear)
+			calls["add_folder"] = { side_effects = "changes", call = function(given, own_way, hear)
 				local own_given = carried.text.read(given)
 				return carried.give(function(told) return own_add_folder(own_given, told) end, M.Subfolder(side), own_way, hear)
 			end }
 		end
 		local own_add_link = value.add_link
 		if own_add_link then
-			calls["add_link"] = { does = "changes", call = function(given, own_way, hear)
+			calls["add_link"] = { side_effects = "changes", call = function(given, own_way, hear)
 				local own_given = M.NewLink(side).read(given)
 				return carried.give(function(told) return own_add_link(own_given, told) end, M.Link(side), own_way, hear)
 			end }
 		end
 		local own_follow_changes = value.follow_changes
 		if own_follow_changes then
-			calls["follow_changes"] = { does = "reads", call = carried.only_followed, follow = function(own_way, hear) return carried.give_followed(own_follow_changes, carried.text, own_way, hear) end }
+			calls["follow_changes"] = { side_effects = "reads", call = carried.only_followed, follow = function(own_way, hear) return carried.give_followed(own_follow_changes, carried.text, own_way, hear) end }
 		end
-		local entry = side.add(way, "folders.folder.Subfolder", carried.join({ carried.field("is", "\"folder\""), carried.field("is_hidden", carried.optional(carried.boolean).write(value.is_hidden, way .. "/is_hidden")), carried.field("changed_at_unix_seconds", carried.optional(carried.number).write(value.changed_at_unix_seconds, way .. "/changed_at_unix_seconds")), carried.field("told_by", carried.text.write(value.told_by, way .. "/told_by")), carried.field("name", carried.text.write(value.name, way .. "/name")) }), calls)
+		local entry = side.register_object(way, "folders.folder.Subfolder", carried.join({ carried.field("is", "\"folder\""), carried.field("is_hidden", carried.optional(carried.boolean).write(value.is_hidden, way .. "/is_hidden")), carried.field("changed_at_unix_seconds", carried.optional(carried.number).write(value.changed_at_unix_seconds, way .. "/changed_at_unix_seconds")), carried.field("told_by", carried.text.write(value.entity_tag, way .. "/told_by")), carried.field("name", carried.text.write(value.name, way .. "/name")) }), calls)
 		Subfolder_of.set(entry, value)
 		Folder_of.set(entry, value)
 		return entry.text
@@ -441,7 +441,7 @@ function M.Subfolder(side)
 		local f = values.fields(value)
 		local at = values.text(f.at)
 		if values.is_nil(f.can) then
-			local entry = side.find(at)
+			local entry = side.find_object(at)
 			return entry and Subfolder_of.get(entry) or values.wrong("Subfolder")
 		end
 		local can = carried.names(f.can)
@@ -449,14 +449,14 @@ function M.Subfolder(side)
 			is = "folder",
 			is_hidden = carried.optional(carried.boolean).read(f.is_hidden),
 			changed_at_unix_seconds = carried.optional(carried.number).read(f.changed_at_unix_seconds),
-			told_by = carried.text.read(f.told_by),
+			entity_tag = carried.text.read(f.told_by),
 			name = carried.text.read(f.name),
 			is_same_as = function(other) return carried.is_same(at, Subfolder_at.get(other)) end,
 			is_same_place = function(other) return carried.is_same(at, Subfolder_at.get(other)) end,
-			remove_if_empty = can["remove_if_empty"] and function(told) return carried.ask(side, at, "remove_if_empty", "can repeat", nil, carried.nothing, told) end or nil,
+			remove_if_empty = can["remove_if_empty"] and function(told) return carried.ask(side, at, "remove_if_empty", "can repeat", nil, carried.no_value, told) end or nil,
 			rename = can["rename"] and function(given, told) return carried.ask(side, at, "rename", "changes", carried.text.write(given, ""), M.Subfolder(side), told) end or nil,
 			move_to = can["move_to"] and function(given, told) return carried.ask(side, at, "move_to", "changes", M.NewPlace(side).write(given, ""), M.Subfolder(side), told) end or nil,
-			list = function(told) return carried.ask(side, at, "list", "reads", nil, carried.part(M.Entry(side), side), told) end,
+			list = function(told) return carried.ask(side, at, "list", "reads", nil, carried.list_page(M.Entry(side), side), told) end,
 			find_one = function(given, told) return carried.ask(side, at, "find_one", "reads", carried.text.write(given, ""), carried.optional(M.Entry(side)), told) end,
 			add_file = can["add_file"] and function(given, told) return carried.ask(side, at, "add_file", "changes", M.NewFile(side).write(given, ""), M.PlacedFile(side), told) end or nil,
 			add_file_in_pieces = can["add_file_in_pieces"] and function(given, told) return carried.ask(side, at, "add_file_in_pieces", "changes", M.ComingFile(side).write(given, ""), M.NewFileWriting(side), told) end or nil,
@@ -478,22 +478,22 @@ function M.Subfolder(side)
 end
 
 function M.Link(side)
-	--: is(side, carried.Side)
-	--: returns(carried.Carried(folder.Link))
+	--: is(side, carried.Endpoint)
+	--: returns(carried.JsonCodec(folder.Link))
 	local function write(value, way)
 		--: is(value, folder.Link)
 		--: is(way, String)
 		--: returns(String)
 		local at = Link_at.get(value)
 		if at then return carried.reference(at, { carried.field("is", "\"link\"") }) end
-		local calls = {} --: is(calls, Map(String, carried.Callable))
+		local calls = {} --: is(calls, Map(String, carried.RemoteMethod))
 		local own_remove = value.remove
 		if own_remove then
-			calls["remove"] = { does = "can repeat", call = function(_, own_way, hear)
-				return carried.give(own_remove, carried.nothing, own_way, hear)
+			calls["remove"] = { side_effects = "can repeat", call = function(_, own_way, hear)
+				return carried.give(own_remove, carried.no_value, own_way, hear)
 			end }
 		end
-		local entry = side.add(way, "folders.folder.Link", carried.join({ carried.field("is", "\"link\""), carried.field("is_hidden", carried.optional(carried.boolean).write(value.is_hidden, way .. "/is_hidden")), carried.field("told_by", carried.text.write(value.told_by, way .. "/told_by")), carried.field("name", carried.text.write(value.name, way .. "/name")), carried.field("leads_to", carried.text.write(value.leads_to, way .. "/leads_to")) }), calls)
+		local entry = side.register_object(way, "folders.folder.Link", carried.join({ carried.field("is", "\"link\""), carried.field("is_hidden", carried.optional(carried.boolean).write(value.is_hidden, way .. "/is_hidden")), carried.field("told_by", carried.text.write(value.entity_tag, way .. "/told_by")), carried.field("name", carried.text.write(value.name, way .. "/name")), carried.field("leads_to", carried.text.write(value.link_target, way .. "/leads_to")) }), calls)
 		Link_of.set(entry, value)
 		return entry.text
 	end
@@ -503,17 +503,17 @@ function M.Link(side)
 		local f = values.fields(value)
 		local at = values.text(f.at)
 		if values.is_nil(f.can) then
-			local entry = side.find(at)
+			local entry = side.find_object(at)
 			return entry and Link_of.get(entry) or values.wrong("Link")
 		end
 		local can = carried.names(f.can)
 		local own = {
 			is = "link",
 			is_hidden = carried.optional(carried.boolean).read(f.is_hidden),
-			told_by = carried.text.read(f.told_by),
+			entity_tag = carried.text.read(f.told_by),
 			name = carried.text.read(f.name),
-			leads_to = carried.text.read(f.leads_to),
-			remove = can["remove"] and function(told) return carried.ask(side, at, "remove", "can repeat", nil, carried.nothing, told) end or nil,
+			link_target = carried.text.read(f.leads_to),
+			remove = can["remove"] and function(told) return carried.ask(side, at, "remove", "can repeat", nil, carried.no_value, told) end or nil,
 		} --: is(own, folder.Link)
 		Link_at.set(own, at)
 		return own
@@ -527,47 +527,47 @@ function M.Link(side)
 end
 
 function M.Other(side)
-	--: is(side, carried.Side)
-	--: returns(carried.Carried(folder.Other))
+	--: is(side, carried.Endpoint)
+	--: returns(carried.JsonCodec(folder.OtherEntry))
 	local function write(value, way)
-		--: is(value, folder.Other)
+		--: is(value, folder.OtherEntry)
 		--: is(way, String)
 		--: returns(String)
 		local at = Other_at.get(value)
 		if at then return carried.reference(at, { carried.field("is", "\"other\"") }) end
-		local calls = {} --: is(calls, Map(String, carried.Callable))
+		local calls = {} --: is(calls, Map(String, carried.RemoteMethod))
 		local own_remove = value.remove
 		if own_remove then
-			calls["remove"] = { does = "can repeat", destroys = true, call = function(_, own_way, hear)
-				return carried.give(own_remove, carried.nothing, own_way, hear)
+			calls["remove"] = { side_effects = "can repeat", destroys = true, call = function(_, own_way, hear)
+				return carried.give(own_remove, carried.no_value, own_way, hear)
 			end }
 		end
-		local entry = side.add(way, "folders.folder.Other", carried.join({ carried.field("is", "\"other\""), carried.field("is_hidden", carried.optional(carried.boolean).write(value.is_hidden, way .. "/is_hidden")), carried.field("told_by", carried.text.write(value.told_by, way .. "/told_by")), carried.field("name", carried.text.write(value.name, way .. "/name")) }), calls)
+		local entry = side.register_object(way, "folders.folder.Other", carried.join({ carried.field("is", "\"other\""), carried.field("is_hidden", carried.optional(carried.boolean).write(value.is_hidden, way .. "/is_hidden")), carried.field("told_by", carried.text.write(value.entity_tag, way .. "/told_by")), carried.field("name", carried.text.write(value.name, way .. "/name")) }), calls)
 		Other_of.set(entry, value)
 		return entry.text
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
-		--: returns(folder.Other)
+		--: returns(folder.OtherEntry)
 		local f = values.fields(value)
 		local at = values.text(f.at)
 		if values.is_nil(f.can) then
-			local entry = side.find(at)
+			local entry = side.find_object(at)
 			return entry and Other_of.get(entry) or values.wrong("Other")
 		end
 		local can = carried.names(f.can)
 		local own = {
 			is = "other",
 			is_hidden = carried.optional(carried.boolean).read(f.is_hidden),
-			told_by = carried.text.read(f.told_by),
+			entity_tag = carried.text.read(f.told_by),
 			name = carried.text.read(f.name),
-			remove = can["remove"] and function(told) return carried.ask(side, at, "remove", "can repeat", nil, carried.nothing, told) end or nil,
-		} --: is(own, folder.Other)
+			remove = can["remove"] and function(told) return carried.ask(side, at, "remove", "can repeat", nil, carried.no_value, told) end or nil,
+		} --: is(own, folder.OtherEntry)
 		Other_at.set(own, at)
 		return own
 	end
 	local function key(value)
-		--: is(value, folder.Other)
+		--: is(value, folder.OtherEntry)
 		--: returns(Optional(String))
 		return value.name
 	end
@@ -575,8 +575,8 @@ function M.Other(side)
 end
 
 function M.Entry(side)
-	--: is(side, carried.Side)
-	--: returns(carried.Carried(folder.Entry))
+	--: is(side, carried.Endpoint)
+	--: returns(carried.JsonCodec(folder.Entry))
 	local function write(value, way)
 		--: is(value, folder.Entry)
 		--: is(way, String)
@@ -608,59 +608,59 @@ function M.Entry(side)
 end
 
 function M.InAnother(side)
-	--: is(side, carried.Side)
-	--: returns(carried.Carried(folder.InAnother))
+	--: is(side, carried.Endpoint)
+	--: returns(carried.JsonCodec(folder.SubfolderOnlyFields))
 	local function write(value, way)
-		--: is(value, folder.InAnother)
+		--: is(value, folder.SubfolderOnlyFields)
 		--: is(way, String)
 		--: returns(String)
 		local at = InAnother_at.get(value)
 		if at then return carried.reference(at, {  }) end
-		local calls = {} --: is(calls, Map(String, carried.Callable))
+		local calls = {} --: is(calls, Map(String, carried.RemoteMethod))
 		local own_remove_if_empty = value.remove_if_empty
 		if own_remove_if_empty then
-			calls["remove_if_empty"] = { does = "can repeat", call = function(_, own_way, hear)
-				return carried.give(own_remove_if_empty, carried.nothing, own_way, hear)
+			calls["remove_if_empty"] = { side_effects = "can repeat", call = function(_, own_way, hear)
+				return carried.give(own_remove_if_empty, carried.no_value, own_way, hear)
 			end }
 		end
 		local own_rename = value.rename
 		if own_rename then
-			calls["rename"] = { does = "changes", call = function(given, own_way, hear)
+			calls["rename"] = { side_effects = "changes", call = function(given, own_way, hear)
 				local own_given = carried.text.read(given)
 				return carried.give(function(told) return own_rename(own_given, told) end, M.Subfolder(side), own_way, hear)
 			end }
 		end
 		local own_move_to = value.move_to
 		if own_move_to then
-			calls["move_to"] = { does = "changes", call = function(given, own_way, hear)
+			calls["move_to"] = { side_effects = "changes", call = function(given, own_way, hear)
 				local own_given = M.NewPlace(side).read(given)
 				return carried.give(function(told) return own_move_to(own_given, told) end, M.Subfolder(side), own_way, hear)
 			end }
 		end
-		local entry = side.add(way, "folders.folder.InAnother", carried.join({ carried.field("is_hidden", carried.optional(carried.boolean).write(value.is_hidden, way .. "/is_hidden")), carried.field("changed_at_unix_seconds", carried.optional(carried.number).write(value.changed_at_unix_seconds, way .. "/changed_at_unix_seconds")), carried.field("told_by", carried.text.write(value.told_by, way .. "/told_by")) }), calls)
+		local entry = side.register_object(way, "folders.folder.InAnother", carried.join({ carried.field("is_hidden", carried.optional(carried.boolean).write(value.is_hidden, way .. "/is_hidden")), carried.field("changed_at_unix_seconds", carried.optional(carried.number).write(value.changed_at_unix_seconds, way .. "/changed_at_unix_seconds")), carried.field("told_by", carried.text.write(value.entity_tag, way .. "/told_by")) }), calls)
 		InAnother_of.set(entry, value)
 		return entry.text
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
-		--: returns(folder.InAnother)
+		--: returns(folder.SubfolderOnlyFields)
 		local f = values.fields(value)
 		local at = values.text(f.at)
 		if values.is_nil(f.can) then
-			local entry = side.find(at)
+			local entry = side.find_object(at)
 			return entry and InAnother_of.get(entry) or values.wrong("InAnother")
 		end
 		local can = carried.names(f.can)
 		local own = {
 			is_hidden = carried.optional(carried.boolean).read(f.is_hidden),
 			changed_at_unix_seconds = carried.optional(carried.number).read(f.changed_at_unix_seconds),
-			told_by = carried.text.read(f.told_by),
+			entity_tag = carried.text.read(f.told_by),
 			is_same_as = function(other) return carried.is_same(at, Subfolder_at.get(other)) end,
 			is_same_place = function(other) return carried.is_same(at, Subfolder_at.get(other)) end,
-			remove_if_empty = can["remove_if_empty"] and function(told) return carried.ask(side, at, "remove_if_empty", "can repeat", nil, carried.nothing, told) end or nil,
+			remove_if_empty = can["remove_if_empty"] and function(told) return carried.ask(side, at, "remove_if_empty", "can repeat", nil, carried.no_value, told) end or nil,
 			rename = can["rename"] and function(given, told) return carried.ask(side, at, "rename", "changes", carried.text.write(given, ""), M.Subfolder(side), told) end or nil,
 			move_to = can["move_to"] and function(given, told) return carried.ask(side, at, "move_to", "changes", M.NewPlace(side).write(given, ""), M.Subfolder(side), told) end or nil,
-		} --: is(own, folder.InAnother)
+		} --: is(own, folder.SubfolderOnlyFields)
 		InAnother_at.set(own, at)
 		return own
 	end

@@ -21,48 +21,48 @@ function M.changes(runner, call, is_beginning, nudge)
 	--: is(call, words.Call)
 	--: is(is_beginning, Function({ String }, { Boolean }))
 	--: is(nudge, Optional(words.Call))
-	--: returns(Function({ results.Follower(sound_devices.SomethingChanged) }, { results.Running }))
-	local tools = runner.tools
+	--: returns(Function({ results.Follower(sound_devices.SomethingChanged) }, { results.Operation }))
+	local tools = runner.event_loop
 	return function(follower)
 		--: is(follower, results.Follower(sound_devices.SomethingChanged))
 		local steady, is_stopped, has_been, run = results.steady(follower), false, false, nil
-		--: is(run, Optional(commands.Run))
-		local function tell() steady.heard({}) end
+		--: is(run, Optional(commands.RunningProcess))
+		local function tell() steady.on_event({}) end
 		local again = function() end
 		again = function()
 			if is_stopped then return end
 			local begun, is_started, said = "", false, ""
-			local own, why = runner.program:run(call, { directory = runner.place, environment = runner.environment, input = nil, network = nil, notes_files = nil }, { output = function(bytes)
+			local own, why = runner.program:run(call, { directory = runner.working_directory, environment = runner.environment, input = nil, network = nil, notes_files = nil }, { output = function(bytes)
 				if is_stopped then return end
-				if is_started then return tools.wake(tell, tools.now_ms() + TOGETHER_MS) end
+				if is_started then return tools.schedule(tell, tools.now_ms() + TOGETHER_MS) end
 				begun = begun .. bytes
 				if not is_beginning(begun) then return end
 				is_started, begun = true, ""
-				steady.started({ can_have_missed_some = has_been })
+				steady.started({ can_have_missed_events = has_been })
 				has_been = true
-			end, said = function(bytes) said = (said .. bytes):sub(-1000) end, ended = function()
+			end, on_stderr = function(bytes) said = (said .. bytes):sub(-1000) end, on_exit = function()
 				if is_stopped then return end
-				tools.wake(tell, nil)
+				tools.schedule(tell, nil)
 				steady.interrupted(said ~= "" and said:gsub("%s+$", "") or "the sound server has ended")
-				tools.wake(again, tools.now_ms() + AGAIN_MS)
+				tools.schedule(again, tools.now_ms() + AGAIN_MS)
 			end })
 			run = own
 			local function poke()
 				if is_stopped or is_started or run ~= own or not nudge then return end
-				local function later() tools.wake(poke, tools.now_ms() + NUDGE_MS) end
-				running.look(runner, results.steps(), nudge, later, later)
+				local function later() tools.schedule(poke, tools.now_ms() + NUDGE_MS) end
+				running.run_read_only(runner, results.create_operation_sequence(), nudge, later, later)
 			end
 			if own then poke() end
 			if not own then
-				tools.wake(function() if not is_stopped then steady.interrupted(why or "it can't be started") end end, tools.now_ms())
-				tools.wake(again, tools.now_ms() + AGAIN_MS)
+				tools.schedule(function() if not is_stopped then steady.interrupted(why or "it can't be started") end end, tools.now_ms())
+				tools.schedule(again, tools.now_ms() + AGAIN_MS)
 			end
 		end
 		again()
-		return { stop = function()
+		return { cancel = function()
 			is_stopped = true
-			tools.wake(again, nil)
-			tools.wake(tell, nil)
+			tools.schedule(again, nil)
+			tools.schedule(tell, nil)
 			local own = run
 			if own then own:stop() end
 		end }
@@ -72,16 +72,16 @@ end
 -- What pw-dump, pw-link and pw-metadata say, pw-cli, wpctl, and pactl (seen with PipeWire 1.6.11, WirePlumber 0.5.19, PulseAudio 17.0)
 local ABSENT = { "can't connect: ", "failed to connect: ", "Could not connect to PipeWire", "Connection failure: " }
 
-function M.look(runner, steps, call, fail, next_)
+function M.run_read_only(runner, steps, call, fail, next_)
 	--: is(runner, running.Runner)
-	--: is(steps, results.Steps)
+	--: is(steps, results.OperationSequence)
 	--: is(call, words.Call)
-	--: is(fail, Function({ results.Trouble }, {}))
+	--: is(fail, Function({ results.ErrorResult }, {}))
 	--: is(next_, Function({ String }, {}))
 	--: returns()
-	running.look(runner, steps, call, function(trouble)
-		local why = trouble.is == "failed" and trouble.why or ""
-		for _, one in ipairs(ABSENT) do if why:find(one, 1, true) then return fail({ is = "not now", why = "there is no sound server: " .. why, again_in_ms = nil }) end end
+	running.run_read_only(runner, steps, call, function(trouble)
+		local why = trouble.is == "failed" and trouble.error_message or ""
+		for _, one in ipairs(ABSENT) do if why:find(one, 1, true) then return fail({ is = "not now", error_message = "there is no sound server: " .. why, again_in_ms = nil }) end end
 		fail(trouble)
 	end, next_)
 end

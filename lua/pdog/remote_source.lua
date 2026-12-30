@@ -12,7 +12,7 @@ local remote_places = require("pdog.remote_places")
 local sources = require("pdog.sources")
 
 --: Options = { id = String, label = String, scope = List(String), saved = Function({}, { List(remote_places.Saved) }), open = Function({ String, String }, {}) }
---: Made = { source = sources.Source, listed = finders.Listed }
+--: Made = { source = sources.Source, listed = finders.SearchableList }
 
 return function(o)
 	--: is(o, Options)
@@ -20,7 +20,7 @@ return function(o)
 		--: is(one, remote_places.Saved)
 		--: returns(palettes.Item)
 		local read = addresses.read(one.address, true)
-		local item = { key = "server " .. one.name, label = one.name, note = "Saved server · " .. (read and addresses.shown(read) or one.address), run = function() o.open(one.address, one.name) end } --: is(item, palettes.Item)
+		local item = { key = "server " .. one.name, label = one.name, secondary_text = "Saved server · " .. (read and addresses.display_text_from_address(read) or one.address), run = function() o.open(one.address, one.name) end } --: is(item, palettes.Item)
 		return item
 	end
 	local function typed_item(text, is_named)
@@ -29,7 +29,7 @@ return function(o)
 		local read = addresses.read(text, is_named)
 		if not read then return nil end
 		local written = addresses.write(read)
-		local item = { key = "connect " .. written, label = "Connect to " .. addresses.shown(read), note = "Folder on a server · SFTP", is_first = true, run = function() o.open(written, addresses.name_of(read)) end } --: is(item, palettes.Item)
+		local item = { key = "connect " .. written, label = "Connect to " .. addresses.display_text_from_address(read), secondary_text = "Folder on a server · SFTP", is_first = true, run = function() o.open(written, addresses.folder_name_from_address(read)) end } --: is(item, palettes.Item)
 		return item
 	end
 	local function fitting(words)
@@ -39,7 +39,7 @@ return function(o)
 		for _, one in ipairs(o.saved()) do if finders.matches(one.name .. " " .. one.address, words) then out[#out + 1] = saved_item(one) end end
 		return out
 	end
-	local source = { id = o.id, label = o.label, scope = o.scope, asked = "always", is_at_once = true, open = function(_)
+	local source = { id = o.id, label = o.label, scope = o.scope, activation_condition = "always", is_at_once = true, open = function(_)
 		return { ask = function(words, add, ended)
 			--: is(words, String); is(add, Function({ List(sources.Entry) }, {})); is(ended, Function({ Optional(String) }, {}))
 			local out = {} --: is(out, List(sources.Entry))
@@ -63,7 +63,7 @@ return function(o)
 		for _, item in ipairs(fitting(words)) do out[#out + 1] = item end
 		add(out)
 		return nil
-	end } --: is(listed, finders.Listed)
+	end } --: is(listed, finders.SearchableList)
 	local made = { source = source, listed = listed } --: is(made, Made)
 	return made
 end

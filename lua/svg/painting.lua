@@ -75,7 +75,7 @@ local function part_of(seen, box, by, more)
 	--: is(seen, Seen); is(box, Optional(Box)); is(by, Affine); is(more, Number)
 	--: returns(Optional(Seen))
 	if not box then return nil end
-	local x0, y0, x1, y1 = affine.around(by, box.x0, box.y0, box.x1, box.y1)
+	local x0, y0, x1, y1 = affine.transform_bounds(by, box.x0, box.y0, box.x1, box.y1)
 	-- What isn't a number compares as false with everything.
 	if not (x0 == x0 and y0 == y0 and x1 == x1 and y1 == y1) then return nil end
 	local left, top, right, bottom = max(seen.x0, floor(max(-1e9, x0) - more)), max(seen.y0, floor(max(-1e9, y0) - more)), min(seen.x1, ceil(min(1e9, x1) + more)), min(seen.y1, ceil(min(1e9, y1) + more))
@@ -117,9 +117,9 @@ function Painter:gradient_source(gradient, box, by)
 	local to = by
 	if gradient.is_box then
 		if not (box.x1 > box.x0 and box.y1 > box.y0) then return nil end
-		to = affine.times(to, in_box(box))
+		to = affine.multiply(to, in_box(box))
 	end
-	local back = paths.inverse(affine.times(to, gradient.transform))
+	local back = paths.inverse(affine.multiply(to, gradient.transform))
 	if not back then
 		-- `inverse` gives up below a size that small shapes in large units have.
 		return nil
@@ -202,7 +202,7 @@ function Painter:picture_source(image, by)
 	--: returns(Optional(Source))
 	local first = self.pictures[image.address]
 	if not first then return nil end
-	local across, down = size_of(affine.times(by, { a = image.w / first.w, b = 0, c = 0, d = image.h / first.h, e = 0, f = 0 }))
+	local across, down = size_of(affine.multiply(by, { a = image.w / first.w, b = 0, c = 0, d = image.h / first.h, e = 0, f = 0 }))
 	local levels = self.levels[image.address] or { first }
 	local wanted, scale = 1, min(1, max(across, down))
 	while scale < 0.5 do
@@ -229,7 +229,7 @@ function Painter:picture_source(image, by)
 	self.levels[image.address] = levels
 	local level = levels[wanted]
 	if not level then return nil end
-	local back = paths.inverse(affine.times(by, { a = image.w / level.w, b = 0, c = 0, d = image.h / level.h, e = 0, f = 0 }))
+	local back = paths.inverse(affine.multiply(by, { a = image.w / level.w, b = 0, c = 0, d = image.h / level.h, e = 0, f = 0 }))
 	if not back then return nil end
 	local px, w, h, row = level.px, level.w, level.h, self.row
 	local a, b, c, d, e, f, is_sharp = back.a, back.b, back.c, back.d, back.e, back.f, image.is_sharp and scale >= 1
@@ -389,7 +389,7 @@ function Painter:cover_nodes(nodes, by, seen, into)
 				end)
 			end
 		elseif node.is == "group" then
-			local its = affine.times(by, node.transform)
+			local its = affine.multiply(by, node.transform)
 			local inner, frees = self:clipped(node, its, seen)
 			if inner then self:cover_nodes(node.nodes, its, inner, into) end
 			for _, one in ipairs(frees) do self.layers:free(one) end
@@ -407,7 +407,7 @@ local function upright(nodes, by)
 	if #path ~= 13 or path[4] ~= paths.LINE or path[7] ~= paths.LINE or path[10] ~= paths.LINE or path[13] ~= paths.CLOSE or abs(by.b) + abs(by.c) > 1e-9 then return nil end
 	local x0, y0, x1, y1 = path[2] or 0, path[3] or 0, path[8] or 0, path[9] or 0
 	if not (path[5] == x1 and path[6] == y0 and path[11] == x0 and path[12] == y1) and not (path[5] == x0 and path[6] == y1 and path[11] == x1 and path[12] == y0) then return nil end
-	local left, top, right, bottom = affine.around(by, min(x0, x1), min(y0, y1), max(x0, x1), max(y0, y1))
+	local left, top, right, bottom = affine.transform_bounds(by, min(x0, x1), min(y0, y1), max(x0, x1), max(y0, y1))
 	local function is_whole(v)
 		--: is(v, Number)
 		--: returns(Boolean)
@@ -424,9 +424,9 @@ function Painter:clip(clip, box, by, seen, frees)
 	local its = by
 	if clip.is_box then
 		if not box then return nil end
-		its = affine.times(its, in_box(box))
+		its = affine.multiply(its, in_box(box))
 	end
-	its = affine.times(its, clip.transform)
+	its = affine.multiply(its, clip.transform)
 	local ink = nil --: is(ink, Optional(Box))
 	for _, node in ipairs(clip.nodes) do
 		local own = nil --: is(own, Optional(Box))
@@ -485,7 +485,7 @@ function Painter:pattern_layer(pattern, box, by, seen)
 		if not (box_w > 0 and box_h > 0) then return nil end
 		x, y, w, h = box.x0 + x * box_w, box.y0 + y * box_h, w * box_w, h * box_h
 	end
-	local its = affine.times(affine.times(by, pattern.transform), { a = 1, b = 0, c = 0, d = 1, e = x, f = y })
+	local its = affine.multiply(affine.multiply(by, pattern.transform), { a = 1, b = 0, c = 0, d = 1, e = x, f = y })
 	local back = paths.inverse(its)
 	if not back or not (w > 0 and h > 0) then return nil end
 	local content, view = { a = 1, b = 0, c = 0, d = 1, e = 0, f = 0 }, pattern.view --: is(content, Affine)
@@ -493,7 +493,7 @@ function Painter:pattern_layer(pattern, box, by, seen)
 	elseif pattern.is_content_box then content = { a = box_w, b = 0, c = 0, d = box_h, e = 0, f = 0 }
 	else content = { a = 1, b = 0, c = 0, d = 1, e = -x, f = -y } end
 	self.depth = self.depth + 1
-	local x0, y0, x1, y1 = affine.around(back, seen.x0, seen.y0, seen.x1, seen.y1)
+	local x0, y0, x1, y1 = affine.transform_bounds(back, seen.x0, seen.y0, seen.x1, seen.y1)
 	local first_x, first_y, last_x, last_y = floor(x0 / w), floor(y0 / h), ceil(x1 / w) - 1, ceil(y1 / h) - 1
 	local out = self.layers:layer(seen.x0, seen.y0, seen.x1, seen.y1)
 	local frame = { x0 = 0, y0 = 0, x1 = w, y1 = h } --: is(frame, Box)
@@ -510,7 +510,7 @@ function Painter:pattern_layer(pattern, box, by, seen)
 	if (last_x - first_x + 1) * (last_y - first_y + 1) <= 9 then
 		for row = first_y, last_y do
 			for column = first_x, last_x do
-				outer.transform = affine.times(its, { a = 1, b = 0, c = 0, d = 1, e = column * w, f = row * h })
+				outer.transform = affine.multiply(its, { a = 1, b = 0, c = 0, d = 1, e = column * w, f = row * h })
 				self:group(outer, SAME, whole, out, 1)
 			end
 		end
@@ -525,7 +525,7 @@ function Painter:pattern_layer(pattern, box, by, seen)
 		local all = { x0 = 0, y0 = 0, x1 = wide, y1 = high, mask = nil } --: is(all, Seen)
 		self:group(outer, SAME, all, tile, 1)
 		if self.row:size() < 4 * (seen.x1 - seen.x0) then self.row = self.memory.Floats(4 * (seen.x1 - seen.x0)) end
-		local source, row = self:layer_source(tile, affine.times(scale, back), true), self.row
+		local source, row = self:layer_source(tile, affine.multiply(scale, back), true), self.row
 		for line = seen.y0, seen.y1 - 1 do
 			source(line, seen.x0, seen.x1)
 			out.px:copy((line - seen.y0) * out.w * 4, row, 0, out.w * 4)
@@ -549,7 +549,7 @@ function Painter:mask(mask, box, by, layer)
 	local seen = part_of(whole, { x0 = x, y0 = y, x1 = x + w, y1 = y + h }, by, 0)
 	local clip = mask.clip
 	if seen and clip then seen = self:clip(clip, box, by, seen, frees) end
-	if seen then self:nodes(mask.nodes, mask.is_content_box and box and affine.times(by, in_box(box)) or by, seen, through) end
+	if seen then self:nodes(mask.nodes, mask.is_content_box and box and affine.multiply(by, in_box(box)) or by, seen, through) end
 	local more = mask.mask
 	if more then self:mask(more, box, by, through) end
 	local from, to = through.px, layer.px
@@ -576,7 +576,7 @@ function Painter:put(layer, target, seen, alpha, blend)
 				if m < 1 then for k = at + 4 * i, at + 4 * i + 3 do from:set(k, from:get(k) * m) end end
 			end
 		end
-		if blend ~= "normal" then filters.blend(from:part(at, 4 * layer.w), to:part(into, 4 * layer.w), 0, layer.w, blend) else
+		if blend ~= "normal" then filters.blend(from:subarray(at, 4 * layer.w), to:subarray(into, 4 * layer.w), 0, layer.w, blend) else
 			for i = 0, 4 * (layer.w - 1), 4 do
 				local a = from:get(at + i + 3)
 				if a > 0 then for k = i, i + 3 do to:set(into + k, to:get(into + k) * (1 - a) + from:get(at + k)) end end
@@ -591,7 +591,7 @@ function Painter:filtered(group, by, seen)
 	--: returns(Optional(Layer))
 	local across, down = size_of(by)
 	local reach = 0
-	for _, filter in ipairs(group.filters) do reach = reach + filters.reach(filter.steps, across, down) end
+	for _, filter in ipairs(group.filters) do reach = reach + filters.calculate_influence_radius_px(filter.steps, across, down) end
 	reach = min(reach, 1e9)
 	local everywhere = { x0 = seen.x0 - ceil(reach), y0 = seen.y0 - ceil(reach), x1 = seen.x1 + ceil(reach), y1 = seen.y1 + ceil(reach), mask = nil } --: is(everywhere, Seen)
 	local box, wanted = group.box, group.ink --: is(wanted, Optional(Box))
@@ -607,14 +607,14 @@ function Painter:filtered(group, by, seen)
 	-- Too many pixels are fewer and larger ones.
 	local less = min(1, sqrt(MOST_FILTERED / ((part.x1 - part.x0) * (part.y1 - part.y0))))
 	local x0, y0, wide, high = part.x0, part.y0, max(1, ceil((part.x1 - part.x0) * less)), max(1, ceil((part.y1 - part.y0) * less))
-	local its = affine.times({ a = less, b = 0, c = 0, d = less, e = -x0 * less, f = -y0 * less }, by)
+	local its = affine.multiply({ a = less, b = 0, c = 0, d = less, e = -x0 * less, f = -y0 * less }, by)
 	local layer = self.layers:layer(0, 0, wide, high)
 	self:nodes(group.nodes, its, { x0 = 0, y0 = 0, x1 = wide, y1 = high, mask = nil }, layer)
 	for _, filter in ipairs(group.filters) do
 		local x, y, w, h = filter.x, filter.y, filter.w, filter.h
 		if filter.is_box and box then x, y, w, h = box.x0 + x * (box.x1 - box.x0), box.y0 + y * (box.y1 - box.y0), w * (box.x1 - box.x0), h * (box.y1 - box.y0) end
 		local base = box or { x0 = x, y0 = y, x1 = x + w, y1 = y + h } --: is(base, Box)
-		local base_x0, base_y0, base_x1, base_y1 = affine.around(its, base.x0, base.y0, base.x1, base.y1)
+		local base_x0, base_y0, base_x1, base_y1 = affine.transform_bounds(its, base.x0, base.y0, base.x1, base.y1)
 		local sx, sy = across * less, down * less
 		if filter.is_content_box then sx, sy = base_x1 - base_x0, base_y1 - base_y0 end
 		local origin_x, origin_y = its.e, its.f
@@ -624,7 +624,7 @@ function Painter:filtered(group, by, seen)
 		layer = made
 		-- Nothing is outside of its region. CSS's functions have none.
 		if w >= 0 then
-			local left, top, right, bottom = affine.around(its, x, y, x + w, y + h)
+			local left, top, right, bottom = affine.transform_bounds(its, x, y, x + w, y + h)
 			local from_x, from_y, to_x, to_y = floor(left + 0.5), floor(top + 0.5), floor(right + 0.5), floor(bottom + 0.5)
 			for line = 0, high - 1 do
 				if line < from_y or line >= to_y then layer.px:fill(4 * line * wide, 4 * wide, 0) else
@@ -654,7 +654,7 @@ end
 function Painter:group(group, around, given, target, alpha)
 	--: is(group, Group); is(around, Affine); is(given, Seen); is(target, Layer); is(alpha, Number)
 	--: returns()
-	local by = affine.times(around, group.transform)
+	local by = affine.multiply(around, group.transform)
 	local part = part_of(given, group.ink, by, 1)
 	if not part then return end
 	local seen, frees = self:clipped(group, by, part)

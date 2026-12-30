@@ -12,11 +12,11 @@
 local raster = require("draw.raster")
 local results = require("results")
 
---: Place = { x = Number, y = Number, w = Number, h = Number }
---: Part = { picture = raster.Image, name = Optional(String), place = Optional(Place) }
---: Taken = { parts = List(Part) }
---: Wanted = { from = String, with_pointer = Boolean }
---: Can = { screens = Optional(String), pointer = Optional(String) }
---: Capturing = { describe = Function({ Function({ Can }, {}) }, {}), take = Function({ Wanted, Function({ Optional(Taken), Optional(String) }, {}) }, { results.Running }) }
+--: ScreenRectangle = { x = Number, y = Number, w = Number, h = Number }
+--: ScreenImage = { picture = raster.Image, name = Optional(String), logical_rectangle = Optional(ScreenRectangle) }
+--: ScreenCapture = { screen_images = List(ScreenImage) }
+--: CaptureRequest = { capture_source = String, with_pointer = Boolean }
+--: CaptureCapabilities = { screens = Optional(String), pointer = Optional(String) }
+--: ScreenCapturer = { describe = Function({ Function({ CaptureCapabilities }, {}) }, {}), capture = Function({ CaptureRequest, Function({ Optional(ScreenCapture), Optional(String) }, {}) }, { results.Operation }) }
 
 return {}

@@ -6,12 +6,12 @@ local BEGINS, FIRST = 4096, 100
 
 return function(spoken, doc)
 	--: is(spoken, language.Language); is(doc, language.Doc)
-	local named, whole = nil, doc.inside(language.WHOLE, "") --: is(named, Optional(String))
+	local named, whole = nil, doc.get_container_content(language.WHOLE, "") --: is(named, Optional(String))
 	local top = whole.entry(1)
-	local inside = top and top.kind == "record" and doc.inside(top.value_from, top.key) or whole
+	local inside = top and top.node_type == "record" and doc.get_container_content(top.value_from, top.key) or whole
 	for i = 1, math.min(FIRST, inside.count) do
 		local one = inside.entry(i)
-		if one and one.name == "$schema" and one.kind == "text" then named = spoken.typed_of(doc, one) end
+		if one and one.name == "$schema" and one.node_type == "text" then named = spoken.typed_of(doc, one) end
 	end
-	return doc.between(0, math.min(BEGINS, doc.content.bytes)), named
+	return doc.get_text_range(0, math.min(BEGINS, doc.content.bytes)), named
 end

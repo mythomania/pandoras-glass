@@ -138,9 +138,9 @@ return function(workshop, memory)
 
 	return { name = "FFmpeg", most_off = 2e-6, why_not = why_not, mix = function(step, told)
 		local refused = why_not(step)
-		if refused then return results.later(workshop.tools, told, results.failed(refused)) end
+		if refused then return results.deliver_later(workshop.tools, told, results.failed(refused)) end
 		local work = work_of(step)
-		if work.count == 0 then return results.later(workshop.tools, told, results.done(mixing.new(memory, work.samples_per_second, work.channels, 0))) end
+		if work.count == 0 then return results.deliver_later(workshop.tools, told, results.success(mixing.new(memory, work.samples_per_second, work.channels, 0))) end
 		local inputs = {} --: is(inputs, List(workshops.Input))
 		for i, samples in ipairs(work.inputs) do inputs[i] = { ending = "f32", content = samples.values:bytes():text(0, samples.count * samples.channels * 4) } end
 		return workshops.work(workshop, inputs, function(bench)
@@ -154,8 +154,8 @@ return function(workshop, memory)
 				-- Only stretching leaves open how long it gets, by a few hundredths of a second.
 				if count < work.count - (step.is == "stretched" and work.samples_per_second * 0.1 or 0) then return bench.tell(results.failed(("FFmpeg made only %d of %d samples"):format(count, work.count))) end
 				local out = mixing.new(memory, work.samples_per_second, work.channels, work.count)
-				out.values:bytes():put(0, output:sub(1, math.min(count, work.count) * work.channels * 4))
-				bench.tell(results.done(out))
+				out.values:bytes():write_string(0, output:sub(1, math.min(count, work.count) * work.channels * 4))
+				bench.tell(results.success(out))
 			end)
 		end, told)
 	end }

@@ -32,7 +32,7 @@ Layer.__index = Layer
 
 function M.problem(global, where)
 	--: is(global, Optional(wire.Global))
-	--: is(where, places.Where)
+	--: is(where, places.WindowRole)
 	--: returns(Optional(String))
 	if where.is == "ordinary" then return nil end
 	if not global then return "this desktop doesn't support the layer-shell protocol" end

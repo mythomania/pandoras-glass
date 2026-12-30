@@ -12,32 +12,32 @@ local people = require("people.people")
 local people_watched = require("people.people_watched")
 
 --: Place = OneOf("File.read", "File.read_part", "File.replace", "NewFile.content", "NewFileWriting.write", "NewPerson.notes", "Person.notes", "PersonChanges.notes", "Picture.content", "Text.text", "TextHas.text", "TextIs.text", "UnreadText.read", "Writing.write")
---: Play_wait_for_end = { does = "game.Play.wait_for_end", on = game.Play, result = Optional(results.Result(results.Nothing)) }
---: Play_quit = { does = "game.Play.quit", on = game.Play, result = Optional(results.Result(results.Nothing)) }
+--: Play_wait_for_end = { does = "game.Play.wait_for_end", on = game.Play, result = Optional(results.Result(results.NoValue)) }
+--: Play_quit = { does = "game.Play.quit", on = game.Play, result = Optional(results.Result(results.NoValue)) }
 --: Game_launch = { does = "game.Game.launch", on = game.Game, result = Optional(results.Result(game.Play)) }
 --: Game_list_plays = { does = "game.Game.list_plays", on = game.Game, result = Optional(results.Result(List(game.Play))) }
---: About_read_cover = { does = "game.About.read_cover", on = game.About, result = Optional(results.Result(people_watched.Picture)) }
+--: About_read_cover = { does = "game.About.read_cover", on = game.GameMetadata, result = Optional(results.Result(people_watched.Picture)) }
 --: Mod_turn_on = { does = "game.Mod.turn_on", on = game.Mod, result = Optional(results.Result(game.Mod)) }
 --: Mod_turn_off = { does = "game.Mod.turn_off", on = game.Mod, result = Optional(results.Result(game.Mod)) }
---: Language_choose = { does = "game.Language.choose", on = game.Language, given = Optional(String), result = Optional(results.Result(results.Nothing)) }
---: Way_choose = { does = "game.Way.choose", on = game.Way, result = Optional(results.Result(results.Nothing)) }
---: Entry_install = { does = "game.Entry.install", on = game.Entry, result = Optional(results.Result(results.Nothing)) }
---: Entry_uninstall = { does = "game.Entry.uninstall", on = game.Entry, result = Optional(results.Result(results.Nothing)) }
+--: Language_choose = { does = "game.Language.choose", on = game.Language, given = Optional(String), result = Optional(results.Result(results.NoValue)) }
+--: Way_choose = { does = "game.Way.choose", on = game.LaunchOption, result = Optional(results.Result(results.NoValue)) }
+--: Entry_install = { does = "game.Entry.install", on = game.Entry, result = Optional(results.Result(results.NoValue)) }
+--: Entry_uninstall = { does = "game.Entry.uninstall", on = game.Entry, result = Optional(results.Result(results.NoValue)) }
 --: Entry_list_mods = { does = "game.Entry.list_mods", on = game.Entry, result = Optional(results.Result(List(game.Mod))) }
---: Library_list_games = { does = "game.Library.list_games", on = game.Library, result = Optional(results.Result(watching.SeenWithLosses(List(game.Entry)))) }
+--: Library_list_games = { does = "game.Library.list_games", on = game.Library, result = Optional(results.Result(watching.ObservedWithDataLosses(List(game.Entry)))) }
 --: Library_find_one = { does = "game.Library.find_one", on = game.Library, given = String, result = Optional(results.Result(Optional(game.Entry))) }
 --: Call = OneOf(Play_wait_for_end, Play_quit, Game_launch, Game_list_plays, About_read_cover, Mod_turn_on, Mod_turn_off, Language_choose, Way_choose, Entry_install, Entry_uninstall, Entry_list_mods, Library_list_games, Library_find_one, property_watched.Call, file_watched.Writing_write, file_watched.Writing_finish, file_watched.Writing_give_up, file_watched.File_read, file_watched.File_read_part, file_watched.File_replace, file_watched.File_replace_in_pieces, file_watched.File_set_is_program, file_watched.File_set_changed_at, file_watched.File_delete_everywhere, file_watched.File_list_properties, file_watched.File_set_property, file_watched.File_add_another_property, file_watched.File_remove_property, folder_watched.NewFileWriting_write, folder_watched.NewFileWriting_finish, folder_watched.NewFileWriting_give_up, folder_watched.PlacedFile_remove, folder_watched.PlacedFile_rename, folder_watched.PlacedFile_move_to, folder_watched.PlacedFile_make_separate, folder_watched.Folder_list, folder_watched.Folder_find_one, folder_watched.Folder_add_file, folder_watched.Folder_add_file_in_pieces, folder_watched.Folder_add_same_file, folder_watched.Folder_add_folder, folder_watched.Folder_add_link, folder_watched.Folder_follow_changes, folder_watched.Subfolder_remove_if_empty, folder_watched.Subfolder_rename, folder_watched.Subfolder_move_to, folder_watched.Subfolder_list, folder_watched.Subfolder_find_one, folder_watched.Subfolder_add_file, folder_watched.Subfolder_add_file_in_pieces, folder_watched.Subfolder_add_same_file, folder_watched.Subfolder_add_folder, folder_watched.Subfolder_add_link, folder_watched.Subfolder_follow_changes, folder_watched.Link_remove, folder_watched.Other_remove, folder_watched.InAnother_remove_if_empty, folder_watched.InAnother_rename, folder_watched.InAnother_move_to, people_watched.Person_read_picture, people_watched.Person_change, people_watched.Person_remove, people_watched.AddressBook_list_people, people_watched.AddressBook_find_one, people_watched.AddressBook_add_person, people_watched.AddressBook_follow_changes, people_watched.AddressBook_remove_with_all_people, people_watched.AddressBookAccount_list_address_books, people_watched.AddressBookAccount_add_address_book)
---: Watcher = { began = watching.Began(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
---: Visitor = { Play = Optional(Function({ game.Play }, {})), Game = Optional(Function({ game.Game }, {})), About = Optional(Function({ game.About }, {})), Mod = Optional(Function({ game.Mod }, {})), Language = Optional(Function({ game.Language }, {})), Way = Optional(Function({ game.Way }, {})), Entry = Optional(Function({ game.Entry }, {})), Library = Optional(Function({ game.Library }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), Writing = Optional(Function({ file.Writing }, {})), File = Optional(Function({ file.File }, {})), NewFileWriting = Optional(Function({ folder.NewFileWriting }, {})), PlacedFile = Optional(Function({ folder.PlacedFile }, {})), Folder = Optional(Function({ folder.Folder }, {})), Subfolder = Optional(Function({ folder.Subfolder }, {})), Link = Optional(Function({ folder.Link }, {})), Other = Optional(Function({ folder.Other }, {})), InAnother = Optional(Function({ folder.InAnother }, {})), Person = Optional(Function({ people_watched.Person }, {})), AddressBook = Optional(Function({ people.AddressBook }, {})), AddressBookAccount = Optional(Function({ people.AddressBookAccount }, {})) }
+--: Watcher = { began = watching.CallStartedCallback(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
+--: Visitor = { Play = Optional(Function({ game.Play }, {})), Game = Optional(Function({ game.Game }, {})), About = Optional(Function({ game.GameMetadata }, {})), Mod = Optional(Function({ game.Mod }, {})), Language = Optional(Function({ game.Language }, {})), Way = Optional(Function({ game.LaunchOption }, {})), Entry = Optional(Function({ game.Entry }, {})), Library = Optional(Function({ game.Library }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), Writing = Optional(Function({ file.Writing }, {})), File = Optional(Function({ file.File }, {})), NewFileWriting = Optional(Function({ folder.NewFileWriting }, {})), PlacedFile = Optional(Function({ folder.PlacedFile }, {})), Folder = Optional(Function({ folder.Folder }, {})), Subfolder = Optional(Function({ folder.Subfolder }, {})), Link = Optional(Function({ folder.Link }, {})), Other = Optional(Function({ folder.OtherEntry }, {})), InAnother = Optional(Function({ folder.SubfolderOnlyFields }, {})), Person = Optional(Function({ people_watched.Person }, {})), AddressBook = Optional(Function({ people.AddressBook }, {})), AddressBookAccount = Optional(Function({ people.AddressBookAccount }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
 -- What each wrapped one was, for when it's given back.
 local Play_originals = weak_map() --: is(Play_originals, Map(game.Play, game.Play))
 local Game_originals = weak_map() --: is(Game_originals, Map(game.Game, game.Game))
-local About_originals = weak_map() --: is(About_originals, Map(game.About, game.About))
+local About_originals = weak_map() --: is(About_originals, Map(game.GameMetadata, game.GameMetadata))
 local Mod_originals = weak_map() --: is(Mod_originals, Map(game.Mod, game.Mod))
 local Language_originals = weak_map() --: is(Language_originals, Map(game.Language, game.Language))
-local Way_originals = weak_map() --: is(Way_originals, Map(game.Way, game.Way))
+local Way_originals = weak_map() --: is(Way_originals, Map(game.LaunchOption, game.LaunchOption))
 local Entry_originals = weak_map() --: is(Entry_originals, Map(game.Entry, game.Entry))
 local Library_originals = weak_map() --: is(Library_originals, Map(game.Library, game.Library))
 
@@ -89,7 +89,7 @@ local function walk_folder_Folder(value, visitor)
 end
 local function kind_folder_Folder(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(folder.Folder, folder.Folder))
+	--: returns(watching.ValueWrapper(folder.Folder, folder.Folder))
 	return folder_watched.kinds.Folder(folder_watcher(watcher))
 end
 
@@ -105,13 +105,13 @@ local function people_visitor(visitor)
 end
 local function kind_people_Picture(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(people.Picture, people_watched.Picture))
+	--: returns(watching.ValueWrapper(people.Picture, people_watched.Picture))
 	return people_watched.kinds.Picture(people_watcher(watcher))
 end
 
 function kinds.Play(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(game.Play, game.Play))
+	--: returns(watching.ValueWrapper(game.Play, game.Play))
 	local function unwrap(value)
 		--: is(value, game.Play)
 		--: returns(game.Play)
@@ -125,11 +125,11 @@ function kinds.Play(watcher)
 		local kept = {} --: is(kept, List(game.Play))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			wait_for_end = own_wait_for_end and watching.called(own_wait_for_end, watching.nothing, watcher.began, function(result)
+			wait_for_end = own_wait_for_end and watching.wrap_async_function(own_wait_for_end, watching.no_value, watcher.began, function(result)
 				local call = { does = "game.Play.wait_for_end", on = on(), result = result } --: is(call, Play_wait_for_end)
 				return call
 			end) or nil,
-			quit = own_quit and watching.called(own_quit, watching.nothing, watcher.began, function(result)
+			quit = own_quit and watching.wrap_async_function(own_quit, watching.no_value, watcher.began, function(result)
 				local call = { does = "game.Play.quit", on = on(), result = result } --: is(call, Play_quit)
 				return call
 			end) or nil,
@@ -138,7 +138,7 @@ function kinds.Play(watcher)
 		Play_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Play(_)
 	--: is(_, game.Play)
@@ -155,7 +155,7 @@ end
 
 function kinds.Game(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(game.Game, game.Game))
+	--: returns(watching.ValueWrapper(game.Game, game.Game))
 	local function unwrap(value)
 		--: is(value, game.Game)
 		--: returns(game.Game)
@@ -169,11 +169,11 @@ function kinds.Game(watcher)
 		local kept = {} --: is(kept, List(game.Game))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			launch = watching.called(own_launch, kinds.Play(watcher), watcher.began, function(result)
+			launch = watching.wrap_async_function(own_launch, kinds.Play(watcher), watcher.began, function(result)
 				local call = { does = "game.Game.launch", on = on(), result = result } --: is(call, Game_launch)
 				return call
 			end),
-			list_plays = own_list_plays and watching.called(own_list_plays, watching.list(kinds.Play(watcher)), watcher.began, function(result)
+			list_plays = own_list_plays and watching.wrap_async_function(own_list_plays, watching.list(kinds.Play(watcher)), watcher.began, function(result)
 				local call = { does = "game.Game.list_plays", on = on(), result = result } --: is(call, Game_list_plays)
 				return call
 			end) or nil,
@@ -182,7 +182,7 @@ function kinds.Game(watcher)
 		Game_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Game(_)
 	--: is(_, game.Game)
@@ -199,17 +199,17 @@ end
 
 function kinds.About(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(game.About, game.About))
+	--: returns(watching.ValueWrapper(game.GameMetadata, game.GameMetadata))
 	local function unwrap(value)
-		--: is(value, game.About)
-		--: returns(game.About)
+		--: is(value, game.GameMetadata)
+		--: returns(game.GameMetadata)
 		return About_originals[value] or value
 	end
 	local function wrap(value)
-		--: is(value, game.About)
-		--: returns(game.About)
+		--: is(value, game.GameMetadata)
+		--: returns(game.GameMetadata)
 		local own_read_cover = value.read_cover
-		local kept = {} --: is(kept, List(game.About))
+		local kept = {} --: is(kept, List(game.GameMetadata))
 		local function on() return kept[1] or value end
 		local wrapped = {
 			title = value.title,
@@ -218,24 +218,24 @@ function kinds.About(watcher)
 			played_seconds = value.played_seconds,
 			last_played_unix_seconds = value.last_played_unix_seconds,
 			size_bytes = value.size_bytes,
-			read_cover = own_read_cover and watching.called(own_read_cover, kind_people_Picture(watcher), watcher.began, function(result)
+			read_cover = own_read_cover and watching.wrap_async_function(own_read_cover, kind_people_Picture(watcher), watcher.began, function(result)
 				local call = { does = "game.About.read_cover", on = on(), result = result } --: is(call, About_read_cover)
 				return call
 			end) or nil,
-		} --: is(wrapped, game.About)
+		} --: is(wrapped, game.GameMetadata)
 		kept[1] = wrapped
 		About_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.About(value)
-	--: is(value, game.About)
+	--: is(value, game.GameMetadata)
 	--: returns(String)
 	return watching.fields("About", watching.field("title", watching.quoted(value.title)) .. watching.field("description", watching.quoted(value.description)) .. watching.field("tags", watching.list_text(watching.quoted)(value.tags)) .. watching.field("played_seconds", watching.optional_text(watching.number_text)(value.played_seconds)) .. watching.field("last_played_unix_seconds", watching.optional_text(watching.number_text)(value.last_played_unix_seconds)) .. watching.field("size_bytes", watching.optional_text(watching.number_text)(value.size_bytes)))
 end
 function walks.About(value, visitor)
-	--: is(value, game.About)
+	--: is(value, game.GameMetadata)
 	--: is(visitor, Visitor)
 	--: returns()
 	local take = visitor.About
@@ -244,7 +244,7 @@ end
 
 function kinds.Mod(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(game.Mod, game.Mod))
+	--: returns(watching.ValueWrapper(game.Mod, game.Mod))
 	local function unwrap(value)
 		--: is(value, game.Mod)
 		--: returns(game.Mod)
@@ -261,11 +261,11 @@ function kinds.Mod(watcher)
 			name = value.name,
 			description = value.description,
 			is_on = value.is_on,
-			turn_on = watching.called(own_turn_on, kinds.Mod(watcher), watcher.began, function(result)
+			turn_on = watching.wrap_async_function(own_turn_on, kinds.Mod(watcher), watcher.began, function(result)
 				local call = { does = "game.Mod.turn_on", on = on(), result = result } --: is(call, Mod_turn_on)
 				return call
 			end),
-			turn_off = watching.called(own_turn_off, kinds.Mod(watcher), watcher.began, function(result)
+			turn_off = watching.wrap_async_function(own_turn_off, kinds.Mod(watcher), watcher.began, function(result)
 				local call = { does = "game.Mod.turn_off", on = on(), result = result } --: is(call, Mod_turn_off)
 				return call
 			end),
@@ -274,7 +274,7 @@ function kinds.Mod(watcher)
 		Mod_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Mod(value)
 	--: is(value, game.Mod)
@@ -291,7 +291,7 @@ end
 
 function kinds.Language(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(game.Language, game.Language))
+	--: returns(watching.ValueWrapper(game.Language, game.Language))
 	local function unwrap(value)
 		--: is(value, game.Language)
 		--: returns(game.Language)
@@ -306,8 +306,8 @@ function kinds.Language(watcher)
 		local wrapped = {
 			tag = value.tag,
 			choose = own_choose and function(given, told)
-			local given_noted = watching.optional(watching.text).note(given)
-			return watching.called(function(own_told) return own_choose(watching.optional(watching.text).unwrap(given), own_told) end, watching.nothing, watcher.began, function(result)
+			local given_noted = watching.optional(watching.text).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_choose(watching.optional(watching.text).unwrap(given), own_told) end, watching.no_value, watcher.began, function(result)
 				local call = { does = "game.Language.choose", on = on(), given = given_noted, result = result } --: is(call, Language_choose)
 				return call
 			end)(told)
@@ -317,7 +317,7 @@ function kinds.Language(watcher)
 		Language_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Language(value)
 	--: is(value, game.Language)
@@ -334,39 +334,39 @@ end
 
 function kinds.Way(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(game.Way, game.Way))
+	--: returns(watching.ValueWrapper(game.LaunchOption, game.LaunchOption))
 	local function unwrap(value)
-		--: is(value, game.Way)
-		--: returns(game.Way)
+		--: is(value, game.LaunchOption)
+		--: returns(game.LaunchOption)
 		return Way_originals[value] or value
 	end
 	local function wrap(value)
-		--: is(value, game.Way)
-		--: returns(game.Way)
+		--: is(value, game.LaunchOption)
+		--: returns(game.LaunchOption)
 		local own_choose = value.choose
-		local kept = {} --: is(kept, List(game.Way))
+		local kept = {} --: is(kept, List(game.LaunchOption))
 		local function on() return kept[1] or value end
 		local wrapped = {
 			name = value.name,
 			is_chosen = value.is_chosen,
-			choose = watching.called(own_choose, watching.nothing, watcher.began, function(result)
+			choose = watching.wrap_async_function(own_choose, watching.no_value, watcher.began, function(result)
 				local call = { does = "game.Way.choose", on = on(), result = result } --: is(call, Way_choose)
 				return call
 			end),
-		} --: is(wrapped, game.Way)
+		} --: is(wrapped, game.LaunchOption)
 		kept[1] = wrapped
 		Way_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Way(value)
-	--: is(value, game.Way)
+	--: is(value, game.LaunchOption)
 	--: returns(String)
 	return watching.fields("Way", watching.field("name", watching.quoted(value.name)) .. watching.field("is_chosen", watching.boolean_text(value.is_chosen)))
 end
 function walks.Way(value, visitor)
-	--: is(value, game.Way)
+	--: is(value, game.LaunchOption)
 	--: is(visitor, Visitor)
 	--: returns()
 	local take = visitor.Way
@@ -375,7 +375,7 @@ end
 
 function kinds.Entry(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(game.Entry, game.Entry))
+	--: returns(watching.ValueWrapper(game.Entry, game.Entry))
 	local function unwrap(value)
 		--: is(value, game.Entry)
 		--: returns(game.Entry)
@@ -393,16 +393,16 @@ function kinds.Entry(watcher)
 			key = value.key,
 			about = kinds.About(watcher).wrap(value.about),
 			game = watching.optional(kinds.Game(watcher)).wrap(value.game),
-			install = own_install and watching.called(own_install, watching.nothing, watcher.began, function(result)
+			install = own_install and watching.wrap_async_function(own_install, watching.no_value, watcher.began, function(result)
 				local call = { does = "game.Entry.install", on = on(), result = result } --: is(call, Entry_install)
 				return call
 			end) or nil,
-			uninstall = own_uninstall and watching.called(own_uninstall, watching.nothing, watcher.began, function(result)
+			uninstall = own_uninstall and watching.wrap_async_function(own_uninstall, watching.no_value, watcher.began, function(result)
 				local call = { does = "game.Entry.uninstall", on = on(), result = result } --: is(call, Entry_uninstall)
 				return call
 			end) or nil,
 			saves = watching.optional(kind_folder_Folder(watcher)).wrap(value.saves),
-			list_mods = own_list_mods and watching.called(own_list_mods, watching.list(kinds.Mod(watcher)), watcher.began, function(result)
+			list_mods = own_list_mods and watching.wrap_async_function(own_list_mods, watching.list(kinds.Mod(watcher)), watcher.began, function(result)
 				local call = { does = "game.Entry.list_mods", on = on(), result = result } --: is(call, Entry_list_mods)
 				return call
 			end) or nil,
@@ -413,7 +413,7 @@ function kinds.Entry(watcher)
 		Entry_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Entry(value)
 	--: is(value, game.Entry)
@@ -435,7 +435,7 @@ end
 
 function kinds.Library(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(game.Library, game.Library))
+	--: returns(watching.ValueWrapper(game.Library, game.Library))
 	local function unwrap(value)
 		--: is(value, game.Library)
 		--: returns(game.Library)
@@ -450,13 +450,13 @@ function kinds.Library(watcher)
 		local function on() return kept[1] or value end
 		local wrapped = {
 			name = value.name,
-			list_games = watching.called(own_list_games, watching.with_losses(watching.list(kinds.Entry(watcher))), watcher.began, function(result)
+			list_games = watching.wrap_async_function(own_list_games, watching.with_losses(watching.list(kinds.Entry(watcher))), watcher.began, function(result)
 				local call = { does = "game.Library.list_games", on = on(), result = result } --: is(call, Library_list_games)
 				return call
 			end),
 			find_one = function(given, told)
-			local given_noted = watching.text.note(given)
-			return watching.called(function(own_told) return own_find_one(watching.text.unwrap(given), own_told) end, watching.optional(kinds.Entry(watcher)), watcher.began, function(result)
+			local given_noted = watching.text.create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_find_one(watching.text.unwrap(given), own_told) end, watching.optional(kinds.Entry(watcher)), watcher.began, function(result)
 				local call = { does = "game.Library.find_one", on = on(), given = given_noted, result = result } --: is(call, Library_find_one)
 				return call
 			end)(told)
@@ -466,7 +466,7 @@ function kinds.Library(watcher)
 		Library_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Library(value)
 	--: is(value, game.Library)
@@ -496,9 +496,9 @@ function M.Game(value, watcher)
 end
 
 function M.About(value, watcher)
-	--: is(value, game.About)
+	--: is(value, game.GameMetadata)
 	--: is(watcher, Watcher)
-	--: returns(game.About)
+	--: returns(game.GameMetadata)
 	return kinds.About(watcher).wrap(value)
 end
 
@@ -517,9 +517,9 @@ function M.Language(value, watcher)
 end
 
 function M.Way(value, watcher)
-	--: is(value, game.Way)
+	--: is(value, game.LaunchOption)
 	--: is(watcher, Watcher)
-	--: returns(game.Way)
+	--: returns(game.LaunchOption)
 	return kinds.Way(watcher).wrap(value)
 end
 

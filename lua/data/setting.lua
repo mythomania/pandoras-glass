@@ -13,15 +13,15 @@ local M = {}
 
 --: local Doc = language.Doc
 --: local Entry = language.Entry
---: local Inside = language.Inside
+--: local Inside = language.ContainerContent
 --: local Language = language.Language
 -- piece: nil if it isn't there any more.
---: Difference = { names = List(String), piece = Optional(String) }
+--: Difference = { names = List(String), record_source = Optional(String) }
 
 local function applied(text, all)
-	--: is(text, String); is(all, List(edits.Part))
+	--: is(text, String); is(all, List(edits.TextReplacement))
 	--: returns(String)
-	local sorted = { unpack(all) } --: is(sorted, List(edits.Part))
+	local sorted = { unpack(all) } --: is(sorted, List(edits.TextReplacement))
 	table.sort(sorted, function(a, b) return a.pos > b.pos end)
 	for _, one in ipairs(sorted) do text = text:sub(1, one.pos) .. one.inserted .. text:sub(one.pos + #one.removed + 1) end
 	return text
@@ -31,8 +31,8 @@ end
 local function top_of(doc)
 	--: is(doc, Doc)
 	--: returns(Optional(Inside))
-	local one = doc.inside(language.WHOLE, "").entry(1)
-	return one and one.kind == "record" and doc.inside(one.value_from, one.key) or nil
+	local one = doc.get_container_content(language.WHOLE, "").entry(1)
+	return one and one.node_type == "record" and doc.get_container_content(one.value_from, one.key) or nil
 end
 
 local function named(inside, name)
@@ -42,7 +42,7 @@ local function named(inside, name)
 	return nil
 end
 
-function M.put(spoken, text, names, piece)
+function M.set_value(spoken, text, names, piece)
 	--: is(spoken, Language); is(text, String); is(names, List(String)); is(piece, String)
 	--: returns(Optional(String), Optional(String))
 	local doc = language.read_text(spoken, text)
@@ -59,8 +59,8 @@ function M.put(spoken, text, names, piece)
 	if not one then return nil, no end
 	for i, name in ipairs(names) do
 		local there = named(inside, name)
-		if there and i < #names and there.kind == "record" then
-			inside = doc.inside(there.value_from, there.key)
+		if there and i < #names and there.node_type == "record" then
+			inside = doc.get_container_content(there.value_from, there.key)
 			continue
 		end
 		local source = one.source
@@ -94,8 +94,8 @@ function M.append(spoken, text, names, pieces)
 	local inside = top_of(doc)
 	for i, name in ipairs(names) do
 		local there = inside and named(inside, name)
-		if not there or there.kind ~= (i < #names and "record" or "list") then return nil, parts.FAILED end
-		inside = doc.inside(there.value_from, there.key)
+		if not there or there.node_type ~= (i < #names and "record" or "list") then return nil, parts.FAILED end
+		inside = doc.get_container_content(there.value_from, there.key)
 	end
 	if not inside then return nil, parts.FAILED end
 	local new = {} --: is(new, List(language.New))
@@ -110,7 +110,7 @@ function M.append(spoken, text, names, pieces)
 	return applied(text, edit.parts), nil
 end
 
-function M.drop(spoken, text, names)
+function M.remove_value(spoken, text, names)
 	--: is(spoken, Language); is(text, String); is(names, List(String))
 	--: returns(Optional(String), Optional(String))
 	local doc = language.read_text(spoken, text)
@@ -120,7 +120,7 @@ function M.drop(spoken, text, names)
 		if not there then return text, nil end
 		-- The outermost one that has nothing else in it.
 		if not gone or inside and inside.size > 1 then gone = there end
-		inside = there.kind == "record" and i < #names and doc.inside(there.value_from, there.key) or nil
+		inside = there.node_type == "record" and i < #names and doc.get_container_content(there.value_from, there.key) or nil
 	end
 	if not gone then return text, nil end
 	local edit, why = doc.remove({ gone })
@@ -157,16 +157,16 @@ function M.differences(spoken, before, after)
 		end
 		for _, one in ipairs(x and language.entries(x) or {}) do
 			local name = one.name or ""
-			if not named(y, name) then out[#out + 1] = { names = at(name), piece = nil } end
+			if not named(y, name) then out[#out + 1] = { names = at(name), record_source = nil } end
 		end
 		for _, one in ipairs(language.entries(y)) do
 			local name = one.name or ""
 			local other = x and named(x, name)
-			if other and other.kind == "record" and one.kind == "record" then
-				compare(a.inside(other.value_from, other.key), b.inside(one.value_from, one.key), at(name))
-			elseif not other and one.kind == "record" and one.count > 0 then compare(nil, b.inside(one.value_from, one.key), at(name))
-			elseif not other or other.kind ~= one.kind or a.between(other.value_from, other.value_to) ~= b.between(one.value_from, one.value_to) then
-				out[#out + 1] = { names = at(name), piece = spoken.copied(b, { one }) }
+			if other and other.node_type == "record" and one.node_type == "record" then
+				compare(a.get_container_content(other.value_from, other.key), b.get_container_content(one.value_from, one.key), at(name))
+			elseif not other and one.node_type == "record" and one.count > 0 then compare(nil, b.get_container_content(one.value_from, one.key), at(name))
+			elseif not other or other.node_type ~= one.node_type or a.get_text_range(other.value_from, other.value_to) ~= b.get_text_range(one.value_from, one.value_to) then
+				out[#out + 1] = { names = at(name), record_source = spoken.copied(b, { one }) }
 			end
 		end
 	end
@@ -191,13 +191,13 @@ function M.join(spoken, base, mine, theirs)
 		local is_same = false
 		for _, other in ipairs(others) do
 			if not is_within(one.names, other.names) then continue end
-			is_same = #one.names == #other.names and one.piece == other.piece
+			is_same = #one.names == #other.names and one.record_source == other.record_source
 			if not is_same then both[#both + 1] = other end
 			break
 		end
 		if is_same then continue end
-		local piece = one.piece
-		local done = piece and M.put(spoken, text, one.names, piece) or not piece and M.drop(spoken, text, one.names) or nil
+		local piece = one.record_source
+		local done = piece and M.set_value(spoken, text, one.names, piece) or not piece and M.remove_value(spoken, text, one.names) or nil
 		if not done then return nil, both end
 		text = done
 	end

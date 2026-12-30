@@ -14,7 +14,7 @@ local function new()
 		--: is(given, shelves.NewFormat)
 		--: returns(shelves.Format)
 		local bytes = given.bytes
-		return { type = given.type, size = #bytes, read = function(at, length) return bytes:sub(at + 1, at + length), nil end }
+		return { media_type = given.type, size = #bytes, read = function(at, length) return bytes:sub(at + 1, at + length), nil end }
 	end
 	local function free_name(name)
 		--: is(name, String)
@@ -53,15 +53,15 @@ local function new()
 		count = count + 1
 		local formats, is_new = {}, {} --: is(formats, List(shelves.Format)); is(is_new, Set(String))
 		for i, one in ipairs(given.formats) do formats[i], is_new[one.type] = format_of(one), true end
-		for _, one in ipairs(before and before.copy.formats or {}) do if not is_new[one.type] then formats[#formats + 1] = one end end
+		for _, one in ipairs(before and before.copy.formats or {}) do if not is_new[one.media_type] then formats[#formats + 1] = one end end
 		local size = #(given.text or "")
 		for _, one in ipairs(formats) do size = size + one.size end
-		local copy = { id = before and before.copy.id or "memory " .. count, name = before and before.copy.name or free_name(given.name), title = given.title, text = given.text, formats = formats, copied = given.copied, program = given.program,
+		local copy = { id = before and before.copy.id or "memory " .. count, name = before and before.copy.name or free_name(given.name), title = given.title, text = given.text, formats = formats, copied_at_unix_seconds = given.copied, program = given.program,
 			is_guess = given.is_guess, origin = given.origin, left_out = given.left_out, bytes = size, is_on_shelf = given.is_on_shelf or before ~= nil and before.copy.is_on_shelf, is_dropped = given.is_on_shelf and (not before or before.is_hidden or before.copy.is_dropped), only_copies = given.only_copies } --: is(copy, Copy)
 		table.insert(all, 1, { copy = copy, key = given.key, expires = before and given.is_on_shelf and not copy.is_dropped and before.expires or given.expires, is_hidden = false })
 		told(copy, nil)
 	end, find = function(words, told)
-		local conditions, out = property.typed(words), {}
+		local conditions, out = property.conditions_from_search_text(words), {}
 		--: is(out, List(Copy))
 		for _, one in ipairs(all) do
 			local copy = one.copy

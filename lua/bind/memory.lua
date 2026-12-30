@@ -20,13 +20,13 @@
 --:     part = Method({ Number, Number }, { Int16s }), bytes = Method({}, { Bytes }) }
 --: UInt16s = { size = Method({}, { Number }), get = Method({ Number }, { Number }), set = Method({ Number, Number }, {}),
 --:     fill = Method({ Number, Number, Number }, {}), copy = Method({ Number, UInt16s, Number, Number }, {}),
---:     part = Method({ Number, Number }, { UInt16s }), bytes = Method({}, { Bytes }) }
+--:     subarray = Method({ Number, Number }, { UInt16s }), bytes = Method({}, { Bytes }) }
 --: Int32s = { size = Method({}, { Number }), get = Method({ Number }, { Number }), set = Method({ Number, Number }, {}),
 --:     fill = Method({ Number, Number, Number }, {}), copy = Method({ Number, Int32s, Number, Number }, {}),
 --:     part = Method({ Number, Number }, { Int32s }), bytes = Method({}, { Bytes }) }
 --: UInt32s = { size = Method({}, { Number }), get = Method({ Number }, { Number }), set = Method({ Number, Number }, {}),
 --:     fill = Method({ Number, Number, Number }, {}), copy = Method({ Number, UInt32s, Number, Number }, {}),
---:     part = Method({ Number, Number }, { UInt32s }), bytes = Method({}, { Bytes }), floats = Method({}, { Floats }) }
+--:     subarray = Method({ Number, Number }, { UInt32s }), bytes = Method({}, { Bytes }), floats = Method({}, { Floats }) }
 --: Int64s = { size = Method({}, { Number }), get = Method({ Number }, { Number }), set = Method({ Number, Number }, {}),
 --:     fill = Method({ Number, Number, Number }, {}), copy = Method({ Number, Int64s, Number, Number }, {}),
 --:     part = Method({ Number, Number }, { Int64s }), bytes = Method({}, { Bytes }) }
@@ -35,14 +35,14 @@
 --:     part = Method({ Number, Number }, { UInt64s }), bytes = Method({}, { Bytes }) }
 --: Floats = { size = Method({}, { Number }), get = Method({ Number }, { Number }), set = Method({ Number, Number }, {}),
 --:     fill = Method({ Number, Number, Number }, {}), copy = Method({ Number, Floats, Number, Number }, {}),
---:     part = Method({ Number, Number }, { Floats }), bytes = Method({}, { Bytes }) }
+--:     subarray = Method({ Number, Number }, { Floats }), bytes = Method({}, { Bytes }) }
 --: Doubles = { size = Method({}, { Number }), get = Method({ Number }, { Number }), set = Method({ Number, Number }, {}),
 --:     fill = Method({ Number, Number, Number }, {}), copy = Method({ Number, Doubles, Number, Number }, {}),
---:     part = Method({ Number, Number }, { Doubles }), bytes = Method({}, { Bytes }) }
+--:     subarray = Method({ Number, Number }, { Doubles }), bytes = Method({}, { Bytes }) }
 --: Bytes = { size = Method({}, { Number }), get = Method({ Number }, { Number }), set = Method({ Number, Number }, {}),
 --:     fill = Method({ Number, Number, Number }, {}), copy = Method({ Number, Bytes, Number, Number }, {}),
---:     part = Method({ Number, Number }, { Bytes }), bytes = Method({}, { Bytes }),
---:     text = Method({ Number, Number }, { String }), put = Method({ Number, String }, {}),
+--:     subarray = Method({ Number, Number }, { Bytes }), bytes = Method({}, { Bytes }),
+--:     text = Method({ Number, Number }, { String }), write_string = Method({ Number, String }, {}),
 --:     view = Method({ Number, Number }, { View }) }
 -- Read-only memory.
 --: View = { size = Method({}, { Number }), get = Method({ Number }, { Number }), text = Method({ Number, Number }, { String }),
@@ -51,7 +51,7 @@
 --: Memory = { Bytes = Function({ Number }, { Bytes }), Int16s = Function({ Number }, { Int16s }), UInt16s = Function({ Number }, { UInt16s }),
 --:     Int32s = Function({ Number }, { Int32s }), UInt32s = Function({ Number }, { UInt32s }), Int64s = Function({ Number }, { Int64s }),
 --:     UInt64s = Function({ Number }, { UInt64s }), Floats = Function({ Number }, { Floats }), Doubles = Function({ Number }, { Doubles }),
---:     view = Function({ String }, { View }), words = Function({ String }, { UInt32s }) }
+--:     view = Function({ String }, { View }), uint32s_from_string = Function({ String }, { UInt32s }) }
 
 return function(made)
 	--: is(made, Memory)

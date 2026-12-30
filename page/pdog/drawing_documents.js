@@ -8,10 +8,10 @@ import * as links from "./links.js";
 import * as looks from "../ui/looks.js";
 /** @import { DocumentOptions } from "../in_page/parts.js" */
 /** @import { Drawn } from "./ways/document.js" */
-/** @import { Around, Drawing, Small, SmallOf } from "./way.js" */
+/** @import { Drawing, Thumbnail, ThumbnailRequest, ViewerContext } from "./way.js" */
 /** @import { Document } from "./seen.js" */
 /** @import { Surface } from "../in_page/drawn.js" */
-/** @import { Running } from "../results.js" */
+/** @import { Operation } from "../results.js" */
 /** @import { File } from "./rendered_texts.js" */
 
 /** What the rules of from_document don't say, as they are for a whole page. */
@@ -56,7 +56,7 @@ function sheet_of(rules) {
 	return made;
 }
 
-/** A preview of a document, as pdog.way has it. @param {string} html @param {string} rules @returns {Small} */
+/** A preview of a document, as pdog.way has it. @param {string} html @param {string} rules @returns {Thumbnail} */
 function small_of(html, rules) {
 	const template = document.createElement("template");
 	template.innerHTML = html;
@@ -67,14 +67,14 @@ function small_of(html, rules) {
 		host.inert = true;
 		host.style.fontSize = `${o.size}px`;
 		host.append(template.content.cloneNode(true));
-		size.replaceSync(`:host { height: ${o.high}px !important; }`);
+		size.replaceSync(`:host { height: ${o.height_px}px !important; }`);
 		/** @type {Document | undefined} */
 		let worn;
 		/** @type {Surface} */
 		const surface = {
 			is() {
 				// Asked whenever the page has changed, as when its colors have.
-				const { document } = o.seen();
+				const { document } = o.get_theme();
 				if (document !== worn) {
 					worn = document;
 					put_colors(host, document);
@@ -91,17 +91,17 @@ function small_of(html, rules) {
 		};
 		return /** @type {any} In a page, a document is a Surface. */ (surface);
 	};
-	return { text: [...body?.children ?? []].map((one) => one.textContent).join("\n"), drawn };
+	return { text: [...body?.children ?? []].map((one) => one.textContent).join("\n"), create_renderer: drawn };
 }
 
 /** @param {DocumentOptions} o */
 export default function drawing_documents({ documents, color, language_of, pictures, picture_at, file_at, file_of }) {
-	/** @param {Around} around @param {(address: string) => void} offer @returns {Drawn} */
+	/** @param {ViewerContext} around @param {(address: string) => void} offer @returns {Drawn} */
 	const draw = (around, offer) => {
 		const host = document.createElement("div"), inside = document.createElement("div"), looked = new CSSStyleSheet();
 		/** What is stopped when another text is shown. @type {(() => void)[]} */
 		let stops = [];
-		/** @type {Running | undefined} */
+		/** @type {Operation | undefined} */
 		let running;
 		/** @type {HTMLElement | undefined} */
 		let node;
@@ -149,8 +149,8 @@ export default function drawing_documents({ documents, color, language_of, pictu
 		}
 		/** Says why a picture from the web isn't there, in its place. @param {HTMLImageElement} image @param {string} address @param {string} why */
 		function failed(image, address, why) {
-			const link = document.createElement("a"), { says } = links.failure(address, why);
-			Object.assign(link, { href: "#", title: address, textContent: image.alt ? `${image.alt} · ${says}` : says });
+			const link = document.createElement("a"), { label } = links.failure(address, why);
+			Object.assign(link, { href: "#", title: address, textContent: image.alt ? `${image.alt} · ${label}` : label });
 			link.addEventListener("click", (e) => {
 				e.preventDefault();
 				e.stopPropagation();
@@ -170,14 +170,14 @@ export default function drawing_documents({ documents, color, language_of, pictu
 			const address = image.dataset.src ?? "";
 			/** @param {(file: File | undefined) => void} told */
 			const find = (told) => {
-				if (!/^(https?:)?\/\//i.test(address) && !PACKED.has(format_now)) return picture_at(around.at(), address, told);
+				if (!/^(https?:)?\/\//i.test(address) && !PACKED.has(format_now)) return picture_at(around.get_address(), address, told);
 				documents((there) => {
 					if (is_over) return;
 					const loading = there.load_picture({ format: format_now, file: own_file, address, is_once }, (result) => {
-						if (result.is === "failed" && !is_over) failed(image, address, result.why);
+						if (result.is === "failed" && !is_over) failed(image, address, result.error_message);
 						told(result.is === "done" ? result.value : undefined);
 					});
-					stop = () => loading.stop();
+					stop = () => loading.cancel();
 				});
 			};
 			find((file) => {
@@ -196,7 +196,7 @@ export default function drawing_documents({ documents, color, language_of, pictu
 		function color_code(code) {
 			const name = [...code.classList].find((one) => one.startsWith("language-"))?.slice("language-".length).match(/^[^\s,{]+/)?.[0], language = name && language_of(name);
 			if (!language) return;
-			codes.push({ node: code, coloring: { ask: (text, told) => color({ language, around: undefined, text }, told) } });
+			codes.push({ node: code, coloring: { ask: (text, told) => color({ language, host_language: undefined, text }, told) } });
 			colored.update(codes);
 		}
 		/** @param {string} html @param {string | undefined} after where the next piece begins, if this isn't all */
@@ -241,13 +241,13 @@ export default function drawing_documents({ documents, color, language_of, pictu
 					const again = document.createElement("button");
 					again.textContent = "Try again";
 					again.addEventListener("click", () => read_on(end, from), { once: true });
-					end.replaceChildren(`Can't load the rest: ${result.why} `, again);
+					end.replaceChildren(`Can't load the rest: ${result.error_message} `, again);
 				});
 			});
 		}
 		/** @param {(why?: string) => void} ready */
 		function read(ready) {
-			running?.stop();
+			running?.cancel();
 			documents((there) => {
 				if (is_closed) return;
 				running = there.read({ format: format_now, text: text_now, file: own_file, is_once, from: undefined }, (result) => {
@@ -256,7 +256,7 @@ export default function drawing_documents({ documents, color, language_of, pictu
 						if (result.value.css !== css_now) looked.replaceSync(css_now = result.value.css);
 						put(result.value.html, result.value.next);
 					}
-					ready(result.is === "done" ? undefined : result.why);
+					ready(result.is === "done" ? undefined : result.error_message);
 				});
 			});
 		}
@@ -274,7 +274,7 @@ export default function drawing_documents({ documents, color, language_of, pictu
 				e.preventDefault();
 				if (to.startsWith("?load=")) offer(to.slice("?load=".length));
 				// A link inside a book leads to a part of this page, or to nothing.
-				else if (PACKED.has(format_now)) around.say("The link's target isn't in the document.");
+				else if (PACKED.has(format_now)) around.show_message("The link's target isn't in the document.");
 				else around.follow_link?.(to);
 			}
 			// Everything else is the browser's.
@@ -302,7 +302,7 @@ export default function drawing_documents({ documents, color, language_of, pictu
 				text_now = text;
 				format_now = format;
 				const number = ++shown_count;
-				file_at(around.at(), (file) => {
+				file_at(around.get_address(), (file) => {
 					if (is_closed || number !== shown_count) return;
 					own_file = file;
 					read(ready);
@@ -329,18 +329,18 @@ export default function drawing_documents({ documents, color, language_of, pictu
 			load(once) {
 				is_once ||= once;
 				down = node?.scrollTop ?? down;
-				read((why) => { if (why) around.say(why); });
+				read((why) => { if (why) around.show_message(why); });
 			},
 			close() {
 				is_closed = true;
-				running?.stop();
+				running?.cancel();
 				let_go();
 				colored.close();
 			},
 		};
 	};
-	/** @param {string} _ @param {string} format @param {(small: Small | undefined) => void} told @param {SmallOf} of */
-	const glance = (_, format, told, of) => documents((there) => void there.read_beginning({ format, file: file_of(of.part) }, (result) => {
+	/** @param {string} _ @param {string} format @param {(small: Thumbnail | undefined) => void} told @param {ThumbnailRequest} of */
+	const glance = (_, format, told, of) => documents((there) => void there.read_beginning({ format, file: file_of(of.viewed_part) }, (result) => {
 		told(result.is === "done" ? small_of(result.value.html, result.value.css) : undefined);
 	}));
 	return { draw, glance, reads: true };

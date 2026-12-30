@@ -511,7 +511,7 @@ function Builder:end_format(name)
 				self.is_format[node], self.is_format[new] = nil, true
 				self.formats[listed] = format_of(new, format.name, format.key)
 				if last == block then bookmark = listed + 1 end
-				tree.add(new, last)
+				tree.append_child(new, last)
 				last = new
 			end
 		end
@@ -522,7 +522,7 @@ function Builder:end_format(name)
 		local holder = self.contents[block] or block
 		new.nodes, holder.nodes = holder.nodes, {}
 		for _, node in ipairs(new.nodes) do node.parent = new end
-		tree.add(holder, new)
+		tree.append_child(holder, new)
 		local was = self:format_position(old)
 		local format = self.formats[was]
 		self:forget(was)
@@ -1415,7 +1415,7 @@ end
 local WITHIN = { title = "words", textarea = "words", style = "raw", xmp = "raw", iframe = "raw", noembed = "raw", noframes = "raw", script = "script", plaintext = "plain" }
 --: is(WITHIN, Map(String, tokens.Within))
 
-function M.piece(source, context)
+function M.parse_fragment(source, context)
 	--: is(source, String); is(context, tree.Element)
 	--: returns(tree.Element, Map(tree.Element, tree.Element))
 	local self = builder(source)

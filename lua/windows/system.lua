@@ -139,18 +139,18 @@ return function(opts)
 		-- Those of all users, and those that this one installed
 		local for_user = files.about(c.WIN_LOCAL_DATA)
 		for _, one in ipairs({ files.about(c.WIN_FONTS) or "", for_user and for_user .. "/Microsoft/Windows/Fonts" or "" }) do
-			if disk.kind(one) == "dir" then places = places .. "<dir>" .. one:gsub("&", "&amp;"):gsub("<", "&lt;") .. "</dir>" end
+			if disk.find_file_type(one) == "dir" then places = places .. "<dir>" .. one:gsub("&", "&amp;"):gsub("<", "&lt;") .. "</dir>" end
 		end
 		return (own:gsub("<fontconfig>", (places:gsub("%%", "%%%%")), 1)), nil
 	end
 	local config, config_error = fontconfig.load({ cwd = nil, default_path = path.dirname(settings), getenv = function() return nil end,
-		files = { read_file = read_settings, kind = disk.kind, is_link = disk.is_link, list = disk.list, realpath = disk.realpath } })
+		files = { read_file = read_settings, find_file_type = disk.find_file_type, is_link = disk.is_link, list = disk.list, realpath = disk.realpath } })
 	local fonts_of_system = nil
 	if config then
 		local kept_in = opts.name and own_directory("cache")
 		local at = kept_in and path.join(kept_in, "fonts")
 		fonts_of_system = system_fonts({ hb = hb, memory = memory, config = config,
-			files = { list = disk.list, kind = disk.kind, stat = disk.stat, realpath = disk.realpath, open = function(p) return (open_font(p)) end },
+			files = { list = disk.list, find_file_type = disk.find_file_type, stat = disk.stat, realpath = disk.realpath, open = function(p) return (open_font(p)) end },
 			cache = at and { read = function() return (disk.read_file(at)) end, write = function(text)
 				local ok, err = disk.replace_file(at, text)
 				if not ok then log("cannot keep the font cache: " .. tostring(err)) end
@@ -160,8 +160,8 @@ return function(opts)
 	local all_fonts = fonts({ hb = hb, files = { open = open_font }, locale = locale, system = fonts_of_system })
 
 	local network, listen = networks({ c = c, memory = memory, turns = turns, now_ms = now_ms, unix_time = unix_time, certificates = function() return files.about(c.WIN_CERTIFICATES) end, random = random, decoder = unpacker.decoder, tls = opts.tls, log = log })
-	local socket = { wake = turns.wake, wait = turns.wait } --: is(socket, waiting.Waiting)
-	local output = mixed_output({ lines = sound_lines({ c = c, memory = memory, turns = turns, now_ms = now_ms }), tools = { now_ms = now_ms, wake = turns.wake }, memory = memory, log = log, channels = 2, delay_ms = 50 })
+	local socket = { schedule = turns.wake, wait = turns.wait } --: is(socket, waiting.WaitableEventLoop)
+	local output = mixed_output({ lines = sound_lines({ c = c, memory = memory, turns = turns, now_ms = now_ms }), event_loop = { now_ms = now_ms, schedule = turns.wake }, memory = memory, log = log, channels = 2, delay_ms = 50 })
 	local why_of = texts(c, memory).why
 	-- What shut programs in and wasn't taken away, as this program ended before that. Those of another one that runs are left alone.
 	local state, notes = opts.name and own_directory("state"), ""
@@ -173,12 +173,12 @@ return function(opts)
 			if not is_clear and math.abs(code or 0) ~= IN_USE then log("the container " .. one.name .. " is still there: " .. why_of(code)) end
 		end
 	end
-	local start_locked = locked({ start = lockeds({ c = c, memory = memory, turns = turns, root = opts.root, random = random, notes = notes, now_ms = now_ms, log = log }), wake = turns.wake, now_ms = now_ms, log = log })
-	local picture = pictures({ files = disk, memory = memory, root = opts.root, socket = socket, start = start_locked, now_ms = now_ms, drawings = drawings({ fonts = { family_face = all_fonts.family_face, preferred_face = all_fonts.preferred_face, list = function(faces, more) return all_fonts.list(faces, more) end }, wake = turns.wake, now_ms = now_ms }), containers = flattened_reading.new({ now_ms = now_ms, wake = turns.wake, unix_time = unix_time, memory = memory }) })
+	local start_locked = locked({ start = lockeds({ c = c, memory = memory, turns = turns, root = opts.root, random = random, notes = notes, now_ms = now_ms, log = log }), schedule = turns.wake, now_ms = now_ms, log = log })
+	local picture = pictures({ files = disk, memory = memory, root = opts.root, socket = socket, start = start_locked, now_ms = now_ms, drawings = drawings({ fonts = { family_face = all_fonts.family_face, preferred_face = all_fonts.preferred_face, list = function(faces, more) return all_fonts.list(faces, more) end }, schedule = turns.wake, now_ms = now_ms }), containers = flattened_reading.new({ now_ms = now_ms, schedule = turns.wake, unix_time = unix_time, memory = memory }) })
 	local sqlite = opts.sqlite
-	local open_store = sqlite and keepers({ start = start, memory = memory, library = sqlite, wake = turns.wake, files = disk, random = random, unix_time = unix_time, now_ms = now_ms, log = log })
+	local open_store = sqlite and keepers({ start = start, memory = memory, library = sqlite, schedule = turns.wake, files = disk, random = random, unix_time = unix_time, now_ms = now_ms, log = log })
 		or function() return nil, "this app was started without SQLite" end
-	local index = indexes({ keeping = opts.index_keeping, start = start, wake = turns.wake, now_ms = now_ms, log = log })
+	local index = indexes({ maintenance_script_path = opts.index_keeping, start = start, schedule = turns.wake, now_ms = now_ms, log = log })
 
 	local passing_of, desk = passings(c, memory, log), desks(c, memory, turns, log)
 	local all = {}
@@ -186,8 +186,8 @@ return function(opts)
 	local shown = { c = c, memory = memory, turns = turns, desk = desk, passing = passing_of, glyphs = images_of_glyphs, windows = all, now_ms = now_ms, log = log }
 	--: is(shown, panes.System)
 	local function open_window(o, where)
-		--: is(o, windows.Options)
-		--: is(where, Optional(places.Where))
+		--: is(o, windows.WindowOptions)
+		--: is(where, Optional(places.WindowRole))
 		--: returns(Optional(windows.Window), Optional(String))
 		desk.own(0, function(event)
 			passing_of.heard(event)
@@ -208,36 +208,36 @@ return function(opts)
 		return is_let and folder or nil, why_of(code)
 	end })
 	local function standing_of()
-		--: returns(Optional(stands.Stands))
+		--: returns(Optional(stands.DesktopWindowService))
 		return standing({ c = c, memory = memory, desk = desk, windows = all })
 	end
 	local function problem_with_window(where)
-		--: is(where, places.Where)
+		--: is(where, places.WindowRole)
 		--: returns(Optional(String))
 		return window.problem_with(shown, where)
 	end
 
 	-- On the same disk it's as well protected as what it's of, and gone with it. TODO: what another disk is: BitLocker, a stick, a server
 	local function place_of(from, directory, _)
-		--: is(from, String); is(directory, String); is(_, Optional(staying.Staying))
+		--: is(from, String); is(directory, String); is(_, Optional(staying.PermanentDrives))
 		local real, own = disk.realpath(from), disk.realpath(directory)
 		local one, other = real and disk.status(real), own and disk.status(own)
-		local place = { is_encrypted = nil, is_removable = nil, needs_password = nil, disk = nil } --: is(place, indexed.Place)
+		local place = { is_encrypted = nil, is_removable = nil, needs_password = nil, disk = nil } --: is(place, indexed.StorageProperties)
 		if not one or not other or one.device ~= other.device then return place end
 		place.is_removable, place.needs_password = false, false
 		local is_encrypted = disk.is_encrypted(from)
 		if is_encrypted ~= nil then place.is_encrypted = is_encrypted and not disk.is_encrypted(directory) end
 		return place
 	end
-	--: is(place_of, indexed.PlaceOf)
+	--: is(place_of, indexed.GetStorageProperties)
 
 	local garbage = garbages.new(opts.collector, now_ms)
 
 	local computer = {
 		getenv = opts.getenv,
-		before_waiting = garbage.before_waiting,
-		collect_for = garbage.collect_for,
-		collect_often = garbage.collect_often,
+		create_idle_garbage_collector = garbage.create_idle_garbage_collector,
+		collect_garbage_for_ms = garbage.collect_garbage_for_ms,
+		set_frequent_garbage_collection = garbage.set_frequent_garbage_collection,
 		now_ms = now_ms,
 		unix_time = unix_time,
 		memory = memory,
@@ -246,27 +246,27 @@ return function(opts)
 		locale = locale,
 		open_window = open_window,
 		problem_with_window = problem_with_window,
-		stands = standing_of,
+		get_desktop_window_service = standing_of,
 		replace_file = disk.replace_file,
 		open_store = open_store,
 		open_index = index.open,
-		place_of = place_of,
+		get_storage_properties = place_of,
 		sound = output,
 		open_film = films({ files = disk, memory = memory, root = opts.root, socket = socket, start = start_locked, now_ms = now_ms }),
 		languages = languages.shipped(opts.root .. "/data/languages", opts.root .. "/native/windows-x86_64/languages", ".dll.gz"),
 		last_commit = function(at)
 			--: is(at, Function({ String }, { folder.Folder }))
-			return require("repositories.git_commit")({ start = start_locked, files = disk, memory = memory, root = opts.root, at = at, wake = turns.wake, now_ms = now_ms, log = log })
+			return require("repositories.git_commit")({ start = start_locked, files = disk, memory = memory, root = opts.root, get_folder = at, schedule = turns.wake, now_ms = now_ms, log = log })
 		end,
 		colorer = function(list)
 			--: is(list, Function({}, { List(languages.Language) }))
-			return tree_colors({ files = disk, memory = memory, root = opts.root, start = start_locked, wake = turns.wake, now_ms = now_ms, languages = list, log = log, places = unpack_languages })
+			return tree_colors({ files = disk, memory = memory, root = opts.root, start = start_locked, schedule = turns.wake, now_ms = now_ms, languages = list, log = log, unpack_grammars = unpack_languages })
 		end,
-		pdf = require("pdf.opening")({ start = start_locked, files = disk, memory = memory, root = opts.root, wake = turns.wake, now_ms = now_ms, platform = "windows-x86_64", folder = (own_path("data")) and (own_path("data") or "") .. "/libraries" }),
-		read_fonts = require("font.reading").new({ start = start_locked, files = disk, memory = memory, root = opts.root, wake = turns.wake, now_ms = now_ms }),
+		pdf = require("pdf.opening")({ start = start_locked, files = disk, memory = memory, root = opts.root, schedule = turns.wake, now_ms = now_ms, platform = "windows-x86_64", folder = (own_path("data")) and (own_path("data") or "") .. "/libraries" }),
+		read_fonts = require("font.reading").new({ start = start_locked, files = disk, memory = memory, root = opts.root, schedule = turns.wake, now_ms = now_ms }),
 		open_picture = picture.open,
 		read_picture = picture.read,
-		play_film = players({ memory = memory, sound = output, wake = turns.wake, now_ms = now_ms }),
+		play_film = players({ memory = memory, sound = output, schedule = turns.wake, now_ms = now_ms }),
 		wait = turns.wait,
 		start_converter = nil,
 		room_for_work = nil,
@@ -276,27 +276,27 @@ return function(opts)
 		end,
 		saving = function(told)
 			--: is(told, Optional(Function({ String, Boolean }, {})))
-			return saving({ start = start, files = disk, memory = memory, wait = turns.wait, log = log, told_failing = told })
+			return saving({ start = start, files = disk, memory = memory, wait = turns.wait, log = log, on_write_failure_changed = told })
 		end,
-		wake = turns.wake,
+		schedule = turns.wake,
 		-- Nothing can listen there so far.
 		addresses = function() return {} end,
-		web = servers.new({ listen = listen, wake = turns.wake, memory = memory, now_ms = now_ms, unix_time = unix_time, random = random, log = log }),
+		web = servers.new({ listen = listen, schedule = turns.wake, memory = memory, now_ms = now_ms, unix_time = unix_time, random = random, log = log }),
 		network = network,
 		files = disk,
 		own_directory = own_directory,
 		own_path = own_path,
 		-- TODO: Windows has no file system in memory that is always there, so nothing stands in for a folder that can't be written to.
-		own_places = nil,
+		app_folders = nil,
 		move_database = nil,
-		home = files.about(c.WIN_HOME) or "/C:/",
+		home_folder_path = files.about(c.WIN_HOME) or "/C:/",
 		trash = function(at)
 			--: is(at, Function({ String }, { folder.Folder }))
 			return trash({ at = at, c = c, memory = memory, turns = turns, files = disk })
 		end,
 		-- TODO: SPI_GETCLIENTAREAANIMATION
-		hear_stillness = function() return function() end end,
-		hear_shade = function(told)
+		subscribe_to_reduced_motion = function() return function() end end,
+		subscribe_to_dark_mode = function(told)
 			--: is(told, Function({ Boolean }, {}))
 			local known = nil --: is(known, Optional(Number))
 			return turns.watch(function() return c.win_is_dark() ~= known end, function()
@@ -306,26 +306,26 @@ return function(opts)
 		end,
 		zone = zone,
 		small_looks = function(o)
-			--: is(o, abilities.SmallLooks)
+			--: is(o, abilities.PreviewStoreOptions)
 			local own, why = own_directory("cache")
 			if not own then return nil, why end
-			return thumbnails.new({ files = disk, place_of = place_of, staying = o.staying, memory = memory, tools = { now_ms = now_ms, wake = turns.wake }, unix_time = unix_time, root = own .. "/thumbnails", own = own .. "/small looks",
+			return thumbnails.new({ files = disk, get_storage_properties = place_of, staying = o.staying, memory = memory, event_loop = { now_ms = now_ms, schedule = turns.wake }, unix_time = unix_time, root = own .. "/thumbnails", private_folder_path = own .. "/small looks",
 				name = opts.app_id, most_bytes = o.most_bytes, log = log })
 		end,
 		-- TODO: GetSystemPowerStatus, GetDiskFreeSpaceExW
 		power = function() return nil end,
 		room = function() return nil end,
-		most_followed = function() return nil end,
+		get_max_watched_folders = function() return nil end,
 		disk_folders = function(is_low)
 			--: is(is_low, Optional(Boolean))
-			return folders({ is_low = is_low, start = start, wake = turns.wake, now_ms = now_ms, watch = watching({ c = c, memory = memory, turns = turns }) })
+			return folders({ is_low = is_low, start = start, schedule = turns.wake, now_ms = now_ms, watch = watching({ c = c, memory = memory, turns = turns }) })
 		end,
 		random = random,
 		open_with = function(endings)
 			--: is(endings, String)
 			local program = opts.root .. "/bin/pdog.exe"
-			if not opts.name or disk.kind(program) ~= "file" then return nil end
-			return { is_on = function() return c.win_is_open_with(program) ~= 0 end, set = function(is_on)
+			if not opts.name or disk.find_file_type(program) ~= "file" then return nil end
+			return { is_registered = function() return c.win_is_open_with(program) ~= 0 end, set = function(is_on)
 				--: is(is_on, Boolean)
 				local ok, code = c.win_open_with(program, "Pandora's Glass", endings, is_on and 1 or 0)
 				return ok ~= nil, not ok and why_of(code) or nil
@@ -335,7 +335,7 @@ return function(opts)
 		desktop_tray = nil,
 		-- Whoever was started just now lets the one that runs come to the front (win_only_one): windows.window's TOKEN
 		launch_token = function() return "windows" end,
-		only_one = function(name, asked)
+		acquire_single_instance = function(name, asked)
 			--: is(name, String); is(asked, Function({}, {}))
 			local is_first, code = c.win_only_one(name)
 			if not is_first then return nil, "cannot see whether it runs already: " .. why_of(code) end
@@ -351,7 +351,7 @@ return function(opts)
 		end,
 		accessibility_bus = function() return nil end,
 		-- Not built for Windows. docs/windows.md says what would do it.
-		answering = nil, applications = nil, capturing = nil, commands = nil, drives = nil, font_folder = nil, graphics = nil, hold_ending = nil, installed = nil, runs_on = nil, keys = nil, libarchive = nil, limit_models = nil, list_environment = nil,
+		answering = nil, applications = nil, capturing = nil, commands = nil, drives = nil, font_folder = nil, graphics = nil, set_termination_deferred = nil, installed = nil, cpu_architecture = nil, keys = nil, libarchive = nil, limit_models = nil, list_environment = nil,
 		model_card = nil, open_address = nil, open_database = nil, pick_color = nil, process_rows = nil, read_model = nil, set_windows_hidden = nil, sound_graph = nil, take_screens = nil, terminal_programs = nil, windows = nil, write_pictures = nil,
 		-- Windows has one clipboard for all, which its windows follow (windows.passing), and keeps what was copied when a program ends.
 		clipboards = nil, is_lending = nil,

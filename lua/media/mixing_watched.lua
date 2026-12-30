@@ -14,10 +14,10 @@ local sounds_watched = require("media.sounds_watched")
 --: ResampledStep = { is = "resampled", samples = sounds_watched.Samples, samples_per_second = Number, count = Number, from = Number, step = Number }
 --: StretchedStep = { is = "stretched", samples = sounds_watched.Samples, speed = Number, count = Number }
 --: Step = OneOf(mixing.ToneStep, mixing.NoiseStep, LouderStep, MixedStep, FilteredStep, RearrangedStep, ResampledStep, StretchedStep)
---: Mixer_why_not = { does = "mixing.Mixer.why_not", on = mixing.Mixer, given = Step, answer = Optional(watching.Answer(Optional(String))) }
+--: Mixer_why_not = { does = "mixing.Mixer.why_not", on = mixing.Mixer, given = Step, answer = Optional(watching.ReturnValue(Optional(String))) }
 --: Mixer_mix = { does = "mixing.Mixer.mix", on = mixing.Mixer, given = Step, result = Optional(results.Result(sounds_watched.Samples)) }
 --: Call = OneOf(Mixer_why_not, Mixer_mix, sounds_watched.Call)
---: Watcher = { began = watching.Began(Call), keeps_content = Optional(Function({ "Samples.values" }, { Boolean })) }
+--: Watcher = { began = watching.CallStartedCallback(Call), keeps_content = Optional(Function({ "Samples.values" }, { Boolean })) }
 --: Visitor = { Mixer = Optional(Function({ mixing.Mixer }, {})), SoundSource = Optional(Function({ sounds.SoundSource }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
@@ -39,7 +39,7 @@ local function values_watcher(watcher)
 end
 local function kind_values_Value(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(values.Value, values.Value))
+	--: returns(watching.ValueWrapper(values.Value, values.Value))
 	return values_watched.kinds.Value(values_watcher(watcher))
 end
 
@@ -55,19 +55,19 @@ local function sounds_visitor(visitor)
 end
 local function kind_sounds_Samples(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(sounds.Samples, sounds_watched.Samples))
+	--: returns(watching.ValueWrapper(sounds.Samples, sounds_watched.Samples))
 	return sounds_watched.kinds.Samples(sounds_watcher(watcher))
 end
 local function kind_sounds_Kept(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(sounds.Kept, sounds.Kept))
+	--: returns(watching.ValueWrapper(sounds.Kept, sounds.Kept))
 	return sounds_watched.kinds.Kept(sounds_watcher(watcher))
 end
 
 function kinds.ToneStep(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(mixing.ToneStep, mixing.ToneStep))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(mixing.ToneStep, mixing.ToneStep))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.ToneStep(value)
 	--: is(value, mixing.ToneStep)
@@ -77,8 +77,8 @@ end
 
 function kinds.NoiseStep(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(mixing.NoiseStep, mixing.NoiseStep))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(mixing.NoiseStep, mixing.NoiseStep))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.NoiseStep(value)
 	--: is(value, mixing.NoiseStep)
@@ -88,14 +88,14 @@ end
 
 function kinds.LouderStep(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(mixing.LouderStep, LouderStep))
+	--: returns(watching.ValueWrapper(mixing.LouderStep, LouderStep))
 	local function note(value)
 		--: is(value, mixing.LouderStep)
 		--: returns(LouderStep)
-		local own = { is = "louder", samples = kind_sounds_Samples(watcher).note(value.samples), first = value.first, times = value.times } --: is(own, LouderStep)
+		local own = { is = "louder", samples = kind_sounds_Samples(watcher).create_observed_value(value.samples), first = value.first, times = value.times } --: is(own, LouderStep)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.LouderStep(value)
 	--: is(value, LouderStep)
@@ -105,14 +105,14 @@ end
 
 function kinds.MixedStep(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(mixing.MixedStep, MixedStep))
+	--: returns(watching.ValueWrapper(mixing.MixedStep, MixedStep))
 	local function note(value)
 		--: is(value, mixing.MixedStep)
 		--: returns(MixedStep)
-		local own = { is = "mixed", all = watching.list(kind_sounds_Samples(watcher)).note(value.all) } --: is(own, MixedStep)
+		local own = { is = "mixed", all = watching.list(kind_sounds_Samples(watcher)).create_observed_value(value.all) } --: is(own, MixedStep)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.MixedStep(value)
 	--: is(value, MixedStep)
@@ -122,14 +122,14 @@ end
 
 function kinds.FilteredStep(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(mixing.FilteredStep, FilteredStep))
+	--: returns(watching.ValueWrapper(mixing.FilteredStep, FilteredStep))
 	local function note(value)
 		--: is(value, mixing.FilteredStep)
 		--: returns(FilteredStep)
-		local own = { is = "filtered", samples = kind_sounds_Samples(watcher).note(value.samples), kept = value.kept, hz = value.hz } --: is(own, FilteredStep)
+		local own = { is = "filtered", samples = kind_sounds_Samples(watcher).create_observed_value(value.samples), kept = value.kept, hz = value.hz } --: is(own, FilteredStep)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.FilteredStep(value)
 	--: is(value, FilteredStep)
@@ -139,14 +139,14 @@ end
 
 function kinds.RearrangedStep(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(mixing.RearrangedStep, RearrangedStep))
+	--: returns(watching.ValueWrapper(mixing.RearrangedStep, RearrangedStep))
 	local function note(value)
 		--: is(value, mixing.RearrangedStep)
 		--: returns(RearrangedStep)
-		local own = { is = "rearranged", samples = kind_sounds_Samples(watcher).note(value.samples), channels = value.channels } --: is(own, RearrangedStep)
+		local own = { is = "rearranged", samples = kind_sounds_Samples(watcher).create_observed_value(value.samples), channels = value.channels } --: is(own, RearrangedStep)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.RearrangedStep(value)
 	--: is(value, RearrangedStep)
@@ -156,14 +156,14 @@ end
 
 function kinds.ResampledStep(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(mixing.ResampledStep, ResampledStep))
+	--: returns(watching.ValueWrapper(mixing.ResampledStep, ResampledStep))
 	local function note(value)
 		--: is(value, mixing.ResampledStep)
 		--: returns(ResampledStep)
-		local own = { is = "resampled", samples = kind_sounds_Samples(watcher).note(value.samples), samples_per_second = value.samples_per_second, count = value.count, from = value.from, step = value.step } --: is(own, ResampledStep)
+		local own = { is = "resampled", samples = kind_sounds_Samples(watcher).create_observed_value(value.samples), samples_per_second = value.samples_per_second, count = value.count, from = value.from, step = value.step } --: is(own, ResampledStep)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.ResampledStep(value)
 	--: is(value, ResampledStep)
@@ -173,14 +173,14 @@ end
 
 function kinds.StretchedStep(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(mixing.StretchedStep, StretchedStep))
+	--: returns(watching.ValueWrapper(mixing.StretchedStep, StretchedStep))
 	local function note(value)
 		--: is(value, mixing.StretchedStep)
 		--: returns(StretchedStep)
-		local own = { is = "stretched", samples = kind_sounds_Samples(watcher).note(value.samples), speed = value.speed, count = value.count } --: is(own, StretchedStep)
+		local own = { is = "stretched", samples = kind_sounds_Samples(watcher).create_observed_value(value.samples), speed = value.speed, count = value.count } --: is(own, StretchedStep)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.StretchedStep(value)
 	--: is(value, StretchedStep)
@@ -190,20 +190,20 @@ end
 
 function kinds.Step(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(mixing.Step, Step))
+	--: returns(watching.ValueWrapper(mixing.Step, Step))
 	local function note(value)
 		--: is(value, mixing.Step)
 		--: returns(Step)
-		if value.is == "tone" then return kinds.ToneStep(watcher).note(value)
-		elseif value.is == "noise" then return kinds.NoiseStep(watcher).note(value)
-		elseif value.is == "louder" then return kinds.LouderStep(watcher).note(value)
-		elseif value.is == "mixed" then return kinds.MixedStep(watcher).note(value)
-		elseif value.is == "filtered" then return kinds.FilteredStep(watcher).note(value)
-		elseif value.is == "rearranged" then return kinds.RearrangedStep(watcher).note(value)
-		elseif value.is == "resampled" then return kinds.ResampledStep(watcher).note(value)
-		else return kinds.StretchedStep(watcher).note(value) end
+		if value.is == "tone" then return kinds.ToneStep(watcher).create_observed_value(value)
+		elseif value.is == "noise" then return kinds.NoiseStep(watcher).create_observed_value(value)
+		elseif value.is == "louder" then return kinds.LouderStep(watcher).create_observed_value(value)
+		elseif value.is == "mixed" then return kinds.MixedStep(watcher).create_observed_value(value)
+		elseif value.is == "filtered" then return kinds.FilteredStep(watcher).create_observed_value(value)
+		elseif value.is == "rearranged" then return kinds.RearrangedStep(watcher).create_observed_value(value)
+		elseif value.is == "resampled" then return kinds.ResampledStep(watcher).create_observed_value(value)
+		else return kinds.StretchedStep(watcher).create_observed_value(value) end
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.Step(value)
 	--: is(value, Step)
@@ -220,7 +220,7 @@ end
 
 function kinds.Mixer(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(mixing.Mixer, mixing.Mixer))
+	--: returns(watching.ValueWrapper(mixing.Mixer, mixing.Mixer))
 	local function unwrap(value)
 		--: is(value, mixing.Mixer)
 		--: returns(mixing.Mixer)
@@ -237,15 +237,15 @@ function kinds.Mixer(watcher)
 			name = value.name,
 			most_off = value.most_off,
 			why_not = function(given)
-			local given_noted = kinds.Step(watcher).note(given)
-			return watching.answered(function() return own_why_not(kinds.Step(watcher).unwrap(given)) end, watching.optional(watching.text), watcher.began, function(answer)
+			local given_noted = kinds.Step(watcher).create_observed_value(given)
+			return watching.wrap_sync_function(function() return own_why_not(kinds.Step(watcher).unwrap(given)) end, watching.optional(watching.text), watcher.began, function(answer)
 				local call = { does = "mixing.Mixer.why_not", on = on(), given = given_noted, answer = answer } --: is(call, Mixer_why_not)
 				return call
 			end)()
 		end,
 			mix = function(given, told)
-			local given_noted = kinds.Step(watcher).note(given)
-			return watching.called(function(own_told) return own_mix(kinds.Step(watcher).unwrap(given), own_told) end, kind_sounds_Samples(watcher), watcher.began, function(result)
+			local given_noted = kinds.Step(watcher).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_mix(kinds.Step(watcher).unwrap(given), own_told) end, kind_sounds_Samples(watcher), watcher.began, function(result)
 				local call = { does = "mixing.Mixer.mix", on = on(), given = given_noted, result = result } --: is(call, Mixer_mix)
 				return call
 			end)(told)
@@ -255,7 +255,7 @@ function kinds.Mixer(watcher)
 		Mixer_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Mixer(value)
 	--: is(value, mixing.Mixer)

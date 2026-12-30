@@ -9,12 +9,12 @@ local weak = require("web.weak")
 local VERSION = "c4a748b7"
 local M = {}
 -- What each thing is that was given out, by its Entry; and in the page, where each came from.
-local UnreadText_of = weak.create() --: is(UnreadText_of, weak.Weak(carried.Entry, property.UnreadText))
-local UnreadText_at = weak.create() --: is(UnreadText_at, weak.Weak(property.UnreadText, String))
+local UnreadText_of = weak.create() --: is(UnreadText_of, weak.WeakTable(carried.Entry, property.UnreadText))
+local UnreadText_at = weak.create() --: is(UnreadText_at, weak.WeakTable(property.UnreadText, String))
 
 function M.Text(_)
-	--: is(_, carried.Side)
-	--: returns(carried.Carried(property.Text))
+	--: is(_, carried.Endpoint)
+	--: returns(carried.JsonCodec(property.Text))
 	local function write(value, way)
 		--: is(value, property.Text)
 		--: is(way, String)
@@ -35,20 +35,20 @@ function M.Text(_)
 end
 
 function M.UnreadText(side)
-	--: is(side, carried.Side)
-	--: returns(carried.Carried(property.UnreadText))
+	--: is(side, carried.Endpoint)
+	--: returns(carried.JsonCodec(property.UnreadText))
 	local function write(value, way)
 		--: is(value, property.UnreadText)
 		--: is(way, String)
 		--: returns(String)
 		local at = UnreadText_at.get(value)
 		if at then return carried.reference(at, {  }) end
-		local calls = {} --: is(calls, Map(String, carried.Callable))
+		local calls = {} --: is(calls, Map(String, carried.RemoteMethod))
 		local own_read = value.read
-		calls["read"] = { does = "reads", call = function(_, own_way, hear)
+		calls["read"] = { side_effects = "reads", call = function(_, own_way, hear)
 			return carried.give(own_read, carried.optional(carried.content), own_way, hear)
 		end }
-		local entry = side.add(way, "finding.property.UnreadText", carried.join({ carried.field("name", carried.text.write(value.name, way .. "/name")) }), calls)
+		local entry = side.register_object(way, "finding.property.UnreadText", carried.join({ carried.field("name", carried.text.write(value.name, way .. "/name")) }), calls)
 		UnreadText_of.set(entry, value)
 		return entry.text
 	end
@@ -58,7 +58,7 @@ function M.UnreadText(side)
 		local f = values.fields(value)
 		local at = values.text(f.at)
 		if values.is_nil(f.can) then
-			local entry = side.find(at)
+			local entry = side.find_object(at)
 			return entry and UnreadText_of.get(entry) or values.wrong("UnreadText")
 		end
 		local own = {
@@ -76,17 +76,17 @@ function M.UnreadText(side)
 end
 
 function M.OwnNumber(_)
-	--: is(_, carried.Side)
-	--: returns(carried.Carried(property.OwnNumber))
+	--: is(_, carried.Endpoint)
+	--: returns(carried.JsonCodec(property.NumberProperty))
 	local function write(value, way)
-		--: is(value, property.OwnNumber)
+		--: is(value, property.NumberProperty)
 		--: is(way, String)
 		--: returns(String)
 		return "{" .. carried.join({ carried.field("is", "\"number\""), carried.field("name", carried.text.write(value.name, way .. "/name")), carried.field("number", carried.number.write(value.number, way .. "/number")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
-		--: returns(property.OwnNumber)
+		--: returns(property.NumberProperty)
 		local f = values.fields(value)
 		return { is = "number", name = carried.text.read(f.name), number = carried.number.read(f.number) }
 	end
@@ -98,8 +98,8 @@ function M.OwnNumber(_)
 end
 
 function M.Time(_)
-	--: is(_, carried.Side)
-	--: returns(carried.Carried(property.Time))
+	--: is(_, carried.Endpoint)
+	--: returns(carried.JsonCodec(property.Time))
 	local function write(value, way)
 		--: is(value, property.Time)
 		--: is(way, String)
@@ -120,19 +120,19 @@ function M.Time(_)
 end
 
 function M.YesOrNo(_)
-	--: is(_, carried.Side)
-	--: returns(carried.Carried(property.YesOrNo))
+	--: is(_, carried.Endpoint)
+	--: returns(carried.JsonCodec(property.YesOrNo))
 	local function write(value, way)
 		--: is(value, property.YesOrNo)
 		--: is(way, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("is", "\"yes or no\""), carried.field("name", carried.text.write(value.name, way .. "/name")), carried.field("is_so", carried.boolean.write(value.is_so, way .. "/is_so")) }) .. "}"
+		return "{" .. carried.join({ carried.field("is", "\"yes or no\""), carried.field("name", carried.text.write(value.name, way .. "/name")), carried.field("is_so", carried.boolean.write(value.is_true, way .. "/is_so")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(property.YesOrNo)
 		local f = values.fields(value)
-		return { is = "yes or no", name = carried.text.read(f.name), is_so = carried.boolean.read(f.is_so) }
+		return { is = "yes or no", name = carried.text.read(f.name), is_true = carried.boolean.read(f.is_so) }
 	end
 	local function key()
 		--: returns(Optional(String))
@@ -142,8 +142,8 @@ function M.YesOrNo(_)
 end
 
 function M.Property(side)
-	--: is(side, carried.Side)
-	--: returns(carried.Carried(property.Property))
+	--: is(side, carried.Endpoint)
+	--: returns(carried.JsonCodec(property.Property))
 	local function write(value, way)
 		--: is(value, property.Property)
 		--: is(way, String)
@@ -175,8 +175,8 @@ function M.Property(side)
 end
 
 function M.Has(_)
-	--: is(_, carried.Side)
-	--: returns(carried.Carried(property.Has))
+	--: is(_, carried.Endpoint)
+	--: returns(carried.JsonCodec(property.Has))
 	local function write(value, way)
 		--: is(value, property.Has)
 		--: is(way, String)
@@ -197,17 +197,17 @@ function M.Has(_)
 end
 
 function M.TextHas(_)
-	--: is(_, carried.Side)
-	--: returns(carried.Carried(property.TextHas))
+	--: is(_, carried.Endpoint)
+	--: returns(carried.JsonCodec(property.TextContains))
 	local function write(value, way)
-		--: is(value, property.TextHas)
+		--: is(value, property.TextContains)
 		--: is(way, String)
 		--: returns(String)
 		return "{" .. carried.join({ carried.field("is", "\"text has\""), carried.field("name", carried.optional(carried.text).write(value.name, way .. "/name")), carried.field("text", carried.content.write(value.text, way .. "/text")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
-		--: returns(property.TextHas)
+		--: returns(property.TextContains)
 		local f = values.fields(value)
 		return { is = "text has", name = carried.optional(carried.text).read(f.name), text = carried.content.read(f.text) }
 	end
@@ -219,17 +219,17 @@ function M.TextHas(_)
 end
 
 function M.TextIs(_)
-	--: is(_, carried.Side)
-	--: returns(carried.Carried(property.TextIs))
+	--: is(_, carried.Endpoint)
+	--: returns(carried.JsonCodec(property.TextEquals))
 	local function write(value, way)
-		--: is(value, property.TextIs)
+		--: is(value, property.TextEquals)
 		--: is(way, String)
 		--: returns(String)
 		return "{" .. carried.join({ carried.field("is", "\"text is\""), carried.field("name", carried.optional(carried.text).write(value.name, way .. "/name")), carried.field("text", carried.content.write(value.text, way .. "/text")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
-		--: returns(property.TextIs)
+		--: returns(property.TextEquals)
 		local f = values.fields(value)
 		return { is = "text is", name = carried.optional(carried.text).read(f.name), text = carried.content.read(f.text) }
 	end
@@ -241,19 +241,19 @@ function M.TextIs(_)
 end
 
 function M.NumberFromTo(_)
-	--: is(_, carried.Side)
-	--: returns(carried.Carried(property.NumberFromTo))
+	--: is(_, carried.Endpoint)
+	--: returns(carried.JsonCodec(property.NumberFromTo))
 	local function write(value, way)
 		--: is(value, property.NumberFromTo)
 		--: is(way, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("is", "\"number from to\""), carried.field("name", carried.optional(carried.text).write(value.name, way .. "/name")), carried.field("from", carried.optional(carried.number).write(value.from, way .. "/from")), carried.field("to", carried.optional(carried.number).write(value.to, way .. "/to")) }) .. "}"
+		return "{" .. carried.join({ carried.field("is", "\"number from to\""), carried.field("name", carried.optional(carried.text).write(value.name, way .. "/name")), carried.field("from", carried.optional(carried.number).write(value.min_number, way .. "/from")), carried.field("to", carried.optional(carried.number).write(value.max_number, way .. "/to")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(property.NumberFromTo)
 		local f = values.fields(value)
-		return { is = "number from to", name = carried.optional(carried.text).read(f.name), from = carried.optional(carried.number).read(f.from), to = carried.optional(carried.number).read(f.to) }
+		return { is = "number from to", name = carried.optional(carried.text).read(f.name), min_number = carried.optional(carried.number).read(f.from), max_number = carried.optional(carried.number).read(f.to) }
 	end
 	local function key()
 		--: returns(Optional(String))
@@ -263,8 +263,8 @@ function M.NumberFromTo(_)
 end
 
 function M.TimeFromBefore(_)
-	--: is(_, carried.Side)
-	--: returns(carried.Carried(property.TimeFromBefore))
+	--: is(_, carried.Endpoint)
+	--: returns(carried.JsonCodec(property.TimeFromBefore))
 	local function write(value, way)
 		--: is(value, property.TimeFromBefore)
 		--: is(way, String)
@@ -285,19 +285,19 @@ function M.TimeFromBefore(_)
 end
 
 function M.IsSo(_)
-	--: is(_, carried.Side)
-	--: returns(carried.Carried(property.IsSo))
+	--: is(_, carried.Endpoint)
+	--: returns(carried.JsonCodec(property.IsSo))
 	local function write(value, way)
 		--: is(value, property.IsSo)
 		--: is(way, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("is", "\"is so\""), carried.field("name", carried.optional(carried.text).write(value.name, way .. "/name")), carried.field("is_so", carried.boolean.write(value.is_so, way .. "/is_so")) }) .. "}"
+		return "{" .. carried.join({ carried.field("is", "\"is so\""), carried.field("name", carried.optional(carried.text).write(value.name, way .. "/name")), carried.field("is_so", carried.boolean.write(value.is_true, way .. "/is_so")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(property.IsSo)
 		local f = values.fields(value)
-		return { is = "is so", name = carried.optional(carried.text).read(f.name), is_so = carried.boolean.read(f.is_so) }
+		return { is = "is so", name = carried.optional(carried.text).read(f.name), is_true = carried.boolean.read(f.is_so) }
 	end
 	local function key()
 		--: returns(Optional(String))
@@ -307,8 +307,8 @@ function M.IsSo(_)
 end
 
 function M.Not(side)
-	--: is(side, carried.Side)
-	--: returns(carried.Carried(property.Not))
+	--: is(side, carried.Endpoint)
+	--: returns(carried.JsonCodec(property.Not))
 	local function write(value, way)
 		--: is(value, property.Not)
 		--: is(way, String)
@@ -329,8 +329,8 @@ function M.Not(side)
 end
 
 function M.AnyOf(side)
-	--: is(side, carried.Side)
-	--: returns(carried.Carried(property.AnyOf))
+	--: is(side, carried.Endpoint)
+	--: returns(carried.JsonCodec(property.AnyOf))
 	local function write(value, way)
 		--: is(value, property.AnyOf)
 		--: is(way, String)
@@ -351,8 +351,8 @@ function M.AnyOf(side)
 end
 
 function M.Condition(side)
-	--: is(side, carried.Side)
-	--: returns(carried.Carried(property.Condition))
+	--: is(side, carried.Endpoint)
+	--: returns(carried.JsonCodec(property.Condition))
 	local function write(value, way)
 		--: is(value, property.Condition)
 		--: is(way, String)

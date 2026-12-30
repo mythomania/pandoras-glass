@@ -19,7 +19,7 @@ local M = {}
 --: local Json = json.Json
 --: Options = { secret = String, answer = Function({ String, schema.Fields }, { Optional(Json) }), hear = Function({ String, schema.Fields }, {}) }
 
-local SIMPLE = { string = { is = "text" }, number = { is = "number", is_whole = false }, boolean = { is = "boolean" }, any = { is = "anything", why = "" }, RFCDate = { is = "text", format = "date-time" },
+local SIMPLE = { string = { is = "text" }, number = { is = "number", is_integer = false }, boolean = { is = "boolean" }, any = { is = "anything", why = "" }, RFCDate = { is = "text", format = "date-time" },
 	-- Named in it, but not described.
 	Cursor = { is = "text" } }
 --: is(SIMPLE, Map(String, types.Type))
@@ -28,9 +28,9 @@ local function type_of(text)
 	--: is(text, String)
 	--: returns(types.Type)
 	local inner = text:match("^(.*)%[%]$")
-	if inner then return { is = "list", of = type_of(inner) } end
+	if inner then return { is = "list", element_type = type_of(inner) } end
 	local value = text:match("^{ %[key: string%]: (.*) }$")
-	if value then return { is = "record", fields = {}, others = type_of(value) } end
+	if value then return { is = "record", fields = {}, additional_fields_type = type_of(value) } end
 	return SIMPLE[text] or { is = "named", name = text }
 end
 
@@ -45,9 +45,9 @@ local function record_of(value, is_asked)
 	for _, one in ipairs(own and schema.items(own.fields) or {}) do
 		local field = schema.fields(one)
 		local name, kind = field and schema.text(field.name), field and schema.text(field.type)
-		if field and name and kind then all[#all + 1] = { name = name, type = type_of(kind), is_required = is_asked and field.optional ~= true } end
+		if field and name and kind then all[#all + 1] = { name = name, data_type = type_of(kind), is_required = is_asked and field.optional ~= true } end
 	end
-	return { is = "record", fields = all, others = { is = "anything", why = "" } }
+	return { is = "record", fields = all, additional_fields_type = { is = "anything", why = "" } }
 end
 
 function M.read(document)
@@ -71,7 +71,7 @@ function M.read(document)
 			if value and type(value.value) == "number" then is_number = true end
 		end
 		-- Which values there are grows with each version.
-		if name then names[name] = is_number and { is = "number", is_whole = true } or { is = "text" } end
+		if name then names[name] = is_number and { is = "number", is_integer = true } or { is = "text" } end
 	end
 	for _, one in ipairs(schema.items(all.requests) or {}) do
 		local own = schema.fields(one)
@@ -80,12 +80,12 @@ function M.read(document)
 			operations[#operations + 1] = { name = name, about = schema.text(own.doc) or "", takes = record_of(own.params, true), gives = record_of(own.result, false), effect = name:find("^Fetch%.") and "none" or "each", is_in_parts = false, is_old = false }
 		end
 	end
-	return { name = "butlerd", about = "", operations = operations, names = names, gaps = {} }
+	return { name = "butlerd", description = "", operations = operations, names = names, gaps = {} }
 end
 
 function M.connect(tools, reach, about, options)
 	--: is(tools, connections.Tools)
-	--: is(reach, streams.Reach)
+	--: is(reach, streams.Connector)
 	--: is(about, services.Service)
 	--: is(options, Options)
 	--: returns(services.Connection)

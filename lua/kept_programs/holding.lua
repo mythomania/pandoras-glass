@@ -29,15 +29,15 @@ local IN_A_ROW = 256
 local PIECE = 65536
 
 local function begin(tools, unix_time, commands, most, new, removed)
-	--: is(tools, results.Tools); is(unix_time, Function({}, { Number })); is(commands, running.Commands); is(most, Number)
+	--: is(tools, results.EventLoop); is(unix_time, Function({}, { Number })); is(commands, running.Commands); is(most, Number)
 	--: is(new, kept_programs.NewProgram)
 	--: is(removed, Function({}, {}))
 	--: returns(Optional(KeptProgram), Optional(String), Optional(Function({}, {})))
 	local log = logs.new()
 	local run, ended, is_full, was_asked, said, unread, trouble, last_number = nil, nil, false, false, "", 0, nil, 0
-	--: is(run, Optional(running.Run)); is(ended, Optional(kept_programs.ProgramEnded)); is(trouble, Optional(String))
+	--: is(run, Optional(running.RunningProcess)); is(ended, Optional(kept_programs.ProgramEnded)); is(trouble, Optional(String))
 	local listening, waiting, tags = {}, {}, {}
-	--: is(listening, Set(Function({}, {}))); is(waiting, List(results.Told(results.Nothing))); is(tags, List(TaggedWriting))
+	--: is(listening, Set(Function({}, {}))); is(waiting, List(results.ResultCallback(results.NoValue))); is(tags, List(TaggedWriting))
 
 	local function tell_all()
 		local all = {}
@@ -50,10 +50,10 @@ local function begin(tools, unix_time, commands, most, new, removed)
 		if not own or ended then return end
 		if not is_full and bytes > most then
 			is_full = true
-			own:hold()
+			own:pause_reading()
 		elseif is_full and bytes <= most * (1 - FREE) then
 			is_full = false
-			own:go_on()
+			own:resume_reading()
 		end
 	end
 	local function end_with(why)
@@ -74,7 +74,7 @@ local function begin(tools, unix_time, commands, most, new, removed)
 	local push = new.message_framing == "lines" and rpc.lines(emit) or lsp_texts.framed(emit, function() end_with("it wrote something that isn't a message") end)
 	local program, why = commands.open(new.program_path)
 	if not program then return nil, why end
-	local own, problem = program:run({ program = program.name, words = new.program_words, places = {} }, { directory = commands.place(new.runs_in_directory, "write"), environment = new.program_variables, input = true }, {
+	local own, problem = program:run({ program = program.name, arguments = new.program_words, path_capabilities = {} }, { directory = commands.create_path_capability(new.runs_in_directory, "write"), environment = new.program_variables, input = true }, {
 		output = function(bytes)
 			--: is(bytes, String)
 			if trouble then return end
@@ -84,17 +84,17 @@ local function begin(tools, unix_time, commands, most, new, removed)
 			if unread > most then end_with(("a single message of it is longer than %d bytes"):format(most)) end
 			look_at_size()
 			tell_all()
-		end, said = function(bytes)
+		end, on_stderr = function(bytes)
 			--: is(bytes, String)
 			said = (said .. bytes):sub(-MOST_SAID)
-		end, ended = function(ending)
+		end, on_exit = function(ending)
 			if unread > 0 and not trouble then trouble = "it ended in the middle of a message" end
-			ended = { is = "ended", exit_status = ending.code, ended_by_signal = ending.signal, end_reason = trouble, last_said = said, was_asked = was_asked }
+			ended = { is = "ended", exit_status = ending.code, ended_by_signal = ending.signal, end_reason = trouble, stderr_tail = said, was_asked = was_asked }
 			run, is_full = nil, false
 			tell_all()
 			local all = waiting
 			waiting = {}
-			for _, told in ipairs(all) do told(results.nothing) end
+			for _, told in ipairs(all) do told(results.success_without_value) end
 		end })
 	if not own then return nil, problem end
 	run = own
@@ -114,48 +114,48 @@ local function begin(tools, unix_time, commands, most, new, removed)
 				if not message then
 					if not reader or reader.has_lost_track() then
 						finish()
-						return follower.heard({ is = "lost track" })
+						return follower.on_event({ is = "lost track" })
 					end
 					if not has_begun then
 						has_begun = true
-						follower.heard({ is = "up to now", last_by_us = log.last_written(), lost_messages = log.lost_count(), is_ended_by_then = ended ~= nil })
+						follower.on_event({ is = "up to now", last_by_us = log.last_written(), lost_messages = log.lost_count(), is_ended_by_then = ended ~= nil })
 					end
 					if is_over then return end
 					if was_full ~= is_full then
 						was_full = is_full
-						follower.heard({ is = "full", has_to_wait = is_full, kept_until = last_number })
+						follower.on_event({ is = "full", has_to_wait = is_full, kept_until = last_number })
 					end
 					local ending = ended
 					if ending and not is_over then
 						finish()
-						follower.heard(ending)
+						follower.on_event(ending)
 					end
 					return
 				end
-				follower.heard(message)
+				follower.on_event(message)
 				if is_over then return end
 			end
-			tools.wake(tell, tools.now_ms())
+			tools.schedule(tell, tools.now_ms())
 		end
-		tools.wake(function()
+		tools.schedule(function()
 			if is_over then return end
 			listening[tell] = true
-			follower.started({ can_have_missed_some = false })
+			follower.started({ can_have_missed_events = false })
 			tell()
 		end, tools.now_ms())
-		return { stop = finish }
+		return { cancel = finish }
 	end, write_message = function(writing, told)
 		for i = #tags, 1, -1 do
 			local one = tags[i]
-			if one and one.given_tag == writing.writing_tag then return results.later(tools, told, kept_programs.written(one.tagged_number)) end
+			if one and one.given_tag == writing.writing_tag then return results.deliver_later(tools, told, kept_programs.create_written_result(one.tagged_number)) end
 		end
 		local to = run
-		if not to or was_asked then return results.later(tools, told, results.failed("the program has ended")) end
-		if log.last_written() ~= writing.heard_number then return results.later(tools, told, kept_programs.others_wrote()) end
+		if not to or was_asked then return results.deliver_later(tools, told, results.failed("the program has ended")) end
+		if log.last_written() ~= writing.heard_number then return results.deliver_later(tools, told, kept_programs.others_wrote()) end
 		local text = writing.written_text
-		if to:waiting() > most then return results.later(tools, told, { is = "not now", why = "the program doesn't read what it's sent" }) end
+		if to:get_buffered_byte_count() > most then return results.deliver_later(tools, told, { is = "not now", error_message = "the program doesn't read what it's sent" }) end
 		if new.message_framing == "lines" then
-			if text:find("\n", 1, true) then return results.later(tools, told, results.failed("a message can't have several lines")) end
+			if text:find("\n", 1, true) then return results.deliver_later(tools, told, results.failed("a message can't have several lines")) end
 			text = text .. "\n"
 		else text = lsp_texts.frame(text) end
 		local number = log.add_message("us", writing.written_text, unix_time())
@@ -166,31 +166,31 @@ local function begin(tools, unix_time, commands, most, new, removed)
 		for at = 1, #text, PIECE do to:write(text:sub(at, at + PIECE - 1)) end
 		look_at_size()
 		tell_all()
-		return results.later(tools, told, kept_programs.written(number))
+		return results.deliver_later(tools, told, kept_programs.create_written_result(number))
 	end, shorten_messages = function(shortening, told)
 		local refused = log.drop_messages(shortening, is_full)
 		look_at_size()
 		tell_all()
-		if refused then return results.later(tools, told, results.failed(refused)) end
+		if refused then return results.deliver_later(tools, told, results.failed(refused)) end
 		local fullness = { is = "full", has_to_wait = is_full, kept_until = last_number } --: is(fullness, kept_programs.Fullness)
-		return results.later(tools, told, results.done(fullness))
+		return results.deliver_later(tools, told, results.success(fullness))
 	end, end_program = function(patience_ms, told)
 		local to = run
-		if not to then return results.later(tools, told, results.nothing) end
+		if not to then return results.deliver_later(tools, told, results.success_without_value) end
 		waiting[#waiting + 1] = told
 		if not was_asked then
 			was_asked = true
 			-- It has to be read to its end, or it can't end by itself.
 			is_full = false
-			to:go_on()
+			to:resume_reading()
 			to:finish_input()
-			tools.wake(function() if run then to:stop() end end, tools.now_ms() + patience_ms)
+			tools.schedule(function() if run then to:stop() end end, tools.now_ms() + patience_ms)
 		end
-		return { stop = function() end }
+		return { cancel = function() end }
 	end, remove_program = function(told)
-		if run then return results.later(tools, told, results.failed("it's still running")) end
+		if run then return results.deliver_later(tools, told, results.failed("it's still running")) end
 		removed()
-		return results.later(tools, told, results.nothing)
+		return results.deliver_later(tools, told, results.success_without_value)
 	end } --: is(kept, KeptProgram)
 	return kept, nil, function()
 		local to = run
@@ -199,7 +199,7 @@ local function begin(tools, unix_time, commands, most, new, removed)
 end
 
 function M.new(tools, unix_time, commands, most, changed)
-	--: is(tools, results.Tools); is(unix_time, Function({}, { Number })); is(commands, running.Commands); is(most, Number)
+	--: is(tools, results.EventLoop); is(unix_time, Function({}, { Number })); is(commands, running.Commands); is(most, Number)
 	--: is(changed, Function({ Number }, {}))
 	--: returns(HeldPrograms)
 	local all, ends, following = {}, {}, {}
@@ -216,19 +216,19 @@ function M.new(tools, unix_time, commands, most, changed)
 		local now = {}
 		--: is(now, List(results.Follower(List(KeptProgram))))
 		for one in pairs(following) do now[#now + 1] = one end
-		for _, one in ipairs(now) do one.heard(listed()) end
+		for _, one in ipairs(now) do one.on_event(listed()) end
 	end
 	return { held_programs = { follow_programs = function(follower)
 		local is_over = false
-		tools.wake(function()
+		tools.schedule(function()
 			if is_over then return end
 			following[follower] = true
-			follower.started({ can_have_missed_some = false })
-			follower.heard(listed())
+			follower.started({ can_have_missed_events = false })
+			follower.on_event(listed())
 		end, tools.now_ms())
-		return { stop = function() is_over, following[follower] = true, nil end }
+		return { cancel = function() is_over, following[follower] = true, nil end }
 	end, start_program = function(new, told)
-		for _, one in ipairs(all) do if one.kept_id == new.kept_id then return results.later(tools, told, results.done(one)) end end
+		for _, one in ipairs(all) do if one.kept_id == new.kept_id then return results.deliver_later(tools, told, results.success(one)) end end
 		local program, why, stop = begin(tools, unix_time, commands, most, new, function()
 			for i, one in ipairs(all) do
 				if one.kept_id == new.kept_id then
@@ -238,10 +238,10 @@ function M.new(tools, unix_time, commands, most, changed)
 				end
 			end
 		end)
-		if not program then return results.later(tools, told, results.failed(why or "it can't be started")) end
+		if not program then return results.deliver_later(tools, told, results.failed(why or "it can't be started")) end
 		all[#all + 1], ends[new.kept_id] = program, stop
 		tell_changed()
-		return results.later(tools, told, results.done(program))
+		return results.deliver_later(tools, told, results.success(program))
 	end }, end_all_held = function() for _, stop in pairs(ends) do stop() end end }
 end
 

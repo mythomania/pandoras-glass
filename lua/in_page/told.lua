@@ -13,10 +13,10 @@ local M = {}
 
 --: local Json = json.Json
 --: local Progress = results.Progress
---: local Hear = Function({ carried.HeardFollowed }, {})
+--: local Hear = Function({ carried.DecodedSubscriptionEvent }, {})
 --: Followed = { id = Number, at = String, name = String, hear = Hear, has_started = Boolean, is_interrupted = Boolean }
 --: Waiting = { ready = Function({}, {}), progress = Function({ Progress }, {}) }
---: Told = { follow = Function({ String, String, Hear }, { results.Running }), wait_for = Function({ String, Function({ Progress }, {}), Optional(browsers.AbortSignal), Function({}, {}) }, {}) }
+--: Told = { follow = Function({ String, String, Hear }, { results.Operation }), wait_for = Function({ String, Function({ Progress }, {}), Optional(browsers.AbortSignal), Function({}, {}) }, {}) }
 
 local NO_CONNECTION, NOT_CONNECTED = "The computer can't be reached.", "This device is no longer connected. Open a new link from the computer."
 -- The computer says something at least every 25 s. Without anybody who listens, it's closed after a while.
@@ -71,7 +71,7 @@ function M.new(browser)
 		--: is(one, Followed); is(why, String)
 		--: returns()
 		one.is_interrupted = true
-		one.hear({ is = "interrupted", why = why })
+		one.hear({ is = "interrupted", error_message = why })
 	end
 
 	local function deal(data)
@@ -89,7 +89,7 @@ function M.new(browser)
 			elseif is == "progress" and type(count) == "number" and type(unit) == "string" then
 				local known = UNITS[unit]
 				if not known then return end
-				for _, one in ipairs(waiting_for(call)) do one.progress({ done = count, total = type(total) == "number" and total or nil, unit = known }) end
+				for _, one in ipairs(waiting_for(call)) do one.progress({ completed_count = count, total = type(total) == "number" and total or nil, unit = known }) end
 			end
 			return
 		end
@@ -99,7 +99,7 @@ function M.new(browser)
 			-- What was said while nobody was connected, the computer doesn't know of.
 			local can_have_missed_some = one.has_started or f.can_have_missed_some == true
 			one.has_started, one.is_interrupted = true, false
-			one.hear({ is = "started", can_have_missed_some = can_have_missed_some })
+			one.hear({ is = "started", can_have_missed_events = can_have_missed_some })
 		elseif is == "heard" and value ~= nil then one.hear({ is = "heard", value = value })
 		elseif is == "interrupted" and type(why) == "string" then interrupt(one, why) end
 	end
@@ -174,7 +174,7 @@ function M.new(browser)
 		followed[one.id] = one
 		say_follow(one)
 		look()
-		return { stop = function()
+		return { cancel = function()
 			if not followed[one.id] then return end
 			followed[one.id] = nil
 			say({ is = "leave", id = one.id })

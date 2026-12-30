@@ -40,40 +40,40 @@ local Comparison = {}
 Comparison.__index = Comparison
 
 function M.new(on, base, how, told)
-	--: is(on, edits.Text); is(base, pieces.Pieces); is(how, difference.How); is(told, Function({}, {}))
+	--: is(on, edits.Text); is(base, pieces.PieceTree); is(how, difference.DifferenceOptions); is(told, Function({}, {}))
 	--: returns(Comparison)
 	local work = difference.new(base, on.content, how)
-	while not work:step(1e9) do end
-	return M.known(on, base, how, told, on.content, work.regions)
+	while not work:run_next_step(1e9) do end
+	return M.create_from_regions(on, base, how, told, on.content, work.regions)
 end
 
 -- after: what the text was when these regions were right.
-function M.known(on, base, how, told, after, regions)
-	--: is(on, edits.Text); is(base, pieces.Pieces); is(how, difference.How); is(told, Function({}, {})); is(after, pieces.Pieces); is(regions, List(difference.Region))
+function M.create_from_regions(on, base, how, told, after, regions)
+	--: is(on, edits.Text); is(base, pieces.PieceTree); is(how, difference.DifferenceOptions); is(told, Function({}, {})); is(after, pieces.PieceTree); is(regions, List(difference.Region))
 	--: returns(Comparison)
 	local coloring, most = nil, nil --: is(coloring, Optional(colorings.Coloring)); is(most, Optional(Number))
 	local closed = nil --: is(closed, Optional(Function({}, {})))
 	local swap = nil --: is(swap, Optional(Function({}, {})))
 	local known, unfolded, unfollow = weak_map(), {}, nil
 	--: is(known, Map(difference.Region, Words)); is(unfolded, List(Number)); is(unfollow, Optional(Function({}, {})))
-	local self = setmetatable({ closed = closed, most = most, is_rough = false, on = on, coloring = coloring, swap = swap, base = base, after = after, how = how, told = told, regions = regions, known = known, unfolded = unfolded, stamp = 0, unfollow = unfollow }, Comparison)
+	local self = setmetatable({ on_closed = closed, most = most, is_rough = false, on = on, coloring = coloring, swap = swap, base = base, compared_content = after, difference_options = how, told = told, regions = regions, known = known, unfolded = unfolded, stamp = 0, unfollow = unfollow }, Comparison)
 	self.unfollow = on:follow(function(from, to, text) self:replaced(from, to, text) end)
 	return self
 end
 
 --: Edit = { from = Number, to = Number, text = String }
 function M.slowly(on, base, how, told, later, ready)
-	--: is(on, edits.Text); is(base, pieces.Pieces); is(how, difference.How); is(told, Function({}, {})); is(later, Function({ Function({}, {}) }, {})); is(ready, Function({ Comparison }, {}))
+	--: is(on, edits.Text); is(base, pieces.PieceTree); is(how, difference.DifferenceOptions); is(told, Function({}, {})); is(later, Function({ Function({}, {}) }, {})); is(ready, Function({ Comparison }, {}))
 	--: returns(Function({}, {}))
 	local after, work, missed, is_over = on.content, difference.new(base, on.content, how), {}, false --: is(missed, List(Edit))
 	local unfollow = on:follow(function(from, to, text) missed[#missed + 1] = { from = from, to = to, text = text } end)
 	local function go_on()
 		--: returns()
 		if is_over then return end
-		if not work:step(SLICE) then return later(go_on) end
+		if not work:run_next_step(SLICE) then return later(go_on) end
 		is_over = true
 		unfollow()
-		local own = M.known(on, base, how, told, after, work.regions)
+		local own = M.create_from_regions(on, base, how, told, after, work.regions)
 		own.most = MOST_AT_ONCE
 		for _, one in ipairs(missed) do own:replaced(one.from, one.to, one.text) end
 		ready(own)
@@ -88,16 +88,16 @@ end
 function Comparison:replaced(from, to, text)
 	--: is(from, Number); is(to, Number); is(text, String)
 	--: returns()
-	local after = pieces.replaced(self.after, from, to, text)
+	local after = pieces.replaced(self.compared_content, from, to, text)
 	local is_whole = false
-	self.regions, is_whole = difference.replaced(self.regions, self.base, after, from, to, #text, self.how, self.most)
+	self.regions, is_whole = difference.replaced(self.regions, self.base, after, from, to, #text, self.difference_options, self.most)
 	self.is_rough = self.is_rough or is_whole
-	self.after, self.stamp = after, self.stamp + 1
+	self.compared_content, self.stamp = after, self.stamp + 1
 	local by = #text - (to - from)
 	for i, at in ipairs(self.unfolded) do if at >= to then self.unfolded[i] = at + by elseif at > from then self.unfolded[i] = from end end
 end
 
-function Comparison:first(at)
+function Comparison:get_first_region_index(at)
 	--: is(at, Number)
 	--: returns(Number)
 	local regions = self.regions
@@ -105,7 +105,7 @@ function Comparison:first(at)
 	while low < high do
 		local half = math.floor((low + high) / 2)
 		local one = regions[half]
-		if one and (one.to_after > at or one.from_after >= at) then high = half else low = half + 1 end
+		if one and (one.after_end_byte > at or one.from_after >= at) then high = half else low = half + 1 end
 	end
 	return low
 end
@@ -114,7 +114,7 @@ function Comparison:next(at, dir)
 	--: is(at, Number); is(dir, Number)
 	--: returns(Optional(difference.Region))
 	local regions = self.regions
-	local index = self:first(at)
+	local index = self:get_first_region_index(at)
 	if dir < 0 then return regions[index - 1] end
 	local one = regions[index]
 	if one and one.from_after <= at then return regions[index + 1] end
@@ -124,7 +124,7 @@ end
 function Comparison:base_text(region)
 	--: is(region, difference.Region)
 	--: returns(String)
-	return (pieces.between(self.base, region.from_before, region.to_before):gsub("\r?\n$", ""))
+	return (pieces.get_text_range(self.base, region.from_before, region.before_end_byte):gsub("\r?\n$", ""))
 end
 
 function Comparison:words(region)
@@ -134,8 +134,8 @@ function Comparison:words(region)
 	if not found then
 		local removed, added = nil, nil
 		--: is(removed, Optional(List(difference.Range))); is(added, Optional(List(difference.Range)))
-		if region.to_before - region.from_before + region.to_after - region.from_after <= difference.MOST_WORDS then
-			removed, added = difference.words(pieces.between(self.base, region.from_before, region.to_before), pieces.between(self.after, region.from_after, region.to_after))
+		if region.before_end_byte - region.from_before + region.after_end_byte - region.from_after <= difference.MOST_WORDS then
+			removed, added = difference.compare_words(pieces.get_text_range(self.base, region.from_before, region.before_end_byte), pieces.get_text_range(self.compared_content, region.from_after, region.after_end_byte))
 		end
 		found = { removed = removed, added = added } --: is(found, Words)
 		self.known[region] = found
@@ -147,8 +147,8 @@ function Comparison:revert(region)
 	--: is(region, difference.Region)
 	--: returns()
 	if not self.on.can_change then return end
-	local text = pieces.between(self.base, region.from_before, region.to_before)
-	self.on:replace(region.from_after, region.to_after, text, "revert", region.from_after, region.from_after)
+	local text = pieces.get_text_range(self.base, region.from_before, region.before_end_byte)
+	self.on:replace(region.from_after, region.after_end_byte, text, "revert", region.from_after, region.from_after)
 end
 
 function Comparison:base_replaced(from, to, text)
@@ -157,32 +157,32 @@ function Comparison:base_replaced(from, to, text)
 	self.base = pieces.replaced(self.base, from, to, text)
 	local coloring = self.coloring
 	if coloring then coloring:replaced(from, to, text) end
-	self:set_how(self.how)
+	self:set_how(self.difference_options)
 end
 
 function Comparison:in_base(at)
 	--: is(at, Number)
 	--: returns(Number)
-	local index = self:first(at)
+	local index = self:get_first_region_index(at)
 	local one = self.regions[index]
-	if one and one.from_after <= at and at < one.to_after then return min(one.to_before, one.from_before + at - one.from_after) end
-	if one and one.to_after <= at then index = index + 1 end
+	if one and one.from_after <= at and at < one.after_end_byte then return min(one.before_end_byte, one.from_before + at - one.from_after) end
+	if one and one.after_end_byte <= at then index = index + 1 end
 	local last = self.regions[index - 1]
-	return min(self.base.bytes, at + (last and last.to_before - last.to_after or 0))
+	return min(self.base.bytes, at + (last and last.before_end_byte - last.after_end_byte or 0))
 end
 
 function Comparison:set_how(how)
-	--: is(how, difference.How)
+	--: is(how, difference.DifferenceOptions)
 	--: returns()
-	local work = difference.new(self.base, self.after, how)
-	while not work:step(1e9) do end
-	self.how, self.regions, self.stamp = how, work.regions, self.stamp + 1
+	local work = difference.new(self.base, self.compared_content, how)
+	while not work:run_next_step(1e9) do end
+	self.difference_options, self.regions, self.stamp = how, work.regions, self.stamp + 1
 	self.told()
 end
 
 function Comparison:folds()
 	--: returns(List(Run))
-	local out, content, at = {}, self.after, 0
+	local out, content, at = {}, self.compared_content, 0
 	--: is(out, List(Run))
 	local regions = self.regions
 	-- With nothing changed, there is nothing to find between the folds either.
@@ -190,7 +190,7 @@ function Comparison:folds()
 	local function line_of(place)
 		--: is(place, Number)
 		--: returns(Number)
-		return (pieces.before(content, place, pieces.lines)[1] or 0) + 1
+		return (pieces.measure_before(content, place, pieces.lines)[1] or 0) + 1
 	end
 	for i = 1, #regions + 1 do
 		local one = regions[i]
@@ -206,7 +206,7 @@ function Comparison:folds()
 			end
 			if not is_shown then out[#out + 1] = { from = from, to = to, lines = last - first } end
 		end
-		if one then at = one.to_after end
+		if one then at = one.after_end_byte end
 	end
 	return out
 end
@@ -221,10 +221,10 @@ end
 function Comparison:close()
 	local unfollow = self.unfollow
 	if unfollow then unfollow() end
-	local coloring, closed = self.coloring, self.closed
+	local coloring, closed = self.coloring, self.on_closed
 	if coloring then coloring:close() end
 	if closed then closed() end
-	self.unfollow, self.coloring, self.closed = nil, nil, nil
+	self.unfollow, self.coloring, self.on_closed = nil, nil, nil
 end
 
 M.Comparison = Comparison

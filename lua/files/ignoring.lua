@@ -90,7 +90,7 @@ end
 -- So many rules can come from one text with braces.
 local MOST_TYPED = 200
 
-function M.typed(text)
+function M.parse_comma_separated(text)
 	--: is(text, String)
 	--: returns(Rules)
 	local all, depth, from = {}, 0, 1 --: is(all, List(String))
@@ -178,7 +178,7 @@ local function fits_path(pieces, names)
 	return i > #pieces
 end
 
-function M.says(rules, path, is_folder)
+function M.match_path(rules, path, is_folder)
 	--: is(rules, Rules); is(path, String); is(is_folder, Boolean)
 	--: returns(Optional(Boolean))
 	local name, names = path:match("[^/]*$") or path, nil --: is(names, Optional(List(String)))
@@ -198,11 +198,11 @@ function M.says(rules, path, is_folder)
 	return nil
 end
 
-function M.is_in(rules, path, is_folder)
+function M.is_path_or_ancestor_matched(rules, path, is_folder)
 	--: is(rules, Rules); is(path, String); is(is_folder, Boolean)
 	--: returns(Boolean)
-	if M.says(rules, path, is_folder) then return true end
-	for at in path:gmatch("()/") do if M.says(rules, path:sub(1, at - 1), true) then return true end end
+	if M.match_path(rules, path, is_folder) then return true end
+	for at in path:gmatch("()/") do if M.match_path(rules, path:sub(1, at - 1), true) then return true end end
 	return false
 end
 

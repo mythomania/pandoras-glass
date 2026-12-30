@@ -24,8 +24,8 @@ local web_access = require("pdog.web_access")
 --: local Network = networks.Network
 --: local Fit = drawn_document.Fit
 --: Options = { network = Network, settings = Function({}, { rules.Settings }), allow = Function({ rules.Rule }, { Optional(String) }), files = on_disk.Files, saving = savings.Saving, unix_time = Function({}, { Number }), log = Function({ String }, {}), state = String, cache = Optional(String),
---:     path_of = Function({ String }, { Optional(String) }), place_of = indexed.PlaceOf, read_picture = Function({ sources.From, pictures.Wanted, pictures.Shown }, { pictures.Request }) }
---: Loading = { access = web_access.Access, may_schema = Function({ String }, { Boolean }), allow_schema = Function({ Optional(String) }, { Optional(String) }), get = Function({ String, Optional(String), Boolean, remote_pictures.Heard }, { results.Running }), way = document_way.Web, drawn = drawn_document.Web }
+--:     path_of = Function({ String }, { Optional(String) }), place_of = indexed.GetStorageProperties, read_picture = Function({ sources.MediaSource, pictures.ImageReadOptions, pictures.ImageReadCallback }, { pictures.Request }) }
+--: Loading = { access = web_access.Access, may_schema = Function({ String }, { Boolean }), allow_schema = Function({ Optional(String) }, { Optional(String) }), get = Function({ String, Optional(String), Boolean, remote_pictures.Heard }, { results.Operation }), way = document_way.Web, drawn = drawn_document.Web }
 
 local M = {}
 
@@ -36,10 +36,10 @@ function M.new(o)
 	--: is(o, Options)
 	--: returns(Loading)
 	local access = web_access.new({ settings = o.settings, allow = o.allow, files = o.files, saving = o.saving, path = o.state .. "/web_access.json", log = o.log })
-	local pictures = remote_pictures.new({ to = o.network.to, secure = o.network.secure, tools = o.network.tools, files = o.files, saving = o.saving, folder = o.cache and o.cache .. "/web_pictures" or nil, unix_time = o.unix_time, log = o.log })
+	local pictures = remote_pictures.new({ to = o.network.create_tcp_connector, secure = o.network.secure, tools = o.network.dependencies, files = o.files, saving = o.saving, folder = o.cache and o.cache .. "/web_pictures" or nil, unix_time = o.unix_time, log = o.log })
 	local function get(address, path, is_once, told)
 		--: is(address, String); is(path, Optional(String)); is(is_once, Boolean); is(told, remote_pictures.Heard)
-		--: returns(results.Running)
+		--: returns(results.Operation)
 		-- As with thumbnails: what is encrypted, or on a disk that goes, leaves nothing on this one.
 		local cache = o.cache
 		local place = path and cache and o.place_of(path, cache, nil)
@@ -52,7 +52,7 @@ function M.new(o)
 		local rule = {} --: is(rule, rules.Rule)
 		if host then rule.host, rule.kind = host, "schema" end
 		return o.allow(rule)
-	end, way = { is_general = true, has_file = function(at) return o.path_of(at) ~= nil end, allow = function(at, scope, address, done) access.allow(o.path_of(at), scope, address, done) end, has_own = function(at)
+	end, way = { can_remember_for_all_files = true, has_file = function(at) return o.path_of(at) ~= nil end, allow = function(at, scope, address, done) access.allow(o.path_of(at), scope, address, done) end, has_own_permissions = function(at)
 		local path = o.path_of(at)
 		return path ~= nil and access.has_own(path)
 	end, forget = function(at, done)
@@ -64,9 +64,9 @@ function M.new(o)
 			if not bytes then return done(nil, why) end
 			o.read_picture({ path = nil, bytes = bytes, enlarged = nil }, { fit = { width = fit.width, height = fit.height } }, function(image, no) if not is_over then done(image, no) end end)
 		end)
-		return { stop = function()
+		return { cancel = function()
 			is_over = true
-			running.stop()
+			running.cancel()
 		end }
 	end } } --: is(own, Loading)
 	return own

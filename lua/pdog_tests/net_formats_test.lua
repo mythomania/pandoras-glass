@@ -100,7 +100,7 @@ return {
 		local request = routes.request(read.routes.propfind, { href = "/a/", depth = "1", propfind = value('{"prop":["getetag","{urn:x}y"]}') }, read.about.names, "")
 		eq(request.method, "PROPFIND")
 		assert(request.body:find("getetag", 1, true) and request.body:find("urn:x", 1, true), request.body)
-		local problems = services.checked(read.about, "propfind", { href = "/", depth = "2" })
+		local problems = services.check_arguments(read.about, "propfind", { href = "/", depth = "2" })
 		assert(problems and #problems == 2, "depth can't be 2, and propfind is missing")
 	end,
 
@@ -110,14 +110,14 @@ return {
 			.. ("é"):rep(33) .. "\r\n " .. ("é"):rep(9) .. "\\; so\r\nUID:1\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
 		local got, notes = content_lines.parse(format, written)
 		eq(#notes, 0)
-		eq(#types.check(got[1], format.names.VCALENDAR, format.names), 0)
+		eq(#types.validate_value(got[1], format.names.VCALENDAR, format.names), 0)
 		local event = got[1].fields.VEVENT.items[1].fields
 		eq(json.write(event.CATEGORIES), '[{"value":["a","b,c"]}]')
 		eq(event.SUMMARY.fields.value, ("é"):rep(42) .. "; so")
 		eq(event.DTSTART.fields.parameters.fields.TZID, "Europe/Berlin")
 		eq(content_lines.write(format, got[1]), written)
 		event.UID = nil
-		eq(types.check(got[1], format.names.VCALENDAR, format.names)[1], "VEVENT[1].UID: missing")
+		eq(types.validate_value(got[1], format.names.VCALENDAR, format.names)[1], "VEVENT[1].UID: missing")
 
 		local cards = content_lines.read(text("vcard.abnf"))
 		local card = "BEGIN:VCARD\r\nVERSION:4.0\r\nitem1.EMAIL;TYPE=\"a,b\":a@example.org\r\nFN:Ann\r\nN:Lee;Ann;Jo,Mary;;\r\nEND:VCARD\r\n"
@@ -148,7 +148,7 @@ return {
 		eq(ipp.parse(registry, asked:sub(1, 40)), nil)
 		local about = ipp.describe(registry, value('{"operations-supported":["Print-Job"],"sides-supported":["one-sided"],"copies-supported":{"from":1,"to":9}}').fields)
 		eq(#about.operations, 1)
-		eq(services.checked(about, "Print-Job", { document = "", ["job-attributes"] = value('{"copies":10}') })[1], "job-attributes.copies: more than 9")
+		eq(services.check_arguments(about, "Print-Job", { document = "", ["job-attributes"] = value('{"copies":10}') })[1], "job-attributes.copies: more than 9")
 	end,
 
 

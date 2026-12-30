@@ -17,18 +17,18 @@ local notebook_watched = require("notes.notebook_watched")
 
 --: Place = OneOf("Address.address", "AttachedFile.read", "Belongs.link", "Cited.after", "Cited.before", "Cited.key", "Code.text", "Comment.by", "Comment.text", "Deletion.by", "Document.author_names", "Document.content", "Document.read_picture", "Document.title", "Embedded.address", "File.content", "FileThere.address", "FileThere.part", "Formula.source", "Group.text", "Group.what", "Heading.text", "Insertion.by", "Line.text", "Link.address", "Link.title", "New.title", "NewFile.content", "NewHeading.text", "NewNote.title", "NewTask.notes", "NewTask.title", "NewText.text", "NewTitle.title", "Note.title", "Notebook.write_down", "Original.content", "Paragraph.text", "Picture.address", "Picture.title", "Shape.text", "Substituted.written", "Tag.name", "Task.notes", "Task.title", "TaskChanges.notes", "TaskChanges.title", "Text.text", "TextHas.text", "TextIs.text", "ToAddress.address", "ToNote.part", "ToNothing.title", "Unknown.what", "UnknownMark.what", "UnreadText.read", "Writer.write")
 --: NewText = { question = List(document_watched.Block), answer = List(document_watched.Block) }
---: Card = { question = List(document_watched.Block), answer = List(document_watched.Block), properties = List(property_watched.Property), comes_back_at_unix_seconds = Optional(Number), is_due = Boolean, is_same_as = Function({ deck.Card }, { Boolean }), grade = Function({ deck.Grade, results.Told(deck.Card) }, { results.Running }), change = Optional(Function({ deck.NewText, results.Told(deck.Card) }, { results.Running })), remove = Optional(Function({ results.Told(results.Nothing) }, { results.Running })), read_note = Optional(Function({ results.Told(notebook.Page) }, { results.Running })) }
+--: Card = { question = List(document_watched.Block), answer = List(document_watched.Block), properties = List(property_watched.Property), comes_back_at_unix_seconds = Optional(Number), is_due = Boolean, is_same_as = Function({ deck.Card }, { Boolean }), grade = Function({ deck.Grade, results.ResultCallback(deck.Card) }, { results.Operation }), change = Optional(Function({ deck.NewText, results.ResultCallback(deck.Card) }, { results.Operation })), remove = Optional(Function({ results.ResultCallback(results.NoValue) }, { results.Operation })), read_note = Optional(Function({ results.ResultCallback(notebook.Page) }, { results.Operation })) }
 --: NewCard = { question = List(document_watched.Block), answer = List(document_watched.Block), properties = List(property_watched.Property) }
 --: Card_grade = { does = "deck.Card.grade", on = Card, given = deck.Grade, result = Optional(results.Result(Card)) }
 --: Card_change = { does = "deck.Card.change", on = Card, given = NewText, result = Optional(results.Result(Card)) }
---: Card_remove = { does = "deck.Card.remove", on = Card, result = Optional(results.Result(results.Nothing)) }
+--: Card_remove = { does = "deck.Card.remove", on = Card, result = Optional(results.Result(results.NoValue)) }
 --: Card_read_note = { does = "deck.Card.read_note", on = Card, result = Optional(results.Result(notebook_watched.Page)) }
---: Deck_find = { does = "deck.Deck.find", on = deck.Deck, given = List(property_watched.Condition), part = Number, result = Optional(results.Result(watching.SomeOf(Card))) }
+--: Deck_find = { does = "deck.Deck.find", on = deck.Deck, given = List(property_watched.Condition), part = Number, result = Optional(results.Result(watching.ObservedListPage(Card))) }
 --: Deck_list_due = { does = "deck.Deck.list_due", on = deck.Deck, result = Optional(results.Result(List(Card))) }
 --: Deck_add_card = { does = "deck.Deck.add_card", on = deck.Deck, given = NewCard, result = Optional(results.Result(Card)) }
 --: Call = OneOf(Card_grade, Card_change, Card_remove, Card_read_note, Deck_find, Deck_list_due, Deck_add_card, document_watched.Document_change, document_watched.Document_suggest, document_watched.Document_read_picture, document_watched.Document_find_in_source, document_watched.Reader_read, document_watched.Writer_write, property_watched.Call, task_watched.Task_finish, task_watched.Task_reopen, task_watched.Task_change, task_watched.Task_add_part, task_watched.Task_remove, task_watched.TaskList_list_tasks, task_watched.TaskList_find_one, task_watched.TaskList_add_task, task_watched.TaskList_follow_changes, task_watched.TaskList_remove_with_all_tasks, task_watched.TaskAccount_list_task_lists, task_watched.TaskAccount_add_task_list, notebook_watched.AttachedFile_read, notebook_watched.Note_read, notebook_watched.Note_list_links_here, notebook_watched.ToNote_open, notebook_watched.Changed_undo, notebook_watched.Notebook_find_one, notebook_watched.Notebook_find, notebook_watched.Notebook_change, notebook_watched.Notebook_foresee, notebook_watched.Notebook_write_down, notebook_watched.Notebook_note_of_day, notebook_watched.Notebook_add_file, notebook_watched.Notebook_follow_changes)
---: Watcher = { began = watching.Began(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
---: Visitor = { Card = Optional(Function({ Card }, {})), Deck = Optional(Function({ deck.Deck }, {})), Document = Optional(Function({ document_watched.Document }, {})), Reader = Optional(Function({ document.Reader }, {})), Writer = Optional(Function({ document.Writer }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), Task = Optional(Function({ task_watched.Task }, {})), TaskList = Optional(Function({ task.TaskList }, {})), TaskAccount = Optional(Function({ task.TaskAccount }, {})), AttachedFile = Optional(Function({ notebook.AttachedFile }, {})), Note = Optional(Function({ notebook_watched.Note }, {})), ToNote = Optional(Function({ notebook_watched.ToNote }, {})), Changed = Optional(Function({ notebook_watched.Changed }, {})), Notebook = Optional(Function({ notebook.Notebook }, {})) }
+--: Watcher = { began = watching.CallStartedCallback(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
+--: Visitor = { Card = Optional(Function({ Card }, {})), Deck = Optional(Function({ deck.Deck }, {})), Document = Optional(Function({ document_watched.Document }, {})), Reader = Optional(Function({ document.DocumentReader }, {})), Writer = Optional(Function({ document.Writer }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), Task = Optional(Function({ task_watched.Task }, {})), TaskList = Optional(Function({ task.TaskList }, {})), TaskAccount = Optional(Function({ task.TaskAccount }, {})), AttachedFile = Optional(Function({ notebook.AttachedFile }, {})), Note = Optional(Function({ notebook_watched.Note }, {})), ToNote = Optional(Function({ notebook_watched.ToNote }, {})), Changed = Optional(Function({ notebook_watched.Changed }, {})), Notebook = Optional(Function({ notebook.Notebook }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
 -- What each wrapped one was, for when it's given back.
@@ -56,7 +56,7 @@ local function document_visitor(visitor)
 end
 local function kind_document_Block(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(document.Block, document_watched.Block))
+	--: returns(watching.ValueWrapper(document.Block, document_watched.Block))
 	return document_watched.kinds.Block(document_watcher(watcher))
 end
 
@@ -84,12 +84,12 @@ local function property_visitor(visitor)
 end
 local function kind_property_Property(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(property.Property, property_watched.Property))
+	--: returns(watching.ValueWrapper(property.Property, property_watched.Property))
 	return property_watched.kinds.Property(property_watcher(watcher))
 end
 local function kind_property_Condition(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(property.Condition, property_watched.Condition))
+	--: returns(watching.ValueWrapper(property.Condition, property_watched.Condition))
 	return property_watched.kinds.Condition(property_watcher(watcher))
 end
 
@@ -122,14 +122,14 @@ local function walk_notebook_Page(value, visitor)
 end
 local function kind_notebook_Page(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(notebook.Page, notebook_watched.Page))
+	--: returns(watching.ValueWrapper(notebook.Page, notebook_watched.Page))
 	return notebook_watched.kinds.Page(notebook_watcher(watcher))
 end
 
 function kinds.Grade(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(deck.Grade, deck.Grade))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(deck.Grade, deck.Grade))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Grade(value)
 	--: is(value, deck.Grade)
@@ -139,14 +139,14 @@ end
 
 function kinds.NewText(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(deck.NewText, NewText))
+	--: returns(watching.ValueWrapper(deck.NewText, NewText))
 	local function note(value)
 		--: is(value, deck.NewText)
 		--: returns(NewText)
-		local own = { question = watching.list(kind_document_Block(watcher)).note(value.question), answer = watching.list(kind_document_Block(watcher)).note(value.answer) } --: is(own, NewText)
+		local own = { question = watching.list(kind_document_Block(watcher)).create_observed_value(value.question), answer = watching.list(kind_document_Block(watcher)).create_observed_value(value.answer) } --: is(own, NewText)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.NewText(value)
 	--: is(value, NewText)
@@ -156,11 +156,11 @@ end
 
 function kinds.Card(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(deck.Card, Card))
+	--: returns(watching.ValueWrapper(deck.Card, Card))
 	local function note(value)
 		--: is(value, deck.Card)
 		--: returns(Card)
-		local own = { question = watching.list(kind_document_Block(watcher)).note(value.question), answer = watching.list(kind_document_Block(watcher)).note(value.answer), properties = watching.list(kind_property_Property(watcher)).note(value.properties), comes_back_at_unix_seconds = value.comes_back_at_unix_seconds, is_due = value.is_due, is_same_as = value.is_same_as, grade = value.grade, change = value.change, remove = value.remove, read_note = value.read_note } --: is(own, Card)
+		local own = { question = watching.list(kind_document_Block(watcher)).create_observed_value(value.question), answer = watching.list(kind_document_Block(watcher)).create_observed_value(value.answer), properties = watching.list(kind_property_Property(watcher)).create_observed_value(value.properties), comes_back_at_unix_seconds = value.comes_back_at_unix_seconds, is_due = value.is_due, is_same_as = value.is_same_as, grade = value.grade, change = value.change, remove = value.remove, read_note = value.read_note } --: is(own, Card)
 		if keeps(watcher, "Cited.after") and keeps(watcher, "Cited.before") and keeps(watcher, "Cited.key") and keeps(watcher, "Code.text") and keeps(watcher, "Comment.by") and keeps(watcher, "Comment.text") and keeps(watcher, "Deletion.by") and keeps(watcher, "Embedded.address") and keeps(watcher, "Formula.source") and keeps(watcher, "Group.what") and keeps(watcher, "Heading.text") and keeps(watcher, "Insertion.by") and keeps(watcher, "Link.address") and keeps(watcher, "Link.title") and keeps(watcher, "Paragraph.text") and keeps(watcher, "Picture.address") and keeps(watcher, "Picture.title") and keeps(watcher, "Substituted.written") and keeps(watcher, "Tag.name") and keeps(watcher, "Text.text") and keeps(watcher, "Unknown.what") and keeps(watcher, "UnknownMark.what") then Card_whole[own] = value end
 		return own
 	end
@@ -186,24 +186,24 @@ function kinds.Card(watcher)
 			is_due = value.is_due,
 			is_same_as = watching.compared(value.is_same_as, kinds.Card(watcher)),
 			grade = function(given, told)
-			local given_noted = kinds.Grade(watcher).note(given)
-			return watching.called(function(own_told) return own_grade(kinds.Grade(watcher).unwrap(given), own_told) end, kinds.Card(watcher), watcher.began, function(result)
+			local given_noted = kinds.Grade(watcher).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_grade(kinds.Grade(watcher).unwrap(given), own_told) end, kinds.Card(watcher), watcher.began, function(result)
 				local call = { does = "deck.Card.grade", on = on(), given = given_noted, result = result } --: is(call, Card_grade)
 				return call
 			end)(told)
 		end,
 			change = own_change and function(given, told)
-			local given_noted = kinds.NewText(watcher).note(given)
-			return watching.called(function(own_told) return own_change(kinds.NewText(watcher).unwrap(given), own_told) end, kinds.Card(watcher), watcher.began, function(result)
+			local given_noted = kinds.NewText(watcher).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_change(kinds.NewText(watcher).unwrap(given), own_told) end, kinds.Card(watcher), watcher.began, function(result)
 				local call = { does = "deck.Card.change", on = on(), given = given_noted, result = result } --: is(call, Card_change)
 				return call
 			end)(told)
 		end or nil,
-			remove = own_remove and watching.called(own_remove, watching.nothing, watcher.began, function(result)
+			remove = own_remove and watching.wrap_async_function(own_remove, watching.no_value, watcher.began, function(result)
 				local call = { does = "deck.Card.remove", on = on(), result = result } --: is(call, Card_remove)
 				return call
 			end) or nil,
-			read_note = own_read_note and watching.called(own_read_note, kind_notebook_Page(watcher), watcher.began, function(result)
+			read_note = own_read_note and watching.wrap_async_function(own_read_note, kind_notebook_Page(watcher), watcher.began, function(result)
 				local call = { does = "deck.Card.read_note", on = on(), result = result } --: is(call, Card_read_note)
 				return call
 			end) or nil,
@@ -212,7 +212,7 @@ function kinds.Card(watcher)
 		Card_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
 end
 function texts.Card(value)
 	--: is(value, Card)
@@ -229,14 +229,14 @@ end
 
 function kinds.NewCard(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(deck.NewCard, NewCard))
+	--: returns(watching.ValueWrapper(deck.NewCard, NewCard))
 	local function note(value)
 		--: is(value, deck.NewCard)
 		--: returns(NewCard)
-		local own = { question = watching.list(kind_document_Block(watcher)).note(value.question), answer = watching.list(kind_document_Block(watcher)).note(value.answer), properties = watching.list(kind_property_Property(watcher)).note(value.properties) } --: is(own, NewCard)
+		local own = { question = watching.list(kind_document_Block(watcher)).create_observed_value(value.question), answer = watching.list(kind_document_Block(watcher)).create_observed_value(value.answer), properties = watching.list(kind_property_Property(watcher)).create_observed_value(value.properties) } --: is(own, NewCard)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.NewCard(value)
 	--: is(value, NewCard)
@@ -246,7 +246,7 @@ end
 
 function kinds.Deck(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(deck.Deck, deck.Deck))
+	--: returns(watching.ValueWrapper(deck.Deck, deck.Deck))
 	local function unwrap(value)
 		--: is(value, deck.Deck)
 		--: returns(deck.Deck)
@@ -255,27 +255,27 @@ function kinds.Deck(watcher)
 	local function wrap(value)
 		--: is(value, deck.Deck)
 		--: returns(deck.Deck)
-		local own_find = value.find
+		local own_find = value.find_items
 		local own_list_due = value.list_due
-		local own_add_card = value.add_card
+		local own_add_card = value.add_flashcard
 		local kept = {} --: is(kept, List(deck.Deck))
 		local function on() return kept[1] or value end
 		local wrapped = {
 			name = value.name,
-			find = function(given, told)
-			local given_noted = watching.list(kind_property_Condition(watcher)).note(given)
-			return watching.listed(function(own_told) return own_find(watching.list(kind_property_Condition(watcher)).unwrap(given), own_told) end, kinds.Card(watcher), watcher.began, function(part, result)
+			find_items = function(given, told)
+			local given_noted = watching.list(kind_property_Condition(watcher)).create_observed_value(given)
+			return watching.wrap_list_function(function(own_told) return own_find(watching.list(kind_property_Condition(watcher)).unwrap(given), own_told) end, kinds.Card(watcher), watcher.began, function(part, result)
 				local call = { does = "deck.Deck.find", on = on(), given = given_noted, part = part, result = result } --: is(call, Deck_find)
 				return call
 			end, 1)(told)
 		end,
-			list_due = watching.called(own_list_due, watching.list(kinds.Card(watcher)), watcher.began, function(result)
+			list_due = watching.wrap_async_function(own_list_due, watching.list(kinds.Card(watcher)), watcher.began, function(result)
 				local call = { does = "deck.Deck.list_due", on = on(), result = result } --: is(call, Deck_list_due)
 				return call
 			end),
-			add_card = own_add_card and function(given, told)
-			local given_noted = kinds.NewCard(watcher).note(given)
-			return watching.called(function(own_told) return own_add_card(kinds.NewCard(watcher).unwrap(given), own_told) end, kinds.Card(watcher), watcher.began, function(result)
+			add_flashcard = own_add_card and function(given, told)
+			local given_noted = kinds.NewCard(watcher).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_add_card(kinds.NewCard(watcher).unwrap(given), own_told) end, kinds.Card(watcher), watcher.began, function(result)
 				local call = { does = "deck.Deck.add_card", on = on(), given = given_noted, result = result } --: is(call, Deck_add_card)
 				return call
 			end)(told)
@@ -285,7 +285,7 @@ function kinds.Deck(watcher)
 		Deck_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Deck(value)
 	--: is(value, deck.Deck)

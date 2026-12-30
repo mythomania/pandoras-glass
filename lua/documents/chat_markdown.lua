@@ -25,7 +25,7 @@ M.FORMAT = markdown.FORMAT
 local OPEN, CLOSE, LEGACY = "<details>", "</details>", { BOT = "char", USER = "user" } --: is(LEGACY, Map(String, String))
 
 -- The front matter's values by their names in small letters, read once for each text.
-local known = weak_map() --: is(known, Map(source.Reading, Map(String, String)))
+local known = weak_map() --: is(known, Map(source.ParsedDocument, Map(String, String)))
 local function values_of(inside)
 	--: is(inside, markdown.Inside)
 	--: returns(Map(String, String))
@@ -42,7 +42,7 @@ local function values_of(inside)
 end
 
 function M.placeholder(text, at, run)
-	--: is(text, String); is(run, markdown.Run)
+	--: is(text, String); is(run, markdown.InlineParser)
 	--: is(at, Number)
 	--: returns(Optional(Number))
 	local name, next_at = text:match("^{{([%a_][%w_]*)}}()", at)
@@ -53,18 +53,18 @@ function M.placeholder(text, at, run)
 	local said = name and values_of(run.inside)[name:lower()]
 	if not said or not next_at or said == "" then return nil end
 	local written = text:sub(at, next_at - 1)
-	run.mark(function(from_byte, to_byte) return { is = "substituted", from_byte = from_byte, to_byte = to_byte, written = written } end, at, at, next_at, next_at)
-	run.say(said, at, next_at, false, "placeholder")
+	run.add_mark(function(from_byte, to_byte) return { is = "substituted", from_byte = from_byte, to_byte = to_byte, placeholder = written } end, at, at, next_at, next_at)
+	run.add_text(said, at, next_at, false, "placeholder")
 	return next_at
 end
 
 function M.line_break(text, at, run)
-	--: is(text, String); is(run, markdown.Run)
+	--: is(text, String); is(run, markdown.InlineParser)
 	--: is(at, Number)
 	--: returns(Optional(Number))
 	local start, next_at = text:match("^()[ ]*\n[ ]*()", at)
 	if not start or not next_at then return nil end
-	run.say("\n", at, next_at, false)
+	run.add_text("\n", at, next_at, false)
 	return next_at
 end
 
@@ -108,25 +108,25 @@ function M.fold(lines, number, inside)
 	if from and to and line then
 		local text = line.text:sub(offset + from, offset + to - 1)
 		local paragraph = { is = "paragraph", text = "", marks = {} } --: is(paragraph, TextBlock)
-		local start = line.from + math.max(0, offset + from - 1 - line.pad)
-		inside.fill(paragraph, { { text = text, from = start, pad = 0, to = start + #text } }, "paragraph")
-		blocks[1] = { is = "group", what = "summary", blocks = { paragraph } }
+		local start = line.text_start_byte + math.max(0, offset + from - 1 - line.pad)
+		inside.fill(paragraph, { { text = text, text_start_byte = start, pad = 0, to = start + #text } }, "paragraph")
+		blocks[1] = { is = "group", group_role = "summary", blocks = { paragraph } }
 	else body = number + 1 end
 	local inner = {} --: is(inner, List(markdown.Line))
 	for at = body, last - 1 do inner[#inner + 1] = lines[at] end
 	for _, one in ipairs(inside.blocks(inner, inside.before)) do blocks[#blocks + 1] = one end
-	inside.put({ is = "group", what = "details", blocks = blocks }, number, last)
+	inside.put({ is = "group", group_role = "details", blocks = blocks }, number, last)
 	return last + 1
 end
 
 local function parts()
 	--: returns(markdown.Parts)
-	local usual, rules = markdown.usual, markdown.rules
+	local usual, rules = markdown.default_syntax, markdown.rules
 	local blocks = { { read = M.fold, ends_paragraph = function(line) return line.text:find("^ ? ? ?</?details>") ~= nil end } } --: is(blocks, List(markdown.BlockRule))
-	local spans = { { first = "{<", read = M.placeholder } } --: is(spans, List(markdown.SpanRule))
+	local spans = { { trigger_characters = "{<", read = M.placeholder } } --: is(spans, List(markdown.SpanRule))
 	for _, one in ipairs(usual.blocks) do if one ~= rules.indented_code then blocks[#blocks + 1] = one end end
-	for _, one in ipairs(usual.spans) do spans[#spans + 1] = one.read == markdown.line_break and { first = one.first, read = M.line_break } or one end
-	local own = { blocks = blocks, spans = spans, own = nil, is_front_certain = true } --: is(own, markdown.Parts)
+	for _, one in ipairs(usual.inline_rules) do spans[#spans + 1] = one.read == markdown.line_break and { trigger_characters = one.trigger_characters, read = M.line_break } or one end
+	local own = { blocks = blocks, inline_rules = spans, serializer_extension = nil, is_front_certain = true } --: is(own, markdown.Parts)
 	return own
 end
 
@@ -168,24 +168,24 @@ local function mark_spoken(block)
 			end
 		end
 		if found then
-			block.marks[#block.marks + 1] = { is = "look", from_byte = at - 1, to_byte = found - 1, look = "spoken" }
+			block.marks[#block.marks + 1] = { is = "look", from_byte = at - 1, to_byte = found - 1, text_style = "spoken" }
 			at = found
 		else at = at + 1 end
 	end
 end
 
 function M.reader(tools)
-	--: is(tools, results.Tools)
-	--: returns(documents.Reader)
+	--: is(tools, results.EventLoop)
+	--: returns(documents.DocumentReader)
 	local own = markdown.reader(tools, parts())
 	return { formats = { M.FORMAT }, read = function(original, told)
-		--: is(original, documents.Original); is(told, results.Told(results.WithLosses(documents.Document)))
+		--: is(original, documents.Original); is(told, results.ResultCallback(results.WithDataLosses(documents.Document)))
 		return own.read(original, function(result)
 			if result.is ~= "done" then return told(result) end
 			local read = result.value.value
 			for _, block in ipairs(documents.texts(read.blocks)) do mark_spoken(block) end
 			-- The marks added here aren't in the source, so nothing can be changed in place.
-			local document = { format = read.format, content = read.content, title = read.title, author_names = read.author_names, blocks = read.blocks, change = nil, suggest = nil, read_picture = nil, find_in_source = read.find_in_source, leads_to = read.leads_to }
+			local document = { format = read.format, content = read.content, title = read.title, author_names = read.author_names, blocks = read.blocks, change = nil, suggest = nil, read_picture = nil, find_in_source = read.find_in_source, link_targets = read.link_targets }
 			--: is(document, documents.Document)
 			told(results.with_losses(document, result.value.losses))
 		end)

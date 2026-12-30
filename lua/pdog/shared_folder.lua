@@ -22,12 +22,12 @@ local trashes = require("files.trash")
 
 local M = {}
 
---: local Running = results.Running
+--: local Running = results.Operation
 --: Thrown = { path = String, told_by = String }
 --: History = { written = Map(String, String), thrown = Map(String, Thrown), count = Number }
---: Copy = Function({ OneOf(folders.PlacedFile, folders.Subfolder), folders.NewPlace, results.Told(results.WithLosses(results.Nothing)) }, { Optional(Running) })
+--: Copy = Function({ OneOf(folders.PlacedFile, folders.Subfolder), folders.EntryDestination, results.ResultCallback(results.WithDataLosses(results.NoValue)) }, { Optional(Running) })
 --: Change = { copy = Copy, only_saves = Boolean, trash = trashes.Trash, at = Function({ String }, { folders.Folder }), keep = Optional(Function({ String, String, Function({ Optional(String) }, {}) }, {})) }
---: Options = { folder = folders.Folder, path = String, history = History, tools = results.Tools, change = Optional(Change) }
+--: Options = { folder = folders.Folder, path = String, history = History, tools = results.EventLoop, change = Optional(Change) }
 --: Shared = { folder = folders.Folder, files = Optional(remote_files.RemoteFiles), removed = Optional(folders.Folder), originals = Optional(editing_pictures.Originals), path_of = Function({ files.File }, { Optional(String) }) }
 --: Place = { folder = folders.Folder, path = String }
 -- Where something is again that was in the trash.
@@ -62,29 +62,29 @@ function M.new(o)
 		--: returns(files.File)
 		local replace = file.replace
 		local function written(result, told)
-			--: is(result, results.Result(files.File)); is(told, results.Told(files.File))
+			--: is(result, results.Result(files.File)); is(told, results.ResultCallback(files.File))
 			--: returns()
 			if result.is ~= "done" then return told(result) end
 			history.written[path] = result.value.version
-			told(results.done(file_of(result.value, path)))
+			told(results.success(file_of(result.value, path)))
 		end
 		local given = { is_same_as = function(other) return file.is_same_as(own_files[other] or other) end, size_bytes = file.size_bytes, changed_at_unix_seconds = file.changed_at_unix_seconds, version = file.version,
-			is_program = file.is_program, unpacks_before_bytes = file.unpacks_before_bytes, loses_if_changed = file.loses_if_changed, read = file.read, read_part = file.read_part, list_properties = file.list_properties } --: is(given, files.File)
+			is_program = file.is_program, unpacks_before_bytes = file.unpacks_before_bytes, data_losses_on_change = file.data_losses_on_change, read = file.read, read_part = file.read_part, list_properties = file.list_properties } --: is(given, files.File)
 		if change and replace then
 			local keep = change.keep
 			given.replace = function(content, told)
 				local is_ours = file.version ~= nil and history.written[path] == file.version
 				if not keep or is_ours or file.size_bytes == 0 then return replace(content, function(result) written(result, told) end) end
-				local steps = results.steps()
-				steps.now(file.read(function(before)
-					if before.is ~= "done" then return told(results.failed("Not saved. Can't keep the previous version: " .. results.why(before))) end
+				local steps = results.create_operation_sequence()
+				steps.set_current_operation(file.read(function(before)
+					if before.is ~= "done" then return told(results.failed("Not saved. Can't keep the previous version: " .. results.error_message_from_result(before))) end
 					keep(path, before.value, function(why)
 						if why then return told(results.failed("Not saved. Can't keep the previous version: " .. why)) end
 						if steps.is_stopped() then return told({ is = "stopped" }) end
-						steps.now(replace(content, function(result) written(result, told) end))
+						steps.set_current_operation(replace(content, function(result) written(result, told) end))
 					end)
 				end))
-				return steps.running
+				return steps.operation
 			end
 		end
 		own_files[given], paths[given] = file, path
@@ -100,36 +100,36 @@ function M.new(o)
 		--: is(folder, folders.Folder); is(path, String)
 		--: returns(folders.Folder)
 		local function given_part(result, told)
-			--: is(result, results.Result(results.Part(folders.Entry))); is(told, results.Told(results.Part(folders.Entry)))
+			--: is(result, results.Result(results.ListPage(folders.Entry))); is(told, results.ResultCallback(results.ListPage(folders.Entry)))
 			--: returns()
 			if result.is ~= "done" then return told(result) end
 			local part, all = result.value, {} --: is(all, List(folders.Entry))
 			for i, one in ipairs(part.items) do all[i] = entry_of and entry_of(one, path) or one end
 			local list_more = part.list_more
-			told(results.part(all, list_more and function(next_told) return list_more(function(more) given_part(more, next_told) end) end or nil, part.losses))
+			told(results.list_page_result(all, list_more and function(next_told) return list_more(function(more) given_part(more, next_told) end) end or nil, part.losses))
 		end
 		local given = { list = function(told) return folder.list(function(result) given_part(result, told) end) end, find_one = function(name, told)
 			return folder.find_one(name, function(result)
 				if result.is ~= "done" then return told(result) end
 				local one = result.value
-				told(results.done(one and entry_of and entry_of(one, path) or nil))
+				told(results.success(one and entry_of and entry_of(one, path) or nil))
 			end)
 		end, follow_changes = folder.follow_changes } --: is(given, folders.Folder)
 		local add_file, add_folder, add_in_pieces = folder.add_file, folder.add_folder, folder.add_file_in_pieces
 		local function added(result, told)
-			--: is(result, results.Result(folders.PlacedFile)); is(told, results.Told(folders.PlacedFile))
+			--: is(result, results.Result(folders.PlacedFile)); is(told, results.ResultCallback(folders.PlacedFile))
 			--: returns()
 			if result.is ~= "done" then return told(result) end
 			local one = result.value
 			history.written[below(path, one.name)] = one.file.version
-			told(results.done(placed_of and placed_of(one, path) or one))
+			told(results.success(placed_of and placed_of(one, path) or one))
 		end
 		if arranges and add_file then given.add_file = function(new, told) return add_file(new, function(result) added(result, told) end) end end
 		if arranges and add_folder then
 			given.add_folder = function(name, told)
 				return add_folder(name, function(result)
 					if result.is ~= "done" then return told(result) end
-					told(results.done(subfolder_of and subfolder_of(result.value, path) or result.value))
+					told(results.success(subfolder_of and subfolder_of(result.value, path) or result.value))
 				end)
 			end
 		end
@@ -138,8 +138,8 @@ function M.new(o)
 				return add_in_pieces(new, function(result)
 					if result.is ~= "done" then return told(result) end
 					local writing = result.value
-					local own = { write = writing.write, give_up = writing.give_up, finish = function(finished) return writing.finish(function(one) added(one, finished) end) end } --: is(own, folders.NewFileWriting)
-					told(results.done(own))
+					local own = { write = writing.write, cancel = writing.cancel, finish = function(finished) return writing.finish(function(one) added(one, finished) end) end } --: is(own, folders.NewFileWriting)
+					told(results.success(own))
 				end)
 			end
 		end
@@ -149,23 +149,23 @@ function M.new(o)
 
 	placed_of = function(one, path)
 		local rename, move_to = one.rename, one.move_to
-		local given = { is = "file", is_hidden = one.is_hidden, told_by = one.told_by, name = one.name, file = file_of(one.file, below(path, one.name)), is_same_place = function(other) return one.is_same_place(placed[other] or other) end, count_places = one.count_places }
+		local given = { is = "file", is_hidden = one.is_hidden, entity_tag = one.entity_tag, name = one.name, file = file_of(one.file, below(path, one.name)), is_same_place = function(other) return one.is_same_place(placed[other] or other) end, count_places = one.count_places }
 		--: is(given, folders.PlacedFile)
 		local function now_at(there, told)
-			--: is(there, String); is(told, results.Told(folders.PlacedFile))
-			--: returns(results.Told(folders.PlacedFile))
+			--: is(there, String); is(told, results.ResultCallback(folders.PlacedFile))
+			--: returns(results.ResultCallback(folders.PlacedFile))
 			return function(result)
 				if result.is ~= "done" then return told(result) end
 				local new = result.value
 				if history.written[below(path, one.name)] == one.file.version then history.written[below(there, new.name)] = new.file.version end
-				told(results.done(placed_of and placed_of(new, there) or new))
+				told(results.success(placed_of and placed_of(new, there) or new))
 			end
 		end
 		if arranges and rename then given.rename = function(name, told) return rename(name, now_at(path, told)) end end
 		if arranges and move_to then
 			given.move_to = function(to, told)
 				local place = places[to.folder]
-				if not place then return results.later(o.tools, told, results.failed(NOT_HERE)) end
+				if not place then return results.deliver_later(o.tools, told, results.failed(NOT_HERE)) end
 				return move_to({ folder = place.folder, name = to.name }, now_at(place.path, told))
 			end
 		end
@@ -175,20 +175,20 @@ function M.new(o)
 	subfolder_of = function(one, path)
 		local rename, move_to = one.rename, one.move_to
 		local function now_at(there, told)
-			--: is(there, String); is(told, results.Told(folders.Subfolder))
-			--: returns(results.Told(folders.Subfolder))
+			--: is(there, String); is(told, results.ResultCallback(folders.Subfolder))
+			--: returns(results.ResultCallback(folders.Subfolder))
 			return function(result)
 				if result.is ~= "done" then return told(result) end
-				told(results.done(subfolder_of and subfolder_of(result.value, there) or result.value))
+				told(results.success(subfolder_of and subfolder_of(result.value, there) or result.value))
 			end
 		end
 		local own_folder = folder_of(one, below(path, one.name))
-		local given = folders.subfolder(one.name, own_folder, { is_hidden = one.is_hidden, changed_at_unix_seconds = one.changed_at_unix_seconds, told_by = one.told_by,
+		local given = folders.subfolder(one.name, own_folder, { is_hidden = one.is_hidden, changed_at_unix_seconds = one.changed_at_unix_seconds, entity_tag = one.entity_tag,
 			is_same_as = function(other) return one.is_same_as(own_folders[other] or other) end, is_same_place = function(other) return one.is_same_place(own_folders[other] or other) end,
 			-- Only what is empty: that is how adding one is undone.
 			remove_if_empty = arranges and one.remove_if_empty or nil, rename = arranges and rename and function(name, told) return rename(name, now_at(path, told)) end or nil, move_to = arranges and move_to and function(to, told)
 				local place = places[to.folder]
-				if not place then return results.later(o.tools, told, results.failed(NOT_HERE)) end
+				if not place then return results.deliver_later(o.tools, told, results.failed(NOT_HERE)) end
 				return move_to({ folder = place.folder, name = to.name }, now_at(place.path, told))
 			end or nil })
 		places[given], own_folders[given] = places[own_folder], one
@@ -198,15 +198,15 @@ function M.new(o)
 		if one.is == "file" then return placed_of and placed_of(one, path) or one end
 		if one.is == "folder" then return subfolder_of and subfolder_of(one, path) or one end
 		if one.is == "link" then
-			local inside, leads_to = path:sub(#o.path + 1), one.leads_to
+			local inside, leads_to = path:sub(#o.path + 1), one.link_target
 			local outer = o.path == "/" and "/" or o.path .. "/"
 			if leads_to:sub(1, #outer) == outer then
 				local _, depth = inside:gsub("[^/]+", "")
 				leads_to = ("../"):rep(depth) .. leads_to:sub(#outer + 1)
 			end
-			return { is = "link", is_hidden = one.is_hidden, told_by = one.told_by, name = one.name, leads_to = folders.leads_out(inside, leads_to) and "" or leads_to }
+			return { is = "link", is_hidden = one.is_hidden, entity_tag = one.entity_tag, name = one.name, link_target = folders.leads_out(inside, leads_to) and "" or leads_to }
 		end
-		return { is = "other", is_hidden = one.is_hidden, told_by = one.told_by, name = one.name }
+		return { is = "other", is_hidden = one.is_hidden, entity_tag = one.entity_tag, name = one.name }
 	end
 	local folder = folder_of(o.folder, o.path)
 	local function path_of(file)
@@ -216,149 +216,149 @@ function M.new(o)
 	end
 	local CHANGED = results.failed("The file has changed since.")
 	local function put_over(what, told)
-		--: is(what, editing_pictures.ToPut); is(told, results.Told(Optional(String)))
+		--: is(what, editing_pictures.ToPut); is(told, results.ResultCallback(Optional(String)))
 		--: returns(Running)
 		local own, path, content = own_files[what.file], paths[what.file], what.content
 		local replace, trash = own and own.replace, change and change.trash
-		if not own or not path or not replace then return results.later(o.tools, told, results.failed("This file can't be changed.")) end
-		local steps = results.steps()
-		steps.now(own.read(function(before)
+		if not own or not path or not replace then return results.deliver_later(o.tools, told, results.failed("This file can't be changed.")) end
+		local steps = results.create_operation_sequence()
+		steps.set_current_operation(own.read(function(before)
 			if before.is ~= "done" then return told(before) end
 			if text_files.digest(before.value) ~= what.expects then return told(CHANGED) end
 			local function write(in_trash)
 				--: is(in_trash, Optional(String))
 				--: returns()
 				if steps.is_stopped() then return told({ is = "stopped" }) end
-				steps.now(replace(content, function(result)
+				steps.set_current_operation(replace(content, function(result)
 					if result.is ~= "done" then return told(result) end
 					history.written[path] = result.value.version
-					told(results.done(in_trash))
+					told(results.success(in_trash))
 				end))
 			end
 			if not trash or not what.trashes then return write(nil) end
-			trash.add(path, before.value, function(in_trash, why)
+			trash.add_file_content(path, before.value, function(in_trash, why)
 				if not in_trash then return told(results.failed("The original can't be moved to the trash: " .. why)) end
 				write(in_trash)
 			end)
 		end))
-		return steps.running
+		return steps.operation
 	end
 	if not change then return { folder = folder, files = nil, removed = nil, originals = nil, path_of = path_of } end
 	local originals = { put_over = put_over, read_trashed = function(path, told)
-		local gone, steps = results.failed("The original isn't in the trash anymore."), results.steps()
+		local gone, steps = results.failed("The original isn't in the trash anymore."), results.create_operation_sequence()
 		local place, name = path:match("^(.*)/([^/]+)$")
-		if not place or not name then return results.later(o.tools, told, gone) end
-		steps.now(change.at(place).find_one(name, function(found)
+		if not place or not name then return results.deliver_later(o.tools, told, gone) end
+		steps.set_current_operation(change.at(place).find_one(name, function(found)
 			if found.is ~= "done" then return told(found) end
 			local there = found.value
 			if not there or there.is ~= "file" then return told(gone) end
-			steps.now(there.file.read(told))
+			steps.set_current_operation(there.file.read(told))
 		end))
-		return steps.running
+		return steps.operation
 	end } --: is(originals, editing_pictures.Originals)
 	if not arranges then return { folder = folder, files = nil, removed = nil, originals = originals, path_of = path_of } end
 
 	-- Something in the trash, by the name that `put_in_trash` gave for it.
 	local function find_thrown(id, told)
-		--: is(id, String); is(told, results.Told(Optional(folders.Entry)))
+		--: is(id, String); is(told, results.ResultCallback(Optional(folders.Entry)))
 		--: returns(Running)
 		local one = history.thrown[id]
 		local place, name = (one and one.path or ""):match("^(.*)/([^/]+)$")
-		if not one or not place or not name then return results.later(o.tools, told, results.done(nil)) end
+		if not one or not place or not name then return results.deliver_later(o.tools, told, results.success(nil)) end
 		return change.at(place).find_one(name, function(result)
 			if result.is ~= "done" then return told(result) end
 			local there = result.value
-			if not there or there.told_by ~= one.told_by then return told(results.done(nil)) end
+			if not there or there.entity_tag ~= one.told_by then return told(results.success(nil)) end
 			local function back(to, hear)
-				--: is(to, folders.NewPlace); is(hear, results.Told(Back))
+				--: is(to, folders.EntryDestination); is(hear, results.ResultCallback(Back))
 				--: returns(Running)
 				local target = places[to.folder]
-				if not target then return results.later(o.tools, hear, results.failed(NOT_HERE)) end
-				if folders.problem_of_name(to.name) then return results.later(o.tools, hear, results.failed("“" .. to.name .. "” isn't a valid name.")) end
-				change.trash.put_back(one.path, below(target.path, to.name), one.told_by, function(why)
+				if not target then return results.deliver_later(o.tools, hear, results.failed(NOT_HERE)) end
+				if folders.problem_of_name(to.name) then return results.deliver_later(o.tools, hear, results.failed("“" .. to.name .. "” isn't a valid name.")) end
+				change.trash.restore_from_trash(one.path, below(target.path, to.name), one.told_by, function(why)
 					if why then return hear(results.failed(why)) end
 					history.thrown[id] = nil
 					local now = { path = target.path, name = to.name } --: is(now, Back)
-					hear(results.done(now))
+					hear(results.success(now))
 				end)
-				return { stop = function() end }
+				return { cancel = function() end }
 			end
 			if there.is == "file" then
-				local given = { is = "file", told_by = there.told_by, name = id, file = file_of(there.file, one.path), is_same_place = function(_) return false end } --: is(given, folders.PlacedFile)
+				local given = { is = "file", entity_tag = there.entity_tag, name = id, file = file_of(there.file, one.path), is_same_place = function(_) return false end } --: is(given, folders.PlacedFile)
 				given.file.replace = nil
 				given.move_to = function(to, hear)
 					return back(to, function(result)
 						if result.is ~= "done" then return hear(result) end
 						change.at(result.value.path).find_one(result.value.name, function(found)
 							local now = found.is == "done" and found.value
-							if not now or now.is ~= "file" or not placed_of then return hear({ is = "unclear", why = "It was put back, but isn't there anymore." }) end
-							hear(results.done(placed_of(now, result.value.path)))
+							if not now or now.is ~= "file" or not placed_of then return hear({ is = "unclear", error_message = "It was put back, but isn't there anymore." }) end
+							hear(results.success(placed_of(now, result.value.path)))
 						end)
 					end)
 				end
-				return told(results.done(given))
+				return told(results.success(given))
 			elseif there.is == "folder" then
 				local inside = { list = there.list, find_one = there.find_one } --: is(inside, folders.Folder)
-				local given = folders.subfolder(id, inside, { told_by = there.told_by, is_same_as = function(_) return false end, is_same_place = function(_) return false end, move_to = function(to, hear)
+				local given = folders.subfolder(id, inside, { entity_tag = there.entity_tag, is_same_as = function(_) return false end, is_same_place = function(_) return false end, move_to = function(to, hear)
 					return back(to, function(result)
 						if result.is ~= "done" then return hear(result) end
 						change.at(result.value.path).find_one(result.value.name, function(found)
 							local now = found.is == "done" and found.value
-							if not now or now.is ~= "folder" or not subfolder_of then return hear({ is = "unclear", why = "It was put back, but isn't there anymore." }) end
-							hear(results.done(subfolder_of(now, result.value.path)))
+							if not now or now.is ~= "folder" or not subfolder_of then return hear({ is = "unclear", error_message = "It was put back, but isn't there anymore." }) end
+							hear(results.success(subfolder_of(now, result.value.path)))
 						end)
 					end)
 				end })
-				return told(results.done(given))
+				return told(results.success(given))
 			end
-			told(results.done(nil))
+			told(results.success(nil))
 		end)
 	end
 	local function copy(what, told)
-		--: is(what, remote_files.ToCopy); is(told, results.Told(remote_files.Copied))
+		--: is(what, remote_files.ToCopy); is(told, results.ResultCallback(remote_files.Copied))
 		--: returns(Running)
 		local from, to = places[what.folder], places[what.to]
-		if not from or not to then return results.later(o.tools, told, results.failed(NOT_HERE)) end
-		if folders.problem_of_name(what.to_name) then return results.later(o.tools, told, results.failed("“" .. what.to_name .. "” isn't a valid name.")) end
+		if not from or not to then return results.deliver_later(o.tools, told, results.failed(NOT_HERE)) end
+		if folders.problem_of_name(what.to_name) then return results.deliver_later(o.tools, told, results.failed("“" .. what.to_name .. "” isn't a valid name.")) end
 		local steps = results.steps_with_progress()
-		steps.now(folders.find_seen(from.folder, what.name, what.told_by ~= "" and what.told_by or nil, function(found)
+		steps.set_current_operation(folders.find_seen(from.folder, what.name, what.told_by ~= "" and what.told_by or nil, function(found)
 			if found.is ~= "done" then return told(found) end
-			local one, place = found.value, { folder = to.folder, name = what.to_name } --: is(place, folders.NewPlace)
+			local one, place = found.value, { folder = to.folder, name = what.to_name } --: is(place, folders.EntryDestination)
 			if one.is ~= "folder" and one.is ~= "file" then return told(results.failed("Only files and folders can be copied.")) end
 			if one.is == "folder" and (to.path .. "/"):sub(1, #below(from.path, what.name) + 1) == below(from.path, what.name) .. "/" then return told(results.failed("A folder can't be copied into itself.")) end
 			local running = change.copy(one, place, function(result)
 				if result.is ~= "done" then return told(result) end
 				local copied = { losses = result.value.losses } --: is(copied, remote_files.Copied)
-				if one.is == "folder" then return told(results.done(copied)) end
+				if one.is == "folder" then return told(results.success(copied)) end
 				-- Its content is from this device, so nothing has to be kept if that saves over it.
 				to.folder.find_one(what.to_name, function(there)
 					local new = there.is == "done" and there.value
-					if not new or new.is ~= "file" then return told(results.done(copied)) end
+					if not new or new.is ~= "file" then return told(results.success(copied)) end
 					history.written[below(to.path, new.name)] = new.file.version
-					told(results.done(copied))
+					told(results.success(copied))
 				end)
 			end)
 			if not running then return told(results.failed("Can't be copied.")) end
 			local follow = running.follow_progress
-			if follow then follow(steps.tell_progress) end
-			steps.now(running)
+			if follow then follow(steps.report_progress) end
+			steps.set_current_operation(running)
 		end))
-		return steps.running
+		return steps.operation
 	end
-	return { folder = folder, removed = { list = function(told) return results.later(o.tools, told, results.part({})) end, find_one = find_thrown }, files = { copy = copy, put_in_trash = function(what, told)
+	return { folder = folder, removed = { list = function(told) return results.deliver_later(o.tools, told, results.list_page_result({})) end, find_one = find_thrown }, files = { copy = copy, put_in_trash = function(what, told)
 		local place = places[what.folder]
-		if not place then return results.later(o.tools, told, results.failed(NOT_HERE)) end
-		if what.told_by == "" or folders.problem_of_name(what.name) then return results.later(o.tools, told, results.failed("It can't be moved to the trash.")) end
-		change.trash.put(below(place.path, what.name), what.told_by, function(now, why)
+		if not place then return results.deliver_later(o.tools, told, results.failed(NOT_HERE)) end
+		if what.told_by == "" or folders.problem_of_name(what.name) then return results.deliver_later(o.tools, told, results.failed("It can't be moved to the trash.")) end
+		change.trash.move_path_to_trash(below(place.path, what.name), what.told_by, function(now, why)
 			if not now then return told(results.failed(why)) end
 			history.count = history.count + 1
 			local id = ("%d"):format(history.count)
 			-- Not what has the name in the trash by now, which can be another item.
 			history.thrown[id] = { path = now, told_by = what.told_by }
 			local put = { name = id } --: is(put, remote_files.Put)
-			told(results.done(put))
+			told(results.success(put))
 		end)
-		return { stop = function() end }
+		return { cancel = function() end }
 	end }, originals = originals, path_of = path_of }
 end
 

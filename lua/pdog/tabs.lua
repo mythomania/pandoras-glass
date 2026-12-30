@@ -30,7 +30,7 @@ local values = require("web.values")
 local M = {}
 
 --: local Json = json.Json
---: local Own = thing_window.Own
+--: local Own = thing_window.ResourceWindow
 -- front: the one that was shown when its tabs were kept, until all of them are back. rank: where each was then, by the id of its window.
 --: Group = {
 --:   id = String,
@@ -46,29 +46,29 @@ local M = {}
 --:   waiting = List(Function({ Optional(presentations.Presentation) }, {})),
 --: }
 --: Options = {
---:   open = Function({ String, String, Optional(Json), Optional(presentations.Presentation), Function({ Optional(Own), String }, {}), Optional(thing_window.Wanted), Optional(presentations.Spot) }, {}),
---:   stands = Function({}, { Optional(stands.Stands) }),
---:   find = Function({ Own }, {}),
+--:   open = Function({ String, String, Optional(Json), Optional(presentations.Presentation), Function({ Optional(Own), String }, {}), Optional(thing_window.ViewRequest), Optional(presentations.Spot) }, {}),
+--:   get_desktop_window_service = Function({}, { Optional(stands.DesktopWindowService) }),
+--:   prompt_for_new_tab = Function({ Own }, {}),
 --:   quietly = Function({ Own }, {}),
---:   put_out = Function({ String, Own, Optional(presentations.Spot) }, {}),
---:   own_of = Function({ Number }, { Optional(Own) }),
---:   takes = Function({ selections.Given }, { Optional(String) }),
---:   take = Function({ selections.Given, Own }, {}),
---:   changed = Function({}, {}),
+--:   open_dragged_items_in_new_windows = Function({ String, Own, Optional(presentations.Spot) }, {}),
+--:   find_window_by_id = Function({ Number }, { Optional(Own) }),
+--:   find_accepted_media_type = Function({ selections.DataOffer }, { Optional(String) }),
+--:   open_dropped_files_as_tabs = Function({ selections.DataOffer, Own }, {}),
+--:   on_state_changed = Function({}, {}),
 --:   now_ms = Function({}, { Number }),
---:   opens_in = Function({ thing.Thing, Optional(Boolean) }, { String }),
+--:   opens_in = Function({ thing.Resource, Optional(Boolean) }, { String }),
 --: }
 --: Tabs = {
 --:   tabbing = thing_window.Tabbing,
 --:   open_at = Function({ String, String, Own, Optional(stepping.Stepping) }, {}),
 --:   join = Function({ Own, Own, Optional(Number) }, {}),
---:   left = Function({ Own }, {}),
---:   hold = Function({ Own }, { Optional(Slot) }),
---:   take = Function({ Optional(Slot), Own }, {}),
+--:   remove_tab = Function({ Own }, {}),
+--:   find_tab_slot = Function({ Own }, { Optional(Slot) }),
+--:   place_tab_in_slot = Function({ Optional(Slot), Own }, {}),
 --:   state = Function({ Own, Json }, { Json }),
 --:   ending = Function({ List(Own) }, {}),
 --:   restoring = Function({ Json, Function({ Optional(presentations.Presentation) }, {}) }, {}),
---:   restored = Function({ Json, Optional(Own), Boolean }, {}),
+--:   finish_tab_restoration = Function({ Json, Optional(Own), Boolean }, {}),
 --: }
 
 -- Of a window's state, what is the window's and not the tab's: only the tab that is shown hears of it.
@@ -110,8 +110,8 @@ function M.new(o)
 	local opening = {} --: is(opening, Map(String, Opening))
 	local noted = changes.new()
 	local function wrote()
-		noted:wrote("tabs")
-		o.changed()
+		noted:record_change("tabs")
+		o.on_state_changed()
 	end
 	local function place_of(own)
 		--: is(own, Own)
@@ -191,25 +191,25 @@ function M.new(o)
 		--: is(own, Own); is(spot, Optional(presentations.Spot))
 		--: returns()
 		local out = {} --: is(out, Map(String, Json))
-		for name, one in pairs(values.fields(own.out())) do out[name] = one end
+		for name, one in pairs(values.fields(own.serialize_state())) do out[name] = one end
 		for _, name in ipairs(OF_WINDOW) do out[name] = nil end
 		out.tabs, out[GOES_ON] = nil, true
 		closes(own)
 		o.quietly(own)
-		local at, name = own.thing.at, own.thing.name
+		local at, name = own.resource.address, own.resource.name
 		own.close()
-		o.open(at, name, { is = "object", fields = out }, nil, function(_, why) if why ~= "" then o.changed() end end, nil, spot)
+		o.open(at, name, { is = "object", fields = out }, nil, function(_, why) if why ~= "" then o.on_state_changed() end end, nil, spot)
 	end
 	-- Where the pointer is, on desktops that tell (Hyprland): Wayland doesn't say where a drag ended that nothing took.
 	local function find_pointer(told)
 		--: is(told, Function({ Optional(presentations.Spot) }, {}))
 		--: returns()
-		local desktop = o.stands()
+		local desktop = o.get_desktop_window_service()
 		local point = desktop and desktop.pointer
 		if not desktop or not point then return told(nil) end
 		point(function(x, y)
 			if not x then return told(nil) end
-			desktop.look(function(standing)
+			desktop.read_desktop_snapshot(function(standing)
 				for _, screen in ipairs(standing and standing.screens or {}) do
 					if x >= screen.x and y >= screen.y and x < screen.x + screen.w and y < screen.y + screen.h then return told({ screen = screen.name, x = x - screen.x, y = y - screen.y }) end
 				end
@@ -234,15 +234,15 @@ function M.new(o)
 		local into = onto.tab_here()
 		if not into then return end
 		local out = {} --: is(out, Map(String, Json))
-		for name, one in pairs(values.fields(own.out())) do out[name] = one end
+		for name, one in pairs(values.fields(own.serialize_state())) do out[name] = one end
 		for _, name in ipairs(OF_WINDOW) do out[name] = nil end
 		out.tabs, out[GOES_ON] = nil, true
 		closes(own)
 		o.quietly(own)
-		local where, name = own.thing.at, own.thing.name
+		local where, name = own.resource.address, own.resource.name
 		own.close()
 		o.open(where, name, { is = "object", fields = out }, into, function(new, why)
-			if new then join(new, onto, index) elseif why ~= "" then onto.say(why) end
+			if new then join(new, onto, index) elseif why ~= "" then onto.show_message(why) end
 		end)
 	end
 	local function drag(own)
@@ -250,10 +250,10 @@ function M.new(o)
 		--: returns()
 		local shown = own
 		for _, one in ipairs(all_of(own)) do if one.is_shown_tab() then shown = one end end
-		shown.drag_tab({ types = { TAB }, write = function(_, give) give(tostring(own.id)) end, ended = function(is_taken)
+		shown.drag_tab({ types = { TAB }, write = function(_, give) give(tostring(own.id)) end, on_offer_ended = function(is_taken)
 			-- Dropped where nothing takes a tab: it becomes a window, at the pointer if the desktop tells where that is.
 			if not is_taken and #all_of(own) > 1 then find_pointer(function(spot) if place_of(own) and #all_of(own) > 1 then move_out(own, spot) end end) end
-		end, can_move = nil --[=[ it's no file ]=], keeps = nil --[=[ never on the clipboard ]=] })
+		end, can_move = nil --[=[ it's no file ]=], types_to_store = nil --[=[ never on the clipboard ]=] })
 	end
 	-- steps: of the place that it's opened from (pdog.stepping). view: as thing_window's Wanted has it.
 	local function open_in(at, name, own, steps, view)
@@ -262,7 +262,7 @@ function M.new(o)
 		local into = own.tab_here()
 		o.open(at, name, nil, into, function(new, why)
 			if new and steps then new.hand(steps) end
-			if new and into then join(new, own, nil) elseif not new and why ~= "" then own.say(why) end
+			if new and into then join(new, own, nil) elseif not new and why ~= "" then own.show_message(why) end
 		end, view and { view = view } or nil)
 	end
 	-- What a tab's state has besides its own: its place among the tabs, and the window's place.
@@ -274,7 +274,7 @@ function M.new(o)
 		local fields, is_shown = {}, own.is_shown_tab() --: is(fields, Map(String, Json))
 		for _, other in ipairs(group.list) do
 			if other.is_shown_tab() then
-				local its = values.fields(other.out())
+				local its = values.fields(other.serialize_state())
 				for _, name in ipairs(OF_WINDOW) do fields[name] = its[name] end
 			end
 		end
@@ -287,32 +287,32 @@ function M.new(o)
 		if #all < 2 then return nil end
 		local out = {} --: is(out, List(presentations.Tab))
 		for i, one in ipairs(all) do
-			out[i] = { label = one.thing.name, is_shown = one.is_shown_tab(), is_unsaved = one.is_unsaved(), show = function() show(one) end, close = one.close, drag = function() drag(one) end }
+			out[i] = { label = one.resource.name, is_active = one.is_shown_tab(), is_unsaved = one.is_unsaved(), activate = function() show(one) end, close = one.close, drag = function() drag(one) end }
 		end
 		return out
-	end, takes = function(given) return given.types[TAB] and TAB or o.takes(given) end, joins = function(given) return given.types[TAB] == true end, carries = function(own, offered)
+	end, takes = function(given) return given.types[TAB] and TAB or o.find_accepted_media_type(given) end, joins = function(given) return given.types[TAB] == true end, carries = function(own, offered)
 		local types = { TAB } --: is(types, List(String))
 		for _, one in ipairs(offered.types) do types[#types + 1] = one end
-		return { types = types, write = function(type_, give) if type_ == TAB then give(tostring(own.id)) else offered.write(type_, give) end end, ended = offered.ended, can_move = offered.can_move, keeps = offered.keeps }
+		return { types = types, write = function(type_, give) if type_ == TAB then give(tostring(own.id)) else offered.write(type_, give) end end, on_offer_ended = offered.on_offer_ended, can_move = offered.can_move, types_to_store = offered.types_to_store }
 	end, let_go = function(own, offered)
-		find_pointer(function(spot) offered.write(handed.OWN, function(text) if text then o.put_out(text, own, spot) end end) end)
+		find_pointer(function(spot) offered.write(handed.OWN, function(text) if text then o.open_dragged_items_in_new_windows(text, own, spot) end end) end)
 	end, take = function(given, onto, index)
-		if not given.types[TAB] then return o.take(given, onto) end
+		if not given.types[TAB] then return o.open_dropped_files_as_tabs(given, onto) end
 		given.read(TAB, function(text)
-			local own = text and o.own_of(id_in(text))
+			local own = text and o.find_window_by_id(id_in(text))
 			-- A window's thing that was dragged from something that is no window of its own (a preview beside a folder) is opened as a file.
-			if not own and o.takes(given) then return o.take(given, onto) end
-			given.done()
+			if not own and o.find_accepted_media_type(given) then return o.open_dropped_files_as_tabs(given, onto) end
+			given.finish_reading()
 			if own then move_to(own, onto, index) end
 		end)
-	end, show = show, opens_in = o.opens_in, closes = closes, open = function(one, own, steps, view) open_in(one.at, one.name, own, steps, view) end, actions = function(own)
+	end, show = show, opens_in = o.opens_in, closes = closes, open = function(one, own, steps, view) open_in(one.address, one.name, own, steps, view) end, actions = function(own)
 		local out, all = {}, all_of(own) --: is(out, List(thing_window.TabAction))
 		local function add(id, run)
 			--: is(id, String); is(run, Function({}, {}))
 			--: returns()
 			out[#out + 1] = { id = id, run = run }
 		end
-		if own.tab_here() then add("new_tab", function() o.find(own) end) end
+		if own.tab_here() then add("new_tab", function() o.prompt_for_new_tab(own) end) end
 		if #all < 2 then return out end
 		add("next_tab", function() step(own, 1) end)
 		add("previous_tab", function() step(own, -1) end)
@@ -328,10 +328,10 @@ function M.new(o)
 		end)
 		return out
 	end } --: is(tabbing, thing_window.Tabbing)
-	return { tabbing = tabbing, open_at = function(at, name, own, steps) open_in(at, name, own, steps, nil) end, join = join, left = left, hold = function(own)
+	return { tabbing = tabbing, open_at = function(at, name, own, steps) open_in(at, name, own, steps, nil) end, join = join, remove_tab = left, find_tab_slot = function(own)
 		local group, at = place_of(own)
 		return group and { group = group, index = at } or nil
-	end, take = function(slot, new)
+	end, place_tab_in_slot = function(slot, new)
 		if not slot then return end
 		local group = slot.group
 		by_id[group.id] = group
@@ -362,7 +362,7 @@ function M.new(o)
 		end
 		opening[id] = { first = nil, is_done = false, waiting = {} }
 		open(nil)
-	end, restored = function(state, own, is_in)
+	end, finish_tab_restoration = function(state, own, is_in)
 		local id, index, is_shown = kept_of(state)
 		if not id then return end
 		local group, now = by_id[id], opening[id]

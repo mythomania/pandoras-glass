@@ -4,12 +4,12 @@ local results = require("results")
 local watching = require("watching")
 
 --: Port_list_connected = { does = "connections.Port.list_connected", on = connections.Port, result = Optional(results.Result(List(connections.Port))) }
---: Port_connect = { does = "connections.Port.connect", on = connections.Port, given = connections.Port, result = Optional(results.Result(results.Nothing)) }
---: Port_disconnect = { does = "connections.Port.disconnect", on = connections.Port, given = connections.Port, result = Optional(results.Result(results.Nothing)) }
+--: Port_connect = { does = "connections.Port.connect", on = connections.Port, given = connections.Port, result = Optional(results.Result(results.NoValue)) }
+--: Port_disconnect = { does = "connections.Port.disconnect", on = connections.Port, given = connections.Port, result = Optional(results.Result(results.NoValue)) }
 --: Connections_list_ports = { does = "connections.Connections.list_ports", on = connections.Connections, result = Optional(results.Result(List(connections.Port))) }
---: Connections_follow = { does = "connections.Connections.follow", on = connections.Connections, heard = Optional(watching.Heard(connections.SomethingChanged)) }
+--: Connections_follow = { does = "connections.Connections.follow", on = connections.Connections, heard = Optional(watching.SubscriptionEvent(connections.SomethingChanged)) }
 --: Call = OneOf(Port_list_connected, Port_connect, Port_disconnect, Connections_list_ports, Connections_follow)
---: Watcher = { began = watching.Began(Call) }
+--: Watcher = { began = watching.CallStartedCallback(Call) }
 --: Visitor = { Port = Optional(Function({ connections.Port }, {})), Connections = Optional(Function({ connections.Connections }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
@@ -19,8 +19,8 @@ local Connections_originals = weak_map() --: is(Connections_originals, Map(conne
 
 function kinds.Kind(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(connections.Kind, connections.Kind))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(connections.Kind, connections.Kind))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Kind(value)
 	--: is(value, connections.Kind)
@@ -30,8 +30,8 @@ end
 
 function kinds.Direction(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(connections.Direction, connections.Direction))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(connections.Direction, connections.Direction))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Direction(value)
 	--: is(value, connections.Direction)
@@ -41,7 +41,7 @@ end
 
 function kinds.Port(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(connections.Port, connections.Port))
+	--: returns(watching.ValueWrapper(connections.Port, connections.Port))
 	local function unwrap(value)
 		--: is(value, connections.Port)
 		--: returns(connections.Port)
@@ -60,20 +60,20 @@ function kinds.Port(watcher)
 			name = value.name,
 			kind = value.kind,
 			direction = value.direction,
-			list_connected = watching.called(own_list_connected, watching.list(kinds.Port(watcher)), watcher.began, function(result)
+			list_connected = watching.wrap_async_function(own_list_connected, watching.list(kinds.Port(watcher)), watcher.began, function(result)
 				local call = { does = "connections.Port.list_connected", on = on(), result = result } --: is(call, Port_list_connected)
 				return call
 			end),
 			connect = function(given, told)
-			local given_noted = kinds.Port(watcher).note(given)
-			return watching.called(function(own_told) return own_connect(kinds.Port(watcher).unwrap(given), own_told) end, watching.nothing, watcher.began, function(result)
+			local given_noted = kinds.Port(watcher).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_connect(kinds.Port(watcher).unwrap(given), own_told) end, watching.no_value, watcher.began, function(result)
 				local call = { does = "connections.Port.connect", on = on(), given = given_noted, result = result } --: is(call, Port_connect)
 				return call
 			end)(told)
 		end,
 			disconnect = function(given, told)
-			local given_noted = kinds.Port(watcher).note(given)
-			return watching.called(function(own_told) return own_disconnect(kinds.Port(watcher).unwrap(given), own_told) end, watching.nothing, watcher.began, function(result)
+			local given_noted = kinds.Port(watcher).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_disconnect(kinds.Port(watcher).unwrap(given), own_told) end, watching.no_value, watcher.began, function(result)
 				local call = { does = "connections.Port.disconnect", on = on(), given = given_noted, result = result } --: is(call, Port_disconnect)
 				return call
 			end)(told)
@@ -83,7 +83,7 @@ function kinds.Port(watcher)
 		Port_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Port(value)
 	--: is(value, connections.Port)
@@ -100,8 +100,8 @@ end
 
 function kinds.SomethingChanged(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(connections.SomethingChanged, connections.SomethingChanged))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(connections.SomethingChanged, connections.SomethingChanged))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.SomethingChanged(_)
 	--: is(_, connections.SomethingChanged)
@@ -111,7 +111,7 @@ end
 
 function kinds.Connections(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(connections.Connections, connections.Connections))
+	--: returns(watching.ValueWrapper(connections.Connections, connections.Connections))
 	local function unwrap(value)
 		--: is(value, connections.Connections)
 		--: returns(connections.Connections)
@@ -125,11 +125,11 @@ function kinds.Connections(watcher)
 		local kept = {} --: is(kept, List(connections.Connections))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			list_ports = watching.called(own_list_ports, watching.list(kinds.Port(watcher)), watcher.began, function(result)
+			list_ports = watching.wrap_async_function(own_list_ports, watching.list(kinds.Port(watcher)), watcher.began, function(result)
 				local call = { does = "connections.Connections.list_ports", on = on(), result = result } --: is(call, Connections_list_ports)
 				return call
 			end),
-			follow = watching.followed(own_follow, kinds.SomethingChanged(watcher), watcher.began, function(heard)
+			follow = watching.observe_subscription(own_follow, kinds.SomethingChanged(watcher), watcher.began, function(heard)
 				local call = { does = "connections.Connections.follow", on = on(), heard = heard } --: is(call, Connections_follow)
 				return call
 			end),
@@ -138,7 +138,7 @@ function kinds.Connections(watcher)
 		Connections_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Connections(_)
 	--: is(_, connections.Connections)

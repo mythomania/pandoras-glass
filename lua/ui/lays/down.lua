@@ -4,11 +4,11 @@ local types = require("ui.lays.types")
 local max = math.max
 
 -- to_start: height that is left over stays empty at the end, instead of being shared among the children.
---: Down = { kind = "down", gap = Optional(Number), to_start = Optional(Boolean) }
+--: Down = { kind = "down", gap_rem = Optional(Number), to_start = Optional(Boolean) }
 
 return function(o)
 	--: is(o, Down)
-	local gap = o.gap or 0
+	local gap = o.gap_rem or 0
 	local arrangement = {
 		widths = function(kids)
 			--: is(kids, types.Kids)

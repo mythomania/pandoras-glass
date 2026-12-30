@@ -10,8 +10,8 @@ local words = require("commands.words")
 
 local M = {}
 
---: How = { is_change = Boolean, network = Optional(Boolean) }
---: Whole = { code = Number, output = String, said = String }
+--: How = { has_side_effects = Boolean, network = Optional(Boolean) }
+--: Whole = { code = Number, output = String, stderr_text = String }
 
 function M.plain(text)
 	--: is(text, String)
@@ -21,44 +21,44 @@ end
 
 function M.run(runner, steps, call, how, fail, next_)
 	--: is(runner, running.Runner)
-	--: is(steps, results.Steps)
+	--: is(steps, results.OperationSequence)
 	--: is(call, words.Call)
 	--: is(how, How)
-	--: is(fail, Function({ results.Trouble }, {}))
+	--: is(fail, Function({ results.ErrorResult }, {}))
 	--: is(next_, Function({ Whole }, {}))
 	--: returns()
 	local output, said = {}, {}
 	--: is(output, List(String)); is(said, List(String))
-	local own, why, refusal = runner.program:run(call, { directory = runner.place, environment = runner.environment, input = nil, network = how.network, notes_files = nil }, {
-		output = function(bytes) output[#output + 1] = bytes end, said = function(bytes) said[#said + 1] = bytes end, ended = function(ending)
+	local own, why, refusal = runner.program:run(call, { directory = runner.working_directory, environment = runner.environment, input = nil, network = how.network, notes_files = nil }, {
+		output = function(bytes) output[#output + 1] = bytes end, on_stderr = function(bytes) said[#said + 1] = bytes end, on_exit = function(ending)
 			local code = ending.code
-			if code then return next_({ code = code, output = table.concat(output), said = table.concat(said) }) end
-			if how.is_change then return fail({ is = "unclear", why = runner.program.name .. " was ended while it changed something" }) end
+			if code then return next_({ code = code, output = table.concat(output), stderr_text = table.concat(said) }) end
+			if how.has_side_effects then return fail({ is = "unclear", error_message = runner.program.name .. " was ended while it changed something" }) end
 			if ending.stopped then return fail({ is = "stopped" }) end
-			fail({ is = "not now", why = runner.program.name .. " was ended", again_in_ms = nil })
+			fail({ is = "not now", error_message = runner.program.name .. " was ended", again_in_ms = nil })
 		end })
 	if own then
 		local run = own
-		return steps.now({ stop = function() run:stop() end })
+		return steps.set_current_operation({ cancel = function() run:stop() end })
 	end
 	local reason = why or "it can't be started"
-	runner.tools.wake(function()
-		if refusal == "not_now" then fail({ is = "not now", why = reason, again_in_ms = nil }) else fail(results.failed(reason)) end
-	end, runner.tools.now_ms())
+	runner.event_loop.schedule(function()
+		if refusal == "not_now" then fail({ is = "not now", error_message = reason, again_in_ms = nil }) else fail(results.failed(reason)) end
+	end, runner.event_loop.now_ms())
 end
 
 function M.expect(runner, steps, call, how, fail, next_)
 	--: is(runner, running.Runner)
-	--: is(steps, results.Steps)
+	--: is(steps, results.OperationSequence)
 	--: is(call, words.Call)
 	--: is(how, How)
-	--: is(fail, Function({ results.Trouble }, {}))
+	--: is(fail, Function({ results.ErrorResult }, {}))
 	--: is(next_, Function({ Whole }, {}))
 	--: returns()
 	M.run(runner, steps, call, how, fail, function(whole)
 		if whole.code == 0 then return next_(whole) end
-		local text = M.plain(whole.said:find("%S") and whole.said or whole.output)
-		if runner.is_busy(text) then return fail({ is = "not now", why = text, again_in_ms = nil }) end
+		local text = M.plain(whole.stderr_text:find("%S") and whole.stderr_text or whole.output)
+		if runner.is_busy_message(text) then return fail({ is = "not now", error_message = text, again_in_ms = nil }) end
 		fail(results.failed(text ~= "" and text or ("%s ended with %d"):format(runner.program.name, whole.code)))
 	end)
 end

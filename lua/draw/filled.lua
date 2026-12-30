@@ -10,8 +10,8 @@ local raster = require("draw.raster")
 
 --: local Rect = popups.Rect
 --: local Bytes = memories.Bytes
---: Drawn = { px = memories.UInt32s, w = Number, h = Number, stride = Number, new = memories.Memory }
---: extends(raster.Surface, Drawn)
+--: PixelBuffer = { px = memories.UInt32s, w = Number, h = Number, stride = Number, memory = memories.Memory }
+--: extends(raster.Surface, PixelBuffer)
 
 local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 
@@ -73,7 +73,7 @@ local function rects_of(cells, w, h, cell, most)
 end
 
 local function filled(surface, scale, most)
-	--: is(surface, Drawn); is(scale, Number); is(most, Number)
+	--: is(surface, PixelBuffer); is(scale, Number); is(most, Number)
 	--: returns(Optional(List(Rect)))
 	local px, stride = surface.px, surface.stride
 	local strongest = 0
@@ -84,7 +84,7 @@ local function filled(surface, scale, most)
 	if strongest < LEAST * 2 ^ 24 then return nil end
 	local limit = max(LEAST, floor(floor(strongest / 2 ^ 24) * PART)) * 2 ^ 24
 	local w, h = max(1, floor(surface.w / scale + 0.5)), max(1, floor(surface.h / scale + 0.5))
-	local seen, cells = surface.new.Bytes(w * h), surface.new.Bytes(w * h)
+	local seen, cells = surface.memory.Bytes(w * h), surface.memory.Bytes(w * h)
 	local is_all = true
 	for y = 0, h - 1 do
 		local top, bottom = floor(y * scale), min(surface.h, ceil((y + 1) * scale)) - 1

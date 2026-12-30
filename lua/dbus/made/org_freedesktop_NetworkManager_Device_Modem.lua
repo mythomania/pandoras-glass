@@ -19,43 +19,43 @@ local NAME = "org.freedesktop.NetworkManager.Device.Modem"
 local read = {}
 
 function read.ModemCapabilities(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "ModemCapabilities", "u", calls.reading.u, options, done)
+	return calls.read(object, NAME, "ModemCapabilities", "u", calls.readers.u, options, done)
 end
 
 function read.CurrentCapabilities(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "CurrentCapabilities", "u", calls.reading.u, options, done)
+	return calls.read(object, NAME, "CurrentCapabilities", "u", calls.readers.u, options, done)
 end
 
 function read.DeviceId(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "DeviceId", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "DeviceId", "s", calls.readers.s, options, done)
 end
 
 function read.OperatorCode(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "OperatorCode", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "OperatorCode", "s", calls.readers.s, options, done)
 end
 
 function read.Apn(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Apn", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "Apn", "s", calls.readers.s, options, done)
 end
 
 local ROWS = {
@@ -110,13 +110,13 @@ end
 
 -- All of its properties, now and whenever some change (dbus.live).
 local function follow(object, options, tell)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
-	--: returns(live.Live)
+	--: returns(live.MirrorSubscription)
 	local none = {}
 	--: is(none, Properties)
-	return live.kept(object, NAME, options, none, read_onto, tell)
+	return live.mirror_typed_properties(object, NAME, options, none, read_onto, tell)
 end
 
 return { read = read, NAME = NAME, follow = follow }

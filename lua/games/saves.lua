@@ -10,13 +10,13 @@ local results = require("results")
 
 local M = {}
 
---: local Running = results.Running
---: Fail = Function({ results.Trouble }, {})
---: extends(results.Told(T), Fail)
+--: local Running = results.Operation
+--: Fail = Function({ results.ErrorResult }, {})
+--: extends(results.ResultCallback(T), Fail)
 
 local function check(tools, steps, entry, fail, next_)
-	--: is(tools, results.Tools)
-	--: is(steps, results.Steps)
+	--: is(tools, results.EventLoop)
+	--: is(steps, results.OperationSequence)
 	--: is(entry, games.Entry)
 	--: is(fail, Fail)
 	--: is(next_, Function({ folders.Folder }, {}))
@@ -25,25 +25,25 @@ local function check(tools, steps, entry, fail, next_)
 	local list_plays = game and game.list_plays
 	local function go_on()
 		if saves then return next_(saves) end
-		tools.wake(function() fail(results.failed("the location of its saves is unknown")) end, tools.now_ms())
+		tools.schedule(function() fail(results.failed("the location of its saves is unknown")) end, tools.now_ms())
 	end
 	if not list_plays then return go_on() end
-	steps.now(list_plays(function(plays)
+	steps.set_current_operation(list_plays(function(plays)
 		if plays.is ~= "done" then return fail(plays) end
-		if #plays.value > 0 then return fail({ is = "not now", why = "the game is running" }) end
+		if #plays.value > 0 then return fail({ is = "not now", error_message = "the game is running" }) end
 		go_on()
 	end))
 end
 
 -- Copies each of what is in one into the other.
 local function copy_all(steps, from, to, fail, next_)
-	--: is(steps, results.Steps)
+	--: is(steps, results.OperationSequence)
 	--: is(from, folders.Folder)
 	--: is(to, folders.Folder)
 	--: is(fail, Fail)
 	--: is(next_, Function({}, {}))
 	--: returns()
-	steps.now(results.list_all(from.list, function(listed)
+	steps.set_current_operation(results.list_all(from.list, function(listed)
 		--: is(listed, results.Result(List(folders.Entry)))
 		if listed.is ~= "done" then return fail(listed) end
 		local at = 0
@@ -52,9 +52,9 @@ local function copy_all(steps, from, to, fail, next_)
 			at = at + 1
 			local one = listed.value[at]
 			if not one then return next_() end
-			if one.is == "file" then steps.now(folders.add_copy(one.file, { folder = to, name = one.name }, function(result) if result.is == "done" then next_one() else fail(result) end end))
+			if one.is == "file" then steps.set_current_operation(folders.add_copy(one.file, { folder = to, name = one.name }, function(result) if result.is == "done" then next_one() else fail(result) end end))
 			elseif one.is == "folder" then
-				steps.now(folders.copy_folder(one, { folder = to, name = one.name }, nil, function(result)
+				steps.set_current_operation(folders.copy_folder(one, { folder = to, name = one.name }, nil, function(result)
 					if result.is ~= "done" then return fail(result) end
 					if #result.value.losses > 0 then return fail(results.failed("something in " .. one.name .. " can't be copied")) end
 					next_one()
@@ -66,8 +66,8 @@ local function copy_all(steps, from, to, fail, next_)
 end
 
 local function back_up(tools, steps, entry, backups, name, fail, next_)
-	--: is(tools, results.Tools)
-	--: is(steps, results.Steps)
+	--: is(tools, results.EventLoop)
+	--: is(steps, results.OperationSequence)
 	--: is(entry, games.Entry)
 	--: is(backups, folders.Folder)
 	--: is(name, String)
@@ -77,7 +77,7 @@ local function back_up(tools, steps, entry, backups, name, fail, next_)
 	check(tools, steps, entry, fail, function(saves)
 		local add_folder = backups.add_folder
 		if not add_folder then return fail(results.failed("nothing can be added to the backups")) end
-		steps.now(add_folder(name, function(added)
+		steps.set_current_operation(add_folder(name, function(added)
 			if added.is ~= "done" then return fail(added) end
 			copy_all(steps, saves, added.value, fail, function() next_(saves, added.value) end)
 		end))
@@ -85,51 +85,51 @@ local function back_up(tools, steps, entry, backups, name, fail, next_)
 end
 
 function M.back_up(tools, entry, backups, name, told)
-	--: is(tools, results.Tools)
+	--: is(tools, results.EventLoop)
 	--: is(entry, games.Entry)
 	--: is(backups, folders.Folder)
 	--: is(name, String)
-	--: is(told, results.Told(folders.Subfolder))
+	--: is(told, results.ResultCallback(folders.Subfolder))
 	--: returns(Running)
-	local steps = results.steps()
-	back_up(tools, steps, entry, backups, name, told, function(_, copy) told(results.done(copy)) end)
-	return steps.running
+	local steps = results.create_operation_sequence()
+	back_up(tools, steps, entry, backups, name, told, function(_, copy) told(results.success(copy)) end)
+	return steps.operation
 end
 
 function M.restore(tools, entry, backup, backups, name, told)
-	--: is(tools, results.Tools)
+	--: is(tools, results.EventLoop)
 	--: is(entry, games.Entry)
 	--: is(backup, folders.Folder)
 	--: is(backups, folders.Folder)
 	--: is(name, String)
-	--: is(told, results.Told(folders.Subfolder))
+	--: is(told, results.ResultCallback(folders.Subfolder))
 	--: returns(Running)
-	local steps = results.steps()
+	local steps = results.create_operation_sequence()
 	back_up(tools, steps, entry, backups, name, told, function(saves, copy)
 		local function broke_off(trouble)
-			--: is(trouble, results.Trouble)
-			told(results.failed("the saves are only partly there; what was there is in the backup " .. name .. ": " .. results.why(trouble)))
+			--: is(trouble, results.ErrorResult)
+			told(results.failed("the saves are only partly there; what was there is in the backup " .. name .. ": " .. results.error_message_from_result(trouble)))
 		end
 		--: is(broke_off, Fail)
-		steps.now(results.list_all(saves.list, function(listed)
+		steps.set_current_operation(results.list_all(saves.list, function(listed)
 			--: is(listed, results.Result(List(folders.Entry)))
 			if listed.is ~= "done" then return told(listed) end
 			local at = 0
 			local function next_one(result)
-				--: is(result, results.Result(results.Nothing))
+				--: is(result, results.Result(results.NoValue))
 				if result.is ~= "done" then return broke_off(result) end
 				at = at + 1
 				local one = listed.value[at]
-				if not one then return copy_all(steps, backup, saves, broke_off, function() told(results.done(copy)) end) end
-				if one.is == "folder" then return steps.now(folders.remove_with_contents(one, next_one)) end
+				if not one then return copy_all(steps, backup, saves, broke_off, function() told(results.success(copy)) end) end
+				if one.is == "folder" then return steps.set_current_operation(folders.remove_with_contents(one, next_one)) end
 				local remove = one.remove
-				if remove then steps.now(remove(next_one)) else next_one(results.failed(one.name .. " can't be removed")) end
+				if remove then steps.set_current_operation(remove(next_one)) else next_one(results.failed(one.name .. " can't be removed")) end
 			end
-			--: is(next_one, results.Told(results.Nothing))
-			next_one(results.nothing)
+			--: is(next_one, results.ResultCallback(results.NoValue))
+			next_one(results.success_without_value)
 		end))
 	end)
-	return steps.running
+	return steps.operation
 end
 
 return M

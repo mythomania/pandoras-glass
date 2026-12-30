@@ -72,10 +72,10 @@ end
 local function condition(name, type_, about)
 	--: is(name, String); is(type_, types.Type); is(about, String)
 	--: returns(types.Field)
-	return { name = name, type = type_, is_required = false, about = about }
+	return { name = name, data_type = type_, is_required = false, description = about }
 end
 local TEXT = { is = "text" } --: is(TEXT, types.Type)
-local RULES = { is = "list", of = { is = "record", fields = {
+local RULES = { is = "list", element_type = { is = "record", fields = {
 	condition("scheme", { is = "text", choices = { "https", "http" } }, "https: only encrypted."),
 	condition("host", TEXT, "One host, such as img.example.org."),
 	condition("domain", TEXT, "A domain with all hosts below it, such as example.org."),
@@ -87,8 +87,8 @@ local function told(wrong)
 	--: returns(Function({ String }, {}))
 	return function(why) wrong("can't be used: " .. why) end
 end
-M.ALLOWED = { type = RULES, read = function(value, wrong) return read_rules(value, told(wrong)) end, write = M.rules_json } --: is(M.ALLOWED, declared.Kind(List(Rule)))
+M.ALLOWED = { data_type = RULES, read = function(value, wrong) return read_rules(value, told(wrong)) end, write = M.rules_json } --: is(M.ALLOWED, declared.ValueType(List(Rule)))
 local read_blocks = M.read_blocks
-M.BLOCKED = { type = RULES, read = function(value, wrong) return read_blocks(value, told(wrong)) end, write = M.rules_json } --: is(M.BLOCKED, declared.Kind(List(Rule)))
+M.BLOCKED = { data_type = RULES, read = function(value, wrong) return read_blocks(value, told(wrong)) end, write = M.rules_json } --: is(M.BLOCKED, declared.ValueType(List(Rule)))
 
 return M

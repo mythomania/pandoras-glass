@@ -26,7 +26,7 @@ local M = {}
 --: local Suggestion = arranging.Suggestion
 --: Options = {
 --:   names = Function({}, { List(String) }),
---:   kind_of = Function({ String }, { Optional(property_kind.Kind) }),
+--:   kind_of = Function({ String }, { Optional(property_kind.PropertyType) }),
 --:   recent = Function({}, { List(property.Property) }),
 --:   today = Optional(Function({}, { days.Day })),
 --:   knows_metadata = Boolean,
@@ -42,7 +42,7 @@ function M.tokens(text)
 	--: is(text, String)
 	--: returns(List(editors.Token))
 	local out = {} --: is(out, List(editors.Token))
-	for _, piece in ipairs(typed_names.pieces(text)) do if piece.typed then out[#out + 1] = { from = piece.from - 1, colon = piece.value_from - 1, to = piece.to - 1 } end end
+	for _, piece in ipairs(typed_names.tokenize(text)) do if piece.typed then out[#out + 1] = { start_byte = piece.from - 1, colon = piece.value_from - 1, end_byte = piece.to - 1 } end end
 	return out
 end
 
@@ -99,7 +99,7 @@ local function names_of(o)
 		if typed_names.is_typed(name) and not has[name] then out[#out + 1], has[name] = { value = name, note = kind and property_kind.label(kind) or "Property" }, true end
 	end
 	if o.scopes and not has["in"] then out[#out + 1], has["in"] = { value = "in", note = "Source" }, true end
-	if o.knows_metadata then for _, name in ipairs(typed_names.listed()) do if not has[name] then out[#out + 1], has[name] = { value = name, note = "Metadata" }, true end end end
+	if o.knows_metadata then for _, name in ipairs(typed_names.list_property_names()) do if not has[name] then out[#out + 1], has[name] = { value = name, note = "Metadata" }, true end end end
 	return out
 end
 
@@ -110,7 +110,7 @@ function M.new(o)
 		--: is(text, String); is(caret, Number)
 		--: returns(List(Suggestion))
 		local out, at = {}, nil --: is(out, List(Suggestion)); is(at, Optional(typed_names.Piece))
-		for _, piece in ipairs(typed_names.pieces(text)) do if piece.from - 1 <= caret and caret <= piece.to - 1 then at = piece end end
+		for _, piece in ipairs(typed_names.tokenize(text)) do if piece.from - 1 <= caret and caret <= piece.to - 1 then at = piece end end
 		if not at then return out end
 		local name, from, to = at.typed, at.from - 1, at.to - 1
 		if name and caret >= at.value_from - 1 then

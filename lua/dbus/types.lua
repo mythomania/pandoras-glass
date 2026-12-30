@@ -83,7 +83,7 @@ function M.parse(signature)
 	return list
 end
 
-function M.one(signature)
+function M.parse_single_type(signature)
 	--: is(signature, String)
 	--: returns(Optional(Type), Optional(String))
 	local list, why = M.parse(signature)

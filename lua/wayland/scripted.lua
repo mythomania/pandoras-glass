@@ -14,8 +14,8 @@ local M = {}
 
 --: local Json = json.Json
 --: local Seen = placing.Seen
---: Ask = Function({ String, Function({ Optional(String), Optional(String) }, {}) }, {})
---: Options = { name = String, tells_front = Boolean, keeps_press = Boolean, popups_above = Boolean, popups_over_windows = Boolean, ask = Ask, log = Function({ String }, {}) }
+--: DesktopScriptRequestFunction = Function({ String, Function({ Optional(String), Optional(String) }, {}) }, {})
+--: Options = { name = String, tells_front = Boolean, has_press_relative_pointer_positions = Boolean, popups_above = Boolean, popups_over_windows = Boolean, ask = DesktopScriptRequestFunction, log = Function({ String }, {}) }
 
 local function box_of(value)
 	--: is(value, Optional(Json))
@@ -36,7 +36,7 @@ local function seen_of(answer)
 	local out = { screens = {}, on = nil, visible = {}, windows = {} } --: is(out, Seen)
 	for _, each in ipairs(values.items(f.screens)) do
 		local s, box = values.fields(each), box_of(each)
-		out.screens[#out.screens + 1] = { name = values.text(s.name), about = values.text(s.about), x = box.x, y = box.y, w = box.w, h = box.h, work = box_of(s.work), is_active = s.is_active == true }
+		out.screens[#out.screens + 1] = { name = values.text(s.name), monitor_description = values.text(s.about), x = box.x, y = box.y, w = box.w, h = box.h, work = box_of(s.work), is_active = s.is_active == true }
 	end
 	for _, name in ipairs(values.items(f.visible)) do out.visible[values.text(name)] = true end
 	for _, each in ipairs(values.items(f.windows)) do
@@ -91,7 +91,7 @@ function M.new(o)
 		end)
 	end
 
-	return { name = o.name, keeps_press = o.keeps_press, popups_above = o.popups_above, popups_over_windows = o.popups_over_windows, set_hidden = set_hidden, look = function(told)
+	return { name = o.name, keeps_press = o.has_press_relative_pointer_positions, popups_above = o.popups_above, popups_over_windows = o.popups_over_windows, set_hidden = set_hidden, look = function(told)
 		ask("look", {}, function(answer)
 			--: is(answer, Optional(Json))
 			if answer == nil then return told(nil) end

@@ -21,7 +21,7 @@ local steering = require("pages.steering")
 local number, object, text = asking.number, asking.object, asking.text
 
 --: Png = { decode = Function({ String, Optional(Number) }, { Optional(raster.Image), Optional(String) }) }
---: Options = { tools = results.Tools, folder = String, program = commands.Program, place = places.Place, png = Png, arguments = Optional(List(String)) }
+--: Options = { tools = results.EventLoop, folder = String, program = commands.Program, place = places.Place, png = Png, arguments = Optional(List(String)) }
 --: Node = { id = Number, kind = Number, value = String, nodes = List(Node) }
 -- What WebKit says of an element, and whether it did by now.
 --: Said = { role = String, name = String, is_there = Boolean, is_hidden = Boolean, level = Optional(Number), is_focused = Boolean }
@@ -64,8 +64,8 @@ return function(options)
 	local function open(source, hearing, told)
 		--: is(source, engine.Source)
 		--: is(hearing, engine.Hearing)
-		--: is(told, results.Told(engine.View))
-		--: returns(results.Running)
+		--: is(told, results.ResultCallback(engine.View))
+		--: returns(results.Operation)
 		count = count + 1
 		local size, proxy, target, frame, ids, contexts = source.size, nil, nil, nil, weak_map(), {}
 		--: is(proxy, Optional(String)); is(target, Optional(String)); is(frame, Optional(String)); is(ids, Map(engine.Spoken, Number)); is(contexts, Map(String, Number))
@@ -181,12 +181,12 @@ return function(options)
 			--: is(message, json.Json)
 			--: is(from, String)
 			--: returns()
-			local id, method, params = number(message, "id"), text(message, "method"), asking.at(message, "params")
+			local id, method, params = number(message, "id"), text(message, "method"), asking.find_nested_value(message, "params")
 			if id then
 				local hear = waiting[id]
 				waiting[id] = nil
 				local why = text(message, "error", "message")
-				if hear then if why then hear(nil, why) else hear(asking.at(message, "result") or object({})) end end
+				if hear then if why then hear(nil, why) else hear(asking.find_nested_value(message, "result") or object({})) end end
 			elseif method == "Network.requestWillBeSent" then
 				local request = text(params, "requestId")
 				if request then documents[request] = text(params, "type") == "Document" end
@@ -211,7 +211,7 @@ return function(options)
 		local function heard(message)
 			--: is(message, json.Json)
 			--: returns()
-			local method, params, of = text(message, "method"), asking.at(message, "params"), text(message, "pageProxyId")
+			local method, params, of = text(message, "method"), asking.find_nested_value(message, "params"), text(message, "pageProxyId")
 			if method == "Target.dispatchMessageFromTarget" then
 				local inner = json.read(text(params, "message") or "", 600)
 				if inner and of == proxy then from_page(inner, text(params, "targetId") or "") end
@@ -219,7 +219,7 @@ return function(options)
 				ask("Screencast.screencastFrameAck", { generation = cast }, nothing)
 				if not is_there then return end
 				shoot()
-				tools.wake(settled, tools.now_ms() + SETTLED_MS)
+				tools.schedule(settled, tools.now_ms() + SETTLED_MS)
 			elseif method == "Target.targetCreated" then
 				local which = text(params, "targetInfo", "targetId")
 				if not which or not of then return end
@@ -230,14 +230,14 @@ return function(options)
 				if proxy and of ~= proxy then
 					-- A window of its own, which the policy forbids already. WebKit stands still if it is closed at once.
 					resume()
-					return tools.wake(function() if asked then asked.ask("Playwright.closePage", { pageProxyId = of }, {}, nothing) end end, tools.now_ms() + 500)
+					return tools.schedule(function() if asked then asked.ask("Playwright.closePage", { pageProxyId = of }, {}, nothing) end end, tools.now_ms() + 500)
 				end
 				-- To go to another place, WebKit starts another process, which is asked in the same way until it fails.
-				if asking.at(params, "targetInfo", "isProvisional") == true then return prepare(id, resume) end
+				if asking.find_nested_value(params, "targetInfo", "isProvisional") == true then return prepare(id, resume) end
 				target, proxy = id, of
 				begin()
 			elseif method == "Target.didCommitProvisionalTarget" then target = text(params, "newTargetId")
-			elseif method == "Target.targetDestroyed" and of == proxy and asking.at(params, "crashed") == true and steered then
+			elseif method == "Target.targetDestroyed" and of == proxy and asking.find_nested_value(params, "crashed") == true and steered then
 				steered.ended("the page crashed")
 				if asked then asked.stop() end
 			end
@@ -299,7 +299,7 @@ return function(options)
 			--: is(root, Node)
 			--: is(name, String)
 			--: is(placed, List(Placed))
-			--: is(hear, results.Told(engine.Spoken))
+			--: is(hear, results.ResultCallback(engine.Spoken))
 			--: returns()
 			local said, order, left = {}, {}, 0
 			--: is(said, Map(Number, Said)); is(order, List(Node))
@@ -346,15 +346,15 @@ return function(options)
 				local nodes = {} --: is(nodes, List(engine.Spoken))
 				for _, one in ipairs(root.nodes) do if one.kind == ELEMENT then add(one, nodes, nil) end end
 				local whole = { role = "document", name = name, value = nil, level = nil, is_focused = false, box = { x = 0, y = 0, w = size.w, h = size.h }, nodes = nodes } --: is(whole, engine.Spoken)
-				hear(results.done(whole))
+				hear(results.success(whole))
 			end
 			left = #order
 			if left == 0 then return finish() end
 			for _, one in ipairs(order) do
 				local id = one.id
 				ask_page("DOM.getAccessibilityPropertiesForNode", { nodeId = id }, function(answer)
-					local of = asking.at(answer, "properties")
-					said[id] = { role = text(of, "role") or "", name = text(of, "label") or "", is_there = asking.at(of, "exists") == true, is_hidden = asking.at(of, "hidden") == true, level = number(of, "headingLevel"), is_focused = asking.at(of, "focused") == true }
+					local of = asking.find_nested_value(answer, "properties")
+					said[id] = { role = text(of, "role") or "", name = text(of, "label") or "", is_there = asking.find_nested_value(of, "exists") == true, is_hidden = asking.find_nested_value(of, "hidden") == true, level = number(of, "headingLevel"), is_focused = asking.find_nested_value(of, "focused") == true }
 					left = left - 1
 					if left == 0 then finish() end
 				end)
@@ -396,7 +396,7 @@ return function(options)
 						local id = number(html, "nodeId")
 						if not id then return hear(results.failed("the page didn't answer")) end
 						local document_said = nil --: is(document_said, Optional(json.Json))
-						ask_page("DOM.getAccessibilityPropertiesForNode", { nodeId = number(got, "root", "nodeId") or 0 }, function(of) document_said = asking.at(of, "properties") end)
+						ask_page("DOM.getAccessibilityPropertiesForNode", { nodeId = number(got, "root", "nodeId") or 0 }, function(of) document_said = asking.find_nested_value(of, "properties") end)
 						ask_page("DOM.requestChildNodes", { nodeId = id, depth = -1 }, function()
 							read_tree(node_of(html), text(document_said, "label") or "", placed, hear)
 						end)
@@ -413,13 +413,13 @@ return function(options)
 		local started, why = asking.start({ program = options.program, place = options.place, environment = { "HOME=" .. folder, "XDG_CONFIG_HOME=" .. folder, "XDG_CACHE_HOME=" .. folder, "XDG_DATA_HOME=" .. folder, "XDG_RUNTIME_DIR=" .. folder,
 			"DBUS_SESSION_BUS_ADDRESS=disabled:", "LIBGL_ALWAYS_SOFTWARE=1",
 			"WEBKIT_EXEC_PATH=" .. options.folder .. "/bin", "WEBKIT_INJECTED_BUNDLE_PATH=" .. options.folder .. "/lib", "WEBKIT_INSPECTOR_RESOURCES_PATH=" .. options.folder .. "/share", "LD_LIBRARY_PATH=" .. options.folder .. "/lib:" .. options.folder .. "/sys/lib" } }, arguments, { heard = heard, ended = function(reason)
-				tools.wake(settled, nil)
+				tools.schedule(settled, nil)
 				own.ended("WebKit " .. reason)
 			end })
-		if not started then return results.later(tools, told, results.failed(why or "WebKit can't be started")) end
+		if not started then return results.deliver_later(tools, told, results.failed(why or "WebKit can't be started")) end
 		local program = started
 		asked = program
-		tools.wake(function()
+		tools.schedule(function()
 			if own.is_shown() or own.is_over() then return end
 			own.ended("WebKit didn't draw the page")
 			program.stop()
@@ -461,7 +461,7 @@ return function(options)
 				program.ask("Playwright.createPage", { browserContextId = text(made, "browserContextId") or "" }, {}, needed(function() end))
 			end))
 		end))
-		return { stop = own.stop }
+		return { cancel = own.stop }
 	end
 
 	return { name = "WebKit", open = open }

@@ -93,7 +93,7 @@ function CHECKS.each_kind_of_query_finds_the_same(world, own, eq)
 		{ { has("artist") }, "one three two" }, { { has("nothing has this") }, "" }, { { has("Artist") }, "" },
 		-- As whoever looks for it means it.
 		{ { is("artist", "ann") }, "one three" }, { { is("artist", "Bob") }, "" }, { { is("nothing has this", "x") }, "" },
-		{ { { is = "text has", name = "artist", text = "B ANN" } }, "two" }, { { { is = "text has", name = "tag", text = "sky" } }, "one" }, { property.typed("ann"), "one three two" }, { property.typed("ann sky"), "one" },
+		{ { { is = "text has", name = "artist", text = "B ANN" } }, "two" }, { { { is = "text has", name = "tag", text = "sky" } }, "one" }, { property.conditions_from_search_text("ann"), "one three two" }, { property.conditions_from_search_text("ann sky"), "one" },
 		{ { { is = "text has", text = "ann" }, tagged("red"), no(has("mood")) }, "one" },
 		{ { has(ODD) }, "three" }, { { is(ODD, ODD_VALUE) }, "three" }, { { is(ODD, "a") }, "" },
 		{ { no(tagged("red")) }, "four three" }, { { no(is("artist", "ann")) }, "four two" }, { { no(has("nothing has this")) }, "four one three two" }, { { no(no(is("artist", "ann"))) }, "one three" },

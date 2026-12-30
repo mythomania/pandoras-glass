@@ -26,7 +26,7 @@ local M = {}
 --: Line = { at_seconds = Number, seconds = Optional(Number), text = results.Content(String) }
 --: TextLines = { is = "lines", lines = List(Line) }
 --: Between = { from_seconds = Number, to_seconds = Number }
---: GivenTexts = { is = "given", read = results.ReadOnly(Function({ Between, results.Told(List(Line)) }, { results.Running })) }
+--: GivenTexts = { is = "given", read = results.ReadOnly(Function({ Between, results.ResultCallback(List(Line)) }, { results.Operation })) }
 --: TextsInTime = { is = "in time", texts = Texts, from_seconds = Number }
 --: TextsPart = { texts = Texts, seconds = Number }
 --: TextSequence = { is = "sequence", parts = List(TextsPart) }
@@ -38,12 +38,12 @@ local M = {}
 --: Film = { seconds = Number, picture = Optional(pictures.Picture), pictures_per_second = Optional(Number), sounds = List(Track), subtitles = List(Subtitles), chapters = List(Chapter), about = About, cover = Optional(pictures.Picture) }
 
 local function collect(tools, steps, texts, from, to, fail, next_)
-	--: is(tools, results.Tools)
-	--: is(steps, results.Steps)
+	--: is(tools, results.EventLoop)
+	--: is(steps, results.OperationSequence)
 	--: is(texts, Texts)
 	--: is(from, Number)
 	--: is(to, Number)
-	--: is(fail, Function({ results.Trouble }, {}))
+	--: is(fail, Function({ results.ErrorResult }, {}))
 	--: is(next_, Function({ List(Line) }, {}))
 	--: returns()
 	if texts.is == "lines" then
@@ -55,7 +55,7 @@ local function collect(tools, steps, texts, from, to, fail, next_)
 		end
 		return next_(out)
 	elseif texts.is == "given" then
-		steps.now(texts.read({ from_seconds = from, to_seconds = to }, function(result)
+		steps.set_current_operation(texts.read({ from_seconds = from, to_seconds = to }, function(result)
 			if result.is ~= "done" then return fail(result) end
 			next_(result.value)
 		end))
@@ -91,26 +91,26 @@ local function collect(tools, steps, texts, from, to, fail, next_)
 end
 
 function M.lines_between(tools, texts, from_seconds, to_seconds, told)
-	--: is(tools, results.Tools)
+	--: is(tools, results.EventLoop)
 	--: is(texts, Texts)
 	--: is(from_seconds, Number)
 	--: is(to_seconds, Number)
-	--: is(told, results.Told(List(Line)))
-	--: returns(results.Running)
-	local steps, is_over = results.steps(), false
+	--: is(told, results.ResultCallback(List(Line)))
+	--: returns(results.Operation)
+	local steps, is_over = results.create_operation_sequence(), false
 	-- What is there already is told after this has returned, too.
-	steps.now(results.later(tools, function(started)
+	steps.set_current_operation(results.deliver_later(tools, function(started)
 		if started.is ~= "done" then return told(started) end
 		collect(tools, steps, texts, from_seconds, to_seconds, function(trouble) told(trouble) end, function(lines)
 			if is_over then return end
 			is_over = true
-			told(results.done(lines))
+			told(results.success(lines))
 		end)
-	end, results.nothing))
-	return steps.running
+	end, results.success_without_value))
+	return steps.operation
 end
 
-function M.part(film, from_seconds, to_seconds)
+function M.trim_video(film, from_seconds, to_seconds)
 	--: is(film, Film)
 	--: is(from_seconds, Number)
 	--: is(to_seconds, Number)
@@ -188,7 +188,7 @@ local function two(a, b, fade)
 	return { seconds = begin + b.seconds, picture = picture, pictures_per_second = a.pictures_per_second or b.pictures_per_second, sounds = tracks, subtitles = subtitles, chapters = chapters, about = a.about, cover = a.cover }
 end
 
-function M.joined(films, fade_seconds)
+function M.concatenate_videos(films, fade_seconds)
 	--: is(films, List(Film))
 	--: is(fade_seconds, Number)
 	--: returns(Film)

@@ -23,7 +23,7 @@ local values = require("web.values")
 local M = {}
 
 --: local Json = json.Json
---: Thing = { at = String, seen = String, type = String, name = String, value = Map(String, Json), can = Set(String) }
+--: Resource = { address = String, versioned_address = String, type_name = String, name = String, value = Map(String, Json), can = Set(String) }
 
 local function record_of(types, name, value)
 	--: is(types, described.Types)
@@ -35,11 +35,11 @@ local function record_of(types, name, value)
 	if own.is == "record" then return own, name end
 	if own.is == "cases" then
 		local says = value[own.field]
-		for _, one in ipairs(own.of) do
+		for _, one in ipairs(own.case_names) do
 			local record = types[one]
 			if record and record.is == "record" then
 				for _, field in ipairs(record.fields) do
-					local kind = field.kind
+					local kind = field.data_type
 					if field.name == own.field and kind.is == "just" and kind.text == says then return record, one end
 				end
 			else return nil end
@@ -49,15 +49,15 @@ local function record_of(types, name, value)
 end
 
 -- The address without the version hash.
-function M.place(at)
+function M.strip_version(at)
 	--: is(at, String)
 	--: returns(String)
 	return at:match("^[^#]*") or ""
 end
 
 -- folders.folder's told_by; nil: unknown. For a folder, it only identifies the folder; for a file, also its content.
-function M.told_by(thing)
-	--: is(thing, Thing)
+function M.find_entity_tag(thing)
+	--: is(thing, Resource)
 	--: returns(Optional(String))
 	local own = thing.value.told_by
 	return type(own) == "string" and own ~= "" and own or nil
@@ -67,7 +67,7 @@ function M.read(types, name, value)
 	--: is(types, described.Types)
 	--: is(name, String)
 	--: is(value, Json)
-	--: returns(Optional(Thing))
+	--: returns(Optional(Resource))
 	if type(value) ~= "table" or value.is ~= "object" then return nil end
 	local fields = value.fields
 	local record, type_ = record_of(types, name, fields)
@@ -77,28 +77,28 @@ function M.read(types, name, value)
 	for _, one in ipairs(values.is_list(fields.can) and values.items(fields.can) or {}) do if type(one) == "string" then can[one] = true end end
 	local name_now = "" --: is(name_now, String)
 	if type(called) == "string" then name_now = called end
-	return { at = M.place(at), seen = at, type = type_, name = name_now, value = fields, can = can }
+	return { address = M.strip_version(at), versioned_address = at, type_name = type_, name = name_now, value = fields, can = can }
 end
 
 function M.record(types, thing)
 	--: is(types, described.Types)
-	--: is(thing, Thing)
+	--: is(thing, Resource)
 	--: returns(Optional(described.Record))
-	local own = types[thing.type]
+	local own = types[thing.type_name]
 	return own and own.is == "record" and own or nil
 end
 
 M.LINK = "folders.folder.Link"
 
-function M.part(types, thing, wanted)
+function M.find_part_of_type(types, thing, wanted)
 	--: is(types, described.Types)
-	--: is(thing, Thing)
+	--: is(thing, Resource)
 	--: is(wanted, String)
-	--: returns(Optional(Thing))
-	if described.fits(types, thing.type, wanted) then return thing end
+	--: returns(Optional(Resource))
+	if described.fits(types, thing.type_name, wanted) then return thing end
 	local record = M.record(types, thing)
 	for _, field in ipairs(record and record.fields or {}) do
-		local kind, value = field.kind, thing.value[field.name]
+		local kind, value = field.data_type, thing.value[field.name]
 		if kind.is == "type" and value ~= nil and described.fits(types, kind.name, wanted) then
 			local inner = M.read(types, kind.name, value)
 			if inner then
@@ -110,7 +110,7 @@ function M.part(types, thing, wanted)
 	return nil
 end
 
-function M.place_of(at)
+function M.split_entry_address(at)
 	--: is(at, String)
 	--: returns(Optional(String), Optional(String))
 	local folder, name = at:match("^(.*)/list/([^/]*)$")
@@ -119,27 +119,27 @@ function M.place_of(at)
 end
 
 function M.in_folder(reach, folder_at, name)
-	--: is(reach, reaching.Reach)
+	--: is(reach, reaching.ResourceClient)
 	--: is(folder_at, String)
 	--: is(name, String)
 	--: returns(String)
-	return reach.way_beside(reach.way_of(folder_at, "list", nil) .. "/", name)
+	return reach.create_sibling_address(reach.create_call_address(folder_at, "list", nil) .. "/", name)
 end
 
 -- All pages of the list, combined.
 function M.list(reach, types, folder_at, told)
-	--: is(reach, reaching.Reach)
+	--: is(reach, reaching.ResourceClient)
 	--: is(types, described.Types)
 	--: is(folder_at, String)
-	--: is(told, Function({ Optional(List(Thing)), String }, {}))
+	--: is(told, Function({ Optional(List(Resource)), String }, {}))
 	--: returns()
-	local all = {} --: is(all, List(Thing))
+	local all = {} --: is(all, List(Resource))
 	local function ask(at, name)
 		--: is(at, String)
 		--: is(name, String)
 		--: returns()
 		reach.call(at, name, nil, function(listed)
-			if listed.is ~= "done" then return told(nil, results.why(listed)) end
+			if listed.is ~= "done" then return told(nil, results.error_message_from_result(listed)) end
 			local f = values.fields(listed.value.value)
 			for _, one in ipairs(values.items(f.items)) do
 				local own = M.read(types, "folders.folder.Entry", one)
@@ -161,7 +161,7 @@ end
 
 -- Whether file managers hide it by default: its name begins with a dot, or the system marks it as hidden.
 function M.is_hidden(one)
-	--: is(one, Thing)
+	--: is(one, Resource)
 	--: returns(Boolean)
 	return M.is_hidden_name(one.name) or one.value.is_hidden == true
 end

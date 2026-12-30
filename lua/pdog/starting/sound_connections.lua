@@ -28,7 +28,7 @@ local M = {}
 
 --: local Json = json.Json
 --: local Identity = connection_keeper.Identity
---: local Remembered = connection_keeper.Remembered
+--: local Remembered = connection_keeper.SavedConnection
 
 local AT = "sound_connections"
 M.AT = AT
@@ -43,11 +43,11 @@ local OWN, EARLIER_OWN = "pdog", "^everything$"
 local function identity_out(one)
 	--: is(one, Identity)
 	--: returns(Json)
-	local fields = { gives = one.gives, kind = one.kind, application = one.application } --: is(fields, Map(String, Json))
-	if one.about then fields.about = one.about end
+	local fields = { gives = one.is_source, kind = one.endpoint_type, application = one.application } --: is(fields, Map(String, Json))
+	if one.stream_description then fields.about = one.stream_description end
 	if one.program_file then fields.program_file = one.program_file end
 	if one.icon_name then fields.icon_name = one.icon_name end
-	if one.said then fields.said = one.said end
+	if one.last_stream_description then fields.said = one.last_stream_description end
 	return { is = "object", fields = fields }
 end
 local function identity_in(value)
@@ -59,7 +59,7 @@ local function identity_in(value)
 		--: returns(Optional(String))
 		return type(given) == "string" and given or nil
 	end
-	return { gives = values.boolean(f.gives), kind = values.text(f.kind), application = values.text(f.application):gsub(EARLIER_OWN, OWN), about = text(f.about), program_file = text(f.program_file), icon_name = text(f.icon_name), said = text(f.said) }
+	return { is_source = values.boolean(f.gives), endpoint_type = values.text(f.kind), application = values.text(f.application):gsub(EARLIER_OWN, OWN), stream_description = text(f.about), program_file = text(f.program_file), icon_name = text(f.icon_name), last_stream_description = text(f.said) }
 end
 -- What the keeper reads and writes. A file that can't be read is nothing remembered, and it's replaced by the next write.
 local function kept(saving, path, log)
@@ -73,7 +73,7 @@ local function kept(saving, path, log)
 			for _, one in ipairs(values.items(values.fields(read).remembered)) do
 				pcall(function()
 					local f = values.fields(one)
-					all[#all + 1] = { from = identity_in(f.from), to = identity_in(f.to) }
+					all[#all + 1] = { source = identity_in(f.from), destination = identity_in(f.to) }
 				end)
 			end
 		end)
@@ -81,7 +81,7 @@ local function kept(saving, path, log)
 	end, function(all)
 		--: is(all, List(Remembered))
 		local items = {} --: is(items, List(Json))
-		for i, one in ipairs(all) do items[i] = { is = "object", fields = { from = identity_out(one.from), to = identity_out(one.to) } } end
+		for i, one in ipairs(all) do items[i] = { is = "object", fields = { from = identity_out(one.source), to = identity_out(one.destination) } } end
 		saving.replace(path, json.write_any({ is = "object", fields = { remembered = { is = "list", items = items } } }), function(ok, why)
 			if not ok then log("Can't save the remembered sound connections: " .. (why or "unknown")) end
 		end)
@@ -91,26 +91,26 @@ end
 --: Sounds = { listing = Function({}, { sound_rows.Listing }) }
 --: Options = { sys = abilities.Computer, open = Function({ String, String }, {}), saving = savings.Saving, state = String, log = Function({ String }, {}) }
 
-local function places(o)
+local function create_sound_connection_roots(o)
 	--: is(o, Options)
 	local sys = o.sys
-	local tools = { now_ms = sys.now_ms, wake = sys.wake } --: is(tools, results.Tools)
+	local tools = { now_ms = sys.now_ms, schedule = sys.schedule } --: is(tools, results.EventLoop)
 	local graph = sys.sound_graph
 	local read, write = kept(o.saving, o.state .. "/" .. KEPT, o.log)
-	local keeper = graph and require("sounds.remembered_connections").keeper({ graph = graph, tools = tools, read = read, write = write })
+	local keeper = graph and require("sounds.remembered_connections").create_connection_store({ graph = graph, event_loop = tools, read = read, write = write })
 	if not keeper then
 		-- Without a sound server: a keeper of a graph that can't be looked at, so that the view opens and says so.
-		local function refuse(told) return results.later(tools, told, results.failed("PipeWire is required")) end
+		local function refuse(told) return results.deliver_later(tools, told, results.failed("PipeWire is required")) end
 		local function refuse_change(_, told) return refuse(told) end
 		local function follow()
-			--: returns(results.Running)
-			return { stop = function() end }
+			--: returns(results.Operation)
+			return { cancel = function() end }
 		end
-		keeper = { graph = { look = refuse, follow = follow, connect = refuse_change, disconnect = refuse_change, levels = nil }, look = refuse, follow = follow, remember = refuse_change, add = refuse_change, forget = refuse_change } --: is(keeper, connection_keeper.Keeper)
+		keeper = { graph = { read_graph = refuse, follow = follow, connect = refuse_change, disconnect = refuse_change, levels = nil }, read_connections = refuse, follow = follow, remember = refuse_change, add_connection = refuse_change, forget = refuse_change } --: is(keeper, connection_keeper.ConnectionStore)
 	end
 	local listing = nil --: is(listing, Optional(sound_rows.Listing))
 	local listed = graph and { listing = function()
-		local told = M.said(sys)
+		local told = M.get_viewer_options(sys)
 		local all = listing or require("pdog.listed_sounds").listing({ tools = tools, graph = graph, windows = told.windows, called = told.called })
 		listing = all
 		return all
@@ -123,7 +123,7 @@ end
 
 -- One for each system, so that the desktop entries are read once for the view and the list.
 local saids = weak_map() --: is(saids, Map(abilities.Computer, view.Options))
-function M.said(sys)
+function M.get_viewer_options(sys)
 	--: is(sys, abilities.Computer)
 	--: returns(view.Options)
 	local made = saids[sys]
@@ -140,12 +140,12 @@ function M.said(sys)
 			local names = {}
 			for i, one in ipairs(sys.files.list(path) or {}) do names[i] = one.name end
 			return names
-		end, read_file = function(path) return (sys.files.read_file(path)) end, kind = function(path) return sys.files.kind(path) end })
+		end, read_file = function(path) return (sys.files.read_file(path)) end, find_file_type = function(path) return sys.files.find_file_type(path) end })
 		icons = found
 		return found
 	end
 	local options = { icon = function(names, told)
-		local path = icons_now().find(names)
+		local path = icons_now().find_icon_path(names)
 		if not path then return told(nil) end
 		sys.read_picture({ path = path }, { fit = { width = ICON, height = ICON } }, function(image) told(image) end)
 	end, windows = sys.windows or function(told) told(nil) end, called = function(names) return icons_now().entry_name(names.ids) end } --: is(options, view.Options)
@@ -153,5 +153,5 @@ function M.said(sys)
 	return options
 end
 
-M.places = places
+M.places = create_sound_connection_roots
 return M

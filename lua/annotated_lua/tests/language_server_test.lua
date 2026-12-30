@@ -103,7 +103,7 @@ local function serve(files, hear, ended)
 	local helper, texts = start(files)
 	return language_server.serve(tools, helper, ROOT, { files_changed = texts.was_changed, send_bytes = hear, editor_left = ended, read_unopened = function(name, told)
 		local text = texts.read(name)
-		return results.later(tools, told, text and results.done(text) or results.failed("cannot read " .. name))
+		return results.deliver_later(tools, told, text and results.success(text) or results.failed("cannot read " .. name))
 	end })
 end
 
@@ -481,8 +481,8 @@ local function through_lsp(files)
 			local own = path .. name
 			local content = files[own] or own == LIBRARY.path and LIBRARY.source or nil
 			local is_folder = LIBRARY.path:sub(1, #own + 1) == own .. "/"
-			return results.later(tools, told, results.done(content and { is = "file", file = { read = function(got)
-				return results.later(tools, got, results.done(content))
+			return results.deliver_later(tools, told, results.success(content and { is = "file", file = { read = function(got)
+				return results.deliver_later(tools, got, results.success(content))
 			end } } or is_folder and folder_at(own .. "/") or nil))
 		end }
 	end

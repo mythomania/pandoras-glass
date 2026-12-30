@@ -277,7 +277,7 @@ function Lines:go_on(is_late)
 	-- Up to a zero byte, which FFmpeg may count too.
 	local text = (head and head:text(0, head:size()):match("^%Z*") or "") .. "\0" .. table.concat(out)
 	local bytes = self.memory.Bytes(#text + pixels)
-	bytes:put(0, text)
+	bytes:write_string(0, text)
 	local to = #text
 	for _, drawn in ipairs(all_drawn) do
 		for _, one in ipairs(drawn) do

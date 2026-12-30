@@ -12,7 +12,7 @@ local runs = require("repositories.running")
 local schema = require("net.schema")
 local times = require("services.times")
 
---: Options = { tools = results.Tools, program = commands.Program, place = places.Place, environment = List(String) }
+--: Options = { tools = results.EventLoop, program = commands.Program, place = places.Place, environment = List(String) }
 --: Known = { id = String, started = String }
 
 local STATES = { running = "running", stopping = "running", paused = "paused" }
@@ -25,7 +25,7 @@ return function(options)
 	--: is(options, Options)
 	local tools = options.tools
 	local knowns = weak_map() --: is(knowns, Map(running.RunningProgram, Known))
-	local runner = runs.new({ tools = tools, program = options.program, place = options.place, environment = options.environment, is_busy = function() return false end })
+	local runner = runs.new({ event_loop = tools, program = options.program, working_directory = options.place, environment = options.environment, is_busy_message = function() return false end })
 
 	local function container(id, name, command, started)
 		--: is(id, String)
@@ -34,14 +34,14 @@ return function(options)
 		--: is(started, String)
 		--: returns(running.RunningProgram)
 		local function look(steps, fail, next_)
-			--: is(steps, results.Steps)
-			--: is(fail, Function({ results.Trouble }, {}))
+			--: is(steps, results.OperationSequence)
+			--: is(fail, Function({ results.ErrorResult }, {}))
 			--: is(next_, Function({ running.State }, {}))
 			--: returns()
-			runs.look(runner, steps, podman.inspect.call({ podman.inspect.type("container"), podman.inspect.format(HOW), podman.inspect.text(id) }), function(trouble)
-				--: is(trouble, results.Trouble)
+			runs.run_read_only(runner, steps, podman.inspect.call({ podman.inspect.type("container"), podman.inspect.format(HOW), podman.inspect.text(id) }), function(trouble)
+				--: is(trouble, results.ErrorResult)
 				-- One that was started with --rm is gone at its end.
-				if trouble.is == "failed" and trouble.why:lower():find("no such", 1, true) then return next_("ended") end
+				if trouble.is == "failed" and trouble.error_message:lower():find("no such", 1, true) then return next_("ended") end
 				fail(trouble)
 			end, function(output)
 				local status, since = output:match('^(%S+) "([^"]*)"')
@@ -52,58 +52,58 @@ return function(options)
 		-- wanted: how it has to be for that. In any other state there is nothing to do.
 		local function changing(wanted, change)
 			--: is(wanted, running.State)
-			--: is(change, Function({ results.Steps, results.Told(results.Nothing) }, {}))
-			--: returns(Function({ results.Told(results.Nothing) }, { results.Running }))
+			--: is(change, Function({ results.OperationSequence, results.ResultCallback(results.NoValue) }, {}))
+			--: returns(Function({ results.ResultCallback(results.NoValue) }, { results.Operation }))
 			return function(told)
-				--: is(told, results.Told(results.Nothing))
-				local steps = results.steps()
+				--: is(told, results.ResultCallback(results.NoValue))
+				local steps = results.create_operation_sequence()
 				look(steps, told, function(state)
 					if state == "ended" then return told(results.failed("it has ended")) end
-					if state ~= wanted then return told(results.nothing) end
+					if state ~= wanted then return told(results.success_without_value) end
 					change(steps, told)
 				end)
-				return steps.running
+				return steps.operation
 			end
 		end
 		local function ending(told, end_it)
-			--: is(told, results.Told(results.Nothing))
-			--: is(end_it, Function({ results.Steps, Function({ results.Trouble }, {}), Function({ String }, {}) }, {}))
-			--: returns(results.Running)
-			local steps, was_asked = results.steps(), false
+			--: is(told, results.ResultCallback(results.NoValue))
+			--: is(end_it, Function({ results.OperationSequence, Function({ results.ErrorResult }, {}), Function({ String }, {}) }, {}))
+			--: returns(results.Operation)
+			local steps, was_asked = results.create_operation_sequence(), false
 			look(steps, told, function(state)
-				if state == "ended" then return told(results.nothing) end
+				if state == "ended" then return told(results.success_without_value) end
 				local function ask()
 					was_asked = true
 					end_it(steps, function(trouble)
 						-- podman was told to stop waiting, and says that in its own way.
-						if steps.is_stopped() then return told({ is = "unclear", why = "it was asked to end, and may still do so" }) end
+						if steps.is_stopped() then return told({ is = "unclear", error_message = "it was asked to end, and may still do so" }) end
 						told(trouble)
-					end, function() told(results.nothing) end)
+					end, function() told(results.success_without_value) end)
 				end
 				if state == "paused" then runs.run(runner, steps, podman.unpause.call({ podman.unpause.text(id) }), told, ask) else ask() end
 			end)
-			return steps.running
+			return steps.operation
 		end
 
 		local program = { name = name, command = command, started_at_unix_seconds = times.seconds(started), find_state = function(told)
-			local steps = results.steps()
-			look(steps, told, function(state) told(results.done(state)) end)
-			return steps.running
+			local steps = results.create_operation_sequence()
+			look(steps, told, function(state) told(results.success(state)) end)
+			return steps.operation
 		end, measure = function(told)
-			local steps = results.steps()
+			local steps = results.create_operation_sequence()
 			look(steps, told, function(state)
 				if state == "ended" then return told(results.failed("it has ended")) end
-				runs.look(runner, steps, podman.stats.call({ podman.stats.no_stream(), podman.stats.format(USE), podman.stats.text(id) }), told, function(output)
+				runs.run_read_only(runner, steps, podman.stats.call({ podman.stats.no_stream(), podman.stats.format(USE), podman.stats.text(id) }), told, function(output)
 					local nanoseconds, memory, read, written = output:match("^(%d+) (%d+) (%d+) (%d+)")
 					if not nanoseconds then return told(results.failed("podman told something else than what it uses")) end
 					local use = { processor_seconds = (tonumber(nanoseconds) or 0) / 1e9, memory_bytes = tonumber(memory) or 0, read_bytes = tonumber(read), written_bytes = tonumber(written) }
 					--: is(use, running.Use)
-					told(results.done(use))
+					told(results.success(use))
 				end)
 			end)
-			return steps.running
-		end, pausing = { pause = changing("running", function(steps, told) runs.run(runner, steps, podman.pause.call({ podman.pause.text(id) }), told, function() told(results.nothing) end) end),
-			go_on = changing("paused", function(steps, told) runs.run(runner, steps, podman.unpause.call({ podman.unpause.text(id) }), told, function() told(results.nothing) end) end) },
+			return steps.operation
+		end, pausing = { pause = changing("running", function(steps, told) runs.run(runner, steps, podman.pause.call({ podman.pause.text(id) }), told, function() told(results.success_without_value) end) end),
+			go_on = changing("paused", function(steps, told) runs.run(runner, steps, podman.unpause.call({ podman.unpause.text(id) }), told, function() told(results.success_without_value) end) end) },
 		ask_to_end = function(told)
 			return ending(told, function(steps, fail, next_) runs.run(runner, steps, podman.stop.call({ podman.stop.time(-1), podman.stop.text(id) }), fail, next_) end)
 		end, end_now = function(told)
@@ -118,19 +118,19 @@ return function(options)
 	end
 
 	return { list = function(told)
-		--: is(told, results.Told(List(running.RunningProgram)))
-		local steps, all, found = results.steps(), {}, {}
+		--: is(told, results.ResultCallback(List(running.RunningProgram)))
+		local steps, all, found = results.create_operation_sequence(), {}, {}
 		--: is(all, List(running.RunningProgram)); is(found, List(json.Json))
 		local function next_one()
 			--: returns()
 			local fields = schema.fields(table.remove(found, 1))
-			if not fields then return told(results.done(all)) end
+			if not fields then return told(results.success(all)) end
 			local id, names, words = schema.text(fields.Id), schema.items(fields.Names), {}
 			--: is(words, List(String))
 			for _, one in ipairs(schema.items(fields.Command) or {}) do words[#words + 1] = schema.text(one) or "" end
 			if not id or not STATES[schema.text(fields.State) or ""] then return next_one() end
 			-- `ps` writes when it began in whole seconds.
-			runs.look(runner, steps, podman.inspect.call({ podman.inspect.type("container"), podman.inspect.format(HOW), podman.inspect.text(id) }), function(trouble)
+			runs.run_read_only(runner, steps, podman.inspect.call({ podman.inspect.type("container"), podman.inspect.format(HOW), podman.inspect.text(id) }), function(trouble)
 				if trouble.is ~= "failed" then return told(trouble) end
 				next_one()
 			end, function(output)
@@ -139,12 +139,12 @@ return function(options)
 				next_one()
 			end)
 		end
-		runs.look(runner, steps, podman.ps.call({ podman.ps.all(), podman.ps.format("json") }), told, function(output)
+		runs.run_read_only(runner, steps, podman.ps.call({ podman.ps.all(), podman.ps.format("json") }), told, function(output)
 			local items = schema.items((json.read(output)))
 			if not items then return told(results.failed("podman told something else than its containers")) end
 			for i, one in ipairs(items) do found[i] = one end
 			next_one()
 		end)
-		return steps.running
+		return steps.operation
 	end }
 end

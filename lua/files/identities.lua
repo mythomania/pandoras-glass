@@ -5,7 +5,7 @@
 --   A folder contains everything whose path begins with its own and "/"
 local M = {}
 
---: Identities = { of = Function({ String }, { String }), renamed = Function({ String, String }, {}), removed = Function({ String }, {}), joined = Function({ String, String }, {}) }
+--: Identities = { get_identity = Function({ String }, { String }), renamed = Function({ String, String }, {}), removed = Function({ String }, {}), record_hard_link = Function({ String, String }, {}) }
 
 function M.new()
 	--: returns(Identities)
@@ -46,7 +46,7 @@ function M.new()
 		known[to] = identity
 		for rest, one in pairs(taken) do known[to .. rest] = one end
 	end
-	return { of = of, renamed = renamed, removed = function(path) take(path) end, joined = function(path, other) known[path] = of(other) end }
+	return { get_identity = of, renamed = renamed, removed = function(path) take(path) end, record_hard_link = function(path, other) known[path] = of(other) end }
 end
 
 return M

@@ -13,7 +13,7 @@ local thing = require("pdog.thing")
 --:   browser = browsers.Window,
 --:   desk = desks.Desk,
 --:   owner = Function({}, { Function({}, { String }) }),
---:   open = Function({ parts.Named, presentations.Options }, { Optional(presentations.Window), Optional(String) }),
+--:   open = Function({ parts.Named, presentations.WindowOptions }, { Optional(presentations.Window), Optional(String) }),
 --: }
 
 -- What is chosen has to stay so for this long until it's opened (ms), so that moving through a folder with the arrow keys asks the computer for nothing on the way.
@@ -22,8 +22,8 @@ local SETTLED_MS = 150
 return function(o)
 	--: is(o, Options)
 	return function(beside)
-		--: is(beside, presentations.Beside)
-		local browser, desk, side, options, owner_of = o.browser, o.desk, beside.side, beside.options, o.owner()
+		--: is(beside, presentations.SidePreviewContext)
+		local browser, desk, side, options, owner_of = o.browser, o.desk, beside.preview_panel, beside.main_window_options, o.owner()
 		local document = browser.document
 		local inside = document.createElement("div")
 		inside.className = "docked"
@@ -56,17 +56,17 @@ return function(o)
 			if close then close(false) end
 		end
 		local function show(one)
-			--: is(one, thing.Thing)
+			--: is(one, thing.Resource)
 			--: returns()
-			if one.at == shown_at then return end
+			if one.address == shown_at then return end
 			clear()
-			shown_at = one.at
+			shown_at = one.address
 			if not is_used then before = document.activeElement end
 			local own = number
 			local function open(own_options)
-				--: is(own_options, presentations.Options)
+				--: is(own_options, presentations.WindowOptions)
 				if own ~= number then return nil, "it isn't wanted any more" end
-				let_go = own_options.closed
+				let_go = own_options.on_closed
 				-- What it has no use for is for the folder, such as the key that hides it.
 				local press, outer = own_options.press, options.press
 				own_options.press = function(name, is_in_text, event) return press(name, is_in_text, event) or outer(name, is_in_text, event) end
@@ -78,21 +78,21 @@ return function(o)
 		end
 		local function follow()
 			timer = nil
-			local chosen = beside.things.chosen()
+			local chosen = beside.contained_items.list_selected_resources()
 			local one = chosen[1]
 			if #chosen == 1 and one then return show(one) end
 			clear()
 			say(#chosen == 0 and "Select a file to preview it" or "Several items are selected")
 		end
-		local reader, was_hidden = nil, false --: is(reader, Optional(changes.Reader)); is(was_hidden, Boolean)
+		local reader, was_hidden = nil, false --: is(reader, Optional(changes.ChangeReader)); is(was_hidden, Boolean)
 		-- What it depends on is read here, and again after each change.
 		local function look()
 			--: returns()
 			local now = reader
 			if is_over or not now then return end
-			local wide = changes.reading(now, function()
-				beside.things.chosen()
-				return side.wide() or 0
+			local wide = changes.track_reads(now, function()
+				beside.contained_items.list_selected_resources()
+				return side.get_width_px() or 0
 			end) or 0
 			browser.clearTimeout(timer)
 			timer = nil
@@ -106,15 +106,15 @@ return function(o)
 				return
 			end
 			if undock then desk.place() else
-				undock = desk.dock(owner_of(), inside, function() return changes.aside(function() return side.wide() or 0 end) end, side.set_wide, was_hidden)
+				undock = desk.dock(owner_of(), inside, function() return changes.run_untracked(function() return side.get_width_px() or 0 end) end, side.set_wide, was_hidden)
 			end
 			timer = browser.setTimeout(follow, SETTLED_MS)
 		end
 		reader = changes.reader(function() browser.queueMicrotask(look) end)
 		-- Once the window is on the desk.
 		browser.queueMicrotask(look)
-		local closed = options.closed
-		options.closed = function(is_lost)
+		local closed = options.on_closed
+		options.on_closed = function(is_lost)
 			is_over = true
 			gone.abort()
 			browser.clearTimeout(timer)

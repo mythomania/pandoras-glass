@@ -13,7 +13,7 @@ local wire = require("dbus.wire")
 
 local M = {}
 
---: local Whole = wire.Whole
+--: local Whole = wire.Integer64
 --: local Descriptor = libc.Descriptor
 --: NumberValue = { type = "number", number = Number }
 --: WholeValue = { type = "whole", whole = Whole }
@@ -30,7 +30,7 @@ function M.number(n)
 	--: returns(NumberValue)
 	return { type = "number", number = n }
 end
-function M.whole(n)
+function M.integer64(n)
 	--: is(n, Whole)
 	--: returns(WholeValue)
 	return { type = "whole", whole = n }
@@ -101,7 +101,7 @@ function M.as_items(v)
 	return v and v.type == "items" and v.items or nil
 end
 
-function M.get(variants, key)
+function M.find_value(variants, key)
 	--: is(variants, Map(String, Variant))
 	--: is(key, String)
 	--: returns(Optional(Value))
@@ -118,7 +118,7 @@ function M.read_variant(from)
 	from.depth = from.depth + 1
 	if from.depth > 64 then error("too many variants in each other", 0) end
 	local signature = from:g()
-	local one, why = types.one(signature)
+	local one, why = types.parse_single_type(signature)
 	if not one then error(why or "", 0) end
 	local value = read_value(from, one)
 	from.depth = from.depth - 1
@@ -136,8 +136,8 @@ function read_value(from, wanted)
 	if code == "i" then return M.number(from:i()) end
 	if code == "u" then return M.number(from:u()) end
 	if code == "d" then return M.number(from:d()) end
-	if code == "x" then return M.whole(from:x()) end
-	if code == "t" then return M.whole(from:t()) end
+	if code == "x" then return M.integer64(from:x()) end
+	if code == "t" then return M.integer64(from:t()) end
 	if code == "b" then return M.flag(from:b()) end
 	if code == "s" or code == "o" then return M.text(from:s()) end
 	if code == "g" then return M.text(from:g()) end
@@ -211,7 +211,7 @@ function M.write_variant(to, variant)
 	--: is(to, wire.Writer)
 	--: is(variant, Variant)
 	--: returns()
-	local one, why = types.one(variant.signature)
+	local one, why = types.parse_single_type(variant.signature)
 	if not one then error(why or "", 0) end
 	to:g(variant.signature)
 	write_value(to, one, variant.value)

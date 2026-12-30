@@ -45,12 +45,12 @@ end
 
 function T.which_language_a_text_is_in()
 	local function name(...)
-		local one = languages.of(shipped, ...)
+		local one = languages.find_by_file(shipped, ...)
 		return one and one.name
 	end
 	eq(name("/x/types.d.ts", ""), "typescript")
 	eq(name("run", "#!/usr/bin/env -S python3.12 -u\n"), "python")
-	local template, around = languages.of(shipped, "page.html.j2", "")
+	local template, around = languages.find_by_file(shipped, "page.html.j2", "")
 	eq(template.name .. " " .. around.name, "jinja2 html")
 end
 
@@ -58,7 +58,7 @@ function T.marks_move_with_what_is_typed()
 	local marks = { { from_byte = 0, to_byte = 5, name = "keyword" }, { from_byte = 6, to_byte = 9, name = "variable" } }
 	local function after(...)
 		local out = {}
-		for i, one in ipairs(colorers.moved(marks, { ... })) do out[i] = one.from_byte .. "-" .. one.to_byte end
+		for i, one in ipairs(colorers.apply_edits(marks, { ... })) do out[i] = one.from_byte .. "-" .. one.to_byte end
 		return table.concat(out, " ")
 	end
 	eq(after({ at = 2, removed = 0, added = "xy" }), "0-7 8-11")

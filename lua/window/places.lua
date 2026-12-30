@@ -26,7 +26,7 @@
 --: Room = OneOf(KeepsFree, StaysOut, Ignores)
 --: Ordinary = { is = "ordinary" }
 --: Pinned = { is = "pinned", level = Level, edges = Edges, gaps = Optional(Gaps), width = Optional(Number), height = Optional(Number), room = Room, screen = Optional(String), keyboard = Keyboard }
---: Where = OneOf(Ordinary, Pinned)
+--: WindowRole = OneOf(Ordinary, Pinned)
 
 local M = {}
 
@@ -43,14 +43,14 @@ function M.kept_edge(pinned)
 end
 
 function M.screen(where)
-	--: is(where, Where)
+	--: is(where, WindowRole)
 	--: returns(Optional(String))
 	if where.is == "ordinary" then return nil end
 	return where.screen
 end
 
 function M.problem(where)
-	--: is(where, Where)
+	--: is(where, WindowRole)
 	--: returns(Optional(String))
 	if where.is == "ordinary" then return nil end
 	if where.room.is == "keeps free" and not M.kept_edge(where) then return "room can only be kept free at one edge of the screen" end

@@ -39,12 +39,12 @@ local BLOCK = 512
 
 --: Library = { path = Function({}, { Optional(String) }), address = addresses.Address, bytes = Number, host = String, licenses = String, build = Build, folder = String }
 --: Options = { files = on_disk.Files, platform = String, folder = Optional(String) }
---: Tools = { now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), memory = memories.Memory }
---: extends(Tools, results.Tools)
---: Fetching = { visitor = visiting.Visitor, saving = savings.Saving, tools = Tools, library = Library }
+--: PdfiumDownloadDependencies = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), memory = memories.Memory }
+--: extends(PdfiumDownloadDependencies, results.EventLoop)
+--: Fetching = { visitor = visiting.Visitor, saving = savings.Saving, dependencies = PdfiumDownloadDependencies, library = Library }
 --: Member = { path = String, left = Number, padding = Number, parts = List(String) }
 
-function M.find(o)
+function M.find_library(o)
 	--: is(o, Options)
 	--: returns(Optional(Library))
 	local build = BUILDS[o.platform]
@@ -114,11 +114,11 @@ local function untar(wanted, file)
 end
 
 function M.fetch(o, told)
-	--: is(o, Fetching); is(told, results.Told(String))
-	--: returns(results.Running)
-	local library, steps = o.library, results.steps()
+	--: is(o, Fetching); is(told, results.ResultCallback(String))
+	--: returns(results.Operation)
+	local library, steps = o.library, results.create_operation_sequence()
 	local build = library.build
-	steps.now(o.visitor.fetch(library.address, build.bytes, function(got)
+	steps.set_current_operation(o.visitor.fetch(library.address, build.bytes, function(got)
 		if got.is ~= "done" then return told(got) end
 		local content, sum = got.value.content, hash.sha256_in_pieces()
 		local found, texts = nil, {} --: is(found, Optional(String)); is(texts, List({ path = String, content = String }))
@@ -136,7 +136,7 @@ function M.fetch(o, told)
 				o.saving.replace(text and library.folder .. "/" .. text.path or path, text and text.content or whole, function(ok, why)
 					if not ok then return told(results.failed("Can't save PDFium: " .. (why or ""))) end
 					if text then return next_one() end
-					told(results.done("pdfium=" .. path))
+					told(results.success("pdfium=" .. path))
 				end)
 			end
 			next_one()
@@ -144,11 +144,11 @@ function M.fetch(o, told)
 		local function unpack_()
 			--: returns()
 			if hash.hex(sum.finish()) ~= build.sha256 then return told(results.failed("The PDFium download has the wrong checksum.")) end
-			local decoder = inflates(o.tools.memory).decoder()
+			local decoder = inflates(o.dependencies.memory).decoder()
 			local take = untar(function(path) return path == build.member or path:find("^licenses/[%w_.-]+$") ~= nil or path == "LICENSE" end, function(path, one)
 				if path == build.member then found = M.shortened(build, one) else texts[#texts + 1] = { path = path == "LICENSE" and "licenses/pdfium-binaries.txt" or path, content = one } end
 			end)
-			unpacked.slowly(o.tools, steps, content, function(piece)
+			unpacked.slowly(o.dependencies, steps, content, function(piece)
 				local ok, why = decoder:push(piece, take)
 				return not ok and (why or "it's damaged") or nil
 			end, function(why)
@@ -157,7 +157,7 @@ function M.fetch(o, told)
 				save()
 			end)
 		end
-		unpacked.slowly(o.tools, steps, content, function(piece)
+		unpacked.slowly(o.dependencies, steps, content, function(piece)
 			sum.add(piece)
 			return nil
 		end, function()
@@ -165,7 +165,7 @@ function M.fetch(o, told)
 			unpack_()
 		end)
 	end))
-	return steps.running
+	return steps.operation
 end
 
 return M

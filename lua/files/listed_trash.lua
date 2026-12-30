@@ -13,11 +13,11 @@ local trashes = require("files.trash")
 
 --: local Row = trashed.Row
 --: local Changes = trashed.Changes
---: local Running = results.Running
+--: local Running = results.Operation
 --: Options = {
 --:   trash = trashes.Trash,
---:   at = Function({ String }, { folder.Folder }),
---:   tools = results.Tools,
+--:   get_folder = Function({ String }, { folder.Folder }),
+--:   event_loop = results.EventLoop,
 --: }
 -- row: as it's told. mark: another one when the row is.
 --: Known = {
@@ -41,7 +41,7 @@ function M.key(path)
 end
 
 local function row_of(noted)
-	--: is(noted, trashes.Noted)
+	--: is(noted, trashes.TrashInfo)
 	--: returns(Known)
 	local at = noted.trashed_at_unix_seconds
 	local row = { key = M.key(noted.path), name = noted.origin:match("([^/]+)/*$") or noted.origin, properties = { { is = "text", name = trashed.PATH, text = noted.path }, { is = "text", name = trashed.ORIGIN, text = noted.origin } } } --: is(row, Row)
@@ -53,7 +53,7 @@ end
 function M.new(o)
 	--: is(o, Options)
 	--: returns(Optional(trashed.Listing))
-	local list, folders, tools = o.trash.list, o.trash.folders, o.tools
+	local list, folders, tools = o.trash.list, o.trash.folders, o.event_loop
 	if not list or not folders then return nil end
 	local known, is_listed = {}, false --: is(known, Map(String, Known))
 	local followers = {} --: is(followers, List(results.Follower(Changes)))
@@ -81,7 +81,7 @@ function M.new(o)
 				for from = 1, math.max(#changes.rows, 1), PART do
 					local part = { rows = {}, gone = from == 1 and changes.gone or {} } --: is(part, Changes)
 					for i = from, math.min(from + PART - 1, #changes.rows) do part.rows[#part.rows + 1] = changes.rows[i] end
-					for _, follower in ipairs({ unpack(followers) }) do follower.heard(part) end
+					for _, follower in ipairs({ unpack(followers) }) do follower.on_event(part) end
 				end
 			end
 			done(rows)
@@ -92,7 +92,7 @@ function M.new(o)
 		--: returns()
 		if is_asked then return end
 		is_asked = true
-		tools.wake(function()
+		tools.schedule(function()
 			is_asked = false
 			if #followers > 0 then look(function() end) end
 		end, tools.now_ms() + PAUSE_MS)
@@ -105,14 +105,14 @@ function M.new(o)
 		for path, one in pairs(watched) do
 			if not wanted[path] then
 				watched[path], is_other = nil, true
-				one.stop()
+				one.cancel()
 			end
 		end
 		for path in pairs(wanted) do
 			if watched[path] then continue end
-			local follow = o.at(path).follow_changes
+			local follow = o.get_folder(path).follow_changes
 			is_other = true
-			watched[path] = follow and follow({ started = function() end, interrupted = function() end, heard = function() ask() end }) or { stop = function() end }
+			watched[path] = follow and follow({ started = function() end, interrupted = function() end, on_event = function() ask() end }) or { cancel = function() end }
 		end
 		return is_other
 	end
@@ -123,7 +123,7 @@ function M.new(o)
 			return
 		end
 		if watch() then ask() end
-		tools.wake(look_on, tools.now_ms() + LOOK_MS)
+		tools.schedule(look_on, tools.now_ms() + LOOK_MS)
 	end
 
 	local own = { list = function(told)
@@ -133,16 +133,16 @@ function M.new(o)
 			is_over = true
 			local function part(from)
 				--: is(from, Number)
-				--: returns(results.Done(results.Part(Row)))
+				--: returns(results.Success(results.ListPage(Row)))
 				local items = {} --: is(items, List(Row))
 				for i = from, math.min(from + PART - 1, #found) do items[#items + 1] = found[i] end
-				local more = nil --: is(more, Optional(Function({ results.Told(results.Part(Row)) }, { Running })))
-				if from + PART <= #found then more = function(hear) return results.later(tools, hear, part(from + PART)) end end
-				return results.part(items, more, {})
+				local more = nil --: is(more, Optional(Function({ results.ResultCallback(results.ListPage(Row)) }, { Running })))
+				if from + PART <= #found then more = function(hear) return results.deliver_later(tools, hear, part(from + PART)) end end
+				return results.list_page_result(items, more, {})
 			end
-			results.later(tools, told, part(1))
+			results.deliver_later(tools, told, part(1))
 		end)
-		return { stop = function()
+		return { cancel = function()
 			if is_over then return end
 			is_over = true
 			told({ is = "stopped" })
@@ -153,22 +153,22 @@ function M.new(o)
 			if is_over then return end
 			is_over = true
 			local one = known[key]
-			results.later(tools, told, results.done(one and one.row or nil))
+			results.deliver_later(tools, told, results.success(one and one.row or nil))
 		end)
-		return { stop = function()
+		return { cancel = function()
 			if is_over then return end
 			is_over = true
 			told({ is = "stopped" })
 		end }
 	end, follow_changes = function(follower)
 		followers[#followers + 1] = follower
-		follower.started({ can_have_missed_some = false })
+		follower.started({ can_have_missed_events = false })
 		watch()
 		if not looks then
 			looks = look_on
-			tools.wake(look_on, tools.now_ms() + LOOK_MS)
+			tools.schedule(look_on, tools.now_ms() + LOOK_MS)
 		end
-		return { stop = function()
+		return { cancel = function()
 			for i, one in ipairs(followers) do
 				if one == follower then
 					table.remove(followers, i)

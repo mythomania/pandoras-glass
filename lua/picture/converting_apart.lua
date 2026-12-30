@@ -66,12 +66,12 @@ function M.start(begin)
 	end
 	local hand = { look_through = function(what, heard)
 		hearing = heard
-		local list = { "look", json.write(picture_formats.written(what.copy_format)), what.has_subfolders and "deep" or "" } --: is(list, List(String))
+		local list = { "look", json.write(picture_formats.json_from_options(what.copy_format)), what.has_subfolders and "deep" or "" } --: is(list, List(String))
 		for _, one in ipairs(what.picked_paths) do list[#list + 1] = one end
 		send(list)
 	end, convert_image = function(found, how, part, give)
 		told = give
-		send({ "convert", json.write(picture_formats.written(how)), part, found.original_path, found.copy_folder, found.copy_name })
+		send({ "convert", json.write(picture_formats.json_from_options(how)), part, found.original_path, found.copy_folder, found.copy_name })
 	end, stop_image = function(give)
 		stopped = give
 		send({ "stop" })
@@ -79,9 +79,9 @@ function M.start(begin)
 		is_closed = true
 		if link then link:close() end
 	end, converter_lost = nil } --: is(hand, converting.ImageConverter)
-	link = streams.link(stream, { got = function(data)
+	link = streams.link(stream, { on_data = function(data)
 		for _, message in ipairs(read(data)) do if not is_closed then hear(telling.unpacked(message)) end end
-	end, ended = function(trouble)
+	end, on_ended = function(trouble)
 		local lost = hand.converter_lost
 		if lost and not is_closed then lost(trouble) end
 	end })
@@ -126,7 +126,7 @@ function M.serve(stream, hand)
 			end)
 		end
 	end
-	link = streams.link(stream, { got = function(data) for _, message in ipairs(read(data)) do hear(telling.unpacked(message)) end end, ended = function() is_over = true end })
+	link = streams.link(stream, { on_data = function(data) for _, message in ipairs(read(data)) do hear(telling.unpacked(message)) end end, on_ended = function() is_over = true end })
 	return function() return is_over end
 end
 

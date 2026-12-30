@@ -71,11 +71,11 @@ local floor, max, min, huge = math.floor, math.max, math.min, math.huge
 --: DocumentSource = { is = "document", document = documents.Document }
 --: Source = OneOf(PageSource, DocumentSource)
 --: Loaded = { content = results.Content(String) }
---: Load = Function({ outside.Wanted, results.Told(results.Content(String)) }, { results.Running })
---: ReadPicture = Function({ String, results.Told(paints.Image) }, { results.Running })
---: Highlight = { marks = Function({ documents.Code, Function({ List(colorers.Mark) }, {}) }, {}), color = Function({ String }, { Optional(Number) }) }
+--: Load = Function({ outside.Wanted, results.ResultCallback(results.Content(String)) }, { results.Operation })
+--: ReadPicture = Function({ String, results.ResultCallback(paints.Image) }, { results.Operation })
+--: Highlight = { marks = Function({ documents.Code, Function({ List(colorers.HighlightedRange) }, {}) }, {}), color = Function({ String }, { Optional(Number) }) }
 --: Heading = { level = Number, name = String, id = String }
---: Options = { fonts = fonts.Fonts, math_families = List(String), look = Function({}, { from_document.Look }), is_dark = Function({}, { Boolean }), load = Optional(Load), picture = Optional(ReadPicture), image = Optional(ReadPicture), highlight = Optional(Highlight), halo = Optional(Function({}, { Optional(lists.Halo) })), is_clear = Optional(Boolean), colored = Function({ documents.Code }, { Optional(syntax.Node) }), follow = Function({ String }, {}), instead = Optional(from_document.Instead) }
+--: Options = { fonts = fonts.Fonts, math_families = List(String), get_document_style = Function({}, { from_document.DocumentStyle }), is_dark = Function({}, { Boolean }), load = Optional(Load), picture = Optional(ReadPicture), image = Optional(ReadPicture), highlight = Optional(Highlight), get_text_halo = Optional(Function({}, { Optional(lists.Halo) })), is_clear = Optional(Boolean), colored = Function({ documents.Code }, { Optional(syntax.Node) }), follow = Function({ String }, {}), instead = Optional(from_document.GetImageReplacement) }
 -- text: its number on the page. byte: in it.
 --: Point = { text = Number, byte = Number }
 -- Something in a page that can be pressed. to: where it leads, nil for the summary of a <details>. rects: where it's seen in its piece. name: for those who can't see it.
@@ -83,7 +83,7 @@ local floor, max, min, huge = math.floor, math.max, math.min, math.huge
 -- What of a piece is to be said: role as in ARIA. level: of a heading.
 --: Said = { role = String, name = String }
 -- h: with the room above it. wide: how far what's in it reaches, which can be further than the room. leads: in their order. said: what it is for those who can't see it.
---: Piece = { h = Number, wide = Number, above = Number, body = Placed, behind = List(Placed), number = Number, leads = List(Lead), said = Said, from = Number, to = Number }
+--: Piece = { h = Number, wide = Number, space_above = Number, body = Placed, behind = List(Placed), number = Number, leads = List(Lead), said = Said, from = Number, to = Number }
 --: Room = { w = Number, h = Number, screen_w = Number, screen_h = Number, density = Number }
 --: Found = { text = Number, from = Number, to = Number }
 -- image, bytes: nil while they are on their way, or if there are none.
@@ -102,11 +102,11 @@ function M.new(options)
 	local page = { root = tree.element("html", {}, -1), quirks = "no" }
 	--: is(page, tree.Page)
 	local texts, pieces, held, former, sheets_held, opened, waiting, old, found, found_in = {}, {}, {}, {}, {}, {}, {}, {}, {}, {}
-	--: is(texts, Map(Number, String)); is(pieces, Map(String, Piece)); is(held, Map(String, Held)); is(former, Map(String, Held)); is(sheets_held, Map(String, String)); is(opened, Map(Element, Boolean)); is(waiting, List(results.Running)); is(old, List(String)); is(found, List(Found)); is(found_in, Map(Number, List(Found)))
+	--: is(texts, Map(Number, String)); is(pieces, Map(String, Piece)); is(held, Map(String, Held)); is(former, Map(String, Held)); is(sheets_held, Map(String, String)); is(opened, Map(Element, Boolean)); is(waiting, List(results.Operation)); is(old, List(String)); is(found, List(Found)); is(found_in, Map(Number, List(Found)))
 	local room = { w = 600, h = 400, screen_w = 600, screen_h = 400, density = 1 }
 	--: is(room, Room)
 	local sources, tints = {}, {} --: is(sources, Map(Element, documents.Block)); is(tints, Map(documents.Code, List(paint.Tint)))
-	local self = setmetatable({ sources = sources, tints = tints, options = options, page = page, sheets = styles.open(page, {}), sheet = "", changes = changes.new(), texts = texts, pieces = pieces, held = held, former = former, sheets_held = sheets_held, opened = opened, waiting = waiting, old = old, found = found, found_in = found_in, looked = 0,
+	local self = setmetatable({ sources = sources, tints = tints, options = options, page = page, sheets = styles.open(page, {}), sheet = "", changes = changes.new(), texts = texts, pieces = pieces, held = held, former = former, sheets_held = sheets_held, opened = opened, pending_operations = waiting, old = old, found = found, found_in = found_in, looked = 0,
 		room = room, laid = nil, formula = nil, source = nil, from = nil, to = nil, version = 0, report = nil, wanted = "", ignores_case = true }, Viewing)
 	--: is(self.formula, Optional(Function({ Element, properties.Style }, { laying.Laid }))); is(self.laid, Optional(Laid)); is(self.source, Optional(Source)); is(self.from, Optional(Point)); is(self.to, Optional(Point)); is(self.report, Optional(outside.Report))
 	return self
@@ -116,7 +116,7 @@ local function wrote(self)
 	--: is(self, Viewing)
 	--: returns()
 	self.version = self.version + 1
-	self.changes:wrote("")
+	self.changes:record_change("")
 end
 
 -- What the page asks for ---------------------------------------------------------------------------------------------------------
@@ -144,26 +144,26 @@ local function ask(self, address, what, heard)
 		-- What was asked for by something that isn't shown any more is nobody's.
 		if result.is == "done" then if self.source == source then heard(result.value) end else end
 	end
-	--: is(told, results.Told(results.Content(String)))
+	--: is(told, results.ResultCallback(results.Content(String)))
 	local wish = { address = address, what = what }
 	--: is(wish, outside.Wanted)
 	if source and what == "picture" then
 		local read = nil
-		--: is(read, Optional(Function({ documents.Picture, results.Told(results.Content(String)) }, { results.Running })))
+		--: is(read, Optional(Function({ documents.Picture, results.ResultCallback(results.Content(String)) }, { results.Operation })))
 		if source.is == "document" then read = source.document.read_picture else end
 		if read then
 			local picture = { is = "picture", from_byte = 0, to_byte = 0, address = address, title = nil }
 			--: is(picture, documents.Picture)
-			self.waiting[#self.waiting + 1] = read(picture, function(result)
+			self.pending_operations[#self.pending_operations + 1] = read(picture, function(result)
 				--: is(result, results.Result(results.Content(String)))
 				if result.is == "done" then told(result) else
-					if load and self.source == source then self.waiting[#self.waiting + 1] = load(wish, told) end
+					if load and self.source == source then self.pending_operations[#self.pending_operations + 1] = load(wish, told) end
 				end
 			end)
 			return
 		end
 	end
-	if load then self.waiting[#self.waiting + 1] = load(wish, told) end
+	if load then self.pending_operations[#self.pending_operations + 1] = load(wish, told) end
 end
 
 local function image_of(self, element)
@@ -187,7 +187,7 @@ local function image_of(self, element)
 	end
 	local direct = self.options.image
 	if direct and address ~= "" and not address:find("^%s*[dD][aA][tT][aA]:") then
-		self.waiting[#self.waiting + 1] = direct(address, function(result)
+		self.pending_operations[#self.pending_operations + 1] = direct(address, function(result)
 			--: is(result, results.Result(paints.Image))
 			if result.is == "done" then shows(result.value) else end
 		end)
@@ -196,7 +196,7 @@ local function image_of(self, element)
 			if self.held[address] ~= own then return end
 			own.bytes = bytes
 			if not read then return wrote(self) end
-			self.waiting[#self.waiting + 1] = read(bytes, function(result)
+			self.pending_operations[#self.pending_operations + 1] = read(bytes, function(result)
 				--: is(result, results.Result(paints.Image))
 				if result.is == "done" then shows(result.value) else end
 			end)
@@ -270,8 +270,8 @@ local function lay(self)
 		end
 	end
 	local setting = setting_of(self)
-	local styling = styles.at(self.sheets, setting)
-	local boxed = boxes.of(self.page, styling, { is_open = function(element)
+	local styling = styles.create_styling(self.sheets, setting)
+	local boxed = boxes.create(self.page, styling, { is_open = function(element)
 		--: is(element, Element)
 		local own = self.opened[element]
 		if own == nil then return element.attributes.open ~= nil end
@@ -302,7 +302,7 @@ local function lay(self)
 	end })
 	local flow = layer.flow(room.w, room.h)
 	local color, bare = paint.canvas(self.page, styling)
-	local own = { styling = styling, boxed = boxed, layer = layer, flow = flow, keys = {}, index = {}, canvas = color, bare = bare, marked_w = styles.widths(self.sheets, setting), w = room.w }
+	local own = { styling = styling, boxed = boxed, layer = layer, flow = flow, keys = {}, index = {}, canvas = color, bare = bare, marked_w = styles.list_width_breakpoints(self.sheets, setting), w = room.w }
 	--: is(own, Laid)
 	local counts = {}
 	--: is(counts, Map(String, Number))
@@ -338,12 +338,12 @@ function Viewing:fit(w, h, screen_w, screen_h, density)
 	if density ~= room.density or h ~= room.h then self.laid = nil end
 	self.pieces = {}
 	-- Whoever shows a piece has it as it was in the other room: whether it's too wide, and what is in it.
-	self.changes:wrote("")
+	self.changes:record_change("")
 end
 
 function Viewing:restyle()
 	local source = self.source
-	if source then self:show(source) end
+	if source then self:set_source(source) end
 end
 
 local function unfolding(self)
@@ -351,11 +351,11 @@ local function unfolding(self)
 	--: returns(List(Element))
 	local out = {}
 	--: is(out, List(Element))
-	for _, element in ipairs(tree.all(self.page.root)) do if element.name == "details" then out[#out + 1] = element end end
+	for _, element in ipairs(tree.list_elements_by_name(self.page.root)) do if element.name == "details" then out[#out + 1] = element end end
 	return out
 end
 
-function Viewing:show(source, is_newer)
+function Viewing:set_source(source, is_newer)
 	--: is(source, Source); is(is_newer, Optional(Boolean))
 	--: returns()
 	local before, from, to = self.laid, self.from, self.to
@@ -371,8 +371,8 @@ function Viewing:show(source, is_newer)
 		return nil
 	end
 	local kept_from, kept_to = keep(from), keep(to)
-	for _, one in ipairs(self.waiting) do one.stop() end
-	self.waiting, self.old = {}, before and before.keys or {}
+	for _, one in ipairs(self.pending_operations) do one.cancel() end
+	self.pending_operations, self.old = {}, before and before.keys or {}
 	local is_same = self.source == source
 	self.source, self.from, self.to = source, nil, nil
 	if not is_same then self.former, self.held, self.sheets_held = is_newer and self.held or {}, {}, {} else
@@ -388,7 +388,7 @@ function Viewing:show(source, is_newer)
 	if source.is == "page" then self.page, self.sheet = html.read(source.html), ""
 	else
 		self.page, sources = from_document.page(source.document, { colored = self.options.colored, instead = self.options.instead })
-		self.sheet = from_document.sheet(self.options.look())
+		self.sheet = from_document.sheet(self.options.get_document_style())
 	end
 	self.sources, self.tints = sources, {}
 	for i, one in ipairs(unfolding(self)) do
@@ -490,7 +490,7 @@ local function extent(one, x)
 	if content and content.is == "lines" then reach = x + one.content_x + content.laid.w else end
 	for _, child in ipairs(one.children) do reach = max(reach, extent(child, x)) end
 	if not scrolls or not style then return max(right, reach) end
-	local after = placed.at(style.padding_right, one.w) + placed.edge(style.border_right)
+	local after = placed.resolve_length(style.padding_right, one.w) + placed.get_used_border_width(style.border_right)
 	if reach + after > right + 0.5 then
 		right = reach + after
 		one.w = right - x
@@ -541,7 +541,7 @@ local function readable(self, number, from, to, has_pictures)
 	end))
 end
 
-function Viewing:piece(key)
+function Viewing:get_block_layout(key)
 	--: is(key, String)
 	--: returns(Optional(Piece))
 	self.changes:read("")
@@ -575,7 +575,7 @@ function Viewing:piece(key)
 				is_open = self.opened[details]
 				if is_open == nil then is_open = details.attributes.open ~= nil end
 			end
-			lead = { element = around, to = is_link and around.attributes.href or nil, name = inline.plain(tree.words(around)):gsub("%s+", " "):match("^%s*(.-)%s*$") or "", rects = {}, is_open = is_open }
+			lead = { element = around, to = is_link and around.attributes.href or nil, name = inline.plain(tree.get_text_content(around)):gsub("%s+", " "):match("^%s*(.-)%s*$") or "", rects = {}, is_open = is_open }
 			--: is(lead, Lead)
 		end
 		lead.rects[#lead.rects + 1] = rect
@@ -616,7 +616,7 @@ function Viewing:piece(key)
 	--: is(said, Said)
 	-- Whole pixels, so that a piece looks the same wherever it has been scrolled to.
 	h = max(0, floor(h + 0.5))
-	local made = { h = h, wide = extent(body, 0), above = leaf.above, body = body, behind = laid.behind(own.flow, number, body.y + body.h), number = number, leads = leads, said = said, from = leaf.from, to = leaf.to }
+	local made = { h = h, wide = extent(body, 0), space_above = leaf.above, body = body, behind = laid.layout_container_backgrounds(own.flow, number, body.y + body.h), number = number, leads = leads, said = said, from = leaf.from, to = leaf.to }
 	--: is(made, Piece)
 	self.pieces[key] = made
 	return made
@@ -663,7 +663,7 @@ local function tints_of(self, number)
 	if known then return known end
 	self.tints[code] = {}
 	by.marks(code, function(marks)
-		--: is(marks, List(colorers.Mark))
+		--: is(marks, List(colorers.HighlightedRange))
 		if not self.tints[code] then return end
 		local out = {} --: is(out, List(paint.Tint))
 		for _, one in ipairs(marks) do
@@ -679,12 +679,12 @@ end
 function Viewing:draw(key, list, is_behind, is_body)
 	--: is(key, String); is(list, lists.DisplayList); is(is_behind, Boolean); is(is_body, Boolean)
 	--: returns()
-	local one, own, formula = self:piece(key), lay(self), self.formula
+	local one, own, formula = self:get_block_layout(key), lay(self), self.formula
 	if not one or not formula then return end
-	local options = { picture = function(element) return image_of(self, element) end, formula = formula, look = function(number) return ranges(self, number) end, colors = function(number) return tints_of(self, number) end, halo = self.options.halo and self.options.halo() or nil, bare = own.bare }
+	local options = { picture = function(element) return image_of(self, element) end, formula = formula, look = function(number) return ranges(self, number) end, colors = function(number) return tints_of(self, number) end, halo = self.options.get_text_halo and self.options.get_text_halo() or nil, bare = own.bare }
 	--: is(options, paint.Options)
-	if is_behind then for _, around in ipairs(one.behind) do paint.into(list, around, 0, one.above, options) end end
-	if is_body then paint.into(list, one.body, 0, one.above, options) end
+	if is_behind then for _, around in ipairs(one.behind) do paint.draw(list, around, 0, one.space_above, options) end end
+	if is_body then paint.draw(list, one.body, 0, one.space_above, options) end
 end
 
 -- The color behind all of it: white if the page says nothing, as in browsers.
@@ -700,7 +700,7 @@ function Viewing:stamp(key)
 	--: returns(List(Number))
 	self.changes:read("")
 	self.changes:read("selection")
-	local one, from, to = self:piece(key), self.from, self.to
+	local one, from, to = self:get_block_layout(key), self.from, self.to
 	if not one then return { 0 } end
 	local out = { self.version }
 	--: is(out, List(Number))
@@ -719,24 +719,24 @@ end
 function Viewing:point(key, x, y)
 	--: is(key, String); is(x, Number); is(y, Number)
 	--: returns(Optional(Point))
-	local one = self:piece(key)
+	local one = self:get_block_layout(key)
 	if not one then return nil end
 	local all, best, nearest = {}, nil, huge
 	--: is(all, List(Shown)); is(best, Optional(Shown))
-	shown_in(one.body, 0, one.above, all, false)
+	shown_in(one.body, 0, one.space_above, all, false)
 	for _, own in ipairs(all) do
 		local dy, dx = max(own.y - y, y - own.y - own.h, 0), max(own.x - x, x - own.x - own.w, 0)
 		local far = dy * 1000 + dx
 		if far < nearest then best, nearest = own, far end
 	end
 	if not best then return nil end
-	return { text = best.number, byte = inline.place(best.laid, x - best.x, y - best.y) }
+	return { text = best.number, byte = inline.find_byte_at_point(best.laid, x - best.x, y - best.y) }
 end
 
 function Viewing:link_at(key, x, y)
 	--: is(key, String); is(x, Number); is(y, Number)
 	--: returns(Optional(Lead))
-	local one = self:piece(key)
+	local one = self:get_block_layout(key)
 	for _, lead in ipairs(one and one.leads or {}) do
 		for _, rect in ipairs(lead.rects) do if x >= rect.x and x < rect.x + rect.w and y >= rect.y and y < rect.y + rect.h then return lead end end
 	end
@@ -747,7 +747,7 @@ function Viewing:select(from, to)
 	--: is(from, Optional(Point)); is(to, Optional(Point))
 	--: returns()
 	self.from, self.to = from, to
-	self.changes:wrote("selection")
+	self.changes:record_change("selection")
 end
 
 function Viewing:unselect() if self.from then self:select(nil, nil) end end
@@ -838,7 +838,7 @@ function Viewing:find_more()
 		--: is(block, documents.Paragraph)
 		blocks[#blocks + 1], numbers[block] = block, number
 	end
-	for _, one in ipairs(documents.find(blocks, self.wanted, self.ignores_case)) do
+	for _, one in ipairs(documents.find_text(blocks, self.wanted, self.ignores_case)) do
 		local number = numbers[one.block] or 0
 		local place, own = { text = number, from = one.from_byte, to = one.to_byte }, self.found_in[number] or {}
 		--: is(place, Found)
@@ -945,11 +945,11 @@ local function shown_text(self, number)
 	--: is(self, Viewing); is(number, Number)
 	--: returns(Optional(Shown))
 	local key = key_with(self, number)
-	local one = key and self:piece(key)
+	local one = key and self:get_block_layout(key)
 	if not one then return nil end
 	local all = {}
 	--: is(all, List(Shown))
-	shown_in(one.body, 0, one.above, all, false)
+	shown_in(one.body, 0, one.space_above, all, false)
 	for _, own in ipairs(all) do if own.number == number then return own end end
 	return nil
 end
@@ -983,16 +983,16 @@ function Viewing:beside(point, how)
 	local line = lines[at]
 	if not line then return nil end
 	if how == "first" then return { text = point.text, byte = line.from } elseif how == "last" then return { text = point.text, byte = line.to } end
-	local rects = inline.rects(own.laid, max(line.from, min(point.byte, line.to - 1)), max(line.from, min(point.byte, line.to - 1)) + 1)
+	local rects = inline.get_range_rectangles(own.laid, max(line.from, min(point.byte, line.to - 1)), max(line.from, min(point.byte, line.to - 1)) + 1)
 	local rect = rects[1]
 	local x = rect and own.x + (point.byte >= line.to and rect.x + rect.w or rect.x) or own.x
 	local next_line = lines[at + (how == "below" and 1 or -1)]
-	if next_line then return { text = point.text, byte = inline.place(own.laid, x - own.x, next_line.top + next_line.h / 2) } end
+	if next_line then return { text = point.text, byte = inline.find_byte_at_point(own.laid, x - own.x, next_line.top + next_line.h / 2) } end
 	local other = point.text + (how == "below" and 1 or -1)
 	local there = other >= 1 and other <= count and shown_text(self, other) or nil
 	if not there then return nil end
 	local edge = there.laid.lines[how == "below" and 1 or #there.laid.lines]
-	return { text = other, byte = edge and inline.place(there.laid, x - there.x, edge.top + edge.h / 2) or 0 }
+	return { text = other, byte = edge and inline.find_byte_at_point(there.laid, x - there.x, edge.top + edge.h / 2) or 0 }
 end
 
 function Viewing:next(by, from)
@@ -1018,13 +1018,13 @@ function Viewing:go(name)
 	--: returns(Optional(String))
 	local wanted = nil
 	--: is(wanted, Optional(Element))
-	for _, element in ipairs(tree.all(self.page.root)) do if not wanted and (element.attributes.id == name or element.name == "a" and element.attributes.name == name) then wanted = element end end
+	for _, element in ipairs(tree.list_elements_by_name(self.page.root)) do if not wanted and (element.attributes.id == name or element.name == "a" and element.attributes.name == name) then wanted = element end end
 	if not wanted then return nil end
 	local own = lay(self)
 	-- The first text in it, or after it.
 	local order, at = {}, 0
 	--: is(order, Map(Element, Number))
-	for i, element in ipairs(tree.all(self.page.root)) do order[element] = i end
+	for i, element in ipairs(tree.list_elements_by_name(self.page.root)) do order[element] = i end
 	local from = order[wanted] or 0
 	for i, leaf in ipairs(own.flow.leaves) do
 		local last = leaf.element and order[leaf.element] or 0
@@ -1046,9 +1046,9 @@ end
 function Viewing:headings()
 	--: returns(List(Heading))
 	local out = {} --: is(out, List(Heading))
-	for _, element in ipairs(tree.all(self.page.root)) do
+	for _, element in ipairs(tree.list_elements_by_name(self.page.root)) do
 		local level, id = element.name:match("^h([1-6])$"), element.attributes.id
-		if level and id then out[#out + 1] = { level = tonumber(level) or 1, name = inline.plain(tree.words(element)), id = id } end
+		if level and id then out[#out + 1] = { level = tonumber(level) or 1, name = inline.plain(tree.get_text_content(element)), id = id } end
 	end
 	return out
 end
@@ -1104,13 +1104,13 @@ function Viewing:outside()
 	self.changes:read("")
 	local known = self.report
 	if not known then
-		known = outside.of(self.page, self.sheets, { setting = setting_of(self), is_any_width = true, is_any_look = true })
+		known = outside.find(self.page, self.sheets, { setting = setting_of(self), is_any_width = true, is_any_look = true })
 		self.report = known
 	end
 	return known
 end
 
-function Viewing:missing() return outside.said(self:outside()) end
+function Viewing:missing() return outside.summarize(self:outside()) end
 
 function Viewing:unloaded()
 	--: returns(List(outside.Wanted))
@@ -1146,7 +1146,7 @@ function Viewing:html()
 	end
 	local head = nil
 	--: is(head, Optional(Element))
-	for _, element in ipairs(tree.all(own.root)) do
+	for _, element in ipairs(tree.list_elements_by_name(own.root)) do
 		local attributes = element.attributes
 		if element.name == "head" then head = head or element
 		elseif element.name == "img" then
@@ -1161,7 +1161,7 @@ function Viewing:html()
 			if text and parent then
 				local style = tree.element("style", { media = attributes.media or "all" }, -1)
 				-- Nothing in it can end the element early.
-				tree.add(style, tree.text((text:gsub("<", "\\3c "))))
+				tree.append_child(style, tree.text((text:gsub("<", "\\3c "))))
 				tree.insert(parent, style, element)
 				tree.remove(element)
 			end
@@ -1169,8 +1169,8 @@ function Viewing:html()
 	end
 	if self.sheet ~= "" and head then
 		local style = tree.element("style", {}, -1)
-		tree.add(style, tree.text(self.sheet))
-		tree.add(head, style)
+		tree.append_child(style, tree.text(self.sheet))
+		tree.append_child(head, style)
 	end
 	return own
 end

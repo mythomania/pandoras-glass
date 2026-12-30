@@ -26,10 +26,10 @@ local MEMORY = 2 ^ 32
 local PIECE = 2 ^ 22
 local MOST_SIDE, MOST_PICTURES = 65535, 2 ^ 16
 
---: Options = { files = on_disk.Files, memory = memories.Memory, root = String, start = Function({ processes.Work }, { Optional(processes.Process), Optional(String) }), library = Function({}, { Optional(String), Optional(String) }) }
+--: Options = { files = on_disk.Files, memory = memories.Memory, root = String, start = Function({ processes.SandboxedProcessOptions }, { Optional(processes.Process), Optional(String) }), library = Function({}, { Optional(String), Optional(String) }) }
 --: What = { format = String, width = Number, height = Number, quality = Number, effort = Number, loops = Number, icc = Optional(String), exif = Optional(String), xmp = Optional(String) }
 --: Told = Function({ Optional(String), Optional(String) }, {})
---: Job = { add = Function({ memories.Bytes, Number }, { Optional(Boolean), Optional(String) }), finish = Function({ Told }, { results.Running }), drop = Function({}, {}) }
+--: Job = { add = Function({ memories.Bytes, Number }, { Optional(Boolean), Optional(String) }), finish = Function({ Told }, { results.Operation }), drop = Function({}, {}) }
 --: Writing = { has = Function({ String }, { Boolean }), missing = Function({}, { Optional(String) }), begin = Function({ What }, { Optional(Job), Optional(String) }) }
 
 local function four(n)
@@ -82,23 +82,23 @@ function M.new(o)
 		end
 		local function finish(told)
 			--: is(told, Told)
-			--: returns(results.Running)
+			--: returns(results.Operation)
 			local function fail(trouble)
 				--: is(trouble, Optional(String))
 				--: returns()
 				drop()
 				told(nil, trouble or "the image can't be written")
 			end
-			local running = { stop = function()
+			local running = { cancel = function()
 				if not is_over then fail("it was stopped") end
-			end } --: is(running, results.Running)
+			end } --: is(running, results.Operation)
 			if is_over or process or count == 0 then
 				fail("there is nothing to write")
 				return running
 			end
 			-- What comes back is rarely larger than what went in, and exact ones can be for noise.
 			local work = { directory = o.root .. "/lua/", module = "picture/write_work", libraries = { library }, film = file, readable = {},
-				limits = { memory = MEMORY, file = math.min(2 ^ 31, w * h * 4 * count * 2 + 2 ^ 20) }, start_ms = START_MS } --: is(work, processes.Work)
+				limits = { memory = MEMORY, file = math.min(2 ^ 31, w * h * 4 * count * 2 + 2 ^ 20) }, start_ms = START_MS } --: is(work, processes.SandboxedProcessOptions)
 			local new, trouble = o.start(work)
 			if not new then
 				fail(trouble)

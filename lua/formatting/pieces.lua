@@ -3,7 +3,7 @@ local s = require("formatting.style")
 
 local M = {}
 
-local at, gap, depth, first, tie, when = s.at, s.gap, s.depth, s.first, s.tie, s.when
+local at, gap, depth, first, tie, when = s.position_pattern, s.gap, s.depth, s.first_match, s.tie, s.when
 
 M.BLOCKS = "body orelse statements"
 M.OPERATORS = "and or && || .. + - * / % ^ == ~= != < > <= >= ?? & | ~ << >> ~>>"
@@ -34,7 +34,7 @@ M.comments_stay = first({ gap(at("_", "_", COMMENTS), "keep"), gap(at("_", COMME
 M.annotations_stay = when(s.next_is("Annotation"), gap(at("_", "_", BLOCKS), "keep"))
 
 -- A line that begins inside of something is a step deeper than the line where that begins.
-M.steps = first({
+M.indentation = first({
 	depth(at("Chunk Annotation", "_", "_"), "same"),
 	depth(at("_", "_", "end until else elseif clauses then do } ) ] -> |"), "same"),
 	depth(at("Clause", "if elseif", "_"), "same"),
@@ -42,7 +42,7 @@ M.steps = first({
 })
 
 -- Of a statement with its branches and of a table with its items, all gaps are decided together.
-M.parts = first({
+M.line_break_groups = first({
 	s.run(at("If", "clauses", "Clause"), "joined"), s.run(at("Table", "items", "Item"), "joined"),
 	-- `a .. b .. c` is read from the right.
 	when(s.same_operator(), s.run(at("Binary", "left right", "Binary"), "joined")),
@@ -73,7 +73,7 @@ function M.blanks_around_long(width)
 	--: returns(s.Style)
 	return first({
 		when(s.next_is("Annotation"), gap(at("_", BLOCKS .. " ;", BLOCKS .. " ;"), "line")),
-		when(s.any({ s.next_spans(width), s.last_spans(width) }), s.blank(at("Chunk", BLOCKS .. " ;", BLOCKS .. " ;"), 1)),
+		when(s.any_of({ s.next_spans(width), s.last_spans(width) }), s.blank(at("Chunk", BLOCKS .. " ;", BLOCKS .. " ;"), 1)),
 		M.no_blanks,
 	})
 end
@@ -85,7 +85,7 @@ function M.filled_tables(width)
 	return tie({
 		when(s.fits(width), first({ gap(at("Table", "{ , ;", "items"), "space"), gap(at("Table", "items , ;", "}"), "space") })),
 		gap(at("Table", "{", "items"), "line"), gap(at("Table", "items , ;", "}"), "line"),
-		when(s.all({ s.next_fits(width), s.no(s.next_spans(width)), s.no(s.last_spans(width)) }), gap(at("Table", ", ;", "items"), "space")), gap(at("Table", ", ;", "items"), "line"),
+		when(s.all_of({ s.next_fits(width), s.no(s.next_spans(width)), s.no(s.last_spans(width)) }), gap(at("Table", ", ;", "items"), "space")), gap(at("Table", ", ;", "items"), "line"),
 	})
 end
 -- Or each on its own.
@@ -105,14 +105,14 @@ function M.filled_lists(width)
 	--: is(width, Number)
 	--: returns(s.Style)
 	local where = at("Call MethodCall Return Local Assign GenericFor", ",", "args values names targets vars")
-	return tie({ when(s.no(s.more_than(FEW, "names targets vars")), gap(at("Local Assign GenericFor", ",", "names targets vars"), "space")), when(s.any({ s.first_line_fits(width), s.next_fits(width), s.all({ s.ends_with("Function Table"), s.last_opens(width), s.next_spans(width) }) }), gap(where, "space")), gap(where, "line") })
+	return tie({ when(s.no(s.more_than(FEW, "names targets vars")), gap(at("Local Assign GenericFor", ",", "names targets vars"), "space")), when(s.any_of({ s.first_line_fits(width), s.next_fits(width), s.all_of({ s.ends_with("Function Table"), s.last_opens(width), s.next_spans(width) }) }), gap(where, "space")), gap(where, "line") })
 end
 
 -- A line begins with the operator. All of a run do, or none.
 function M.operators_lead(width)
 	--: is(width, Number)
 	--: returns(s.Style)
-	return tie({ when(s.any({ s.first_line_fits(width), s.all({ s.ends_with("Function Table"), s.last_opens(width) }) }), gap(at("Binary", "left", OPERATORS), "space")), gap(at("Binary", "left", OPERATORS), "line") })
+	return tie({ when(s.any_of({ s.first_line_fits(width), s.all_of({ s.ends_with("Function Table"), s.last_opens(width) }) }), gap(at("Binary", "left", OPERATORS), "space")), gap(at("Binary", "left", OPERATORS), "line") })
 end
 
 function M.ternaries_lead(width)

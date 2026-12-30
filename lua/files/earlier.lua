@@ -6,12 +6,12 @@
 --   earlier.first(list) -> an Earlier that asks each in turn, and takes the first that doesn't answer nil at once; its label is that of the first
 local M = {}
 
---: Told = Function({ Optional(String) }, {})
---: Earlier = { label = String, follow = Function({ String, Told }, { Optional(Function({}, {})) }) }
+--: PreviousContentCallback = Function({ Optional(String) }, {})
+--: PreviousVersionSource = { label = String, follow = Function({ String, PreviousContentCallback }, { Optional(Function({}, {})) }) }
 
-function M.first(list)
-	--: is(list, List(Earlier))
-	--: returns(Earlier)
+function M.first_available_source(list)
+	--: is(list, List(PreviousVersionSource))
+	--: returns(PreviousVersionSource)
 	local first = list[1]
 	local own = { label = first and first.label or "", follow = function(path, told)
 		for _, one in ipairs(list) do
@@ -19,7 +19,7 @@ function M.first(list)
 			if stop then return stop end
 		end
 		return nil
-	end } --: is(own, Earlier)
+	end } --: is(own, PreviousVersionSource)
 	return own
 end
 

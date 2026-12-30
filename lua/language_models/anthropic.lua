@@ -13,7 +13,7 @@ local schema = require("net.schema")
 local streams = require("net.streams")
 
 --: local Json = json.Json
---: Options = { tools = http.Tools, reach = streams.Reach, key = results.Password(String), silent_ms = Number, effort = Optional(OneOf("low", "medium", "high")) }
+--: Options = { tools = http.HttpClientDependencies, reach = streams.Connector, key = results.Password(String), silent_ms = Number, effort = Optional(OneOf("low", "medium", "high")) }
 
 local VERSION = "2026-10-21"
 -- One has to be said. More than an answer usually needs, as what it thinks counts, too.
@@ -54,7 +54,7 @@ return function(options)
 				output_config = options.effort and object({ effort = options.effort }) or nil }, function(fields)
 				if fields.type == "error" then
 					local problem = schema.fields(fields.error)
-					return { trouble = events.trouble(STATUS[problem and schema.text(problem.type) or ""] or 400, fields, {}) }
+					return { trouble = events.error_result_from_response(STATUS[problem and schema.text(problem.type) or ""] or 400, fields, {}) }
 				end
 				local delta = schema.fields(fields.delta)
 				if fields.type == "content_block_delta" then return { text = delta and delta.type == "text_delta" and schema.text(delta.text) or nil } end
@@ -64,12 +64,12 @@ return function(options)
 		end }
 	end
 	return { list_models = function(told)
-		local steps, all = results.steps(), {}
+		local steps, all = results.create_operation_sequence(), {}
 		--: is(all, List(model.Model))
 		local function go(after)
 			--: is(after, String)
 			--: returns()
-			steps.now(events.get(how, "/v1/models?limit=100" .. after, function(result)
+			steps.set_current_operation(events.get_json(how, "/v1/models?limit=100" .. after, function(result)
 				if result.is ~= "done" then return told(result) end
 				for _, one in ipairs(schema.items(result.value.data) or {}) do
 					local own = schema.fields(one)
@@ -77,10 +77,10 @@ return function(options)
 					if own and id then all[#all + 1] = model_of(id, schema.text(own.display_name) or id, schema.number(own.max_tokens) or 4096) end
 				end
 				local last = schema.text(result.value.last_id)
-				if result.value.has_more == true and last then go("&after_id=" .. http.escape(last)) else told(results.done(all)) end
+				if result.value.has_more == true and last then go("&after_id=" .. http.escape(last)) else told(results.success(all)) end
 			end))
 		end
 		go("")
-		return steps.running
+		return steps.operation
 	end }
 end

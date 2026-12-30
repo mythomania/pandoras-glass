@@ -44,7 +44,7 @@ local function patch_of(text, first, ends, quote)
 end
 
 function M.loose(text, marks, quotes, from, to)
-	--: is(text, String); is(marks, List(colorers.Mark)); is(quotes, String); is(from, Number); is(to, Number)
+	--: is(text, String); is(marks, List(colorers.HighlightedRange)); is(quotes, String); is(from, Number); is(to, Number)
 	--: returns(Optional(Patch))
 	if quotes == "" then return nil end
 	local i, at = 1, from + 1
@@ -65,8 +65,8 @@ function M.loose(text, marks, quotes, from, to)
 	end
 end
 
-function M.find(text, marks, quotes)
-	--: is(text, String); is(marks, List(colorers.Mark)); is(quotes, String)
+function M.find_patch(text, marks, quotes)
+	--: is(text, String); is(marks, List(colorers.HighlightedRange)); is(quotes, String)
 	--: returns(Optional(Patch))
 	for i, one in ipairs(marks) do
 		local first = one.from_byte + 1
@@ -85,10 +85,10 @@ function M.find(text, marks, quotes)
 end
 
 function M.widen(marks, patches, to)
-	--: is(marks, List(colorers.Mark)); is(patches, List(Patch)); is(to, Number)
-	--: returns(List(colorers.Mark))
+	--: is(marks, List(colorers.HighlightedRange)); is(patches, List(Patch)); is(to, Number)
+	--: returns(List(colorers.HighlightedRange))
 	if #patches == 0 then return marks end
-	local out, all, i = {}, {}, 1 --: is(out, List(colorers.Mark)); is(all, List(Patch)); is(i, Number)
+	local out, all, i = {}, {}, 1 --: is(out, List(colorers.HighlightedRange)); is(all, List(Patch)); is(i, Number)
 	for j, one in ipairs(patches) do all[j] = one end
 	table.sort(all, function(a, b) return a.from < b.from end)
 	for _, one in ipairs(marks) do

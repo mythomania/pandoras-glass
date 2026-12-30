@@ -24,7 +24,7 @@ local function small_of(one)
 	--: returns(String)
 	local small = smalls[one]
 	if small then return small end
-	small = casing.changed(one, "lowercase", nil, "")
+	small = casing.apply(one, "lowercase", nil, "")
 	-- One that has another length in small letters stays, so that all places are the same.
 	if #small ~= #one then small = one end
 	smalls[one] = small
@@ -34,8 +34,8 @@ end
 -- The most times something can be repeated by a number, and the most steps of a program, as each is written out.
 local MOST_TIMES, MOST_STEPS = 1000, 20000
 
---: Span = { from = Number, to = Number }
---: Match = { from = Number, to = Number, groups = Map(Number, Span) }
+--: Span = { start_byte = Number, end_byte = Number }
+--: Match = { start_byte = Number, end_byte = Number, groups = Map(Number, Span) }
 -- Code points from `from` to `to`, both included.
 --: Range = { from = Number, to = Number }
 --: Set_ = { is = "set", ranges = List(Range), is_not = Boolean }
@@ -49,7 +49,7 @@ local MOST_TIMES, MOST_STEPS = 1000, 20000
 --: Step = { is = String, set = Optional(Set_), what = Optional(String), x = Number, y = Number }
 --: Pattern = { find = Function({ String, Number, Optional(Number) }, { Optional(Match), Optional(Number), Number }), needs = Optional(String), groups = Number }
 
-function M.seen(text, ignores_case)
+function M.prepare_search_text(text, ignores_case)
 	--: is(text, String); is(ignores_case, Boolean)
 	--: returns(String)
 	if not ignores_case then return text end
@@ -124,7 +124,7 @@ function M.is_edge(text, at)
 	return not (is_word(text, at + 1, true) and is_word(text, at + 1, false))
 end
 -- Where the character after the one at the byte `at` (from 0) begins.
-function M.after(text, at)
+function M.get_next_character_offset(text, at)
 	--: is(text, String); is(at, Number)
 	--: returns(Number)
 	local _, size = point_at(text, at + 1)
@@ -148,7 +148,7 @@ local function parse(source, ignores_case)
 		--: is(point, Number)
 		--: returns(Number)
 		if not ignores_case then return point end
-		return (point_at(M.seen(utf8.char(point), true), 1)) or point
+		return (point_at(M.prepare_search_text(utf8.char(point), true), 1)) or point
 	end
 	-- After a backslash: a class, or a code point.
 	local function escaped()
@@ -482,10 +482,10 @@ function M.new(source, ignores_case)
 					local found = {} --: is(found, Map(Number, Span))
 					for i = 1, groups do
 						local a, b = saved[i * 2] or -1, saved[i * 2 + 1] or -1
-						if a > 0 and b >= a then found[i] = { from = a - 1, to = b - 1 } end
+						if a > 0 and b >= a then found[i] = { start_byte = a - 1, end_byte = b - 1 } end
 					end
 					tried, many = {}, 0
-					return { from = start - 1, to = at - 1, groups = found }, nil, work
+					return { start_byte = start - 1, end_byte = at - 1, groups = found }, nil, work
 				end
 				if fails then
 					if top == 0 then is_open = false else

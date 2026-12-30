@@ -79,7 +79,7 @@ function M.target(address)
 	return address.path .. (query and "?" .. query or "")
 end
 
-function M.inside(base, text)
+function M.resolve_reference(base, text)
 	--: is(base, Address)
 	--: is(text, String)
 	--: returns(Optional(Address))

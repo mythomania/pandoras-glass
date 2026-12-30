@@ -21,7 +21,7 @@ local M = {}
 --: local Item = boards.Item
 --: local Point = boards.Point
 --: Box = { x = Number, y = Number, w = Number, h = Number }
---: Moved = { ids = Set(String), dx = Number, dy = Number }
+--: ItemTranslation = { ids = Set(String), dx = Number, dy = Number }
 -- is_wrapped: lines are broken to fit the width of the box. is_middle: in the middle of its height. is_cut: what doesn't fit isn't seen. is_bare: nothing of the board is behind it, so it has to stand out from whatever is.
 --: Words = { text = String, size = Number, align = boards.Align, is_wrapped = Boolean, is_middle = Boolean, is_cut = Boolean, is_bare = Boolean }
 -- Which part of a picture is seen, from 0 to 1.
@@ -31,11 +31,11 @@ local M = {}
 --: Pen = { shape = Function({ String, Box, Number, Number }, {}), border = Function({ String, Box, Number, Number, Number }, {}), polygon = Function({ List(Number), Number }, {}), stroke = Function({ List(Number), Number, Number }, {}),
 --:   words = Function({ Words, Box, Number }, {}), measure = Function({ Words, Number }, { Number, Number }), picture = Function({ paints.Image, Box, Part, Boolean, Boolean }, {}) }
 -- is_dark: the background is dark, so the colors of a drawing that was made on white are turned around, as Excalidraw does it.
---: Colors = { ink = Number, pale = Number, line = Number, raised = Number, is_dark = Boolean }
+--: Colors = { ink = Number, muted_color = Number, line = Number, raised = Number, is_dark = Boolean }
 -- A file on the board. image, text: its preview. why: why there is none.
---: There = { name = String, image = Optional(paints.Image), text = Optional(String), why = Optional(String) }
+--: FilePreview = { name = String, image = Optional(paints.Image), text = Optional(String), error_message = Optional(String) }
 -- picture(address): the picture in a data: URL, or nil and why it isn't there, "" while it's being read.
---: Sources = { picture = Function({ String }, { Optional(paints.Image), String }), file = Function({ String }, { There }) }
+--: Sources = { picture = Function({ String }, { Optional(paints.Image), String }), file = Function({ String }, { FilePreview }) }
 
 local abs, atan2, cos, floor, max, min, sin = math.abs, math.atan2, math.cos, math.floor, math.max, math.min, math.sin
 
@@ -107,18 +107,18 @@ end
 function M.address(item)
 	--: is(item, Item)
 	--: returns(Optional(String), Boolean)
-	local what, link = item.what, item.belongs.link
+	local what, link = item.content, item.metadata.link
 	if what.is == "file" then return what.address, true elseif what.is == "address" then return what.address ~= "" and what.address or nil, false else return link, false end
 end
 
 -- Which are seen -------------------------------------------------------------------------------------------
 
-function M.around(board)
+function M.find_bounding_box(board)
 	--: is(board, boards.Board)
 	--: returns(Optional(Box))
 	local left, top, right, bottom = math.huge, math.huge, -math.huge, -math.huge
 	for _, one in ipairs(board.items) do
-		local at = one.place
+		local at = one.rectangle
 		local w, h = at.width, at.height
 		if at.turned_radians ~= 0 then
 			local c, s = abs(cos(at.turned_radians)), abs(sin(at.turned_radians))
@@ -132,12 +132,12 @@ function M.around(board)
 end
 
 function M.visible(board, area, scale, moved)
-	--: is(board, boards.Board); is(area, Box); is(scale, Number); is(moved, Optional(Moved))
+	--: is(board, boards.Board); is(area, Box); is(scale, Number); is(moved, Optional(ItemTranslation))
 	--: returns(List(Item))
 	local groups, others, least, right, bottom = {}, {}, 0.5 / scale, area.x + area.w, area.y + area.h --: is(groups, List(Item)); is(others, List(Item))
 	local ids, dx, dy = moved and moved.ids, moved and moved.dx or 0, moved and moved.dy or 0
 	for _, one in ipairs(board.items) do
-		local at, kind = one.place, one.what.is
+		local at, kind = one.rectangle, one.content.is
 		local beside, x, y = kind == "line" and BESIDE_LINE or BESIDE, at.x, at.y
 		if ids and ids[one.id] then x, y = x + dx, y + dy end
 		-- However it's turned.
@@ -152,11 +152,11 @@ end
 local function size_of(item)
 	--: is(item, Item)
 	--: returns(Number)
-	local what = item.what
-	return item.look.text_size or (what.is == "file" or what.is == "group" or what.is == "address" or what.is == "unknown" or what.is == "text" and what.is_markdown) and SMALL or TEXT
+	local what = item.content
+	return item.style.text_size or (what.is == "file" or what.is == "group" or what.is == "address" or what.is == "unknown" or what.is == "text" and what.is_markdown) and SMALL or TEXT
 end
 
-function M.is_far(item, scale)
+function M.is_text_too_small(item, scale)
 	--: is(item, Item); is(scale, Number)
 	--: returns(Boolean)
 	return size_of(item) * scale < READABLE
@@ -273,7 +273,7 @@ end
 local function card(pen, box, item, colors)
 	--: is(pen, Pen); is(box, Box); is(item, Item); is(colors, Colors)
 	--: returns()
-	local color = M.color(item.look.color, colors)
+	local color = M.color(item.style.color, colors)
 	pen.shape("rectangle", box, CARD_ROUND, color and thinner(color, 0.15) or colors.raised)
 	pen.border("rectangle", box, CARD_ROUND, color and 2 or 1, color or colors.line)
 end
@@ -319,18 +319,18 @@ function M.file_room(box)
 end
 
 local function file(pen, item, box, colors, there, is_far)
-	--: is(pen, Pen); is(item, Item); is(box, Box); is(colors, Colors); is(there, There); is(is_far, Boolean)
+	--: is(pen, Pen); is(item, Item); is(box, Box); is(colors, Colors); is(there, FilePreview); is(is_far, Boolean)
 	--: returns()
 	local image = there.image
 	-- A picture speaks for itself.
-	if image and kinds.of(there.name) == "image" then return pen.picture(image, fitted(image, box), ALL, false, false) end
+	if image and kinds.category_id_from_file_name(there.name) == "image" then return pen.picture(image, fitted(image, box), ALL, false, false) end
 	card(pen, box, item, colors)
 	local head = SMALL * 1.5
 	local below = M.file_room(box)
 	write(pen, { text = there.name, size = SMALL, align = "left", is_wrapped = false, is_middle = false, is_cut = true, is_bare = true }, { x = box.x + CARD_EDGE, y = box.y + CARD_EDGE * 0.7, w = max(1, box.w - 2 * CARD_EDGE), h = head }, colors.ink, is_far)
-	if there.why then return note(pen, there.why, below, colors.pale, is_far, false) end
+	if there.error_message then return note(pen, there.error_message, below, colors.muted_color, is_far, false) end
 	if image then return pen.picture(image, fitted(image, below), ALL, false, false) end
-	if there.text then note(pen, there.text, below, colors.pale, is_far, false) end
+	if there.text then note(pen, there.text, below, colors.muted_color, is_far, false) end
 end
 
 local function corners_of(box)
@@ -366,7 +366,7 @@ end
 local function shape(pen, item, kind, box, colors)
 	--: is(pen, Pen); is(item, Item); is(kind, boards.ShapeKind); is(box, Box); is(colors, Colors)
 	--: returns()
-	local look = item.look
+	local look = item.style
 	local fill, wide, color = M.color(look.fill, colors), look.line_width or WIDE, M.color(look.color, colors) or colors.ink
 	local round = look.is_rounded and kind == "rectangle" and min(MOST_ROUND, min(box.w, box.h) * ROUND) or 0
 	if kind == "diamond" then
@@ -417,8 +417,8 @@ end
 local function line(pen, item, what, colors, is_far)
 	--: is(pen, Pen); is(item, Item); is(what, boards.Line); is(colors, Colors); is(is_far, Boolean)
 	--: returns()
-	local look = item.look
-	local wide, color, points = look.line_width or WIDE, M.color(look.color, colors) or colors.ink, changing.points(item)
+	local look = item.style
+	local wide, color, points = look.line_width or WIDE, M.color(look.color, colors) or colors.ink, changing.get_absolute_points(item)
 	if look.is_rounded and not what.is_square then points = curved(points) end
 	local function tip(at, from)
 		--: is(at, Optional(Point)); is(from, Optional(Point))
@@ -437,14 +437,14 @@ local function line(pen, item, what, colors, is_far)
 		for _, piece in ipairs(outside(points, inside(box, -EDGE, -EDGE))) do stroke(pen, piece, wide, color, look.dash) end
 		write(pen, words, box, color, is_far)
 	else stroke(pen, points, wide, color, look.dash) end
-	if what.from.has_arrow then tip(points[1], points[2]) end
-	if what.to.has_arrow then tip(points[#points], points[#points - 1]) end
+	if what.source_end.has_arrow then tip(points[1], points[2]) end
+	if what.target_end.has_arrow then tip(points[#points], points[#points - 1]) end
 end
 
-function M.needs(item, sources)
+function M.get_item_resources(item, sources)
 	--: is(item, Item); is(sources, Sources)
-	--: returns(Optional(There), Optional(paints.Image), String)
-	local what, address = item.what, nil --: is(address, Optional(String))
+	--: returns(Optional(FilePreview), Optional(paints.Image), String)
+	local what, address = item.content, nil --: is(address, Optional(String))
 	if what.is == "file" then return sources.file(what.address), nil, "" elseif what.is == "picture" then address = what.address else return nil, nil, "" end
 	if not address then return nil, nil, "" end
 	local image, why = sources.picture(address)
@@ -454,7 +454,7 @@ end
 function M.item(pen, item, colors, sources, is_far)
 	--: is(pen, Pen); is(item, Item); is(colors, Colors); is(sources, Sources); is(is_far, Boolean)
 	--: returns()
-	local what, look, place = item.what, item.look, item.place
+	local what, look, place = item.content, item.style, item.rectangle
 	local box, color = { x = place.x, y = place.y, w = place.width, h = place.height }, M.color(look.color, colors) --: is(box, Box)
 	if what.is == "text" then
 		if what.is_markdown then
@@ -471,7 +471,7 @@ function M.item(pen, item, colors, sources, is_far)
 		write(pen, { text = text, size = look.text_size or TEXT, align = look.align or "center", is_wrapped = true, is_middle = true, is_cut = false, is_bare = M.color(look.fill, colors) == nil }, inside(box, box.w * by + EDGE, box.h * by + EDGE), color or colors.ink, is_far)
 	elseif what.is == "line" then line(pen, item, what, colors, is_far)
 	elseif what.is == "stroke" then
-		local points, wide = changing.points(item), (look.line_width or WIDE) * (what.is_free and PEN or 1)
+		local points, wide = changing.get_absolute_points(item), (look.line_width or WIDE) * (what.is_free and PEN or 1)
 		if look.is_rounded and not what.is_free then points = curved(points) end
 		local first, last, fill = points[1], points[#points], M.color(look.fill, colors)
 		if not first or not last then return end
@@ -485,7 +485,7 @@ function M.item(pen, item, colors, sources, is_far)
 		-- A frame of Excalidraw is only a line.
 		if color and not look.line_width then pen.shape("rectangle", box, CARD_ROUND, thinner(color, 0.08)) end
 		pen.border("rectangle", box, CARD_ROUND, 1.5, color or colors.line)
-		write(pen, { text = what.text, size = SMALL, align = "left", is_wrapped = false, is_middle = false, is_cut = false, is_bare = true }, { x = box.x, y = box.y - SMALL * 1.6, w = box.w, h = SMALL * 1.4 }, color or colors.pale, is_far)
+		write(pen, { text = what.text, size = SMALL, align = "left", is_wrapped = false, is_middle = false, is_cut = false, is_bare = true }, { x = box.x, y = box.y - SMALL * 1.6, w = box.w, h = SMALL * 1.4 }, color or colors.muted_color, is_far)
 	elseif what.is == "file" then file(pen, item, box, colors, sources.file(what.address), is_far)
 	elseif what.is == "address" then
 		card(pen, box, item, colors)
@@ -499,10 +499,10 @@ function M.item(pen, item, colors, sources, is_far)
 			return pen.picture(image, box, part, what.is_mirrored_across, what.is_mirrored_down)
 		end
 		pen.border("rectangle", box, CARD_ROUND, 1, colors.line)
-		if why ~= "" then note(pen, why, inside(box, CARD_EDGE, CARD_EDGE), colors.pale, is_far, true) end
+		if why ~= "" then note(pen, why, inside(box, CARD_EDGE, CARD_EDGE), colors.muted_color, is_far, true) end
 	else
-		stroke(pen, edge_of("rectangle", box, CARD_ROUND), 1, colors.pale, "dashed")
-		note(pen, "Can't show “" .. what.name .. "”.", inside(box, CARD_EDGE, CARD_EDGE), colors.pale, is_far, true)
+		stroke(pen, edge_of("rectangle", box, CARD_ROUND), 1, colors.muted_color, "dashed")
+		note(pen, "Can't show “" .. what.name .. "”.", inside(box, CARD_EDGE, CARD_EDGE), colors.muted_color, is_far, true)
 	end
 end
 

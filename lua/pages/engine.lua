@@ -25,7 +25,7 @@ local results = require("results")
 local M = {}
 
 --: Loaded = { content = results.Content(String), media_type = String }
---: Load = Function({ String, results.Told(Loaded) }, { results.Running })
+--: Load = Function({ String, results.ResultCallback(Loaded) }, { results.Operation })
 --: Size = { w = Number, h = Number, scale = Number, is_dark = Boolean }
 --: Source = { html = results.Content(String), size = Size, text_px = Number, load = Optional(Load), runs_scripts = Boolean }
 --: Wish = { address = String, is_link = Boolean }
@@ -39,7 +39,7 @@ local M = {}
 --: Spoken = { role = String, name = String, value = Optional(String), level = Optional(Number), is_focused = Boolean, box = Optional(Box), nodes = List(Spoken) }
 -- said: what is written around the one that it went to; at: which one that is, 0 if there is none.
 --: Found = { count = Number, at = Number, said = String }
---: View = { resize = Function({ Size }, {}), point = Function({ Pointed }, {}), key = Function({ Pressed }, {}), type = Function({ String }, {}), find = Function({ String, Number, results.Told(Found) }, { results.Running }), copy = Function({ results.Told(String) }, { results.Running }), select_all = Function({}, {}), read = Function({ results.Told(Spoken) }, { results.Running }), press = Function({ Spoken }, {}), show = Function({ Spoken }, {}), place = Function({}, { Number }), go = Function({ Number }, {}), close = Function({}, {}) }
---: Engine = { name = String, open = Function({ Source, Hearing, results.Told(View) }, { results.Running }) }
+--: View = { resize = Function({ Size }, {}), point = Function({ Pointed }, {}), key = Function({ Pressed }, {}), type = Function({ String }, {}), find = Function({ String, Number, results.ResultCallback(Found) }, { results.Operation }), copy = Function({ results.ResultCallback(String) }, { results.Operation }), select_all = Function({}, {}), read = Function({ results.ResultCallback(Spoken) }, { results.Operation }), press = Function({ Spoken }, {}), show = Function({ Spoken }, {}), place = Function({}, { Number }), go = Function({ Number }, {}), close = Function({}, {}) }
+--: Engine = { name = String, open = Function({ Source, Hearing, results.ResultCallback(View) }, { results.Operation }) }
 
 return M

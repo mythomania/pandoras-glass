@@ -58,7 +58,7 @@ function T.what_comes_from_inside(world)
 	local source = { pictures = { width_px = 4, height_px = 4 }, follow = function(on, told)
 		on.picture({ image = image_of(4), at_seconds = 0.5 })
 		on.missed({ what = "pictures", seconds = 0.1 })
-		return results.later(world.tools, told, results.nothing)
+		return results.deliver_later(world.tools, told, results.success_without_value)
 	end }
 	local seen = 0
 	world.value(function(told) return live_watched.Live(source, world.watcher).follow({ picture = function(now) seen = seen + now.at_seconds end, missed = function() end }, told) end)
@@ -71,12 +71,12 @@ end
 
 -- A film is handed over as it was, and what it has from elsewhere isn't wrapped twice.
 function T.a_film_goes_in_and_out(world)
-	local source = { width_px = 4, height_px = 4, read = function(_, told) return results.later(world.tools, told, results.done(image_of(4))) end }
+	local source = { width_px = 4, height_px = 4, read = function(_, told) return results.deliver_later(world.tools, told, results.success(image_of(4))) end }
 	local film = { seconds = 1, picture = { is = "blurred", picture = { is = "given", source = source }, standard_deviation_px = 1 }, sounds = { { sound = { is = "tone", hz = 100 }, title = "T" } }, subtitles = {}, chapters = {}, about = { title = "a secret" } }
 	local given
 	local saver = saving_watched.FilmSaver({ name = "no", formats = {}, save = function(wanted, told)
 		given = wanted.film
-		return results.later(world.tools, told, results.failed("no"))
+		return results.deliver_later(world.tools, told, results.failed("no"))
 	end }, world.watcher)
 	local own = require("media.pictures_watched").PictureSource(source, world.watcher)
 	film.picture.picture.source = own

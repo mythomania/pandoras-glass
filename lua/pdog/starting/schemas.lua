@@ -40,14 +40,14 @@ return function(o)
 	local function kept_schema(address) return schemas_kept .. "/" .. hash.hex(hash.sha256(address)) .. ".json" end
 	local function read_local_schema(path)
 		-- Never a device or a pipe, which a file from somebody else could name.
-		local held, why = sys.files.hold(path, true)
+		local held, why = sys.files.open_item_handle(path, true)
 		if not held then return nil, why end
 		local about, text = held.status(), nil
-		if not about or about.kind ~= "file" then why = "it isn't a regular file" elseif about.size > schema_files.MOST_BYTES then why = "it's too large" else text, why = sys.files.read_file(held.path) end
+		if not about or about.file_type ~= "file" then why = "it isn't a regular file" elseif about.size > schema_files.MOST_BYTES then why = "it's too large" else text, why = sys.files.read_file(held.path) end
 		held.close()
 		return text, why
 	end
-	local fetch_schema = sys.network and require("data.schema_fetching")({ to = sys.network.to, secure = sys.network.secure, tools = sys.network.tools, most_bytes = schema_files.MOST_BYTES })
+	local fetch_schema = sys.network and require("data.schema_fetching")({ create_tcp_connector = sys.network.create_tcp_connector, secure = sys.network.secure, dependencies = sys.network.dependencies, most_bytes = schema_files.MOST_BYTES })
 		or function(_, _, _, told) told(nil, "downloading isn't supported on this system") end
 	local function listed_schemas()
 		if not schema_list then
@@ -65,16 +65,16 @@ return function(o)
 	local function allow(rule)
 		local setting, all = settings.now().web_access.allow, { rule }
 		for i, one in ipairs(setting.value) do all[i], all[i + 1] = one, rule end
-		return settings.change({ setting.to(all) })
+		return settings.change({ setting.create_change(all) })
 	end
 	-- What the settings say of schemas, as data.schema_settings has it: the same table until they change, which data.schemas needs.
 	local read_of = nil --: is(read_of, Optional(declared_settings.Settings))
-	local known = { off = {}, files = {} } --: is(known, schema_settings.Settings)
+	local known = { disabled_formats = {}, files = {} } --: is(known, schema_settings.Settings)
 	local function schemas_now()
 		local now = settings.now()
 		if read_of ~= now then
-			read_of, known = now, { off = {}, files = {} }
-			for format, is_on in pairs(now.json_schemas.enabled_by_format) do if not is_on.value then known.off[format] = true end end
+			read_of, known = now, { disabled_formats = {}, files = {} }
+			for format, is_on in pairs(now.json_schemas.enabled_by_format) do if not is_on.value then known.disabled_formats[format] = true end end
 			for pattern, address in pairs(now.json_schemas.by_file_name.value) do known.files[#known.files + 1] = { pattern = pattern, address = address } end
 			table.sort(known.files, function(a, b)
 				--: is(a, schema_settings.Association); is(b, schema_settings.Association)
@@ -84,14 +84,14 @@ return function(o)
 		return known
 	end
 	local loading = sys.network and web_loading.new({ network = sys.network, settings = web_rules, allow = allow, files = sys.files, saving = saving, unix_time = sys.unix_time, log = log, state = state, cache = sys.own_path("cache"),
-		path_of = on_disk.path_of, place_of = sys.place_of, read_picture = sys.read_picture })
-	local known_schemas = schema_files.new({ settings = schemas_now, may = loading and loading.may_schema or function() return false end, home = home, read_local = read_local_schema, fetch = fetch_schema, list = listed_schemas, kept = read_kept_schema, keep = function(address, text)
+		path_of = on_disk.path_of, place_of = sys.get_storage_properties, read_picture = sys.read_picture })
+	local known_schemas = schema_files.new({ settings = schemas_now, is_downloaded_automatically = loading and loading.may_schema or function() return false end, home_folder_path = home, read_local = read_local_schema, fetch = fetch_schema, list = listed_schemas, read_cached_schema = read_kept_schema, write_cached_schema = function(address, text)
 		local ok, why = sys.files.make_private(schemas_kept)
 		if not ok then return "Can't store the schema: " .. tostring(why) end
 		saving.replace(kept_schema(address), text, function(_, trouble) if trouble then log("Can't store the schema: " .. trouble) end end)
 		return nil
 	end })
-	local data = { known = known_schemas, path_of = on_disk.path_of, follow = look.follow, allow = loading and loading.allow_schema or function() return "Pandora's Glass was started without network access." end, choose = function(path, address) return settings.change({ settings.now().json_schemas.by_file_name.to(schema_files.pattern_of(path), address) }) end, is_chosen = function(path)
+	local data = { known = known_schemas, path_of = on_disk.path_of, follow = look.follow, allow = loading and loading.allow_schema or function() return "Pandora's Glass was started without network access." end, choose = function(path, address) return settings.change({ settings.now().json_schemas.by_file_name.create_change(schema_files.pattern_of(path), address) }) end, is_chosen = function(path)
 		return settings.now().json_schemas.by_file_name.value[schema_files.pattern_of(path)] ~= nil
 	end } --: is(data, data_ways.Schemas)
 	local out = { data = data, settings = schemas_now, list = listed_schemas, kept = read_kept_schema, loading = loading } --: is(out, Schemas)

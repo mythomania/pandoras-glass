@@ -14,7 +14,7 @@ local M = {}
 --: local Type = types.Type
 --: local Names = types.Names
 -- names: what types of that name are. holds(names): what a program goes by if nothing is there, as people see it; nil: that isn't known. opens: what is open to begin with. has_all: what isn't in the file is always seen. note(names, said): what else a person should know of the value there, such as that this computer can't use it. unchecked: rules that nobody checks here, by their keyword.
---: Description = { type = Type, names = Names, holds = Function({ List(String) }, { Optional(String) }), opens = List(String), has_all = Boolean, unchecked = Optional(List(String)), note = Optional(Function({ List(String), String }, { Optional(String) })) }
+--: Description = { data_type = Type, names = Names, find_default_text = Function({ List(String) }, { Optional(String) }), initially_expanded_paths = List(String), has_all = Boolean, unchecked = Optional(List(String)), find_value_note = Optional(Function({ List(String), String }, { Optional(String) })) }
 --: Value = { kind = String, said = String }
 --: Look = Function({ String }, { Optional(Value) })
 
@@ -48,14 +48,14 @@ local function join(a, b, names, depth)
 			local at = places[one.name]
 			local before = at and fields[at]
 			if at and before then
-				fields[at] = { name = one.name, type = { is = "all", types = { before.type, one.type } }, is_required = before.is_required or one.is_required, about = before.about or one.about, usual = before.usual == nil and one.usual or before.usual }
+				fields[at] = { name = one.name, data_type = { is = "all", types = { before.data_type, one.data_type } }, is_required = before.is_required or one.is_required, description = before.description or one.description, default_value = before.default_value == nil and one.default_value or before.default_value }
 			else fields[#fields + 1] = one end
 		end
 		-- A part that has no others often only means its own.
-		local others = a.others and a.others.is ~= "anything" and a.others or b.others or a.others
-		return { is = "record", fields = fields, others = a.others and b.others and others or nil }
+		local others = a.additional_fields_type and a.additional_fields_type.is ~= "anything" and a.additional_fields_type or b.additional_fields_type or a.additional_fields_type
+		return { is = "record", fields = fields, additional_fields_type = a.additional_fields_type and b.additional_fields_type and others or nil }
 	end
-	if a.is == "list" and b.is == "list" then return { is = "list", of = { is = "all", types = { a.of, b.of } }, least = a.least or b.least, most = a.most or b.most } end
+	if a.is == "list" and b.is == "list" then return { is = "list", element_type = { is = "all", types = { a.element_type, b.element_type } }, min_items = a.min_items or b.min_items, max_items = a.max_items or b.max_items } end
 	if a.is == "text" and b.is == "text" then
 		local choices, only, mine = a.choices or b.choices, b.choices, a.choices
 		if mine and only then
@@ -64,9 +64,9 @@ local function join(a, b, names, depth)
 			for _, one in ipairs(mine) do if is_in[one] then both[#both + 1] = one end end
 			if #both > 0 then choices = both end
 		end
-		return { is = "text", format = a.format or b.format, pattern = a.pattern or b.pattern, choices = choices, least = a.least or b.least, most = a.most or b.most }
+		return { is = "text", format = a.format or b.format, pattern = a.pattern or b.pattern, choices = choices, min_length = a.min_length or b.min_length, max_length = a.max_length or b.max_length }
 	end
-	if a.is == "number" and b.is == "number" then return { is = "number", is_whole = a.is_whole or b.is_whole, choices = a.choices or b.choices, least = a.least or b.least, most = a.most or b.most } end
+	if a.is == "number" and b.is == "number" then return { is = "number", is_integer = a.is_integer or b.is_integer, choices = a.choices or b.choices, min_value = a.min_value or b.min_value, max_value = a.max_value or b.max_value } end
 	return a
 end
 
@@ -107,13 +107,13 @@ local function can_be(record, names, look)
 	--: returns(Boolean)
 	for _, one in ipairs(record.fields) do
 		local there = look(one.name)
-		local own = there and M.plain(one.type, names)
+		local own = there and M.plain(one.data_type, names)
 		if own and there and M.choices(own) and wrong(own, there.kind, there.said) then return false end
 	end
 	return true
 end
 
-function M.within(type_, names, kind, look)
+function M.find_container_type(type_, names, kind, look)
 	--: is(type_, Optional(Type)); is(names, Names); is(kind, String); is(look, Look)
 	--: returns(Optional(Type))
 	if not type_ then return nil end
@@ -135,9 +135,9 @@ function M.within(type_, names, kind, look)
 	if #all == 1 and not is_open then return first end
 	if kind == "list" then
 		local each = {} --: is(each, List(Type))
-		for _, one in ipairs(all) do if one.is == "list" then each[#each + 1] = one.of else continue end end
+		for _, one in ipairs(all) do if one.is == "list" then each[#each + 1] = one.element_type else continue end end
 		if is_open then each[#each + 1] = types.anything("one of what it can be is open") end
-		return { is = "list", of = { is = "either", types = each } }
+		return { is = "list", element_type = { is = "either", types = each } }
 	end
 	-- Any of them, so what one has can be there, and only what all want has to be.
 	local fields, places, counts, others = {}, {}, {}, {} --: is(fields, List(types.Field)); is(places, Map(String, Number)); is(counts, Map(String, Number)); is(others, List(Type))
@@ -147,27 +147,27 @@ function M.within(type_, names, kind, look)
 			local at = places[field.name]
 			local before = at and fields[at]
 			if field.is_required then counts[field.name] = (counts[field.name] or 0) + 1 end
-			if at and before then fields[at] = { name = field.name, type = before.type == field.type and field.type or { is = "either", types = { before.type, field.type } }, is_required = false, about = before.about or field.about, usual = before.usual }
+			if at and before then fields[at] = { name = field.name, data_type = before.data_type == field.data_type and field.data_type or { is = "either", types = { before.data_type, field.data_type } }, is_required = false, description = before.description or field.description, default_value = before.default_value }
 			else
-				fields[#fields + 1] = { name = field.name, type = field.type, is_required = false, about = field.about, usual = field.usual }
+				fields[#fields + 1] = { name = field.name, data_type = field.data_type, is_required = false, description = field.description, default_value = field.default_value }
 				places[field.name] = #fields
 			end
 		end
-		if one.others then others[#others + 1] = one.others end
+		if one.additional_fields_type then others[#others + 1] = one.additional_fields_type end
 	end
 	for _, one in ipairs(fields) do one.is_required = not is_open and counts[one.name] == #all end
 	if is_open then others[#others + 1] = types.anything("one of what it can be is open") end
-	return { is = "record", fields = fields, others = #others > 1 and { is = "either", types = others } or others[1] }
+	return { is = "record", fields = fields, additional_fields_type = #others > 1 and { is = "either", types = others } or others[1] }
 end
 
 function M.child(within, name)
 	--: is(within, Type); is(name, Optional(String))
 	--: returns(Optional(Type), Optional(String))
-	if within.is == "list" then return within.of, nil end
+	if within.is == "list" then return within.element_type, nil end
 	if within.is ~= "record" then return within, nil end
 	local field = types.field(within, name or "")
-	if field then return field.type, field.about end
-	return within.others, nil
+	if field then return field.data_type, field.description end
+	return within.additional_fields_type, nil
 end
 
 function M.fields(within)
@@ -216,7 +216,7 @@ function M.takes_value(type_)
 end
 
 -- As what a person types something there, for data.language's source_of.
-function M.kind(type_)
+function M.node_type_from_data_type(type_)
 	--: is(type_, Type)
 	--: returns(String)
 	return type_.is == "text" and "text" or type_.is == "number" and "number" or ""
@@ -263,14 +263,14 @@ function wrong(type_, kind, said)
 	elseif type_.is == "null" then return kind ~= "nothing" and "Expected null." or nil
 	elseif type_.is == "boolean" then return kind ~= "yes or no" and "Expected true or false." or nil
 	elseif type_.is == "number" then
-		local number, least, most, choices = kind == "number" and tonumber((said:gsub("_", ""))), type_.least, type_.most, M.choices(type_)
+		local number, least, most, choices = kind == "number" and tonumber((said:gsub("_", ""))), type_.min_value, type_.max_value, M.choices(type_)
 		-- Such as 0o17 in YAML and TOML, which tonumber doesn't read.
 		if kind == "number" and not number then return nil end
 		if choices then
 			for _, one in ipairs(choices) do if number and tonumber(one) == number then return nil end end
 			return one_of(choices)
 		end
-		if number and type_.is_whole and number % 1 ~= 0 then return "Expected an integer." end
+		if number and type_.is_integer and number % 1 ~= 0 then return "Expected an integer." end
 		if number and (not least or number >= least) and (not most or number <= most) then return nil end
 		return least and most and ("Expected a number from %g to %g."):format(least, most) or least and "Expected a number of at least " .. least .. "." or most and "Expected a number of at most " .. most .. "." or "Expected a number."
 	elseif type_.is == "text" then
@@ -281,12 +281,12 @@ function wrong(type_, kind, said)
 		end
 		if type_.pattern == M.SIX_DIGITS and not (kind == "text" and said:find(COLOR)) then return "Expected a color such as #1d2127." end
 		if kind == "number" or kind == "yes or no" or kind == "nothing" or kind == "record" or kind == "list" then return "Expected a string." end
-		local length = type_.least or type_.most
+		local length = type_.min_length or type_.max_length
 		if not length or kind ~= "text" then return nil end
 		local _, further = said:gsub("[\128-\191]", "")
 		length = #said - further
-		if type_.least and length < type_.least then return type_.least == 1 and "Can't be empty." or "Expected at least " .. type_.least .. " characters." end
-		if type_.most and length > type_.most then return "Expected at most " .. type_.most .. " characters." end
+		if type_.min_length and length < type_.min_length then return type_.min_length == 1 and "Can't be empty." or "Expected at least " .. type_.min_length .. " characters." end
+		if type_.max_length and length > type_.max_length then return "Expected at most " .. type_.max_length .. " characters." end
 		return nil
 	else return nil end
 end

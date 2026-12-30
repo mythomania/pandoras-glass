@@ -27,8 +27,8 @@ local M = {}
 --: Reading = {
 --:   begins = Function({ String }, { Boolean }),
 --:   take = Function({ on_disk.File, Optional(Size), Function({ Optional(String), Optional(String), Optional(Taken) }, {}) }, {}),
---:   read_facts = Function({ files.File, Function({ Optional(Found), Optional(String) }, {}) }, { results.Running }),
---:   read_facts_of = Function({ String, Function({ Optional(Found), Optional(String) }, {}) }, { results.Running }),
+--:   read_facts = Function({ files.File, Function({ Optional(Found), Optional(String) }, {}) }, { results.Operation }),
+--:   read_facts_of = Function({ String, Function({ Optional(Found), Optional(String) }, {}) }, { results.Operation }),
 --: }
 --: extends(Reading, pictures.Containers)
 
@@ -56,7 +56,7 @@ local function measure_png(begins)
 end
 
 function M.new(tools)
-	--: is(tools, zips.Tools)
+	--: is(tools, zips.ZipFormatDependencies)
 	--: returns(Reading)
 
 	-- An open file of the disk as the File that the archive's reader takes. Only what that asks for is read.
@@ -64,14 +64,14 @@ function M.new(tools)
 		--: is(file, on_disk.File)
 		--: returns(files.File)
 		local function read_part(range, told)
-			--: is(range, files.Range); is(told, results.Told(String))
-			--: returns(results.Running)
+			--: is(range, files.Range); is(told, results.ResultCallback(String))
+			--: returns(results.Operation)
 			local view = file:bytes(range.from_byte, range.count_bytes)
-			return results.later(tools, told, view and results.done(view:text(0, view:size())) or results.failed("the file can't be read"))
+			return results.deliver_later(tools, told, view and results.success(view:text(0, view:size())) or results.failed("the file can't be read"))
 		end
 		local size = file:size() or 0
-		local own = { is_same_as = function() return true end, size_bytes = size, changed_at_unix_seconds = nil, is_program = nil, loses_if_changed = {}, read = function(told)
-			if files.problem_of_size(size) then return results.later(tools, told, results.failed(files.problem_of_size(size) or "")) end
+		local own = { is_same_as = function() return true end, size_bytes = size, changed_at_unix_seconds = nil, is_program = nil, data_losses_on_change = {}, read = function(told)
+			if files.problem_of_size(size) then return results.deliver_later(tools, told, results.failed(files.problem_of_size(size) or "")) end
 			return read_part({ from_byte = 0, count_bytes = size }, told)
 		end, read_part = read_part } --: is(own, files.File)
 		return own
@@ -79,16 +79,16 @@ function M.new(tools)
 
 	-- told(format, archive), or told(nil, nil, why).
 	local function open(steps, file, told)
-		--: is(steps, results.Steps); is(file, files.File); is(told, Function({ Optional(flattened.Format), Optional(archives.Archive), Optional(String) }, {}))
+		--: is(steps, results.OperationSequence); is(file, files.File); is(told, Function({ Optional(flattened.Format), Optional(archives.Archive), Optional(String) }, {}))
 		--: returns()
-		steps.now(archives.open_file(tools, file, function(opened)
-			if opened.is ~= "done" then return told(nil, nil, results.why(opened)) end
+		steps.set_current_operation(archives.open_file(tools, file, function(opened)
+			if opened.is ~= "done" then return told(nil, nil, results.error_message_from_result(opened)) end
 			local archive = opened.value
 			local named = archive.files.mimetype
 			if not named or (named.size_bytes or MOST_NAME + 1) > MOST_NAME then return told(nil, nil, "it has no entry “mimetype”") end
-			steps.now(named.read(function(said)
-				if said.is ~= "done" then return told(nil, nil, results.why(said)) end
-				local format = flattened.find(said.value)
+			steps.set_current_operation(named.read(function(said)
+				if said.is ~= "done" then return told(nil, nil, results.error_message_from_result(said)) end
+				local format = flattened.find_format_by_mimetype(said.value)
 				if not format then return told(nil, nil, "its format isn't supported") end
 				told(format, archive, nil)
 			end))
@@ -97,12 +97,12 @@ function M.new(tools)
 
 	-- told(content), or told(nil, why). most: bytes, as the archive says them; reading fails if it has more than it says.
 	local function read_entry(steps, entry, most, told)
-		--: is(steps, results.Steps); is(entry, files.File); is(most, Number); is(told, Function({ Optional(String), Optional(String) }, {}))
+		--: is(steps, results.OperationSequence); is(entry, files.File); is(most, Number); is(told, Function({ Optional(String), Optional(String) }, {}))
 		--: returns()
 		local size = entry.size_bytes
 		if not size or size > most then return told(nil, ("the image in it is too large (%.0f MB)"):format((size or 0) / 1e6)) end
-		steps.now(entry.read(function(read)
-			if read.is ~= "done" then return told(nil, results.why(read)) end
+		steps.set_current_operation(entry.read(function(read)
+			if read.is ~= "done" then return told(nil, results.error_message_from_result(read)) end
 			told(read.value, nil)
 		end))
 	end
@@ -110,7 +110,7 @@ function M.new(tools)
 	local function take(file, fit, done)
 		--: is(file, on_disk.File); is(fit, Optional(Size)); is(done, Function({ Optional(String), Optional(String), Optional(Taken) }, {}))
 		--: returns()
-		local steps = results.steps()
+		local steps = results.create_operation_sequence()
 		open(steps, adapt(file), function(format, archive, why)
 			if not format or not archive then return done(nil, why, nil) end
 			local full, small = format.full and archive.files[format.full] or nil, format.small and archive.files[format.small] or nil
@@ -129,7 +129,7 @@ function M.new(tools)
 				local size = measure_png(bytes)
 				if not size or not fit or size.width < fit.width * SHARE and size.height < fit.height * SHARE then return take_full() end
 				-- What the full image begins with says how large it is, and nothing more of it is unpacked for that.
-				steps.now(full.read_part({ from_byte = 0, count_bytes = PNG_BEGINS }, function(begins)
+				steps.set_current_operation(full.read_part({ from_byte = 0, count_bytes = PNG_BEGINS }, function(begins)
 					local whole = begins.is == "done" and measure_png(begins.value) or nil
 					if not whole then return take_full() end
 					done(bytes, nil, { width = whole.width, height = whole.height })
@@ -140,8 +140,8 @@ function M.new(tools)
 
 	local function read_facts(file, told)
 		--: is(file, files.File); is(told, Function({ Optional(Found), Optional(String) }, {}))
-		--: returns(results.Running)
-		local steps = results.steps()
+		--: returns(results.Operation)
+		local steps = results.create_operation_sequence()
 		open(steps, file, function(format, archive, why)
 			if not format or not archive then return told(nil, why) end
 			local texts, left = {}, MOST_ABOUT --: is(texts, Map(String, String))
@@ -163,12 +163,12 @@ function M.new(tools)
 			end
 			read_from(1)
 		end)
-		return steps.running
+		return steps.operation
 	end
 
 	local new = { begins = function(first) return flattened.recognize(first) ~= nil end, take = take, read_facts = read_facts, read_facts_of = function(bytes, told)
-		local held = { is_same_as = function() return true end, size_bytes = #bytes, changed_at_unix_seconds = nil, is_program = nil, loses_if_changed = {}, read = function(heard) return results.later(tools, heard, results.done(bytes)) end,
-			read_part = function(range, heard) return results.later(tools, heard, results.done(bytes:sub(range.from_byte + 1, range.from_byte + range.count_bytes))) end } --: is(held, files.File)
+		local held = { is_same_as = function() return true end, size_bytes = #bytes, changed_at_unix_seconds = nil, is_program = nil, data_losses_on_change = {}, read = function(heard) return results.deliver_later(tools, heard, results.success(bytes)) end,
+			read_part = function(range, heard) return results.deliver_later(tools, heard, results.success(bytes:sub(range.from_byte + 1, range.from_byte + range.count_bytes))) end } --: is(held, files.File)
 		return read_facts(held, told)
 	end } --: is(new, Reading)
 	return new

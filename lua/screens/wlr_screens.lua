@@ -25,7 +25,7 @@ local HEARD_OF_CONFIGURATION = { [0] = "succeeded", "failed", "cancelled" }
 local PATIENCE_MS, AGAIN_MS = 10000, 2000
 local MM_UNKNOWN = 0
 
---: Mode = { id = Number, width = Number, height = Number, refresh = Number }
+--: Mode = { id = Number, width = Number, height = Number, refresh_rate_millihertz = Number }
 --: Head = { id = Number, name = String, make = String, model = String, width_mm = Number, height_mm = Number, modes = List(Mode), is_on = Boolean, mode_id = Optional(Number), x = Number, y = Number, turn = Number, scale = Number }
 -- close(): nothing is heard after it. new(heard) -> the number of a new object. say(object, number, content)
 --: Connection = { close = Function({}, {}), new = Function({ Function({ Number, String }, {}) }, { Number }), say = Function({ Number, Number, String }, {}), heads = List(Head), powers = List(Power), manager = Function({}, { Number }) }
@@ -35,8 +35,8 @@ local MM_UNKNOWN = 0
 
 -- hearing: arranged(connection, serial): all is known, now and after each change. ended(why, is_refused): is_refused: it can't do this or didn't like what it was told
 local function connect(tools, reach, wants_powers, hearing)
-	--: is(tools, results.Tools)
-	--: is(reach, streams.Reach)
+	--: is(tools, results.EventLoop)
+	--: is(reach, streams.Connector)
 	--: is(wants_powers, Boolean)
 	--: is(hearing, Hearing)
 	--: returns(Connection)
@@ -95,11 +95,11 @@ local function connect(tools, reach, wants_powers, hearing)
 		--: is(head, Head)
 		--: is(id, Number)
 		--: returns()
-		local mode = { id = id, width = 0, height = 0, refresh = 0 } --: is(mode, Mode)
+		local mode = { id = id, width = 0, height = 0, refresh_rate_millihertz = 0 } --: is(mode, Mode)
 		head.modes[#head.modes + 1] = mode
 		handlers[id] = function(number, content)
 			if number == 0 then mode.width, mode.height = wire.read_i32(content, 0), wire.read_i32(content, 4)
-			elseif number == 1 then mode.refresh = wire.read_i32(content, 0)
+			elseif number == 1 then mode.refresh_rate_millihertz = wire.read_i32(content, 0)
 			elseif number == 3 then
 				handlers[id] = nil
 				for i, one in ipairs(head.modes) do if one == mode then table.remove(head.modes, i) break end end
@@ -215,7 +215,7 @@ local function connect(tools, reach, wants_powers, hearing)
 	end
 	cancel = reach.open(function(stream, why)
 		if not stream then return finish(why or "it can't be reached", false) end
-		link = streams.link(stream, { got = got, ended = function(reason) finish(reason == "closed" and "the desktop has ended" or reason, false) end, sent = nil })
+		link = streams.link(stream, { on_data = got, on_ended = function(reason) finish(reason == "closed" and "the desktop has ended" or reason, false) end, on_bytes_sent = nil })
 		say(DISPLAY, 1, wire.u32(REGISTRY))
 		-- What there is has all come once this is answered.
 		handlers[ALL_TOLD] = function()
@@ -241,7 +241,7 @@ end
 local function mode_of(mode)
 	--: is(mode, Mode)
 	--: returns(screens.Mode)
-	return { width_pixels = mode.width, height_pixels = mode.height, refreshes_per_second = mode.refresh / 1000 }
+	return { width_pixels = mode.width, height_pixels = mode.height, refreshes_per_second = mode.refresh_rate_millihertz / 1000 }
 end
 
 local function model_of(head)
@@ -252,8 +252,8 @@ local function model_of(head)
 end
 
 return function(tools, reach)
-	--: is(tools, results.Tools)
-	--: is(reach, streams.Reach)
+	--: is(tools, results.EventLoop)
+	--: is(reach, streams.Connector)
 	-- As of which arrangement each was told.
 	local serials = weak_map() --: is(serials, Map(screens.Screen, Number))
 	local function told_of(connection, serial)
@@ -283,16 +283,16 @@ return function(tools, reach)
 
 	-- One connection for one thing. use(connection, serial): once all is known, and again whenever something changed, until it calls over(). commits: whether it is to change something from then on, which can't be stopped
 	local function once(told, use)
-		--: is(told, Function({ results.Trouble }, {}))
+		--: is(told, Function({ results.ErrorResult }, {}))
 		--: is(use, Function({ Connection, Number, Function({}, {}), Function({}, {}) }, {}))
-		--: returns(results.Running)
+		--: returns(results.Operation)
 		local is_over, is_committed = false, false
 		local connection = nil
 		--: is(connection, Optional(Connection))
 		local late = function() end
 		local function over()
 			is_over = true
-			tools.wake(late, nil)
+			tools.schedule(late, nil)
 			local own = connection
 			if own then own.close() end
 		end
@@ -301,11 +301,11 @@ return function(tools, reach)
 			--: returns()
 			if is_over then return end
 			over()
-			if is_committed then return told({ is = "unclear", why = why }) end
-			told({ is = "not now", why = why, again_in_ms = nil })
+			if is_committed then return told({ is = "unclear", error_message = why }) end
+			told({ is = "not now", error_message = why, again_in_ms = nil })
 		end
 		late = function() lost("the desktop doesn't answer") end
-		tools.wake(late, tools.now_ms() + PATIENCE_MS)
+		tools.schedule(late, tools.now_ms() + PATIENCE_MS)
 		connection = connect(tools, reach, true, { arranged = function(own, serial)
 			if is_over then return end
 			use(own, serial, over, function() is_committed = true end)
@@ -315,10 +315,10 @@ return function(tools, reach)
 			over()
 			told(results.failed(why))
 		end })
-		return { stop = function()
+		return { cancel = function()
 			if is_over then return end
 			over()
-			if is_committed then return told({ is = "unclear", why = "it was stopped on the way" }) end
+			if is_committed then return told({ is = "unclear", error_message = "it was stopped on the way" }) end
 			told({ is = "stopped" })
 		end }
 	end
@@ -326,8 +326,8 @@ return function(tools, reach)
 	local function configure(placements, is_change, told)
 		--: is(placements, List(screens.Placement))
 		--: is(is_change, Boolean)
-		--: is(told, results.Told(results.Nothing))
-		--: returns(results.Running)
+		--: is(told, results.ResultCallback(results.NoValue))
+		--: returns(results.Operation)
 		local is_asked = false
 		return once(told, function(connection, serial, over, commit)
 			if is_asked then return end
@@ -345,15 +345,15 @@ return function(tools, reach)
 				if by_name[one.screen.name] then return refuse(one.screen.name .. " is there twice") end
 				if own ~= serial then
 					over()
-					return told({ is = "not now", why = "the screens have changed since they were listed", again_in_ms = nil })
+					return told({ is = "not now", error_message = "the screens have changed since they were listed", again_in_ms = nil })
 				end
 				by_name[one.screen.name] = one
 			end
 			local own = connection.new(function(number)
 				local said = HEARD_OF_CONFIGURATION[number]
 				over()
-				if said == "succeeded" then return told(results.nothing) end
-				if said == "cancelled" then return told({ is = "not now", why = "the screens have changed meanwhile", again_in_ms = nil }) end
+				if said == "succeeded" then return told(results.success_without_value) end
+				if said == "cancelled" then return told({ is = "not now", error_message = "the screens have changed meanwhile", again_in_ms = nil }) end
 				told(results.failed("the desktop can't show that"))
 			end)
 			connection.say(connection.manager(), SAY.create, wire.u32(own) .. wire.u32(serial))
@@ -369,7 +369,7 @@ return function(tools, reach)
 						local refresh, mode_id = math.floor(shown.mode.refreshes_per_second * 1000 + 0.5), nil
 						--: is(mode_id, Optional(Number))
 						for _, mode in ipairs(head.modes) do
-							if mode.width == shown.mode.width_pixels and mode.height == shown.mode.height_pixels and mode.refresh == refresh then mode_id = mode.id end
+							if mode.width == shown.mode.width_pixels and mode.height == shown.mode.height_pixels and mode.refresh_rate_millihertz == refresh then mode_id = mode.id end
 						end
 						if mode_id then connection.say(one, SAY.set_mode, wire.u32(mode_id))
 						else connection.say(one, SAY.set_size, wire.u32(shown.mode.width_pixels) .. wire.u32(shown.mode.height_pixels) .. wire.u32(refresh)) end
@@ -385,23 +385,23 @@ return function(tools, reach)
 	end
 
 	return { list = function(told)
-		--: is(told, results.Told(List(screens.Screen)))
+		--: is(told, results.ResultCallback(List(screens.Screen)))
 		return once(told, function(connection, serial, over)
 			local all = told_of(connection, serial)
 			over()
-			told(results.done(all))
+			told(results.success(all))
 		end)
 	end, arrange = function(placements, told)
 		--: is(placements, List(screens.Placement))
-		--: is(told, results.Told(results.Nothing))
+		--: is(told, results.ResultCallback(results.NoValue))
 		return configure(placements, true, told)
 	end, check = function(placements, told)
 		--: is(placements, List(screens.Placement))
-		--: is(told, results.Told(results.Nothing))
+		--: is(told, results.ResultCallback(results.NoValue))
 		return configure(placements, false, told)
 	end, change_whether_asleep = function(whether, told)
 		--: is(whether, Boolean)
-		--: is(told, results.Told(results.Nothing))
+		--: is(told, results.ResultCallback(results.NoValue))
 		local is_said = false
 		return once(told, function(connection, _, over, commit)
 			local shown = {} --: is(shown, Set(String))
@@ -424,7 +424,7 @@ return function(tools, reach)
 			if waiting then return commit() end
 			over()
 			if count == 0 then return told(results.failed("the desktop doesn't let programs decide whether screens are asleep")) end
-			told(results.nothing)
+			told(results.success_without_value)
 		end)
 	end, follow = function(follower)
 		--: is(follower, results.Follower(List(screens.Screen)))
@@ -435,18 +435,18 @@ return function(tools, reach)
 			if is_stopped then return end
 			local is_first = true
 			connection = connect(tools, reach, false, { arranged = function(own, serial)
-				if is_first then steady.started({ can_have_missed_some = false }) end
+				if is_first then steady.started({ can_have_missed_events = false }) end
 				is_first = false
-				steady.heard(told_of(own, serial))
+				steady.on_event(told_of(own, serial))
 			end, ended = function(why)
 				steady.interrupted(why)
-				tools.wake(again, tools.now_ms() + AGAIN_MS)
+				tools.schedule(again, tools.now_ms() + AGAIN_MS)
 			end })
 		end
-		tools.wake(again, tools.now_ms())
+		tools.schedule(again, tools.now_ms())
 		return { stop = function()
 			is_stopped = true
-			tools.wake(again, nil)
+			tools.schedule(again, nil)
 			local own = connection
 			if own then own.close() end
 		end }

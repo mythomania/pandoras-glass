@@ -47,7 +47,7 @@ local function bare(sheet)
 	local out = {}
 	--: is(out, looks.Sheet)
 	for name, rule in pairs(sheet) do out[name] = rule end
-	out.page = looks.over(sheet.page, { fill = looks.NONE, across = 0, down = 0 })
+	out.page = looks.merge_rules(sheet.page, { fill = looks.NONE, padding_inline_rem = 0, padding_block_rem = 0 })
 	out.top, out.group = {}, {}
 	return looks.sheet(out)
 end
@@ -59,15 +59,15 @@ local function open(o)
 	local kept, win = keeping.new(nil), o.win
 	local look = bared[o.look] or bare(o.look)
 	bared[o.look] = look
-	local page = { title = o.name, look = look, top = {}, main = { kind = "group", key = "all", label = o.name, menu = o.items, children = {
+	local page = { title = o.name, style_sheet = look, top = {}, main = { kind = "group", key = "all", label = o.name, menu = o.items, children = {
 		{ kind = "text", key = "room", text = " " } } } }
 	--: is(page, things.Page)
 	local ui = tree.new({ opens = true, person = o.person, kept = kept,
-		root = shown.new({ person = o.person, kept = kept, page = function() return page end }), w = ROOM, h = ROOM, scale = win.scale })
+		root = shown.new({ person = o.person, ui_state = kept, page = function() return page end }), w = ROOM, h = ROOM, scale = win.scale })
 	ui:update()
 	local input = inputs.new(ui, o.now_ms, { set = function() end, get = function(_, fn) fn(nil) end })
 	-- Opened with the key, because the menu's position is determined by the popup, not by a pointer.
-	input:key({ key = "menu", text = nil, shift = false, ctrl = false, alt = false, super = false, again = false, time = o.now_ms() })
+	input:key({ key = "menu", text = nil, shift = false, ctrl = false, alt = false, super = false, is_repeat = false, time = o.now_ms() })
 	ui:update()
 	local menu = menu_in(ui.root)
 	if not menu then
@@ -76,7 +76,7 @@ local function open(o)
 	end
 	local _, _, w, h = tree.box_of(menu)
 	local popup, why = win:open_popup({ rect = o.place, w = ceil(w * win.scale), h = ceil(h * win.scale), anchor = "top_left",
-		gravity = "bottom_right", adjust = { "flip_x", "flip_y", "slide_x", "slide_y" }, grab = true, translucent = true })
+		gravity = "bottom_right", constraint_adjustments = { "flip_x", "flip_y", "slide_x", "slide_y" }, grab = true, translucent = true })
 	if not popup then
 		ui:close()
 		return nil, why
@@ -93,7 +93,7 @@ function Popped:event(e)
 	if e.type == "popup_done" and e.popup == popup then
 		self.gone = true
 	elseif e.type == "key" then
-		local key = { key = e.key, text = e.text, shift = e.shift, ctrl = e.ctrl, alt = e.alt, super = e.super, again = e["repeat"] or false, time = e.time }
+		local key = { key = e.key, text = e.text, shift = e.shift, ctrl = e.ctrl, alt = e.alt, super = e.is_super_pressed, is_repeat = e["repeat"] or false, time = e.time }
 		--: is(key, controls.Key)
 		input:key(key)
 	elseif e.type == "resize" and e.popup == popup then
@@ -105,8 +105,8 @@ function Popped:event(e)
 	elseif e.type == "pointer_button" then
 		if e.popup ~= popup then
 			-- A press outside only closes the menu.
-			self.gone = self.gone or e.down
-		elseif e.button == 1 and e.down then
+			self.gone = self.gone or e.is_pressed
+		elseif e.button == 1 and e.is_pressed then
 			local how = { device = "mouse", shift = e.shift, ctrl = e.ctrl, alt = e.alt, time = e.time }
 			--: is(how, inputs.How)
 			input:down(e.x / popup.scale, e.y / popup.scale, "left", how)
@@ -127,7 +127,7 @@ function Popped:show()
 	ui:update()
 	if not ui.hub.stale then return end
 	local list, changed = ui:frame()
-	if list then popup:show(list, changed) end
+	if list then popup:present_frame(list, changed) end
 	self.input:hover()
 end
 

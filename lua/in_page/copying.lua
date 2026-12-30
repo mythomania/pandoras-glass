@@ -26,8 +26,8 @@ local function put(browser, texts)
 	return is_done
 end
 
-function M.offered(browser, offered, with_own)
-	--: is(browser, browsers.Window); is(offered, selections.Offered); is(with_own, Boolean)
+function M.write_to_clipboard(browser, offered, with_own)
+	--: is(browser, browsers.Window); is(offered, selections.DataSource); is(with_own, Boolean)
 	--: returns(Boolean)
 	local types, texts = {}, {} --: is(types, Map(String, Boolean)); is(texts, Map(String, String))
 	for _, one in ipairs(offered.types) do types[one] = true end

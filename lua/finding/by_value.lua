@@ -113,7 +113,7 @@ local CHARACTER = "[%z\1-\127\194-\244][\128-\191]*"
 local function through(query, values, f)
 	--: is(query, rows.Query); is(values, List(rows.Value)); is(f, Function({}, {}))
 	--: returns()
-	query:each(values, function()
+	query:for_each_row(values, function()
 		f()
 		return nil
 	end)
@@ -205,7 +205,7 @@ function Values:record(n)
 	--: is(n, Number)
 	--: returns(Optional(List(property.Property)))
 	local own = self:query("record")
-	if not own:one({ n }) then return nil end
+	if not own:read_first_row({ n }) then return nil end
 	return telling.taker(telling.unpacked(own:text(1) or ""), 1).properties()
 end
 
@@ -214,7 +214,7 @@ function Values:written(n, wanted)
 	--: is(n, Number); is(wanted, Set(String))
 	--: returns(List(property.Property))
 	local out, own = {}, self:query("record") --: is(out, List(property.Property))
-	if not own:one({ n }) then return out end
+	if not own:read_first_row({ n }) then return out end
 	local list = telling.unpacked(own:text(1) or "")
 	local folded, after = telling.taker(list, 1).properties(), 2 + 3 * (tonumber(list[1]) or 0)
 	local as_put = #list >= after and telling.taker(list, after).properties() or {}
@@ -263,7 +263,7 @@ function Values:rows_of(properties)
 			pieces(one.text, function(kind, text) if kind == "pairs" or kind == "word" and #text > MOST then pairs_of(text, false, unit) else unit(text) end end)
 		elseif one.is == "number" then if one.number == one.number then put("amounts", name, "", NUMBER, one.number) end
 		elseif one.is == "time" then if one.unix_seconds == one.unix_seconds then put("amounts", name, "", TIME, one.unix_seconds) end
-		else put("amounts", name, "", YES, one.is_so and 1 or 0) end
+		else put("amounts", name, "", YES, one.is_true and 1 or 0) end
 	end
 	return all, units
 end
@@ -272,7 +272,7 @@ function Values:word(word)
 	--: is(word, String)
 	--: returns(Optional(Number))
 	local known = self:query("word")
-	return known:one({ rows.bytes(word) }) and known:number(1) or nil
+	return known:read_first_row({ rows.bytes(word) }) and known:number(1) or nil
 end
 
 -- The text for a thing in the postings. numbers: is filled with the number of each unit.
@@ -294,7 +294,7 @@ end
 
 local NONE = {} --: is(NONE, List(property.Property))
 
-function Values:put(n, properties)
+function Values:set_properties(n, properties)
 	--: is(n, Number); is(properties, Optional(List(property.Property)))
 	--: returns()
 	local before, after = self:record(n) or NONE, property.folded(properties or NONE)
@@ -331,7 +331,7 @@ function Values:put(n, properties)
 		local own = self:word(unit)
 		if not own then
 			local added = self:query("add_word")
-			added:one({ rows.bytes(unit) })
+			added:read_first_row({ rows.bytes(unit) })
 			local number = added:number(1) or 0
 			own = number
 			endings_of(unit, function(ending) self:query("put_ending"):run({ rows.bytes(ending), number }) end)
@@ -343,7 +343,7 @@ function Values:put(n, properties)
 		local own = numbers[unit]
 		if new_units.names[unit] or not own then continue end
 		count:run({ -1, own })
-		if self:query("remove_word"):one({ own }) then
+		if self:query("remove_word"):read_first_row({ own }) then
 			endings_of(unit, function(ending) self:query("remove_ending"):run({ rows.bytes(ending), own }) end)
 		end
 	end
@@ -561,10 +561,10 @@ function Values:leads(one)
 		end) }
 	end
 	local kind, low, high = YES, 0, 0
-	if one.is == "number from to" then kind, low, high = NUMBER, one.from or -math.huge, one.to or math.huge
+	if one.is == "number from to" then kind, low, high = NUMBER, one.min_number or -math.huge, one.max_number or math.huge
 	elseif one.is == "time from before" then kind, low, high = TIME, one.from_unix_seconds or -math.huge, one.before_unix_seconds or math.huge
 	else
-		low = one.is_so and 1 or 0
+		low = one.is_true and 1 or 0
 		high = low
 	end
 	local parts = {}
@@ -631,7 +631,7 @@ function Values:search(conditions, unread_of, within)
 					-- The lists for a single letter can be longer in total than the list of all things. `taken` prevents duplicates after switching.
 					if not is_all and count_led > MANY and not is_end then
 						local all = self:query("count_all")
-						if all:one({}) and count_led > (all:number(1) or 0) then leader, is_all = everything(), true end
+						if all:read_first_row({}) and count_led > (all:number(1) or 0) then leader, is_all = everything(), true end
 						count_led = 0
 					end
 				else
@@ -654,7 +654,7 @@ function Values:count(name)
 	--: is(name, Number)
 	--: returns(Number)
 	local own = self:query("count_so")
-	return own:one({ name }) and own:number(1) or 0
+	return own:read_first_row({ name }) and own:number(1) or 0
 end
 
 

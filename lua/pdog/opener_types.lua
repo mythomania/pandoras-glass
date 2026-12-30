@@ -5,31 +5,31 @@ local folder_types = require("folders.folder_types")
 local own = {
 	["pdog.opener.Where"] = { is = "record",
 		fields = {
-			{ name = "path", kind = { is = "text", holds = "nothing private" } },
+			{ name = "path", data_type = { is = "text", sensitivity = "nothing private" } },
 		},
 		functions = {},
 		key = nil, counts_as = {  } },
 	["pdog.opener.Inside"] = { is = "record",
 		fields = {
-			{ name = "path", kind = { is = "text", holds = "nothing private" } },
-			{ name = "within", kind = { is = "list", of = { is = "text", holds = "nothing private" } } },
+			{ name = "path", data_type = { is = "text", sensitivity = "nothing private" } },
+			{ name = "within", data_type = { is = "list", element_type = { is = "text", sensitivity = "nothing private" } } },
 		},
 		functions = {},
 		key = nil, counts_as = {  } },
 	["pdog.opener.Place"] = { is = "record",
 		fields = {
-			{ name = "address", kind = { is = "text", holds = "nothing private" } },
+			{ name = "address", data_type = { is = "text", sensitivity = "nothing private" } },
 		},
 		functions = {},
 		key = nil, counts_as = {  } },
 	["pdog.opener.Opener"] = { is = "record",
 		fields = {},
 		functions = {
-			{ name = "open_folder", does = "reads", destroys = false, way = "called", takes = { is = "type", name = "pdog.opener.Where" }, gives = { is = "type", name = "folders.folder.Folder" }, is_optional = false },
-			{ name = "open_inside", does = "reads", destroys = false, way = "called", takes = { is = "type", name = "pdog.opener.Inside" }, gives = { is = "type", name = "folders.folder.Folder" }, is_optional = false },
-			{ name = "open_place", does = "reads", destroys = false, way = "called", takes = { is = "type", name = "pdog.opener.Place" }, gives = { is = "type", name = "folders.folder.Folder" }, is_optional = false },
+			{ name = "open_folder", side_effects = "reads", destroys = false, response_type = "called", parameter_type = { is = "type", name = "pdog.opener.Where" }, result_type = { is = "type", name = "folders.folder.Folder" }, is_optional = false },
+			{ name = "open_inside", side_effects = "reads", destroys = false, response_type = "called", parameter_type = { is = "type", name = "pdog.opener.Inside" }, result_type = { is = "type", name = "folders.folder.Folder" }, is_optional = false },
+			{ name = "open_place", side_effects = "reads", destroys = false, response_type = "called", parameter_type = { is = "type", name = "pdog.opener.Place" }, result_type = { is = "type", name = "folders.folder.Folder" }, is_optional = false },
 		},
 		key = nil, counts_as = {  } },
 } --: is(own, described.Types)
 
-return described.with(own, { folder_types })
+return described.merge(own, { folder_types })

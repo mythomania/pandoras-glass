@@ -31,12 +31,12 @@ return function(opts)
 
 	local config, config_error = fontconfig.load({ cwd = (file.cwd()), default_path = "/etc/fonts",
 		getenv = opts.getenv,
-		files = { read_file = file.read_file, kind = file.kind, is_link = file.is_link, list = file.list,
+		files = { read_file = file.read_file, find_file_type = file.find_file_type, is_link = file.is_link, list = file.list,
 			realpath = file.realpath } })
 	local fonts_of_system = nil
 	if config then
 		fonts_of_system = system_fonts({ hb = hb, memory = memory, config = config,
-			files = { list = file.list, kind = file.kind, stat = file.stat, realpath = file.realpath,
+			files = { list = file.list, find_file_type = file.find_file_type, stat = file.stat, realpath = file.realpath,
 				open = function(p) return (open_font(p)) end },
 			cache = kept_in and {
 				read = function() return (file.read_file(kept_in)) end,
@@ -48,5 +48,5 @@ return function(opts)
 	else
 		log("no system fonts: " .. tostring(config_error))
 	end
-	return fonts({ hb = hb, files = { open = open_font }, locale = opts.locale, system = fonts_of_system, home = opts.getenv("HOME") })
+	return fonts({ hb = hb, files = { open = open_font }, locale = opts.locale, system = fonts_of_system, home_folder_path = opts.getenv("HOME") })
 end

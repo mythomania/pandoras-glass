@@ -46,7 +46,7 @@ local function value_of(element, name, depth)
 	table.sort(names)
 	for _, full in ipairs(names) do
 		local space, own = full:match("^{(.*)}(.*)$")
-		if space and own and space ~= RDF and not space:find("XML/1998", 1, true) then entries.add(fields, words.split(own), inside.attributes[full]) end
+		if space and own and space ~= RDF and not space:find("XML/1998", 1, true) then entries.add_text(fields, words.split(own), inside.attributes[full]) end
 	end
 	for _, one in ipairs(xml.children(inside, nil, nil)) do fields[#fields + 1] = (value_of(one, words.split(one.name), depth + 1)) end
 	if #fields > 0 then return entries.group(name, fields), "" end
@@ -91,7 +91,7 @@ function M.read(packet)
 	return xmp
 end
 
-function M.find(xmp, wanted)
+function M.find_property_text(xmp, wanted)
 	--: is(xmp, Xmp); is(wanted, String)
 	--: returns(Optional(String))
 	for _, one in ipairs(xmp.properties) do if one.prefix .. ":" .. one.name == wanted and one.text ~= "" then return one.text end end
@@ -171,18 +171,18 @@ function M.cropped(packet, w, h, leave)
 				local changed = value_of_name(one.name, text)
 				if changed ~= text then
 					local other = xml.element(one.name, one.space)
-					xml.say(other, changed)
+					xml.append_text(other, changed)
 					one = other
 				end
-				xml.add(own, one)
+				xml.append_element(own, one)
 				is_empty = false
 			end
 		end
-		xml.add(new, own)
+		xml.append_element(new, own)
 	end
 	if is_empty then return nil end
 	local meta = xml.element("xmpmeta", "adobe:ns:meta/")
-	xml.add(meta, new)
+	xml.append_element(meta, new)
 	return '<?xpacket begin="\239\187\191" id="W5M0MpCehiHzreSzNTczkc9d"?>' .. xml.write(meta):gsub("^<%?xml.-%?>", "") .. '<?xpacket end="w"?>'
 end
 

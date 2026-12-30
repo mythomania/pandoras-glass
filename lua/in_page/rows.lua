@@ -24,11 +24,11 @@ local M = {}
 --: local Table = things.Table
 --: local Wanted = markup.Element
 -- index: of the line in the table, from 1. is_unseen: made without what costs something to get (ui.things' Table).
---: Line = { id = String, index = Number, is_unseen = Boolean, made = Function({ String, Boolean }, { List(things.Cell) }), look = Optional(looks.Rule), reader = changes.Reader, wanted = Wanted }
+--: Line = { id = String, index = Number, is_unseen = Boolean, made = Function({ String, Boolean }, { List(things.Cell) }), look = Optional(looks.Rule), reader = changes.ChangeReader, wanted = Wanted }
 -- top: of the line below the header (CSS pixels). first: index of the first line that is whole on the screen.
 --: Place = { id = String, index = Number, top = Number, first = Number }
 -- height: when it was near the last time; nil if it never was. stands: the size that the browser has instead of laying it out, "" for none. reader: of which lines are in it.
---: Group = { node = Element, lines = Optional(List(Line)), is_near = Boolean, names = String, height = Optional(Number), stands = Optional(String), reader = changes.Reader }
+--: Group = { node = Element, lines = Optional(List(Line)), is_near = Boolean, names = String, height = Optional(Number), stands = Optional(String), reader = changes.ChangeReader }
 --: Ids = { all = List(String), is_here = Boolean }
 --: Options = { browser = browsers.Window, matcher = matching.Matcher, when_idle = Function({ Function({}, {}) }, {}), table = Element, port = ports.Port, el = Table, make = Function({ String, Number, Boolean }, { Wanted }), soon = Function({}, {}), shown = Function({}, {}) }
 
@@ -77,7 +77,7 @@ local function has_all(self)
 	--: is(self, Rows)
 	--: returns(Boolean)
 	local source = self.el.source
-	return not source.is_far and source.count() <= MOST_LINES
+	return not source.is_partially_loaded and source.count() <= MOST_LINES
 end
 
 -- Has the browser lay it out only while it's near. count: of its lines.
@@ -110,7 +110,7 @@ local function show(self, group, at)
 	--: returns()
 	local node, from, el = group.node, (at - 1) * self.size + 1, self.el
 	local source = el.source
-	local ids, wrong = changes.reading(group.reader, function()
+	local ids, wrong = changes.track_reads(group.reader, function()
 		local to = min(from + self.size - 1, source.count())
 		local all = {} --: is(all, List(String))
 		for index = from, to do
@@ -135,9 +135,9 @@ local function show(self, group, at)
 	local lines, is_in = {}, {} --: is(lines, List(Line)); is(is_in, Set(String))
 	for i, id in ipairs(ids.all) do
 		local index, line = from + i - 1, self.lines[id]
-		if not line or line.reader.changed or line.is_unseen and group.is_near or line.index ~= index or line.made ~= el.row or line.look ~= el.row_look then
+		if not line or line.reader.is_invalidated or line.is_unseen and group.is_near or line.index ~= index or line.made ~= el.row or line.look ~= el.row_look then
 			local reader, is_unseen = line and line.reader or changes.reader(self.soon), not group.is_near
-			local wanted, why = changes.reading(reader, function() return self.make(id, index, is_unseen) end)
+			local wanted, why = changes.track_reads(reader, function() return self.make(id, index, is_unseen) end)
 			if not wanted then error(why or "", 0) end
 			local new = { id = id, index = index, is_unseen = is_unseen, made = el.row, look = el.row_look, reader = reader, wanted = wanted } --: is(new, Line)
 			line = new
@@ -160,7 +160,7 @@ local function show(self, group, at)
 		if is_other then self.shown() end
 		return
 	end
-	local pieces = {} --: is(pieces, List(markup.Piece))
+	local pieces = {} --: is(pieces, List(markup.HtmlNode))
 	for i, line in ipairs(lines) do pieces[i] = line.wanted end
 	self.matcher.match_all(node, pieces, nil)
 	self.shown()
@@ -267,7 +267,7 @@ end
 local function fill_later(self)
 	--: is(self, Rows)
 	--: returns()
-	if self.el.source.is_far then return end
+	if self.el.source.is_partially_loaded then return end
 	local is_going_on = self.later ~= nil
 	self.later = 1
 	if not is_going_on then self.when_idle(function() fill_some(self) end) end
@@ -362,9 +362,9 @@ end
 function Rows:refresh(active)
 	--: is(active, Optional(String))
 	--: returns()
-	local is_other = self.going.changed
-	for _, group in ipairs(self.groups) do is_other = is_other or group.is_near and group.reader.changed end
-	for _, line in pairs(self.lines) do is_other = is_other or line.reader.changed end
+	local is_other = self.going.is_invalidated
+	for _, group in ipairs(self.groups) do is_other = is_other or group.is_near and group.reader.is_invalidated end
+	for _, line in pairs(self.lines) do is_other = is_other or line.reader.is_invalidated end
 	if not is_other then return end
 	local place, style = self:place(active), self.port.node().style
 	-- Otherwise the browser holds on to something, too.
@@ -480,7 +480,7 @@ function Rows:go(place)
 	changes.forget(self.going)
 	if not place then return end
 	local source = self.el.source
-	local index = changes.reading(self.going, function()
+	local index = changes.track_reads(self.going, function()
 		local at = source.index_of(place.id)
 		return at and max(1, min(at, source.count())) or 0
 	end) --: is(index, Optional(Number))

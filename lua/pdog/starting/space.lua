@@ -10,7 +10,7 @@ return function(disk)
 	--: is(disk, on_disk.DiskFolders)
 	local measure = disk.measure
 	return function(folder_at)
-		local path = disks.path_of(folder_at)
+		local path = disks.path_from_address(folder_at)
 		if not path then return nil end
 		return space_use.listing(function(hear) return measure(path, space_use.SHARE, space_use.MOST_DEPTH, hear) end)
 	end

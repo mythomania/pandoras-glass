@@ -8,7 +8,7 @@ local memories = require("bind.memory")
 local write = require("c.write")
 
 --: Libraries = { write = write.Library }
---: System = { film = Optional(child.Film), place = child.Place, now_ms = Function({}, { Number }), memory = memories.Memory, libraries = Libraries }
+--: System = { film = Optional(child.Film), place = child.SharedMemoryWriter, now_ms = Function({}, { Number }), memory = memories.Memory, libraries = Libraries }
 
 -- What the library's failures mean to the person.
 local WHY = { [-1] = "this build can't write such a file", [-2] = "the picture is too large for this format, or a number is out of range", [-3] = "there isn't enough memory", [-4] = "the encoder refused it" }
@@ -32,7 +32,7 @@ return function(sys)
 			local room = memory.Bytes(size)
 			local got = 0
 			while film and got < size do
-				local count = film.read(at + got, room:part(got, size - got))
+				local count = film.read(at + got, room:subarray(got, size - got))
 				if not count or count < 1 then break end
 				got = got + count
 			end

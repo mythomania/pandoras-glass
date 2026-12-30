@@ -21,11 +21,11 @@ local places_of = require("folders.places")
 local results = require("results")
 local services = require("net.service")
 
---: Tools = { now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), random = Function({ Number }, { String }) }
---: extends(Tools, results.Tools)
+--: Tools = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), random = Function({ Number }, { String }) }
+--: extends(Tools, results.EventLoop)
 --: Options = { tools = Tools, connection = services.Connection, path = String }
---: local Running = results.Running
---: local Nothing = results.Nothing
+--: local Running = results.Operation
+--: local Nothing = results.NoValue
 -- tag: changes with the content. etag: a strong ETag for conditions, or nil
 --: Found = { path = String, is_folder = Boolean, size = Number, changed_at = Optional(Number), tag = String, etag = Optional(String) }
 --: Latest = { found = Found }
@@ -71,14 +71,14 @@ return function(options)
 
 	-- next_(nil) if nothing is there.
 	local function look(steps, path, fail, next_)
-		--: is(steps, results.Steps)
+		--: is(steps, results.OperationSequence)
 		--: is(path, String)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ Optional(Found) }, {}))
 		--: returns()
-		steps.now(dav.propfind(connection, { href = href(path), depth = "0", propfind = PROPERTIES }, function(answer, outcome)
+		steps.set_current_operation(dav.propfind(connection, { href = href(path), depth = "0", propfind = PROPERTIES }, function(answer, outcome)
 			if outcome.is == "refused" and outcome.code == "404" then return next_(nil) end
-			if not answer then return fail(outcomes.trouble(outcome, false)) end
+			if not answer then return fail(outcomes.error_result_from_outcome(outcome, false)) end
 			local response = answer.response and answer.response[1]
 			local now = response and read(response)
 			-- The path in the response isn't trusted.
@@ -100,18 +100,18 @@ return function(options)
 		--: is(content, String)
 		--: is(before, Optional(Found))
 		--: is(make, Function({ Found }, { T }))
-		--: is(told, results.Told(T))
+		--: is(told, results.ResultCallback(T))
 		--: returns(Running)
-		local steps = results.steps()
+		local steps = results.create_operation_sequence()
 		local part = path:sub(1, #path - #name) .. "." .. name:sub(1, 200) .. ".part-" .. hash.hex(tools.random(8))
 		local function give_up(trouble)
-			--: is(trouble, results.Trouble)
+			--: is(trouble, results.ErrorResult)
 			--: returns()
 			dav.delete(connection, { href = href(part) }, function() end)
 			told(trouble)
 		end
 		local function check(fail, next_)
-			--: is(fail, Function({ results.Trouble }, {}))
+			--: is(fail, Function({ results.ErrorResult }, {}))
 			--: is(next_, Function({}, {}))
 			--: returns()
 			look(steps, path, fail, function(now)
@@ -121,20 +121,20 @@ return function(options)
 			end)
 		end
 		local function move()
-			steps.now(dav.move(connection, { href = href(part), destination = href(path), overwrite = before and "T" or "F" }, function(answer, outcome)
+			steps.set_current_operation(dav.move(connection, { href = href(part), destination = href(path), overwrite = before and "T" or "F" }, function(answer, outcome)
 				if not answer then
 					if outcome.is == "refused" and outcome.code == "412" and not before then return give_up(there(name)) end
-					return give_up(outcomes.trouble(outcome, true))
+					return give_up(outcomes.error_result_from_outcome(outcome, true))
 				end
-				look(steps, path, function() told({ is = "unclear", why = "it was written, but can't be found" }) end, function(now)
-					if now then told(results.done(make(now))) else told({ is = "unclear", why = "it was written, but doesn't exist" }) end
+				look(steps, path, function() told({ is = "unclear", error_message = "it was written, but can't be found" }) end, function(now)
+					if now then told(results.success(make(now))) else told({ is = "unclear", error_message = "it was written, but doesn't exist" }) end
 				end)
 			end))
 		end
 		check(told, function()
-			steps.now(dav.put(connection, { href = href(part), content = content }, outcomes.expect(false, give_up, function() check(give_up, move) end)))
+			steps.set_current_operation(dav.put(connection, { href = href(part), content = content }, outcomes.expect(false, give_up, function() check(give_up, move) end)))
 		end)
-		return steps.running
+		return steps.operation
 	end
 
 	local function changed(name)
@@ -161,33 +161,33 @@ return function(options)
 		--: is(before, Found)
 		--: is(to, String)
 		--: is(to_name, String)
-		--: is(told, Function({ results.Trouble }, {}))
+		--: is(told, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ Found }, {}))
 		--: returns(Running)
 		local problem = folders.problem_of_name(to_name)
 		if problem then
 			local why = results.failed(problem)
-			tools.wake(function() told(why) end, tools.now_ms())
-			return { stop = function() end }
+			tools.schedule(function() told(why) end, tools.now_ms())
+			return { cancel = function() end }
 		end
-		local steps = results.steps()
+		local steps = results.create_operation_sequence()
 		look(steps, path, told, function(now)
 			if not is_still(now, before) then return told(changed(name)) end
 			-- rclone replaces an empty folder at the target even with `overwrite` = "F".
 			look(steps, to, told, function(other)
 				if other then return told(there(to_name)) end
 				local target = before.is_folder and to .. "/" or to
-				steps.now(dav.move(connection, { href = href(path), destination = href(target), overwrite = "F", ["if-match"] = before.etag }, function(answer, outcome)
+				steps.set_current_operation(dav.move(connection, { href = href(path), destination = href(target), overwrite = "F", ["if-match"] = before.etag }, function(answer, outcome)
 					if not answer then
-						if outcome.is ~= "refused" or outcome.code ~= "412" then return told(outcomes.trouble(outcome, true)) end
+						if outcome.is ~= "refused" or outcome.code ~= "412" then return told(outcomes.error_result_from_outcome(outcome, true)) end
 						-- 412 doesn't say whether If-Match or `overwrite` failed.
 						return look(steps, to, told, function(since) told(since and there(to_name) or changed(name)) end)
 					end
-					look(steps, target, function() told({ is = "unclear", why = "it was done, but the result can't be found" }) end, function(moved)
-						if not moved then return told({ is = "unclear", why = "it was done, but the result doesn't exist" }) end
+					look(steps, target, function() told({ is = "unclear", error_message = "it was done, but the result can't be found" }) end, function(moved)
+						if not moved then return told({ is = "unclear", error_message = "it was done, but the result doesn't exist" }) end
 						-- The ETag isn't compared, because it may change with a rename.
 						if moved.is_folder ~= before.is_folder or moved.size ~= before.size and not moved.is_folder then
-							return steps.now(dav.move(connection, { href = href(target), destination = href(path), overwrite = "F" }, function(_, back)
+							return steps.set_current_operation(dav.move(connection, { href = href(target), destination = href(path), overwrite = "F" }, function(_, back)
 								told(results.failed(name .. " has changed since it was loaded" .. (back.is == "answer" and "" or ". The changed version couldn't be renamed back, and is now called " .. to_name)))
 							end))
 						end
@@ -197,16 +197,16 @@ return function(options)
 				end))
 			end)
 		end)
-		return steps.running
+		return steps.operation
 	end
 	-- Returns nil and calls told if the folder isn't on this server
 	local function into(place, told)
-		--: is(place, folders.NewPlace)
-		--: is(told, Function({ results.Trouble }, {}))
+		--: is(place, folders.EntryDestination)
+		--: is(told, Function({ results.ErrorResult }, {}))
 		--: returns(Optional(String))
-		local own = places.path_of(place.folder)
+		local own = places.find_folder_path(place.folder)
 		if own then return own .. "/" .. place.name end
-		tools.wake(function() told(results.failed("that folder isn't on this server")) end, tools.now_ms())
+		tools.schedule(function() told(results.failed("that folder isn't on this server")) end, tools.now_ms())
 		return nil
 	end
 
@@ -218,32 +218,32 @@ return function(options)
 		--: returns(files.File)
 		local path = found.path
 		return places.file(path, {
-			is_same_as = places_of.never, size_bytes = found.size, changed_at_unix_seconds = found.changed_at, version = found.tag, loses_if_changed = {},
+			is_same_as = places_of.never, size_bytes = found.size, changed_at_unix_seconds = found.changed_at, version = found.tag, data_losses_on_change = {},
 			read = function(told)
 				local problem = files.problem_of_size(found.size)
-				if problem then return results.later(tools, told, results.failed(problem)) end
+				if problem then return results.deliver_later(tools, told, results.failed(problem)) end
 				return dav.get(connection, { href = href(path) }, outcomes.expect(false, told, function(answer)
 					--: is(answer, dav.Get_gives)
-					told(results.done(answer.content or ""))
+					told(results.success(answer.content or ""))
 				end))
 			end,
 			read_part = function(range, told)
-				local steps = results.steps()
+				local steps = results.create_operation_sequence()
 				look(steps, path, told, function(now)
 					if not now or now.is_folder or now.tag ~= found.tag then return told(results.failed(name .. " has changed since it was loaded")) end
 					local from = range.from_byte
 					local count = math.min(range.count_bytes, found.size - from)
-					if count <= 0 then return told(results.done("")) end
-					steps.now(dav.get(connection, { href = href(path), range = ("bytes=%.0f-%.0f"):format(from, from + count - 1) }, outcomes.expect(false, told, function(answer)
+					if count <= 0 then return told(results.success("")) end
+					steps.set_current_operation(dav.get(connection, { href = href(path), range = ("bytes=%.0f-%.0f"):format(from, from + count - 1) }, outcomes.expect(false, told, function(answer)
 						--: is(answer, dav.Get_gives)
 						local content = answer.content or ""
 						-- RFC 9110, section 14.2: a server may ignore `range` and return the whole content.
 						if #content == found.size then content = content:sub(from + 1, from + count) end
 						if #content ~= count then return told(results.failed(name .. " has changed since it was loaded")) end
-						told(results.done(content))
+						told(results.success(content))
 					end)))
 				end)
-				return steps.running
+				return steps.operation
 			end,
 			replace = function(content, told)
 				return write(path, name, content, found, function(now)
@@ -263,30 +263,30 @@ return function(options)
 		local function renamed(to, to_name, told)
 			--: is(to, String)
 			--: is(to_name, String)
-			--: is(told, results.Told(folders.PlacedFile))
+			--: is(told, results.ResultCallback(folders.PlacedFile))
 			--: returns(Running)
-			return rename(path, name, latest.found, to, to_name, told, function(now) told(results.done(M.placed(to_name, now))) end)
+			return rename(path, name, latest.found, to, to_name, told, function(now) told(results.success(M.placed(to_name, now))) end)
 		end
-		return places.placed(path, {
-			is = "file", told_by = (found.etag or found.changed_at) and found.tag or "", name = name, file = M.file(name, found, latest), is_same_place = places_of.never,
+		return places.register_placed_file(path, {
+			is = "file", entity_tag = (found.etag or found.changed_at) and found.tag or "", name = name, file = M.file(name, found, latest), is_same_place = places_of.never,
 			rename = function(to, told) return renamed(path:sub(1, #path - #name) .. to, to, told) end,
 			move_to = function(place, told)
 				local to = into(place, told)
-				if not to then return { stop = function() end } end
+				if not to then return { cancel = function() end } end
 				return renamed(to, place.name, told)
 			end,
 			remove = function(told)
-				local steps = results.steps()
+				local steps = results.create_operation_sequence()
 				look(steps, path, told, function(now)
 					if not is_still(now, latest.found) then return told(changed(name)) end
-					steps.now(dav.delete(connection, { href = href(path), ["if-match"] = latest.found.etag }, function(_, outcome)
+					steps.set_current_operation(dav.delete(connection, { href = href(path), ["if-match"] = latest.found.etag }, function(_, outcome)
 						if outcome.is == "refused" and outcome.code == "412" then return told(changed(name)) end
-						if outcome.is ~= "answer" then return told(outcomes.trouble(outcome, true)) end
+						if outcome.is ~= "answer" then return told(outcomes.error_result_from_outcome(outcome, true)) end
 						places.removed(path)
-						told(results.nothing)
+						told(results.success_without_value)
 					end))
 				end)
-				return steps.running
+				return steps.operation
 			end,
 		})
 	end
@@ -295,7 +295,7 @@ return function(options)
 	local function list(path, name_there, told)
 		--: is(path, String)
 		--: is(name_there, Optional(String))
-		--: is(told, results.Told(List(folders.Entry)))
+		--: is(told, results.ResultCallback(List(folders.Entry)))
 		--: returns(Running)
 		return dav.propfind(connection, { href = href(path), depth = "1", propfind = PROPERTIES }, outcomes.expect(false, told, function(answer)
 			--: is(answer, dav.DAV_multistatus)
@@ -307,7 +307,7 @@ return function(options)
 				local name = found and found.path:sub(1, #path) == path and found.path:sub(#path + 1):match("^([^/]+)/?$")
 				if found and name then items[#items + 1] = found.is_folder and M.subfolder(path .. name .. "/", name) or M.placed(name, found) end
 			end
-			told(results.done(items))
+			told(results.success(items))
 		end))
 	end
 
@@ -318,20 +318,20 @@ return function(options)
 		local function renamed(to, to_name, told)
 			--: is(to, String)
 			--: is(to_name, String)
-			--: is(told, results.Told(folders.Subfolder))
+			--: is(told, results.ResultCallback(folders.Subfolder))
 			--: returns(Running)
-			return rename(path, name, the_folder(path), to, to_name, told, function() told(results.done(M.subfolder(to .. "/", to_name))) end)
+			return rename(path, name, the_folder(path), to, to_name, told, function() told(results.success(M.subfolder(to .. "/", to_name))) end)
 		end
-		return places.subfolder((path:gsub("/$", "")), folders.subfolder(name, M.folder(path, name), { told_by = "", is_same_as = places_of.never, is_same_place = places_of.never, remove_if_empty = function(told)
-			local steps, part = results.steps(), "." .. name:sub(1, 200) .. ".part-" .. hash.hex(tools.random(8))
+		return places.subfolder((path:gsub("/$", "")), folders.subfolder(name, M.folder(path, name), { entity_tag = "", is_same_as = places_of.never, is_same_place = places_of.never, remove_if_empty = function(told)
+			local steps, part = results.create_operation_sequence(), "." .. name:sub(1, 200) .. ".part-" .. hash.hex(tools.random(8))
 			local aside = path:sub(1, -#name - 2) .. part .. "/"
 			-- next_: if the folder is empty, otherwise not_so
 			local function empty(from, not_so, next_)
 				--: is(from, String)
-				--: is(not_so, Function({ results.Trouble }, {}))
+				--: is(not_so, Function({ results.ErrorResult }, {}))
 				--: is(next_, Function({}, {}))
 				--: returns()
-				steps.now(list(from, name, function(listed)
+				steps.set_current_operation(list(from, name, function(listed)
 					if listed.is ~= "done" then return not_so(listed) end
 					if #listed.value > 0 then return not_so(results.failed(name .. " isn't empty")) end
 					next_()
@@ -339,32 +339,32 @@ return function(options)
 			end
 			local function delete(from, not_so)
 				--: is(from, String)
-				--: is(not_so, Function({ results.Trouble }, {}))
+				--: is(not_so, Function({ results.ErrorResult }, {}))
 				--: returns()
-				steps.now(dav.delete(connection, { href = href(from) }, function(_, outcome)
-					if outcome.is ~= "answer" then return not_so(outcomes.trouble(outcome, true)) end
+				steps.set_current_operation(dav.delete(connection, { href = href(from) }, function(_, outcome)
+					if outcome.is ~= "answer" then return not_so(outcomes.error_result_from_outcome(outcome, true)) end
 					places.removed((path:gsub("/$", "")))
-					told(results.nothing)
+					told(results.success_without_value)
 				end))
 			end
 			local function give_back(trouble)
-				--: is(trouble, results.Trouble)
+				--: is(trouble, results.ErrorResult)
 				--: returns()
-				steps.now(dav.move(connection, { href = href(aside), destination = href(path), overwrite = "F" }, function(_, outcome)
-					told(outcome.is == "answer" and trouble or results.failed(results.why(trouble) .. ". It's now called " .. part))
+				steps.set_current_operation(dav.move(connection, { href = href(aside), destination = href(path), overwrite = "F" }, function(_, outcome)
+					told(outcome.is == "answer" and trouble or results.failed(results.error_message_from_result(trouble) .. ". It's now called " .. part))
 				end))
 			end
 			empty(path, told, function()
-				steps.now(dav.move(connection, { href = href(path), destination = href(aside), overwrite = "F" }, function(_, outcome)
+				steps.set_current_operation(dav.move(connection, { href = href(path), destination = href(aside), overwrite = "F" }, function(_, outcome)
 					if outcome.is == "refused" then return delete(path, told) end
-					if outcome.is ~= "answer" then return told(outcomes.trouble(outcome, true)) end
+					if outcome.is ~= "answer" then return told(outcomes.error_result_from_outcome(outcome, true)) end
 					empty(aside, give_back, function() delete(aside, give_back) end)
 				end))
 			end)
-			return steps.running
+			return steps.operation
 		end, rename = function(to, told) return renamed(path:sub(1, -#name - 2) .. to, to, told) end, move_to = function(place, told)
 			local to = into(place, told)
-			if not to then return { stop = function() end } end
+			if not to then return { cancel = function() end } end
 			return renamed(to, place.name, told)
 		end }))
 	end
@@ -376,45 +376,45 @@ return function(options)
 		--: returns(folders.Folder)
 		return places.folder((path:gsub("/$", "")), {
 			find_one = function(name, told)
-				if folders.problem_of_name(name) then return results.later(tools, told, results.done(nil)) end
-				local steps = results.steps()
+				if folders.problem_of_name(name) then return results.deliver_later(tools, told, results.success(nil)) end
+				local steps = results.create_operation_sequence()
 				look(steps, path .. name, told, function(now)
-					if not now and not name_there then return told(results.done(nil)) end
+					if not now and not name_there then return told(results.success(nil)) end
 					if not now then
 						-- Distinguishes a missing entry from a missing folder.
 						return look(steps, path, told, function(own)
-							if own and own.is_folder then told(results.done(nil)) else told(changed(name_there or "")) end
+							if own and own.is_folder then told(results.success(nil)) else told(changed(name_there or "")) end
 						end)
 					end
-					told(results.done(now.is_folder and M.subfolder(path .. name .. "/", name) or M.placed(name, now)))
+					told(results.success(now.is_folder and M.subfolder(path .. name .. "/", name) or M.placed(name, now)))
 				end)
-				return steps.running
+				return steps.operation
 			end,
 			list = function(told)
 				return list(path, name_there, function(listed)
-					if listed.is == "done" then told(results.part(listed.value, nil)) else told(listed) end
+					if listed.is == "done" then told(results.list_page_result(listed.value, nil)) else told(listed) end
 				end)
 			end,
 			add_file = function(file, told)
 				local problem = folders.problem_of_name(file.name)
-				if problem then return results.later(tools, told, results.failed(problem)) end
+				if problem then return results.deliver_later(tools, told, results.failed(problem)) end
 				return write(path .. file.name, file.name, file.content, nil, function(now) return M.placed(file.name, now) end, told)
 			end,
 			add_folder = function(name, told)
 				local problem = folders.problem_of_name(name)
-				if problem then return results.later(tools, told, results.failed(problem)) end
-				local steps = results.steps()
+				if problem then return results.deliver_later(tools, told, results.failed(problem)) end
+				local steps = results.create_operation_sequence()
 				-- rclone reports success for MKCOL if the folder already exists.
 				look(steps, path .. name, told, function(now)
 					if now then return told(there(name)) end
-					steps.now(dav.mkcol(connection, { href = href(path .. name .. "/") }, function(_, outcome)
-						if outcome.is == "answer" then told(results.done(M.subfolder(path .. name .. "/", name)))
+					steps.set_current_operation(dav.mkcol(connection, { href = href(path .. name .. "/") }, function(_, outcome)
+						if outcome.is == "answer" then told(results.success(M.subfolder(path .. name .. "/", name)))
 						-- RFC 4918, section 9.3.1
 						elseif outcome.is == "refused" and outcome.code == "405" then told(there(name))
-						else told(outcomes.trouble(outcome, true)) end
+						else told(outcomes.error_result_from_outcome(outcome, true)) end
 					end))
 				end)
-				return steps.running
+				return steps.operation
 			end,
 		})
 	end

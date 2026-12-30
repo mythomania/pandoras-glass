@@ -399,7 +399,7 @@ return function(sys)
 			if own then return own.way end
 			if decoder.film then bytes = beside(frame, f.AV_FRAME_DATA_DISPLAYMATRIX) end
 			if not bytes or bytes:size() < 36 then return 1 end
-			local words = memory.words(bytes:text(0, 20))
+			local words = memory.uint32s_from_string(bytes:text(0, 20))
 			local function sign(i)
 				--: is(i, Number)
 				--: returns(Number)
@@ -416,7 +416,7 @@ return function(sys)
 			--: is(bytes, memories.Bytes)
 			--: is(at, Number)
 			--: returns()
-			if not sys.place.write(at, bytes) then error("the shared memory can't be written", 0) end
+			if not sys.shared_memory.write(at, bytes) then error("the shared memory can't be written", 0) end
 		end
 
 		local scaler = f.sws_alloc_context()
@@ -715,7 +715,7 @@ return function(sys)
 			local text = table.concat({ ("%d"):format(w), ("%d"):format(h), ("%d"):format(turned(decoder, frame)), has_alpha and "1" or "0", alpha_source and "1" or "0",
 				f.avcodec_get_name(id), why or tiles and tiles.problem or "", table.concat(list, " "), ("%d"):format(bits), is_gray and "1" or "0", bits < 32 and color_numbers(frame) or "" }, "\0") .. "\0"
 			local bytes = memory.Bytes(#text)
-			bytes:put(0, text)
+			bytes:write_string(0, text)
 			write(bytes, 0)
 			if profile then write(profile, #text) end
 			return { #text, profile and profile:size() or 0 }

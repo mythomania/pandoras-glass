@@ -16,13 +16,13 @@ local schema = require("net.schema")
 
 local M = {}
 
---: Tools = { now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), random = Function({ Number }, { String }) }
---: extends(Tools, results.Tools)
---: Options = { tools = Tools, cards = card.Cards, format = content_lines.Format, name = String, poll_ms = Number }
+--: AddressBookDependencies = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), random = Function({ Number }, { String }) }
+--: extends(AddressBookDependencies, results.EventLoop)
+--: Options = { dependencies = AddressBookDependencies, card_store = card.Cards, format = content_lines.Format, name = String, poll_ms = Number }
 --: local Component = schema.Fields
 --: local Person = people.Person
 --: local Property = fields.Property
---: local Running = results.Running
+--: local Running = results.Operation
 
 local NO_YEAR = 1604
 -- Which don't say what it's for.
@@ -50,7 +50,7 @@ end
 function M.address_book(options)
 	--: is(options, Options)
 	--: returns(people.AddressBook)
-	local tools, cards, format = options.tools, options.cards, options.format
+	local tools, cards, format = options.dependencies, options.card_store, options.format
 
 	local function label_of(own, property)
 		--: is(own, Component)
@@ -58,7 +58,7 @@ function M.address_book(options)
 		--: returns(String)
 		local group = fields.parameter(property, "group")
 		if group ~= "" then
-			for _, one in ipairs(fields.all(own, "X-ABLABEL")) do
+			for _, one in ipairs(fields.list_properties(own, "X-ABLABEL")) do
 				-- Apple's own are "_$!<Home>!$_".
 				if fields.parameter(one, "group") == group then
 					local label = fields.plain(one.value)
@@ -75,7 +75,7 @@ function M.address_book(options)
 	local function birthday_of(own)
 		--: is(own, Component)
 		--: returns(Optional(people.Birthday))
-		local property = fields.first(own, "BDAY")
+		local property = fields.find_property(own, "BDAY")
 		if not property then return nil end
 		local text = fields.plain(property.value):gsub("T.*$", "")
 		local month, day = text:match("^%-%-(%d%d)%-?(%d%d)$")
@@ -89,7 +89,7 @@ function M.address_book(options)
 	local function picture_of(own)
 		--: is(own, Component)
 		--: returns(Optional(people.Picture))
-		for _, property in ipairs(fields.all(own, "PHOTO")) do
+		for _, property in ipairs(fields.list_properties(own, "PHOTO")) do
 			local text = fields.plain(property.value)
 			local kind, content = text:match("^data:([%w/+.-]+);base64,(.*)$")
 			if not kind and fields.parameter(property, "ENCODING"):lower():find("^b") then
@@ -112,7 +112,7 @@ function M.address_book(options)
 		--: returns()
 		local before, all, gone = {}, {}, {}
 		--: is(before, Map(String, Property)); is(all, List(Property)); is(gone, Set(String))
-		for _, one in ipairs(fields.all(own, name)) do
+		for _, one in ipairs(fields.list_properties(own, name)) do
 			before[table.concat(parts_of(one), "\0"):gsub("^tel:", "") .. "\0" .. label_of(own, one)] = one
 
 			gone[fields.parameter(one, "group")] = true
@@ -131,7 +131,7 @@ function M.address_book(options)
 				elseif label ~= "" then
 					local group = "item" .. hash.hex(tools.random(3))
 					parameters.group = group
-					local labeled = fields.all(own, "X-ABLABEL")
+					local labeled = fields.list_properties(own, "X-ABLABEL")
 					labeled[#labeled + 1] = fields.property(label, { group = group })
 					fields.put_all(own, "X-ABLABEL", labeled)
 				end
@@ -141,7 +141,7 @@ function M.address_book(options)
 		fields.put_all(own, name, all)
 		local kept = {}
 		--: is(kept, List(Property))
-		for _, one in ipairs(fields.all(own, "X-ABLABEL")) do if not gone[fields.parameter(one, "group")] then kept[#kept + 1] = one end end
+		for _, one in ipairs(fields.list_properties(own, "X-ABLABEL")) do if not gone[fields.parameter(one, "group")] then kept[#kept + 1] = one end end
 		fields.put_all(own, "X-ABLABEL", kept)
 	end
 
@@ -157,7 +157,7 @@ function M.address_book(options)
 			fields.put_text(own, "FN", name)
 			-- Which part is which nobody said; the last word being the family's is only a guess that most programs make.
 			local first, last = name:match("^(.-)%s+(%S+)$")
-			fields.put(own, "N", fields.property(structured({ first and last or "", first or name, "", "", "" }), nil))
+			fields.set_property(own, "N", fields.property(structured({ first and last or "", first or name, "", "", "" }), nil))
 		end
 		if nicknames then
 			-- A line for each, as Radicale only keeps the first of a line.
@@ -167,16 +167,16 @@ function M.address_book(options)
 			fields.put_all(own, "NICKNAME", all)
 		end
 		if organization then
-			local parts = parts_of(fields.first(own, "ORG"))
+			local parts = parts_of(fields.find_property(own, "ORG"))
 			parts[1] = organization
 			local list = {}
 			--: is(list, List(json.Json))
 			for i, one in ipairs(parts) do list[i] = one end
-			fields.put(own, "ORG", organization ~= "" and fields.property({ is = "list", items = list }, nil) or nil)
+			fields.set_property(own, "ORG", organization ~= "" and fields.property({ is = "list", items = list }, nil) or nil)
 		end
 		if position then fields.put_text(own, "TITLE", position) end
 		if notes then fields.put_text(own, "NOTE", notes) end
-		if labels then fields.put(own, "CATEGORIES", #labels > 0 and fields.property(fields.list(labels), nil) or nil) end
+		if labels then fields.set_property(own, "CATEGORIES", #labels > 0 and fields.property(fields.list(labels), nil) or nil) end
 		if links then
 			local all = {}
 			--: is(all, List(Property))
@@ -204,18 +204,18 @@ function M.address_book(options)
 			end
 			put_list(own, "ADR", texts, for_what, function(i, parameters) return fields.property(structured(parts[i] or {}), parameters) end)
 		end
-		if changes.is_without_birthday then fields.put(own, "BDAY", nil) end
+		if changes.is_without_birthday then fields.set_property(own, "BDAY", nil) end
 		if birthday then
 			local year = birthday.year
 			if not days.is_real({ year = year or 2000, month = birthday.month, day = birthday.day }) then return "there is no such day" end
-			if year then fields.put(own, "BDAY", fields.property(("%04d-%02d-%02d"):format(year, birthday.month, birthday.day):gsub("%-", is_new and "" or "-"), nil))
-			elseif is_new then fields.put(own, "BDAY", fields.property(("--%02d%02d"):format(birthday.month, birthday.day), nil))
-			else fields.put(own, "BDAY", fields.property(("%04d-%02d-%02d"):format(NO_YEAR, birthday.month, birthday.day), { ["X-APPLE-OMIT-YEAR"] = tostring(NO_YEAR) })) end
+			if year then fields.set_property(own, "BDAY", fields.property(("%04d-%02d-%02d"):format(year, birthday.month, birthday.day):gsub("%-", is_new and "" or "-"), nil))
+			elseif is_new then fields.set_property(own, "BDAY", fields.property(("--%02d%02d"):format(birthday.month, birthday.day), nil))
+			else fields.set_property(own, "BDAY", fields.property(("%04d-%02d-%02d"):format(NO_YEAR, birthday.month, birthday.day), { ["X-APPLE-OMIT-YEAR"] = tostring(NO_YEAR) })) end
 		end
-		if changes.is_without_picture then fields.put(own, "PHOTO", nil) end
+		if changes.is_without_picture then fields.set_property(own, "PHOTO", nil) end
 		if picture then
-			if is_new then fields.put(own, "PHOTO", fields.property("data:" .. picture.content_type .. ";base64," .. hash.base64(picture.content), nil))
-			else fields.put(own, "PHOTO", fields.property(hash.base64(picture.content), { ENCODING = "b", TYPE = picture.content_type:gsub("^image/", ""):upper() })) end
+			if is_new then fields.set_property(own, "PHOTO", fields.property("data:" .. picture.content_type .. ";base64," .. hash.base64(picture.content), nil))
+			else fields.set_property(own, "PHOTO", fields.property(hash.base64(picture.content), { ENCODING = "b", TYPE = picture.content_type:gsub("^image/", ""):upper() })) end
 		end
 		return nil
 	end
@@ -225,23 +225,23 @@ function M.address_book(options)
 		return content_lines.write(format, { is = "object", fields = own }, "VCARD")
 	end
 	local function no(told, why)
-		--: is(told, Function({ results.Trouble }, {}))
+		--: is(told, Function({ results.ErrorResult }, {}))
 		--: is(why, String)
 		--: returns(Running)
 		local trouble = results.failed(why)
-		tools.wake(function() told(trouble) end, tools.now_ms())
-		return { stop = function() end }
+		tools.schedule(function() told(trouble) end, tools.now_ms())
+		return { cancel = function() end }
 	end
 
 	local make
 	local function tell(told)
-		--: is(told, results.Told(Person))
-		--: returns(results.Told(card.Card))
+		--: is(told, results.ResultCallback(Person))
+		--: returns(results.ResultCallback(card.Card))
 		return function(result)
 			--: is(result, results.Result(card.Card))
 			if result.is ~= "done" then return told(result) end
 			local person = make(result.value)
-			if person then told(results.done(person)) else told({ is = "unclear", why = "it was written, but can't be read back" }) end
+			if person then told(results.success(person)) else told({ is = "unclear", error_message = "it was written, but can't be read back" }) end
 		end
 	end
 	make = function(kept)
@@ -252,19 +252,19 @@ function M.address_book(options)
 		local component = own
 		local mail_addresses, phone_numbers, postal_addresses, links = {}, {}, {}, {}
 		--: is(mail_addresses, List(people.MailAddress)); is(phone_numbers, List(people.PhoneNumber)); is(postal_addresses, List(people.PostalAddress)); is(links, List(String))
-		for i, one in ipairs(fields.all(component, "EMAIL")) do mail_addresses[i] = { address = fields.plain(one.value), label = label_of(component, one) } end
-		for i, one in ipairs(fields.all(component, "TEL")) do phone_numbers[i] = { number = fields.plain(one.value):gsub("^tel:", ""), label = label_of(component, one) } end
-		for i, one in ipairs(fields.all(component, "ADR")) do
+		for i, one in ipairs(fields.list_properties(component, "EMAIL")) do mail_addresses[i] = { address = fields.plain(one.value), label = label_of(component, one) } end
+		for i, one in ipairs(fields.list_properties(component, "TEL")) do phone_numbers[i] = { number = fields.plain(one.value):gsub("^tel:", ""), label = label_of(component, one) } end
+		for i, one in ipairs(fields.list_properties(component, "ADR")) do
 			local parts = parts_of(one)
 			local street = {}
 			--: is(street, List(String))
 			for _, at in ipairs({ 1, 2, 3 }) do if (parts[at] or "") ~= "" then street[#street + 1] = parts[at] or "" end end
 			postal_addresses[i] = { street = table.concat(street, "\n"), city = parts[4] or "", region = parts[5] or "", postal_code = parts[6] or "", country = parts[7] or "", label = label_of(component, one) }
 		end
-		for i, one in ipairs(fields.all(component, "URL")) do links[i] = fields.plain(one.value) end
-		local name, organization = fields.text(component, "FN"), parts_of(fields.first(component, "ORG"))[1] or ""
+		for i, one in ipairs(fields.list_properties(component, "URL")) do links[i] = fields.plain(one.value) end
+		local name, organization = fields.text(component, "FN"), parts_of(fields.find_property(component, "ORG"))[1] or ""
 		if name == "" then
-			local parts = parts_of(fields.first(component, "N"))
+			local parts = parts_of(fields.find_property(component, "N"))
 			name = ((parts[2] or "") .. " " .. (parts[1] or "")):gsub("^%s+", ""):gsub("%s+$", "")
 		end
 		local first_mail, picture = mail_addresses[1], picture_of(component)
@@ -272,8 +272,8 @@ function M.address_book(options)
 		if name == "" then name = organization ~= "" and organization or first_mail and first_mail.address or "" end
 		return { key = kept.key, name = name, nicknames = fields.texts(component, "NICKNAME"), organization = organization, position = fields.text(component, "TITLE"), mail_addresses = mail_addresses, phone_numbers = phone_numbers,
 			postal_addresses = postal_addresses, links = links, birthday = birthday_of(component), notes = fields.text(component, "NOTE"), labels = fields.texts(component, "CATEGORIES"), read_picture = picture and function(told)
-				tools.wake(function() told(results.done(picture)) end, tools.now_ms())
-				return { stop = function() end }
+				tools.schedule(function() told(results.success(picture)) end, tools.now_ms())
+				return { cancel = function() end }
 			end or nil, change = replace and function(changes, told)
 				local new = fields.copy(component)
 				local why = apply(new, changes)
@@ -283,54 +283,54 @@ function M.address_book(options)
 	end
 
 	local function look(told)
-		--: is(told, results.Told(List(card.Card)))
+		--: is(told, results.ResultCallback(List(card.Card)))
 		--: returns(Running)
 		return cards.list({ component = "VCARD",
  from_unix_seconds = nil, before_unix_seconds = nil }, told) end
 	local function list(told)
-		--: is(told, results.Told(results.Part(Person)))
+		--: is(told, results.ResultCallback(results.ListPage(Person)))
 		--: returns(Running)
 		return look(function(listed)
 			if listed.is ~= "done" then return told(listed) end
 			local all, losses = {}, {}
-			--: is(all, List(Person)); is(losses, List(results.Loss))
+			--: is(all, List(Person)); is(losses, List(results.DataLoss))
 			for _, one in ipairs(listed.value) do
 				local person = make(one)
-				if person then all[#all + 1] = person else losses[#losses + 1] = { what = one.key, why = "it isn't a contact" } end
+				if person then all[#all + 1] = person else losses[#losses + 1] = { lost_item_description = one.key, reason = "it isn't a contact" } end
 			end
 			table.sort(all, function(a, b) return a.name:lower() < b.name:lower() end)
-			told(results.part(all, nil, losses))
+			told(results.list_page_result(all, nil, losses))
 		end)
 	end
-	local add = cards.add
+	local add = cards.add_card
 	local function find_one(key, told)
-		--: is(key, String); is(told, results.Told(Optional(Person)))
+		--: is(key, String); is(told, results.ResultCallback(Optional(Person)))
 		--: returns(Running)
 		return cards.find_one(key, function(found)
 			if found.is ~= "done" then return told(found) end
 			local own = found.value
 			local person = own and make(own)
 			if own and not person then return told(results.failed("it isn't a contact")) end
-			told(results.done(person))
+			told(results.success(person))
 		end)
 	end
 	local book = { name = options.name, list_people = list, find_one = find_one, add_person = add and function(person, told)
 		local uid, own = hash.hex(tools.random(16)), {}
 		--: is(own, Component)
-		fields.put(own, "VERSION", fields.property("3.0", nil))
-		fields.put(own, "UID", fields.property(uid, nil))
+		fields.set_property(own, "VERSION", fields.property("3.0", nil))
+		fields.set_property(own, "UID", fields.property(uid, nil))
 		local why = apply(own, { name = person.name, nicknames = person.nicknames, organization = person.organization, position = person.position, mail_addresses = person.mail_addresses, phone_numbers = person.phone_numbers,
 			postal_addresses = person.postal_addresses, links = person.links, birthday = person.birthday, notes = person.notes, labels = person.labels, picture = person.picture })
 		if why then return no(told, why) end
 		return add({ uid = uid, text = text_of(own) }, tell(told))
 	end or nil, follow_changes = function(follower)
-		return card.followed(tools, options.poll_ms, cards, { started = follower.started, interrupted = follower.interrupted, heard = function(changed)
+		return card.subscribe_by_polling(tools, options.poll_ms, cards, { started = follower.started, interrupted = follower.interrupted, on_event = function(changed)
 			local person = make(changed.card)
 			if not person then return end
-			if changed.is == "added" then follower.heard({ is = "added", person = person }) elseif changed.is == "changed" then follower.heard({ is = "changed", person = person }) else follower.heard({ is = "removed", person = person }) end
+			if changed.is == "added" then follower.on_event({ is = "added", person = person }) elseif changed.is == "changed" then follower.on_event({ is = "changed", person = person }) else follower.on_event({ is = "removed", person = person }) end
 		end })
 	end, remove_with_all_people = cards.remove_all } --: is(book, people.AddressBook)
-	people.sources[book] = card.source({ tools = tools, poll_ms = options.poll_ms, cards = cards, make = make, find_one = find_one, properties_of = people.properties_of })
+	people.sources[book] = card.source({ event_loop = tools, poll_ms = options.poll_ms, card_store = cards, item_from_card = make, find_one = find_one, properties_of = people.properties_of })
 	return book
 end
 

@@ -13,11 +13,11 @@ local results = require("results")
 
 local M = {}
 
---: local Running = results.Running
+--: local Running = results.Operation
 --: Price = { amount = amounts.Amount, usual = Optional(amounts.Amount) }
 --: Details = { text = results.Content(String), tags = List(String), released = String }
---: Offer = { title = String, text = String, makers = List(String), price = Optional(Price), page_address = String, look = results.ReadOnly(Function({ results.Told(Details) }, { Running })) }
---: Store = { name = String, search = results.ReadOnly(Function({ String, results.Told(results.Part(Offer)) }, { Running })) }
+--: Offer = { title = String, text = String, makers = List(String), price = Optional(Price), page_address = String, look = results.ReadOnly(Function({ results.ResultCallback(Details) }, { Running })) }
+--: Store = { name = String, search = results.ReadOnly(Function({ String, results.ResultCallback(results.ListPage(Offer)) }, { Running })) }
 
 -- For implementations.
 function M.details(text, tags, released)
@@ -33,23 +33,23 @@ function M.properties_of(offer)
 	--: returns(List(property.Property), Optional(List(property.UnreadText)))
 	local all, price = { property.title(offer.title) }, offer.price
 	--: is(all, List(property.Property))
-	if offer.text ~= "" then all[#all + 1] = property.note(offer.text) end
+	if offer.text ~= "" then all[#all + 1] = property.create_note_property(offer.text) end
 	for _, one in ipairs(offer.makers) do all[#all + 1] = property.person(one) end
 	if price then all[#all + 1] = { is = "number", name = "price " .. price.amount.currency, number = price.amount.units / 10 ^ price.amount.digits } end
 	local text = { name = property.names.text, read = function(told)
-		return offer.look(function(looked) if looked.is == "done" then told(results.done(looked.value.text)) else told(looked) end end)
+		return offer.look(function(looked) if looked.is == "done" then told(results.success(looked.value.text)) else told(looked) end end)
 	end }
 	--: is(text, property.UnreadText)
 	return all, { text }
 end
 
 function M.findable(tools, store)
-	--: is(tools, results.Tools)
+	--: is(tools, results.EventLoop)
 	--: is(store, Store)
-	--: returns(finding.Findable(Offer))
-	return { find = function(conditions, told)
+	--: returns(finding.SearchableSource(Offer))
+	return { find_items = function(conditions, told)
 		--: is(conditions, List(property.Condition))
-		--: is(told, results.Told(results.Part(Offer)))
+		--: is(told, results.ResultCallback(results.ListPage(Offer)))
 		local words, rest = {}, {}
 		--: is(words, List(String)); is(rest, List(property.Condition))
 		for _, one in ipairs(conditions) do
@@ -62,8 +62,8 @@ function M.findable(tools, store)
 			if not is_all_asked then rest[#rest + 1] = one end
 		end
 		local asked = table.concat(words, " ")
-		if not asked:find("%S") then return results.later(tools, told, results.failed("a store can only be searched for a text")) end
-		return finding.by_asking(function(told_part) return store.search(asked, told_part) end, function(_, offer, _, next_) return next_(M.properties_of(offer)) end).find(rest, told)
+		if not asked:find("%S") then return results.deliver_later(tools, told, results.failed("a store can only be searched for a text")) end
+		return finding.by_asking(function(told_part) return store.search(asked, told_part) end, function(_, offer, _, next_) return next_(M.properties_of(offer)) end).find_items(rest, told)
 	end }
 end
 

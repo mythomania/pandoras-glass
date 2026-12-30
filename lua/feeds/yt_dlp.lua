@@ -15,8 +15,8 @@ local schema = require("net.schema")
 local yt_dlp = require("commands.made.yt_dlp")
 
 --: local Json = json.Json
---: local Running = results.Running
---: Options = { tools = results.Tools, program = commands.Program, environment = List(String), address = String, place = places.Place, folder = folders.Folder, every_ms = Number }
+--: local Running = results.Operation
+--: Options = { tools = results.EventLoop, program = commands.Program, environment = List(String), address = String, place = places.Place, folder = folders.Folder, every_ms = Number }
 --: Read = { about = feeds.About, entries = List(feeds.Entry) }
 
 return function(options)
@@ -26,31 +26,31 @@ return function(options)
 	local function run(arguments, hear, told)
 		--: is(arguments, List(yt_dlp.OfYtDlp))
 		--: is(hear, Function({ String }, {}))
-		--: is(told, results.Told(results.Nothing))
+		--: is(told, results.ResultCallback(results.NoValue))
 		--: returns(Running)
 		local said, is_stopped = "", false
 		local list = { yt_dlp.itself.ignore_config(), yt_dlp.itself.no_cache_dir(), yt_dlp.itself.no_warnings() }
 		--: is(list, List(yt_dlp.OfYtDlp))
 		for _, one in ipairs(arguments) do list[#list + 1] = one end
-		local started, why = options.program:run(yt_dlp.itself.call(list), { directory = options.place, environment = options.environment }, { output = hear, said = function(bytes)
+		local started, why = options.program:run(yt_dlp.itself.call(list), { directory = options.place, environment = options.environment }, { output = hear, on_stderr = function(bytes)
 			said = (said .. bytes):sub(-2000)
-		end, ended = function(ending)
+		end, on_exit = function(ending)
 			if is_stopped then return told({ is = "stopped" }) end
-			if ending.code == 0 then return told(results.nothing) end
+			if ending.code == 0 then return told(results.success_without_value) end
 			local problem = said:match("ERROR: ([^\n]*)") or said
 			-- What it says of a network that isn't there, a site that is busy or doesn't answer.
-			if problem:find("HTTP Error 5%d%d") or problem:find("HTTP Error 429") or problem:find("Unable to download") and (problem:find("refused") or problem:find("timed out") or problem:find("resolve")) then return told({ is = "not now", why = problem }) end
+			if problem:find("HTTP Error 5%d%d") or problem:find("HTTP Error 429") or problem:find("Unable to download") and (problem:find("refused") or problem:find("timed out") or problem:find("resolve")) then return told({ is = "not now", error_message = problem }) end
 			told(results.failed(problem))
 		end })
-		if not started then return results.later(tools, told, results.failed(why or "")) end
-		return { stop = function()
+		if not started then return results.deliver_later(tools, told, results.failed(why or "")) end
+		return { cancel = function()
 			is_stopped = true
 			started:stop()
 		end }
 	end
 	local function ask(arguments, told)
 		--: is(arguments, List(yt_dlp.OfYtDlp))
-		--: is(told, results.Told(schema.Fields))
+		--: is(told, results.ResultCallback(schema.Fields))
 		--: returns(Running)
 		local output = {}
 		--: is(output, List(String))
@@ -59,7 +59,7 @@ return function(options)
 			local worked, value = pcall(function() return json.read(table.concat(output)) end)
 			if not worked then value = nil end
 			local fields = value ~= nil and schema.fields(value) or nil
-			if fields then told(results.done(fields)) else told(results.failed("yt-dlp said nothing that can be understood")) end
+			if fields then told(results.success(fields)) else told(results.failed("yt-dlp said nothing that can be understood")) end
 		end)
 	end
 
@@ -67,25 +67,25 @@ return function(options)
 		--: is(address, String)
 		--: is(format, String)
 		--: is(ending, String)
-		--: is(place, folders.NewPlace)
-		--: is(told, results.Told(folders.PlacedFile))
+		--: is(place, folders.EntryDestination)
+		--: is(told, results.ResultCallback(folders.PlacedFile))
 		--: returns(Running)
 		local steps, line = results.steps_with_progress(), ""
 		count = count + 1
 		local name = ("%d.%s"):format(count, ending)
-		steps.now(run({ yt_dlp.itself.format(format), yt_dlp.itself.no_part(), yt_dlp.itself.newline(), yt_dlp.itself.progress_template("download:%(progress.downloaded_bytes)s of %(progress.total_bytes)s"), yt_dlp.itself.output(name),
+		steps.set_current_operation(run({ yt_dlp.itself.format(format), yt_dlp.itself.no_part(), yt_dlp.itself.newline(), yt_dlp.itself.progress_template("download:%(progress.downloaded_bytes)s of %(progress.total_bytes)s"), yt_dlp.itself.output(name),
 			yt_dlp.itself.text(address) }, function(bytes)
 			line = line .. bytes
 			for one in line:gmatch("([^\n]*)\n") do
 				local done, total = one:match("^(%d+) of (%w+)")
-				if done then steps.tell_progress({ done = tonumber(done) or 0, total = tonumber(total or ""), unit = "bytes" }) end
+				if done then steps.report_progress({ completed_count = tonumber(done) or 0, total = tonumber(total or ""), unit = "bytes" }) end
 			end
 			line = line:match("[^\n]*$") or ""
 		end, function(result)
 			local function clean(outcome)
 				--: is(outcome, results.Result(folders.PlacedFile))
 				--: returns()
-				steps.now(results.list_all(options.folder.list, function(listed)
+				steps.set_current_operation(results.list_all(options.folder.list, function(listed)
 					--: is(listed, results.Result(List(folders.Entry)))
 					if listed.is ~= "done" then return told(outcome) end
 					for _, one in ipairs(listed.value) do 						if one.is == "file" and one.name == name then
@@ -97,20 +97,20 @@ return function(options)
 				end))
 			end
 			if result.is ~= "done" then return clean(result) end
-			steps.now(folders.find(options.folder, name, function(found)
+			steps.set_current_operation(folders.get_entry(options.folder, name, function(found)
 				if found.is ~= "done" then return told(found) end
 				local file = found.value
 				if file.is ~= "file" then return told(results.failed("yt-dlp wrote no file")) end
-				steps.now(folders.add_copy(file.file, place, function(copied) if copied.is == "done" then clean(results.done(copied.value.value)) else clean(copied) end end))
+				steps.set_current_operation(folders.add_copy(file.file, place, function(copied) if copied.is == "done" then clean(results.success(copied.value.value)) else clean(copied) end end))
 			end))
 		end))
-		return steps.running
+		return steps.operation
 	end
 
 	-- item: which one of those at the address, if there are several and it has no address of its own.
 	local function media_of(address, item, told)
 		--: is(address, String)
-		--: is(told, results.Told(List(feeds.Medium)))
+		--: is(told, results.ResultCallback(List(feeds.Medium)))
 		--: is(item, Optional(Number))
 		--: returns(Running)
 		local arguments = { yt_dlp.itself.dump_single_json() }
@@ -135,12 +135,12 @@ return function(options)
 					size_bytes = schema.number(one.filesize) or schema.number(one.filesize_approx), seconds = schema.number(own.duration), height_pixels = schema.number(one.height),
 					save = function(place, told_it) return save(schema.text(own.webpage_url) or address, id, ending:gsub("%W", ""), place, told_it) end }
 			end
-			told(results.done(media))
+			told(results.success(media))
 		end)
 	end
 
 	local function read(told)
-		--: is(told, results.Told(Read))
+		--: is(told, results.ResultCallback(Read))
 		--: returns(Running)
 		return ask({ yt_dlp.itself.dump_single_json(), yt_dlp.itself.flat_playlist(), yt_dlp.itself.text(options.address) }, function(result)
 			if result.is ~= "done" then return told(result) end
@@ -162,17 +162,17 @@ return function(options)
 					list_media = function(told_it) return media_of(item and options.address or page, item, told_it) end } --: is(entry, feeds.Entry)
 				made.entries[#made.entries + 1] = entry
 			end
-			told(results.done(made))
+			told(results.success(made))
 		end)
 	end
 	local function entries(told)
-		--: is(told, results.Told(List(feeds.Entry)))
+		--: is(told, results.ResultCallback(List(feeds.Entry)))
 		--: returns(Running)
-		return read(function(result) if result.is == "done" then told(results.done(result.value.entries)) else told(result) end end)
+		return read(function(result) if result.is == "done" then told(results.success(result.value.entries)) else told(result) end end)
 	end
 	return { read_about = function(told)
-		return read(function(result) if result.is == "done" then told(results.done(result.value.about)) else told(result) end end)
+		return read(function(result) if result.is == "done" then told(results.success(result.value.about)) else told(result) end end)
 	end, list_entries = function(told)
-		return read(function(result) if result.is == "done" then told(results.part(result.value.entries, nil)) else told(result) end end)
+		return read(function(result) if result.is == "done" then told(results.list_page_result(result.value.entries, nil)) else told(result) end end)
 	end, find_one = function(key, told) return feeds.find_one(entries, key, told) end, follow_new_entries = function(follower) return feeds.following(tools, entries, options.every_ms, follower) end }
 end

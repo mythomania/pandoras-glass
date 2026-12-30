@@ -17,7 +17,7 @@ local M = {}
 
 --: local Entry = language.Entry
 --: local Listed = language.Listed
---: local Part = edits.Part
+--: local Part = edits.TextReplacement
 
 local byte, max, min, sub = string.byte, math.max, math.min, string.sub
 local NEWLINE, STEP = 10, "  "
@@ -103,7 +103,7 @@ function M.in_order(parts)
 	return out
 end
 
-function M.with(text, parts)
+function M.apply_parts(text, parts)
 	--: is(text, String); is(parts, List(Part))
 	--: returns(Optional(String))
 	local pieces, at = {}, 0
@@ -118,10 +118,10 @@ function M.with(text, parts)
 end
 
 function M.with_line_ends(content, made, after)
-	--: is(content, pieces.Pieces); is(made, List(Part)); is(after, Number)
+	--: is(content, pieces.PieceTree); is(made, List(Part)); is(after, Number)
 	--: returns(List(Part), Number)
 	local first = pieces.search(content, "\n", 0)
-	if not first or first == 0 or pieces.between(content, first - 1, first) ~= "\r" then return made, after end
+	if not first or first == 0 or pieces.get_text_range(content, first - 1, first) ~= "\r" then return made, after end
 	local out, by, longer = {}, 0, 0 --: is(out, List(Part))
 	for i, one in ipairs(made) do
 		local inserted = one.inserted:gsub("\r?\n", "\r\n")
@@ -137,18 +137,18 @@ function M.with_line_ends(content, made, after)
 	return out, after + longer
 end
 
-function M.part(text, from, to, inserted)
+function M.create_part(text, from, to, inserted)
 	--: is(text, String); is(from, Number); is(to, Number); is(inserted, String)
 	--: returns(Part)
 	return { pos = from, removed = sub(text, from + 1, to), inserted = inserted }
 end
-local part, margin, lines_between = M.part, M.margin, M.lines_between
+local part, margin, lines_between = M.create_part, M.margin, M.lines_between
 
 function M.comments_in(inside)
 	--: is(inside, Listed)
 	--: returns(Number)
 	local count = #inside.items - #inside.entries
-	for _, one in ipairs(inside.entries) do if one.behind then count = count + 1 end end
+	for _, one in ipairs(inside.entries) do if one.trailing_comment then count = count + 1 end end
 	return count
 end
 
@@ -158,17 +158,17 @@ function M.move(text, a, b)
 	local function own(one)
 		--: is(one, Entry)
 		--: returns(String)
-		return sub(text, one.first + 1, one.to)
+		return sub(text, one.first + 1, one.end_byte)
 	end
 	local function behind(one)
 		--: is(one, Entry)
 		--: returns(Number, Number, String)
-		local from = one.comma and one.comma + 1 or one.to
-		return from, one.last, sub(text, from + 1, one.last)
+		local from = one.comma and one.comma + 1 or one.end_byte
+		return from, one.full_end_byte, sub(text, from + 1, one.full_end_byte)
 	end
 	local a_from, a_to, a_behind = behind(a)
 	local b_from, b_to, b_behind = behind(b)
-	return { part(text, a.first, a.to, own(b)), part(text, a_from, a_to, b_behind), part(text, b.first, b.to, own(a)), part(text, b_from, b_to, a_behind) }
+	return { part(text, a.first, a.end_byte, own(b)), part(text, a_from, a_to, b_behind), part(text, b.first, b.end_byte, own(a)), part(text, b_from, b_to, a_behind) }
 end
 
 -- The part that takes these bytes away, with their lines if nothing else is in these.
@@ -189,10 +189,10 @@ function M.comments_gone(text, inside, gone)
 	--: returns(List(Part))
 	local out = {} --: is(out, List(Part))
 	for _, item in ipairs(inside.items) do
-		if item.kind ~= "comment" or not gone[item.key] then continue end
+		if item.node_type ~= "comment" or not gone[item.key] then continue end
 		local goes_along = false
-		for _, one in ipairs(inside.entries) do goes_along = goes_along or gone[one.key] and one.first <= item.from and one.last >= item.to end
-		if not goes_along then out[#out + 1] = gone_from(text, item.from, item.to) end
+		for _, one in ipairs(inside.entries) do goes_along = goes_along or gone[one.key] and one.first <= item.start_byte and one.full_end_byte >= item.end_byte end
+		if not goes_along then out[#out + 1] = gone_from(text, item.start_byte, item.end_byte) end
 	end
 	return out
 end
@@ -209,14 +209,14 @@ function M.remove(text, now, gone)
 	if last_stays == 0 and M.comments_in(now) == 0 and now.kind ~= "file" then return { part(text, now.at + 1, now.ends, "") }, 0 end
 	for i, one in ipairs(now.entries) do
 		if not gone[one.key] then continue end
-		if one.behind then lost = lost + 1 end
-		for _, item in ipairs(now.items) do if item.kind == "comment" and item.from >= one.first and item.to <= one.from then lost = lost + 1 end end
-		local from, to = one.first, one.last
+		if one.trailing_comment then lost = lost + 1 end
+		for _, item in ipairs(now.items) do if item.node_type == "comment" and item.start_byte >= one.first and item.end_byte <= one.start_byte then lost = lost + 1 end end
+		local from, to = one.first, one.full_end_byte
 		local _, is_first, line_from = margin(text, from)
 		local rest = text:match("^[ \t]*\r?\n()", to + 1)
 		if is_first and rest then from, to = line_from, rest - 1
 		elseif i < last_stays then to = (text:match("^[ \t]*()", to + 1) or to + 1) - 1
-		elseif stays and i == last_stays + 1 and stays.last == (stays.comma or 0) + 1 then from = stays.last
+		elseif stays and i == last_stays + 1 and stays.full_end_byte == (stays.comma or 0) + 1 then from = stays.full_end_byte
 		elseif is_first and to == #text then from = max(0, line_from - 1) end
 		out[#out + 1] = part(text, from, to, "")
 	end
@@ -242,21 +242,21 @@ function M.are_in_lines(text, now)
 	return false
 end
 
-function M.add(text, now, after, sources, space, in_lines)
+function M.add_entries(text, now, after, sources, space, in_lines)
 	--: is(text, String); is(now, Listed); is(after, Number); is(sources, List(String)); is(space, String); is(in_lines, Boolean)
 	--: returns(List(Part))
 	local before, next_, out = now.entries[after], now.entries[after + 1], {}
 	--: is(out, List(Part))
 	local all = table.concat(sources, "," .. (in_lines and "\n" .. space or " "))
 	if before then
-		local place, gap = before.last, in_lines and "\n" .. space or " "
-		if next_ and not in_lines then gap = text:match("^[ \t]*", (before.comma or before.last) + 2) or gap end
-		if not before.comma then out[1] = part(text, before.to, before.to, ",") end
+		local place, gap = before.full_end_byte, in_lines and "\n" .. space or " "
+		if next_ and not in_lines then gap = text:match("^[ \t]*", (before.comma or before.full_end_byte) + 2) or gap end
+		if not before.comma then out[1] = part(text, before.end_byte, before.end_byte, ",") end
 		out[#out + 1] = part(text, place, place, gap .. all .. (before.comma and "," or ""))
 	elseif next_ then out[1] = part(text, next_.first, next_.first, all .. "," .. (in_lines and "\n" .. space or " "))
 	elseif #now.items > 0 then
 		local last = now.items[#now.items]
-		local place = last and last.to or now.ends
+		local place = last and last.end_byte or now.ends
 		out[1] = part(text, place, place, "\n" .. space .. all .. (lines_between(text, place + 1, now.ends) == 0 and "\n" .. margin(text, now.at) or ""))
 	else out[1] = part(text, now.at + 1, now.ends, in_lines and "\n" .. space .. all .. "\n" .. margin(text, now.at) or all) end
 	return out

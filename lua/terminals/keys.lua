@@ -83,7 +83,7 @@ local function named(name, press, input)
 	return before .. "\27"
 end
 
-function M.pressed(press, input)
+function M.encode_key_press(press, input)
 	--: is(press, Press)
 	--: is(input, Input)
 	--: returns(String)

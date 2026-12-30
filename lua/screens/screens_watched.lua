@@ -4,14 +4,14 @@ local results = require("results")
 local watching = require("watching")
 
 --: Screens_list = { does = "screens.Screens.list", on = screens.Screens, result = Optional(results.Result(List(screens.Screen))) }
---: Screens_arrange = { does = "screens.Screens.arrange", on = screens.Screens, given = List(screens.Placement), result = Optional(results.Result(results.Nothing)) }
---: Screens_check = { does = "screens.Screens.check", on = screens.Screens, given = List(screens.Placement), result = Optional(results.Result(results.Nothing)) }
---: Screens_follow = { does = "screens.Screens.follow", on = screens.Screens, heard = Optional(watching.Heard(List(screens.Screen))) }
---: Screens_change_whether_asleep = { does = "screens.Screens.change_whether_asleep", on = screens.Screens, given = Boolean, result = Optional(results.Result(results.Nothing)) }
---: Trial_keep = { does = "screens.Trial.keep", on = screens.Trial, result = Optional(results.Result(results.Nothing)) }
---: Trial_put_back = { does = "screens.Trial.put_back", on = screens.Trial, result = Optional(results.Result(results.Nothing)) }
+--: Screens_arrange = { does = "screens.Screens.arrange", on = screens.Screens, given = List(screens.Placement), result = Optional(results.Result(results.NoValue)) }
+--: Screens_check = { does = "screens.Screens.check", on = screens.Screens, given = List(screens.Placement), result = Optional(results.Result(results.NoValue)) }
+--: Screens_follow = { does = "screens.Screens.follow", on = screens.Screens, heard = Optional(watching.SubscriptionEvent(List(screens.Screen))) }
+--: Screens_change_whether_asleep = { does = "screens.Screens.change_whether_asleep", on = screens.Screens, given = Boolean, result = Optional(results.Result(results.NoValue)) }
+--: Trial_keep = { does = "screens.Trial.keep", on = screens.Trial, result = Optional(results.Result(results.NoValue)) }
+--: Trial_put_back = { does = "screens.Trial.put_back", on = screens.Trial, result = Optional(results.Result(results.NoValue)) }
 --: Call = OneOf(Screens_list, Screens_arrange, Screens_check, Screens_follow, Screens_change_whether_asleep, Trial_keep, Trial_put_back)
---: Watcher = { began = watching.Began(Call) }
+--: Watcher = { began = watching.CallStartedCallback(Call) }
 --: Visitor = { Screens = Optional(Function({ screens.Screens }, {})), Trial = Optional(Function({ screens.Trial }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
@@ -21,8 +21,8 @@ local Trial_originals = weak_map() --: is(Trial_originals, Map(screens.Trial, sc
 
 function kinds.Turn(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(screens.Turn, screens.Turn))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(screens.Turn, screens.Turn))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Turn(value)
 	--: is(value, screens.Turn)
@@ -32,8 +32,8 @@ end
 
 function kinds.Mode(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(screens.Mode, screens.Mode))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(screens.Mode, screens.Mode))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Mode(value)
 	--: is(value, screens.Mode)
@@ -43,8 +43,8 @@ end
 
 function kinds.Shown(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(screens.Shown, screens.Shown))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(screens.Shown, screens.Shown))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Shown(value)
 	--: is(value, screens.Shown)
@@ -54,8 +54,8 @@ end
 
 function kinds.Screen(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(screens.Screen, screens.Screen))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(screens.Screen, screens.Screen))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Screen(value)
 	--: is(value, screens.Screen)
@@ -65,8 +65,8 @@ end
 
 function kinds.Placement(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(screens.Placement, screens.Placement))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(screens.Placement, screens.Placement))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Placement(value)
 	--: is(value, screens.Placement)
@@ -76,7 +76,7 @@ end
 
 function kinds.Screens(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(screens.Screens, screens.Screens))
+	--: returns(watching.ValueWrapper(screens.Screens, screens.Screens))
 	local function unwrap(value)
 		--: is(value, screens.Screens)
 		--: returns(screens.Screens)
@@ -93,31 +93,31 @@ function kinds.Screens(watcher)
 		local kept = {} --: is(kept, List(screens.Screens))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			list = watching.called(own_list, watching.list(kinds.Screen(watcher)), watcher.began, function(result)
+			list = watching.wrap_async_function(own_list, watching.list(kinds.Screen(watcher)), watcher.began, function(result)
 				local call = { does = "screens.Screens.list", on = on(), result = result } --: is(call, Screens_list)
 				return call
 			end),
 			arrange = function(given, told)
-			local given_noted = watching.list(kinds.Placement(watcher)).note(given)
-			return watching.called(function(own_told) return own_arrange(watching.list(kinds.Placement(watcher)).unwrap(given), own_told) end, watching.nothing, watcher.began, function(result)
+			local given_noted = watching.list(kinds.Placement(watcher)).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_arrange(watching.list(kinds.Placement(watcher)).unwrap(given), own_told) end, watching.no_value, watcher.began, function(result)
 				local call = { does = "screens.Screens.arrange", on = on(), given = given_noted, result = result } --: is(call, Screens_arrange)
 				return call
 			end)(told)
 		end,
 			check = own_check and function(given, told)
-			local given_noted = watching.list(kinds.Placement(watcher)).note(given)
-			return watching.called(function(own_told) return own_check(watching.list(kinds.Placement(watcher)).unwrap(given), own_told) end, watching.nothing, watcher.began, function(result)
+			local given_noted = watching.list(kinds.Placement(watcher)).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_check(watching.list(kinds.Placement(watcher)).unwrap(given), own_told) end, watching.no_value, watcher.began, function(result)
 				local call = { does = "screens.Screens.check", on = on(), given = given_noted, result = result } --: is(call, Screens_check)
 				return call
 			end)(told)
 		end or nil,
-			follow = own_follow and watching.followed(own_follow, watching.list(kinds.Screen(watcher)), watcher.began, function(heard)
+			follow = own_follow and watching.observe_subscription(own_follow, watching.list(kinds.Screen(watcher)), watcher.began, function(heard)
 				local call = { does = "screens.Screens.follow", on = on(), heard = heard } --: is(call, Screens_follow)
 				return call
 			end) or nil,
 			change_whether_asleep = own_change_whether_asleep and function(given, told)
-			local given_noted = watching.boolean.note(given)
-			return watching.called(function(own_told) return own_change_whether_asleep(watching.boolean.unwrap(given), own_told) end, watching.nothing, watcher.began, function(result)
+			local given_noted = watching.boolean.create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_change_whether_asleep(watching.boolean.unwrap(given), own_told) end, watching.no_value, watcher.began, function(result)
 				local call = { does = "screens.Screens.change_whether_asleep", on = on(), given = given_noted, result = result } --: is(call, Screens_change_whether_asleep)
 				return call
 			end)(told)
@@ -127,7 +127,7 @@ function kinds.Screens(watcher)
 		Screens_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Screens(_)
 	--: is(_, screens.Screens)
@@ -144,7 +144,7 @@ end
 
 function kinds.Trial(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(screens.Trial, screens.Trial))
+	--: returns(watching.ValueWrapper(screens.Trial, screens.Trial))
 	local function unwrap(value)
 		--: is(value, screens.Trial)
 		--: returns(screens.Trial)
@@ -158,11 +158,11 @@ function kinds.Trial(watcher)
 		local kept = {} --: is(kept, List(screens.Trial))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			keep = watching.called(own_keep, watching.nothing, watcher.began, function(result)
+			keep = watching.wrap_async_function(own_keep, watching.no_value, watcher.began, function(result)
 				local call = { does = "screens.Trial.keep", on = on(), result = result } --: is(call, Trial_keep)
 				return call
 			end),
-			put_back = watching.called(own_put_back, watching.nothing, watcher.began, function(result)
+			put_back = watching.wrap_async_function(own_put_back, watching.no_value, watcher.began, function(result)
 				local call = { does = "screens.Trial.put_back", on = on(), result = result } --: is(call, Trial_put_back)
 				return call
 			end),
@@ -171,7 +171,7 @@ function kinds.Trial(watcher)
 		Trial_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Trial(_)
 	--: is(_, screens.Trial)

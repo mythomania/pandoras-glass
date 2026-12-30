@@ -10,8 +10,8 @@ local M = {}
 --: ProblemInDocument = { passage = documents.Passage, problem = helpers.Problem }
 --: Laid = { block = documents.TextBlock, from_byte = Number }
 function M.list_problems(tools, helper, blocks, told)
-	--: is(tools, results.Tools); is(helper, helpers.Helper); is(blocks, List(documents.Block)); is(told, results.Told(List(ProblemInDocument)))
-	--: returns(results.Running)
+	--: is(tools, results.EventLoop); is(helper, helpers.LanguageAssistant); is(blocks, List(documents.Block)); is(told, results.ResultCallback(List(ProblemInDocument)))
+	--: returns(results.Operation)
 	local laid, out, length = {}, {}, 0
 	--: is(laid, List(Laid)); is(out, List(String))
 	for _, block in ipairs(documents.texts(blocks)) do
@@ -22,11 +22,11 @@ function M.list_problems(tools, helper, blocks, told)
 			length = length + #block.text + 2
 		end
 	end
-	local steps = results.steps()
-	steps.now(helper.open({ name = "text.txt", content = table.concat(out, "\n\n") }, function(opened)
+	local steps = results.create_operation_sequence()
+	steps.set_current_operation(helper.open({ name = "text.txt", content = table.concat(out, "\n\n") }, function(opened)
 		if opened.is ~= "done" then return told(opened) end
 		local text = opened.value
-		steps.now(text.list_problems(function(listed)
+		steps.set_current_operation(text.list_problems(function(listed)
 			-- What was found counts, also if it can't be closed.
 			text.close(function()
 				if listed.is ~= "done" then return told(listed) end
@@ -49,11 +49,11 @@ function M.list_problems(tools, helper, blocks, told)
 						if is_wanted then all[#all + 1] = { passage = { block = where.block, from_byte = from_byte, to_byte = to_byte }, problem = problem } end
 					end
 				end
-				told(results.done(all))
+				told(results.success(all))
 			end)
 		end))
 	end))
-	return steps.running
+	return steps.operation
 end
 
 return M

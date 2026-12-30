@@ -283,7 +283,7 @@ function M.write(scene, to)
 	end
 	number(#scene.lacks)
 	for _, lack in ipairs(scene.lacks) do
-		text(lack.kind)
+		text(lack.warning_category)
 		text(lack.text)
 		number(lack.count)
 		flag(lack.is_minor)
@@ -622,12 +622,12 @@ function M.read(from, most_made)
 	end
 
 	local lacks = {}
-	--: is(lacks, List(scenes.Lack))
+	--: is(lacks, List(scenes.SceneWarning))
 	for place = 1, length() do
 		local kind, said, count, is_minor, details = text(), text(), whole(), flag(), {}
 		--: is(details, List(String))
 		for at = 1, length() do details[at] = text() end
-		lacks[place] = { kind = kind, text = said, count = count, is_minor = is_minor, details = details }
+		lacks[place] = { warning_category = kind, text = said, count = count, is_minor = is_minor, details = details }
 	end
 
 	local scene = { nodes = nodes, roots = first_roots, places = places, meshes = meshes, materials = materials, images = images, cameras = cameras,

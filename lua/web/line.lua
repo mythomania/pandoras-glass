@@ -70,7 +70,7 @@ local WRONG, NOT_LET_IN, AGAIN, OTHER_STAMP, ENDS = 4000, 4001, 4002, 4003, 1001
 --:     put = Function({ String, String, Page, Function({}, {}) }, {}), forget = Function({ String, Optional(String) }, {}) }
 --: Wire = { next = Function({}, { Optional(String) }), send = Function({ String }, {}), unsent = Function({}, { Number }), close = Function({ Number }, {}) }
 -- told: what was sent last, as it was sent. run: gives the entry to send, or "" if there's nothing to say yet.
---: Read = { reader = changes.Reader, told = String, run = Function({}, { String }) }
+--: Read = { reader = changes.ChangeReader, told = String, run = Function({}, { String }) }
 --: Options = { is_going = Optional(Function({}, { Boolean })), things = Function({ String }, { Things }), stamp = String, now_ms = Function({}, { Number }), log = Function({ String }, {}), soon = Function({}, {}), records = Optional(Records) }
 
 local Line = {}
@@ -176,7 +176,7 @@ function Line:connect(device, wire)
 	--: is(one.id, Optional(String))
 	--: is(one.page, Optional(Page))
 	self.all[#self.all + 1] = one
-	self.changes:wrote(device)
+	self.changes:record_change(device)
 	return one
 end
 
@@ -194,7 +194,7 @@ function Connection:gone()
 			break
 		end
 	end
-	self.line.changes:wrote(self.device)
+	self.line.changes:record_change(self.device)
 end
 
 local function finish(self, code)
@@ -310,10 +310,10 @@ local function read(self, entry)
 		self.dirty = true
 		line.soon()
 	end)
-	reader.changed, self.dirty = true, true
+	reader.is_invalidated, self.dirty = true, true
 	local number = json.number(r)
 	local reading = { reader = reader, told = "", run = function()
-		local said, why = changes.reading(reader, function()
+		local said, why = changes.track_reads(reader, function()
 			local value = call()
 			-- Here it isn't there yet either: the page goes on waiting.
 			return value and '["value",' .. number .. "," .. value .. "]" or ""
@@ -535,7 +535,7 @@ local function tell(self, now)
 		table.sort(numbers)
 		for _, r in ipairs(numbers) do
 			local reading = self.readings[r]
-			if reading and reading.reader.changed then
+			if reading and reading.reader.is_invalidated then
 				local said = reading.run()
 				if self.over then return end
 				if said ~= "" and said ~= reading.told then

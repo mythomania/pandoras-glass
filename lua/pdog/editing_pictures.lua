@@ -30,17 +30,17 @@ local MOST_SHAPES, MOST_POINTS, MOST_LETTERS, MOST_FAR = 10000, 200000, 100000, 
 -- How many times as large as its file says a picture without pixels can become: that of `finest` in picture.steps.
 local MOST_BY = 512
 
---: local Running = results.Running
+--: local Running = results.Operation
 -- bytes: nil if it's to be made again. digest: of them. from: of what the file has to have for them to replace it. wanted: how it was made; nil: it's an original. trashed: where that is
 -- other: the id of what replacing it gives back: of an edited picture the original, and of that the edited one
 --: Content = { id = String, bytes = Optional(String), digest = String, from = String, wanted = Optional(edits.Wanted), trashed = Optional(String), other = Optional(String) }
 --: Made = { count = Number, all = Map(String, Content), order = List(Content) }
 --: ToPut = { file = files.File, content = String, expects = String, trashes = Boolean }
---: Originals = { put_over = Function({ ToPut, results.Told(Optional(String)) }, { Running }), read_trashed = Function({ String, results.Told(String) }, { Running }) }
+--: Originals = { put_over = Function({ ToPut, results.ResultCallback(Optional(String)) }, { Running }), read_trashed = Function({ String, results.ResultCallback(String) }, { Running }) }
 --: Rendered = { bytes = String, is_png = Boolean, format = Optional(String), said = Optional(String), from = String }
---: Options = { tools = results.Tools, open = Function({ sources.From, pictures.Opened }, { pictures.Request }), cropping = crop_files.Cropping, without = removing.Without, made = Made, originals = Originals, pixels = Function({ List(boards.Item), pictures.Part, Number }, { memories.UInt32s }) }
+--: Options = { tools = results.EventLoop, open = Function({ sources.MediaSource, pictures.ImageOpenedCallback }, { pictures.Request }), cropping = crop_files.Cropping, without = removing.RemoveMetadata, made = Made, originals = Originals, pixels = Function({ List(boards.Item), pictures.ImageRectangle, Number }, { memories.UInt32s }) }
 
-function M.made()
+function M.create_edited_image_cache()
 	--: returns(Made)
 	return { count = 0, all = {}, order = {} }
 end
@@ -76,9 +76,9 @@ function M.new(o)
 
 	-- Calls run with the open picture and its content, unless it's stopped before. run has to close it.
 	local function open(file, enlarged, steps, fail, run)
-		--: is(file, files.File); is(enlarged, Optional(Number)); is(steps, results.Steps); is(fail, Function({ results.Trouble }, {})); is(run, Function({ pictures.Picture, String }, {}))
+		--: is(file, files.File); is(enlarged, Optional(Number)); is(steps, results.OperationSequence); is(fail, Function({ results.ErrorResult }, {})); is(run, Function({ pictures.Picture, String }, {}))
 		--: returns()
-		steps.now(file.read(function(got)
+		steps.set_current_operation(file.read(function(got)
 			if got.is ~= "done" then return fail(got) end
 			local bytes = got.value
 			local request = o.open({ bytes = bytes, enlarged = enlarged }, function(picture, why)
@@ -89,27 +89,27 @@ function M.new(o)
 				end
 				run(picture, bytes)
 			end)
-			steps.now({ stop = function() request:cancel() end })
+			steps.set_current_operation({ cancel = function() request:cancel() end })
 		end))
 	end
 
 	local function look(file, told)
-		--: is(file, files.File); is(told, results.Told(edits.Look))
+		--: is(file, files.File); is(told, results.ResultCallback(edits.ImageFormatInfo))
 		--: returns(Running)
-		local steps = results.steps()
+		local steps = results.create_operation_sequence()
 		open(file, nil, steps, function(result) told(result) end, function(picture, bytes)
-			local jpeg = cropping.look(bytes)
-			local out = { is_png = bytes:sub(1, #PNG) == PNG and picture.count == 1, is_jpeg = cropping.is_jpeg(bytes), formats = cropping.formats(), jpeg = jpeg and { way = picture.way, width = jpeg.width, height = jpeg.height, step_x = jpeg.step_x, step_y = jpeg.step_y } or nil } --: is(out, edits.Look)
+			local jpeg = cropping.parse_jpeg(bytes)
+			local out = { is_png = bytes:sub(1, #PNG) == PNG and picture.count == 1, is_jpeg = cropping.is_jpeg(bytes), formats = cropping.formats(), jpeg = jpeg and { exif_orientation = picture.exif_orientation, width = jpeg.width, height = jpeg.height, step_x = jpeg.step_x, step_y = jpeg.step_y } or nil } --: is(out, edits.ImageFormatInfo)
 			picture:close()
-			told(results.done(out))
+			told(results.success(out))
 		end)
-		return steps.running
+		return steps.operation
 	end
 
 	-- What is drawn over it, or nil, and why it can't be: it comes from another device.
 	local function over_of(shapes, by)
 		--: is(shapes, Optional(List(boards.Item))); is(by, Number)
-		--: returns(Optional(crop_files.Over), Optional(String))
+		--: returns(Optional(crop_files.RenderOverlay), Optional(String))
 		if not shapes or #shapes == 0 then return nil, nil end
 		local points, letters = 0, 0
 		-- False for what isn't a number, too.
@@ -119,15 +119,15 @@ function M.new(o)
 			return value >= -MOST_FAR and value <= MOST_FAR
 		end
 		for _, one in ipairs(shapes) do
-			local what, place, look = one.what, one.place, one.look
+			local what, place, look = one.content, one.rectangle, one.style
 			local is_good = is_near(place.x) and is_near(place.y) and is_near(place.width) and is_near(place.height) and place.width >= 0 and place.height >= 0 and is_near(place.turned_radians)
 			for _, size in ipairs({ look.line_width or 1, look.text_size or 1 }) do is_good = is_good and size >= 0 and size <= MOST_FAR end
 			local opacity = look.opacity or 1
 			is_good = is_good and opacity >= 0 and opacity <= 1
 			local text = nil --: is(text, Optional(String))
 			if what.is == "stroke" or what.is == "line" then
-				points = points + #what.points
-				for _, at in ipairs(what.points) do is_good = is_good and is_near(at.x) and is_near(at.y) end
+				points = points + #what.relative_points
+				for _, at in ipairs(what.relative_points) do is_good = is_good and is_near(at.x) and is_near(at.y) end
 				-- Each dash is a line of its own.
 				if look.dash then points = points + (place.width + place.height) / 5 end
 			else end
@@ -141,24 +141,24 @@ function M.new(o)
 
 	-- file: what to read; it can be a later version of wanted.file.
 	local function render(wanted, file, told)
-		--: is(wanted, edits.Wanted); is(file, files.File); is(told, results.Told(Rendered))
+		--: is(wanted, edits.Wanted); is(file, files.File); is(told, results.ResultCallback(Rendered))
 		--: returns(Running)
-		local steps, part = results.steps(), wanted.part
+		local steps, part = results.create_operation_sequence(), wanted.crop_rectangle
 		local by = wanted.enlarged_by or 1
-		if not (by >= 1 and by <= MOST_BY) then return results.later(tools, told, results.failed("The image can't have this size.")) end
-		local over, wrong = over_of(wanted.shapes, wanted.is_bare and 1 or by)
-		if wrong then return results.later(tools, told, results.failed(wrong)) end
-		if wanted.is_bare then
-			steps.now(file.read(function(got)
+		if not (by >= 1 and by <= MOST_BY) then return results.deliver_later(tools, told, results.failed("The image can't have this size.")) end
+		local over, wrong = over_of(wanted.shapes, wanted.should_remove_metadata and 1 or by)
+		if wrong then return results.deliver_later(tools, told, results.failed(wrong)) end
+		if wanted.should_remove_metadata then
+			steps.set_current_operation(file.read(function(got)
 				if got.is ~= "done" then return told(got) end
-				local own_part = part and { x = part.x, y = part.y, width = part.width, height = part.height } --: is(own_part, Optional(pictures.Part))
+				local own_part = part and { x = part.x, y = part.y, width = part.width, height = part.height } --: is(own_part, Optional(pictures.ImageRectangle))
 				o.without(got.value, own_part, over, function(new, is_png, said)
 					if not new then return told(results.failed(said)) end
 					local out = { bytes = new, is_png = is_png, said = said, from = text_files.digest(got.value) } --: is(out, Rendered)
-					told(results.done(out))
+					told(results.success(out))
 				end)
 			end))
-			return steps.running
+			return steps.operation
 		end
 		open(file, by > 1 and by or nil, steps, function(result) told(result) end, function(picture, bytes)
 			local wide, high = floor(picture.width / picture.enlarged + 0.5), floor(picture.height / picture.enlarged + 0.5)
@@ -175,17 +175,17 @@ function M.new(o)
 				picture:close()
 				return told(results.failed("The image would be too large."))
 			end
-			cropping.crop({ picture = picture, bytes = bytes, jpeg = cropping.look(bytes), part = { x = own_part.x, y = own_part.y, width = own_part.width, height = own_part.height }, is_png = wanted.is_png, is_jpeg = wanted.is_jpeg, format = wanted.format, quality = { step = wanted.step, most_bytes = wanted.most_bytes, number = wanted.number }, is_bare = false, over = over }, function(new, why)
+			cropping.crop({ picture = picture, bytes = bytes, jpeg = cropping.parse_jpeg(bytes), crop_rectangle = { x = own_part.x, y = own_part.y, width = own_part.width, height = own_part.height }, is_png = wanted.is_png, is_jpeg = wanted.is_jpeg, format = wanted.format, quality = { quality_preset = wanted.quality_preset, most_bytes = wanted.most_bytes, number = wanted.number }, should_remove_hidden_data = false, render_overlay = over }, function(new, why)
 				picture:close()
 				if not new then return told(results.failed("Can't apply the edit" .. (why and ": " .. why or "."))) end
-				local out = { bytes = new.bytes, is_png = new.is_png, format = new.format, said = new.lost, from = text_files.digest(bytes) } --: is(out, Rendered)
-				told(results.done(out))
+				local out = { bytes = new.bytes, is_png = new.is_png, format = new.format, said = new.data_loss_message, from = text_files.digest(bytes) } --: is(out, Rendered)
+				told(results.success(out))
 			end)
 		end)
-		return steps.running
+		return steps.operation
 	end
 	local function make(wanted, told)
-		--: is(wanted, edits.Wanted); is(told, results.Told(edits.Made))
+		--: is(wanted, edits.Wanted); is(told, results.ResultCallback(edits.Made))
 		--: returns(Running)
 		return render(wanted, wanted.file, function(result)
 			if result.is ~= "done" then return told(result) end
@@ -193,56 +193,56 @@ function M.new(o)
 			local one = { id = new_id(), bytes = nil, digest = text_files.digest(new.bytes), from = new.from, wanted = wanted, trashed = nil, other = nil } --: is(one, Content)
 			made.all[one.id] = one
 			hold(one, new.bytes)
-			local out = { id = one.id, is_png = new.is_png, format = new.format, said = new.said } --: is(out, edits.Made)
-			told(results.done(out))
+			local out = { id = one.id, is_png = new.is_png, format = new.format, message = new.said } --: is(out, edits.Made)
+			told(results.success(out))
 		end)
 	end
 	-- file: what it can be made from again.
 	local function bytes_of(one, file, told)
-		--: is(one, Content); is(file, Optional(files.File)); is(told, results.Told(String))
+		--: is(one, Content); is(file, Optional(files.File)); is(told, results.ResultCallback(String))
 		--: returns(Running)
 		local bytes, trashed, wanted = one.bytes, one.trashed, one.wanted
-		if bytes then return results.later(tools, told, results.done(bytes)) end
+		if bytes then return results.deliver_later(tools, told, results.success(bytes)) end
 		if trashed then
 			return o.originals.read_trashed(trashed, function(result)
 				if result.is == "done" and text_files.digest(result.value) ~= one.digest then return told(results.failed("The original isn't in the trash anymore.")) end
 				told(result)
 			end)
 		end
-		if not wanted then return results.later(tools, told, GONE) end
+		if not wanted then return results.deliver_later(tools, told, GONE) end
 		return render(wanted, file or wanted.file, function(result)
 			if result.is ~= "done" then return told(result) end
 			if result.value.from ~= one.from then return told(results.failed("The file has changed since.")) end
 			one.digest = text_files.digest(result.value.bytes)
 			hold(one, result.value.bytes)
-			told(results.done(result.value.bytes))
+			told(results.success(result.value.bytes))
 		end)
 	end
 
-	local own = { look = look, make = make, read = function(id, told)
+	local own = { read_format_info = look, create_edited_image = make, read = function(id, told)
 		local one = made.all[id]
-		if not one then return results.later(tools, told, GONE) end
+		if not one then return results.deliver_later(tools, told, GONE) end
 		return bytes_of(one, nil, told)
-	end, add = function(what, told)
-		local one, add_file, steps = made.all[what.id], what.folder.add_file, results.steps()
-		if not one then return results.later(tools, told, GONE) end
-		if not add_file then return results.later(tools, told, results.failed("Files can't be added there.")) end
-		steps.now(bytes_of(one, nil, function(got)
+	end, save_as_new_file = function(what, told)
+		local one, add_file, steps = made.all[what.id], what.folder.add_file, results.create_operation_sequence()
+		if not one then return results.deliver_later(tools, told, GONE) end
+		if not add_file then return results.deliver_later(tools, told, results.failed("Files can't be added there.")) end
+		steps.set_current_operation(bytes_of(one, nil, function(got)
 			if got.is ~= "done" then return told(got) end
-			steps.now(add_file({ name = what.name, content = got.value }, function(result)
-				if result.is == "done" then told(results.nothing) else told(result) end
+			steps.set_current_operation(add_file({ name = what.name, content = got.value }, function(result)
+				if result.is == "done" then told(results.success_without_value) else told(result) end
 			end))
 		end))
-		return steps.running
+		return steps.operation
 	end, replace = function(what, told)
-		local one, steps = made.all[what.id], results.steps()
-		if not one then return results.later(tools, told, GONE) end
-		steps.now(bytes_of(one, what.file, function(got)
+		local one, steps = made.all[what.id], results.create_operation_sequence()
+		if not one then return results.deliver_later(tools, told, GONE) end
+		steps.set_current_operation(bytes_of(one, what.file, function(got)
 			if got.is ~= "done" then return told(got) end
 			-- Only the first time: after that the original is there already.
 			local trashes = one.other == nil
 			local put = { file = what.file, content = got.value, expects = one.from, trashes = trashes } --: is(put, ToPut)
-			steps.now(o.originals.put_over(put, function(result)
+			steps.set_current_operation(o.originals.put_over(put, function(result)
 				if result.is ~= "done" then return told(result) end
 				local other, trashed = one.other, result.value
 				if not other then
@@ -250,10 +250,10 @@ function M.new(o)
 					made.all[original.id], one.other, other = original, original.id, original.id
 				end
 				local before = { id = other, is_in_trash = trashes } --: is(before, edits.Before)
-				told(results.done(before))
+				told(results.success(before))
 			end))
 		end))
-		return steps.running
+		return steps.operation
 	end } --: is(own, edits.PictureEdits)
 	return own
 end

@@ -9,14 +9,14 @@ local telling = require("finding.telling")
 local work = require("files.saving_work")
 
 return function(sys)
-	--: is(sys, companions.Inside)
+	--: is(sys, companions.WorkerContext)
 	local perform, read, is_gone = work(sys.files, sys.memory), telling.reader(), false
 	local link = nil --: is(link, Optional(streams.Link))
-	link = streams.link(sys.parent, { got = function(data)
+	link = streams.link(sys.parent, { on_data = function(data)
 		for _, message in ipairs(read(data)) do
 			local why = perform(telling.unpacked(message))
 			if link then link:send(telling.packed({ telling.packed({ why }) })) end
 		end
-	end, ended = function() is_gone = true end })
+	end, on_ended = function() is_gone = true end })
 	while not is_gone do sys.wait(-1) end
 end

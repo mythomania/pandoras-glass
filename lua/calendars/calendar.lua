@@ -50,8 +50,8 @@ local sources = require("finding.sources")
 
 local M = {}
 
---: local Running = results.Running
---: local Nothing = results.Nothing
+--: local Running = results.Operation
+--: local Nothing = results.NoValue
 --: local Day = days.Day
 --: OnDays = { is = "days", first_day = Day, last_day = Day }
 --: AtTimes = { is = "times", from_unix_seconds = Number, to_unix_seconds = Number, zone_name = Optional(String) }
@@ -63,16 +63,16 @@ local M = {}
 --: Reminder = { seconds_before = Number }
 --: local Repeats = repeats.Repeats
 --: EventChanges = { title = Optional(results.Content(String)), when = Optional(When), place = Optional(results.Content(String)), notes = Optional(results.Content(String)), link = Optional(String), labels = Optional(List(String)), is_busy = Optional(Boolean), is_canceled = Optional(Boolean), guests = Optional(List(Invited)), reminders = Optional(List(Reminder)) }
---: Series = { repeats = Optional(Repeats), extra_clocks = List(Number), left_out_clocks = List(Number), change_all = Function({ EventChanges, results.Told(Event) }, { Running }), change_from_here = Function({ EventChanges, results.Told(Event) }, { Running }), repeat_differently = Function({ Repeats, results.Told(Event) }, { Running }), remove_all = results.Idempotent(results.Destructive(Function({ results.Told(Nothing) }, { Running }))), remove_from_here = results.Idempotent(results.Destructive(Function({ results.Told(Nothing) }, { Running }))), answer_all = Optional(results.Idempotent(Function({ Answer, results.Told(Event) }, { Running }))) }
---: Event = { key = results.Key(String), icalendar = Optional(results.Content(String)), title = results.Content(String), when = When, place = results.Content(String), notes = results.Content(String), link = String, labels = List(String), is_busy = Boolean, is_canceled = Boolean, guests = List(Guest), organizer = Optional(Guest), reminders = List(Reminder), series = Optional(Series), change = Optional(results.Idempotent(Function({ EventChanges, results.Told(Event) }, { Running }))), remove = Optional(results.Idempotent(results.Destructive(Function({ results.Told(Nothing) }, { Running })))), answer = Optional(results.Idempotent(Function({ Answer, results.Told(Event) }, { Running }))) }
+--: Series = { repeats = Optional(Repeats), extra_clocks = List(Number), left_out_clocks = List(Number), change_all = Function({ EventChanges, results.ResultCallback(Event) }, { Running }), change_from_here = Function({ EventChanges, results.ResultCallback(Event) }, { Running }), repeat_differently = Function({ Repeats, results.ResultCallback(Event) }, { Running }), remove_all = results.Idempotent(results.Destructive(Function({ results.ResultCallback(Nothing) }, { Running }))), remove_from_here = results.Idempotent(results.Destructive(Function({ results.ResultCallback(Nothing) }, { Running }))), answer_all = Optional(results.Idempotent(Function({ Answer, results.ResultCallback(Event) }, { Running }))) }
+--: Event = { key = results.Key(String), icalendar = Optional(results.Content(String)), title = results.Content(String), when = When, place = results.Content(String), notes = results.Content(String), link = String, labels = List(String), is_busy = Boolean, is_canceled = Boolean, guests = List(Guest), organizer = Optional(Guest), reminders = List(Reminder), series = Optional(Series), change = Optional(results.Idempotent(Function({ EventChanges, results.ResultCallback(Event) }, { Running }))), remove = Optional(results.Idempotent(results.Destructive(Function({ results.ResultCallback(Nothing) }, { Running })))), answer = Optional(results.Idempotent(Function({ Answer, results.ResultCallback(Event) }, { Running }))) }
 --: NewEvent = { title = results.Content(String), when = When, place = results.Content(String), notes = results.Content(String), link = String, labels = List(String), is_busy = Boolean, guests = List(Invited), reminders = List(Reminder), repeats = Optional(Repeats) }
 --: Period = { from_unix_seconds = Number, before_unix_seconds = Number }
 --: EventAdded = { is = "added", event = Event }
 --: EventChanged = { is = "changed", event = Event }
 --: EventRemoved = { is = "removed", event = Event }
 --: EventHappening = OneOf(EventAdded, EventChanged, EventRemoved)
---: Calendar = { name = String, list_events = results.ReadOnly(Function({ Period, results.Told(results.WithLosses(List(Event))) }, { Running })), find_one = results.ReadOnly(Function({ String, results.Told(Optional(Event)) }, { Running })), add_event = Optional(Function({ NewEvent, results.Told(Event) }, { Running })), follow_changes = Optional(results.ReadOnly(Function({ results.Follower(EventHappening) }, { Running }))), remove_with_all_events = Optional(results.Idempotent(results.Destructive(Function({ results.Told(Nothing) }, { Running })))) }
---: CalendarAccount = { list_calendars = results.ReadOnly(Function({ results.Told(List(Calendar)) }, { Running })), add_calendar = Optional(Function({ String, results.Told(Calendar) }, { Running })) }
+--: Calendar = { name = String, list_events = results.ReadOnly(Function({ Period, results.ResultCallback(results.WithDataLosses(List(Event))) }, { Running })), find_one = results.ReadOnly(Function({ String, results.ResultCallback(Optional(Event)) }, { Running })), add_event = Optional(Function({ NewEvent, results.ResultCallback(Event) }, { Running })), follow_changes = Optional(results.ReadOnly(Function({ results.Follower(EventHappening) }, { Running }))), remove_with_all_events = Optional(results.Idempotent(results.Destructive(Function({ results.ResultCallback(Nothing) }, { Running })))) }
+--: CalendarAccount = { list_calendars = results.ReadOnly(Function({ results.ResultCallback(List(Calendar)) }, { Running })), add_calendar = Optional(Function({ String, results.ResultCallback(Calendar) }, { Running })) }
 --: Free = { from_unix_seconds = Number, to_unix_seconds = Number }
 
 -- What only has a title and a time.
@@ -98,8 +98,8 @@ function M.properties_of(event, unix_of)
 	--: is(unix_of, Function({ Number }, { Number }))
 	--: returns(List(property.Property))
 	local from, to = M.times_of(event.when, unix_of)
-	local all = { property.title(event.title), { is = "time", name = "starts_at", unix_seconds = from }, { is = "time", name = "ends_at", unix_seconds = to }, { is = "yes or no", name = "is_busy", is_so = event.is_busy },
-		{ is = "yes or no", name = "is_canceled", is_so = event.is_canceled } }
+	local all = { property.title(event.title), { is = "time", name = "starts_at", unix_seconds = from }, { is = "time", name = "ends_at", unix_seconds = to }, { is = "yes or no", name = "is_busy", is_true = event.is_busy },
+		{ is = "yes or no", name = "is_canceled", is_true = event.is_canceled } }
 	--: is(all, List(property.Property))
 	local function add(kind, text)
 		--: is(kind, String); is(text, String)
@@ -125,10 +125,10 @@ function M.findable(calendar, period, unix_of)
 	--: is(calendar, Calendar)
 	--: is(period, Period)
 	--: is(unix_of, Function({ Number }, { Number }))
-	--: returns(finding.Findable(Event))
+	--: returns(finding.SearchableSource(Event))
 	return finding.by_looking(function(told)
-		--: is(told, results.Told(results.Part(Event)))
-		return calendar.list_events(period, function(listed) if listed.is == "done" then told(results.part(listed.value.value, nil, listed.value.losses)) else told(listed) end end)
+		--: is(told, results.ResultCallback(results.ListPage(Event)))
+		return calendar.list_events(period, function(listed) if listed.is == "done" then told(results.list_page_result(listed.value.value, nil, listed.value.losses)) else told(listed) end end)
 	end, function(event)
 		--: is(event, Event)
 		return M.properties_of(event, unix_of)
@@ -150,9 +150,9 @@ function M.free_times(calendars, period, at_least_seconds, unix_of, told)
 	--: is(period, Period)
 	--: is(at_least_seconds, Number)
 	--: is(unix_of, Function({ Number }, { Number }))
-	--: is(told, results.Told(List(Free)))
+	--: is(told, results.ResultCallback(List(Free)))
 	--: returns(Running)
-	local steps, busy, i = results.steps(), {}, 0
+	local steps, busy, i = results.create_operation_sequence(), {}, 0
 	--: is(busy, List(Free))
 	local function finish()
 		table.sort(busy, function(a, b) return a.from_unix_seconds < b.from_unix_seconds end)
@@ -168,14 +168,14 @@ function M.free_times(calendars, period, at_least_seconds, unix_of, told)
 			at = math.max(at, one.to_unix_seconds)
 		end
 		add(period.before_unix_seconds)
-		told(results.done(free))
+		told(results.success(free))
 	end
 	local function go_on()
 		--: returns()
 		i = i + 1
 		local calendar = calendars[i]
 		if not calendar then return finish() end
-		steps.now(calendar.list_events(period, function(result)
+		steps.set_current_operation(calendar.list_events(period, function(result)
 			if result.is ~= "done" then return told(result) end
 			for _, event in ipairs(result.value.value) do
 				if event.is_busy and not event.is_canceled then
@@ -188,7 +188,7 @@ function M.free_times(calendars, period, at_least_seconds, unix_of, told)
 	end
 	if #calendars == 0 then error("no calendars", 0) end
 	go_on()
-	return steps.running
+	return steps.operation
 end
 
 return M

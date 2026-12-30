@@ -17,7 +17,7 @@ return function(opts)
 	local c = opts.c
 	local why = texts(c, opts.memory).why
 	local function file(path, heard)
-		--: is(path, String); is(heard, on_disk.Heard)
+		--: is(path, String); is(heard, on_disk.FileSystemEventCallback)
 		--: returns(Optional(Function({}, {})), Optional(String))
 		if path:find("\0", 1, true) then return nil, "no file has a zero in its name" end
 		local own, code = c.win_watch_folder(path, 0)

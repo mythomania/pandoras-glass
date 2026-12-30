@@ -74,7 +74,7 @@ local function tokens(text, fonts)
 		else
 			local stop = at
 			if text:sub(at, at + 2) == "..." then stop = at + 2
-			elseif character == "<" then stop = heads.closed(text, at) or at
+			elseif character == "<" then stop = heads.find_closing_bracket(text, at) or at
 			elseif character:find("[%[%]{}%(%)|]") then stop = at
 			else
 				while stop < #text do
@@ -338,7 +338,7 @@ return function(given, words, source)
 		--: is(more, List(String))
 		--: returns(Command)
 		for _, command in ipairs(commands) do
-			if is_same(command.words, more) then return command end
+			if is_same(command.command_path, more) then return command end
 		end
 		local new = description.new(more, source)
 		commands[#commands + 1] = new
@@ -357,19 +357,19 @@ return function(given, words, source)
 		if fonts ~= "" then fonts = fonts:sub(#text - #begins + 1) end
 		text = begins
 		local skip, at = 0, 1
-		for _, word in ipairs(command.words) do
+		for _, word in ipairs(command.command_path) do
 			local after = text:match("^%s*()", at) or at
 			if text:sub(after, after + #word - 1) ~= word or text:find("^[%w%-]", after + #word) then break end
 			skip, at = skip + 1, after + #word
 		end
-		if skip == 0 and #command.words > 1 and source:find("%.help$") then
+		if skip == 0 and #command.command_path > 1 and source:find("%.help$") then
 			-- "usage: commit [PATH...]" for `svn commit`
-			local last = command.words[#command.words] or ""
+			local last = command.command_path[#command.command_path] or ""
 			if text:sub(1, #last) == last then skip = 1 end
 		end
 		if skip == 0 then
 			-- Called by a path, or by another name.
-			if text:find("^[%w%./_%-]+") and (text:match("^%S+") or ""):match("[^/]*$") == command.words[1] then skip = 1 else return false end
+			if text:find("^[%w%./_%-]+") and (text:match("^%S+") or ""):match("[^/]*$") == command.command_path[1] then skip = 1 else return false end
 		end
 		-- "tar -c", but not "git add" on the page of git.
 		local got = synopsis(text, fonts, skip)
@@ -377,7 +377,7 @@ return function(given, words, source)
 		if got.has_command then takes_command = true end
 		for _, option in ipairs(got.options) do
 			local first = option.names[1]
-			if first and not description.find(command, first.text) then command.options[#command.options + 1] = option end
+			if first and not description.find_option(command, first.text) then command.options[#command.options + 1] = option end
 		end
 		return true
 	end
@@ -438,7 +438,7 @@ return function(given, words, source)
 					if got.form.ends_options then last.ends_options = true end
 					for _, option in ipairs(got.options) do
 						local name_of = option.names[1]
-						if name_of and not description.find(page, name_of.text) then page.options[#page.options + 1] = option end
+						if name_of and not description.find_option(page, name_of.text) then page.options[#page.options + 1] = option end
 					end
 				end
 			end
@@ -484,10 +484,10 @@ return function(given, words, source)
 				local option = { names = names, text = after or prose or "", section = subsection ~= "" and subsection or section } --: is(option, Option)
 				-- One that the synopsis had is replaced by what is said here.
 				local first = names[1]
-				local known = first and description.find(current, first.text)
+				local known = first and description.find_option(current, first.text)
 				-- The same letter for something else, for another command on the same page.
 				for _, name_of in ipairs(names) do
-					if known and known.section ~= "synopsis" and description.find(current, name_of.text) ~= known then known = nil end
+					if known and known.section ~= "synopsis" and description.find_option(current, name_of.text) ~= known then known = nil end
 				end
 				if known and known.section == "synopsis" then
 					for place, other in ipairs(current.options) do
@@ -570,11 +570,11 @@ return function(given, words, source)
 							item, item_depth = page.commands[#page.commands], block.depth
 							if rest and (rest:find("[%[<]") or head_fonts:find("I", 1, true) or rest:find("^%s+%u")) or following and following.text:find("^%-") then
 								local below = {}
-								for _, part in ipairs(page.words) do below[#below + 1] = part end
+								for _, part in ipairs(page.command_path) do below[#below + 1] = part end
 								below[#below + 1] = word
 								current, ends_at = command_for(below), block.depth
 								if not own_word then
-									head = table.concat(page.words, " ") .. " " .. head
+									head = table.concat(page.command_path, " ") .. " " .. head
 									if own_fonts ~= "" then own_fonts = ("B"):rep(#head - #own_fonts) .. own_fonts end
 								end
 								use(current, head, own_fonts)
@@ -607,7 +607,7 @@ return function(given, words, source)
 			local letters = first and option.section == "synopsis" and #option.names == 1 and first.text:match("^%-(%w%w+)$")
 			if letters and first and (short > long or short == 0 and long == 0) then
 				for letter in letters:gmatch(".") do
-					if not description.find(command, "-" .. letter) then
+					if not description.find_option(command, "-" .. letter) then
 						kept[#kept + 1] = { names = { { text = "-" .. letter, how = "next", values = {}, suffix = nil } }, text = "", section = "synopsis" }
 					end
 				end
@@ -619,7 +619,7 @@ return function(given, words, source)
 		command.options = kept
 		if command ~= main and command.summary == "" then
 			for _, named in ipairs(main.commands) do
-				if named.name == command.words[#command.words] then command.summary = named.text:match("^[^\n]*") or "" end
+				if named.name == command.command_path[#command.command_path] then command.summary = named.text:match("^[^\n]*") or "" end
 			end
 		end
 	end

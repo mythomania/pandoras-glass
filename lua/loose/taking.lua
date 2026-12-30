@@ -15,9 +15,9 @@ local M = {}
 
 -- One of path, bytes, text and link. type, name: of bytes, as the other program says; type of a text: "text/html" if it's that, otherwise nil. link: an address, of which nothing else came.
 -- is_converted: the other program made the bytes from a file that it doesn't give. from: the address of the bytes themselves. title: what the other program calls it.
---: Came = { is_converted = Optional(Boolean), path = Optional(String), name = Optional(String), bytes = Optional(String), type = Optional(String), text = Optional(String), link = Optional(String), from = Optional(String), title = Optional(String) }
---: Done = Function({ List(Came), Optional(String) }, {})
---: Tools = { is_there = Function({ String }, { Boolean }), later = Function({ Function({}, {}) }, {}) }
+--: ReceivedItem = { is_converted = Optional(Boolean), path = Optional(String), name = Optional(String), bytes = Optional(String), media_type = Optional(String), text = Optional(String), link = Optional(String), source_url = Optional(String), title = Optional(String) }
+--: Done = Function({ List(ReceivedItem), Optional(String) }, {})
+--: Tools = { path_exists = Function({ String }, { Boolean }), schedule_timeout = Function({ Function({}, {}) }, {}) }
 -- picture: where the picture that is dragged is from. link: where what is dragged leads to.
 --: About = { picture = Optional(String), link = Optional(String), title = Optional(String), name = Optional(String) }
 
@@ -154,7 +154,7 @@ local function add_about(about, mime, data)
 	end
 end
 
-function M.about(types)
+function M.list_metadata_types(types)
 	--: is(types, Map(String, Boolean))
 	--: returns(List(String))
 	local out = {} --: is(out, List(String))
@@ -164,11 +164,11 @@ end
 
 -- Reads what is known about it, but a file has its own name. read(told)
 local function read_about(given, tools, told)
-	--: is(given, selections.Given)
+	--: is(given, selections.DataOffer)
 	--: is(tools, Tools)
 	--: is(told, Function({ About }, {}))
 	--: returns()
-	local about, all = {}, M.about(given.types) --: is(about, About)
+	local about, all = {}, M.list_metadata_types(given.types) --: is(about, About)
 	local function go_on(i)
 		--: is(i, Number)
 		--: returns()
@@ -183,13 +183,13 @@ local function read_about(given, tools, told)
 			go_on(i + 1)
 		end
 		given.read(mime, answer)
-		tools.later(function() answer(nil) end)
+		tools.schedule_timeout(function() answer(nil) end)
 	end
 	go_on(1)
 end
 
-function M.take(given, tools, done)
-	--: is(given, selections.Given)
+function M.read_items(given, tools, done)
+	--: is(given, selections.DataOffer)
 	--: is(tools, Tools)
 	--: is(done, Done)
 	--: returns()
@@ -198,9 +198,9 @@ function M.take(given, tools, done)
 	--: is(why, Optional(String))
 	local about = {} --: is(about, About)
 	local function finish(came)
-		--: is(came, List(Came))
+		--: is(came, List(ReceivedItem))
 		--: returns()
-		given.done()
+		given.finish_reading()
 		done(came, why)
 	end
 	-- Whether a text is only the address that is known already.
@@ -223,21 +223,21 @@ function M.take(given, tools, done)
 			--: is(data, Optional(String))
 			--: returns()
 			local came = {}
-			--: is(came, List(Came))
+			--: is(came, List(ReceivedItem))
 			if not data or data == "" then return go_on(at + 1) end
 			if mime == FILES[1] or mime == FILES[2] then
 				local paths, other = M.addresses(data)
 				address = address or other
 				for _, path in ipairs(paths) do
-					if tools.is_there(path) then came[#came + 1] = { path = path } else why = path .. " doesn't exist or can't be read" end
+					if tools.path_exists(path) then came[#came + 1] = { path = path } else why = path .. " doesn't exist or can't be read" end
 				end
 			elseif mime:find("^image/") or mime:find("^audio/") or mime:find(ANY) then
 				-- Firefox encodes a picture that is dragged anew, in each type that it offers.
-				came[1] = { is_converted = given.types[PROMISED] == true and not mime:find(ANY), bytes = data, name = about.name or mime:match(';name="([^"]+)"'), type = not mime:find(ANY) and mime or nil, from = about.picture, title = about.title }
+				came[1] = { is_converted = given.types[PROMISED] == true and not mime:find(ANY), bytes = data, name = about.name or mime:match(';name="([^"]+)"'), media_type = not mime:find(ANY) and mime or nil, source_url = about.picture, title = about.title }
 			elseif mime == HTML then
 				-- Without any words it's only a picture, whose address is known.
 				local text = plain(data)
-				if text:gsub("<[^>]*>", ""):find("%S") then came[1] = { text = text, type = HTML } end
+				if text:gsub("<[^>]*>", ""):find("%S") then came[1] = { text = text, media_type = HTML } end
 			elseif not is_link(data) then
 				local link = link_files.address_of(data)
 				came[1] = link and { link = link, title = about.title } or { text = data }

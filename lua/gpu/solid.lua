@@ -90,8 +90,8 @@ function M.shrink_cost(costs, by, w, h)
 	return M.cost(costs, 3, M.most_pixels(3, w, h) * math.max(1, by * by / 4))
 end
 -- What the vertex stage hands on: place in the scene, normal, uv, color, and the word of the draw's table.
-M.between = { 3, 3, 2, 4, 0 }
---: is(M.between, List(Number))
+M.vertex_output_component_counts = { 3, 3, 2, 4, 0 }
+--: is(M.vertex_output_component_counts, List(Number))
 -- gl_FrontFacing
 M.built_ins = { [17] = true }
 --: is(M.built_ins, Set(Number))

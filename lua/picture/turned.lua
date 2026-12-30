@@ -24,7 +24,7 @@ local function spread(way, w, h)
 end
 
 --: Area = { x = Number, y = Number, width = Number, height = Number }
---: Step = { every = Number, first = Number }
+--: Step = { every = Number, start_offset_px = Number }
 
 local function as_stored(way, w, h, part)
 	--: is(way, Number); is(w, Number); is(h, Number); is(part, Area)
@@ -48,7 +48,7 @@ local function grid(way, w, h, step_x, step_y)
 	--: is(way, Number); is(w, Number); is(h, Number); is(step_x, Number); is(step_y, Number)
 	--: returns(Step, Step)
 	local _, right, down = spread(way, w, h)
-	local x, y = { every = step_x, first = right > 0 and 0 or w % step_x }, { every = step_y, first = down > 0 and 0 or h % step_y } --: is(x, Step); is(y, Step)
+	local x, y = { every = step_x, start_offset_px = right > 0 and 0 or w % step_x }, { every = step_y, start_offset_px = down > 0 and 0 or h % step_y } --: is(x, Step); is(y, Step)
 	if way > 4 then return y, x end
 	return x, y
 end

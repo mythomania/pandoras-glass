@@ -46,10 +46,10 @@ local function laid_out(source, width, all, own_fonts)
 	local zero = function(families, size) return own_fonts.of(families, 400, false).metrics(size or 1000).zero / (size or 1000) end
 	local setting = { w = width, h = 600, screen_w = 1920, screen_h = 1080, density = 1, is_dark = false, text_px = 16, zero = zero }
 	local sheets = styles.open(page, {})
-	local styling = styles.at(sheets, setting)
+	local styling = styles.create_styling(sheets, setting)
 	local marks = {}
-	for _, item in ipairs(outside.of(page, sheets, { setting = setting, is_any_width = false, is_any_look = false }).items) do marks[#marks + 1] = item.what .. (item.why == "" and "" or " (" .. item.why .. ")") end
-	local boxed = boxes.of(page, styling, {})
+	for _, item in ipairs(outside.find(page, sheets, { setting = setting, is_any_width = false, is_any_look = false }).items) do marks[#marks + 1] = item.what .. (item.why == "" and "" or " (" .. item.why .. ")") end
+	local boxed = boxes.create(page, styling, {})
 	local function formula(element, style)
 		return formulas.laid(element, { fonts = function(weight, is_italic) return own_fonts.of({ "M PLUS 1p" }, weight, is_italic).list end, size = style.font_size })
 	end
@@ -179,7 +179,7 @@ local function compared(source, width, theirs, all, own_fonts)
 			elseif own then differ(("%q in <%s> is there"):format(text, element.name)) end
 		end
 	end
-	local every = tree.all(page.root)
+	local every = tree.list_elements_by_name(page.root)
 	table.insert(every, 1, page.root)
 	for i, element in ipairs(every) do
 		local want, own = theirs.elements[i], elements[element]
@@ -241,13 +241,13 @@ local function smaller(source)
 	local out, doctype = {}, source:match("^<![^>]*>") or ""
 	local function try(change)
 		local page = html.read(source)
-		local every = tree.all(page.root)
+		local every = tree.list_elements_by_name(page.root)
 		if change(every) then
-			local text = doctype .. html.written(page.root):gsub("^<html><head></head>", ""):gsub("</body></html>$", "")
+			local text = doctype .. html.serialize(page.root):gsub("^<html><head></head>", ""):gsub("</body></html>$", "")
 			if #text < #source then out[#out + 1] = text end
 		end
 	end
-	local count = #tree.all(html.read(source).root)
+	local count = #tree.list_elements_by_name(html.read(source).root)
 	for i = 3, count do
 		try(function(every) tree.remove(every[i]) return true end)
 		try(function(every)
@@ -256,7 +256,7 @@ local function smaller(source)
 			tree.remove(one)
 			return true
 		end)
-		local style = tree.all(html.read(source).root)[i].attributes.style
+		local style = tree.list_elements_by_name(html.read(source).root)[i].attributes.style
 		if style then
 			local parts = {}
 			for part in style:gmatch("[^;]+") do parts[#parts + 1] = part end
@@ -271,7 +271,7 @@ local function smaller(source)
 		end
 	end
 	for i = 2, count do
-		local nodes = #tree.all(html.read(source).root)[i].nodes
+		local nodes = #tree.list_elements_by_name(html.read(source).root)[i].nodes
 		for k = 1, nodes do
 			for half = 1, 2 do
 				try(function(every)

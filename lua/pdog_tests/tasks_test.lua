@@ -134,7 +134,7 @@ function tests.what_cannot_be_read_is_told()
 	own.put("broken", "nonsense\r\n")
 	local findable = tasks.findable(own.tasks, function(clock) return clock end)
 	for _, words in ipairs({ "whole", "nothing like it" }) do
-		local found = world.value(function(told) return findable.find(property.typed(words), told) end)
+		local found = world.value(function(told) return findable.find(property.conditions_from_search_text(words), told) end)
 		eq(#found.items, words == "whole" and 1 or 0)
 		eq(#found.losses, 1)
 		assert(found.losses[1].what:find("broken", 1, true), found.losses[1].what)

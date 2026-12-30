@@ -36,18 +36,18 @@ local M = {}
 --: Kept = { is = "kept", text = String }
 --: LeftOut = { is = "left out", size_bytes = Number }
 --: Content = OneOf(Kept, LeftOut)
---: SeenLogin = { user_name = String }
---: function SomeOf(T) return { items = List(T), losses = List(SeenLoss), has_more = Boolean } end
+--: RedactedCredentials = { user_name = String }
+--: function ObservedListPage(T) return { items = List(T), losses = List(SeenLoss), has_more = Boolean } end
 --: HeardStarted = { is = "started", can_have_missed_some = Boolean }
 --: function HeardOne(T) return { is = "heard", value = T } end
 --: HeardInterrupted = { is = "interrupted", why = String }
 --: HeardStopped = { is = "stopped" }
---: function Heard(T) return OneOf(HeardStarted, HeardOne(T), HeardInterrupted, HeardStopped) end
+--: function SubscriptionEvent(T) return OneOf(HeardStarted, HeardOne(T), HeardInterrupted, HeardStopped) end
 -- value: nil if that is what it returned
---: function Answer(T) return { value = T } end
+--: function ReturnValue(T) return { value = T } end
 --: function Entry(C) return { number = Number, began_at_ms = Number, now_ms = Number, call = C } end
---: function Began(C) return Function({ C }, { Function({ C }, {}) }) end
---: function Kind(T, N) return { wrap = Function({ T }, { T }), unwrap = Function({ T }, { T }), note = Function({ T }, { N }) } end
+--: function CallStartedCallback(C) return Function({ C }, { Function({ C }, {}) }) end
+--: function ValueWrapper(T, N) return { wrap = Function({ T }, { T }), unwrap = Function({ T }, { T }), create_observed_value = Function({ T }, { N }) } end
 
 local BEGINNING = 60
 
@@ -56,20 +56,20 @@ local function same(value)
 	--: returns(T)
 	return value
 end
-M.text = { wrap = same, unwrap = same, note = same } --: is(M.text, Kind(String, String))
-M.number = { wrap = same, unwrap = same, note = same } --: is(M.number, Kind(Number, Number))
-M.boolean = { wrap = same, unwrap = same, note = same } --: is(M.boolean, Kind(Boolean, Boolean))
-M.nothing = { wrap = same, unwrap = same, note = same } --: is(M.nothing, Kind(results.Nothing, results.Nothing))
+M.text = { wrap = same, unwrap = same, create_observed_value = same } --: is(M.text, ValueWrapper(String, String))
+M.number = { wrap = same, unwrap = same, create_observed_value = same } --: is(M.number, ValueWrapper(Number, Number))
+M.boolean = { wrap = same, unwrap = same, create_observed_value = same } --: is(M.boolean, ValueWrapper(Boolean, Boolean))
+M.no_value = { wrap = same, unwrap = same, create_observed_value = same } --: is(M.no_value, ValueWrapper(results.NoValue, results.NoValue))
 function M.plain()
-	--: returns(Kind(T, T))
-	return { wrap = same, unwrap = same, note = same }
+	--: returns(ValueWrapper(T, T))
+	return { wrap = same, unwrap = same, create_observed_value = same }
 end
-M.login = { wrap = same, unwrap = same, note = function(login) return { user_name = login.user_name } end } --: is(M.login, Kind(results.Login, SeenLogin))
+M.login = { wrap = same, unwrap = same, create_observed_value = function(login) return { user_name = login.user_name } end } --: is(M.login, ValueWrapper(results.Login, RedactedCredentials))
 
 function M.content(is_kept)
 	--: is(is_kept, Boolean)
-	--: returns(Kind(String, Content))
-	return { wrap = same, unwrap = same, note = function(text)
+	--: returns(ValueWrapper(String, Content))
+	return { wrap = same, unwrap = same, create_observed_value = function(text)
 		if is_kept then return { is = "kept", text = text } end
 		return { is = "left out", size_bytes = #text }
 	end }
@@ -78,8 +78,8 @@ end
 function M.content_in_memory(is_kept, bytes_of)
 	--: is(is_kept, Boolean)
 	--: is(bytes_of, Function({ T }, { memories.Bytes }))
-	--: returns(Kind(T, Content))
-	return { wrap = same, unwrap = same, note = function(value)
+	--: returns(ValueWrapper(T, Content))
+	return { wrap = same, unwrap = same, create_observed_value = function(value)
 		local bytes = bytes_of(value)
 		local size = bytes:size()
 		if is_kept then return { is = "kept", text = bytes:text(0, size) } end
@@ -96,14 +96,14 @@ local function each(change, value)
 	return all
 end
 function M.list(kind)
-	--: is(kind, Kind(T, N))
-	--: returns(Kind(List(T), List(N)))
-	return { wrap = function(value) return each(kind.wrap, value) end, unwrap = function(value) return each(kind.unwrap, value) end, note = function(value) return each(kind.note, value) end }
+	--: is(kind, ValueWrapper(T, N))
+	--: returns(ValueWrapper(List(T), List(N)))
+	return { wrap = function(value) return each(kind.wrap, value) end, unwrap = function(value) return each(kind.unwrap, value) end, create_observed_value = function(value) return each(kind.create_observed_value, value) end }
 end
 
 function M.map(kind)
-	--: is(kind, Kind(T, N))
-	--: returns(Kind(Map(String, T), Map(String, N)))
+	--: is(kind, ValueWrapper(T, N))
+	--: returns(ValueWrapper(Map(String, T), Map(String, N)))
 	local function each_in(change, value)
 		--: is(change, Function({ A }, { B }))
 		--: is(value, Map(String, A))
@@ -112,61 +112,61 @@ function M.map(kind)
 		for name, one in pairs(value) do all[name] = change(one) end
 		return all
 	end
-	return { wrap = function(value) return each_in(kind.wrap, value) end, unwrap = function(value) return each_in(kind.unwrap, value) end, note = function(value) return each_in(kind.note, value) end }
+	return { wrap = function(value) return each_in(kind.wrap, value) end, unwrap = function(value) return each_in(kind.unwrap, value) end, create_observed_value = function(value) return each_in(kind.create_observed_value, value) end }
 end
 
 function M.optional(kind)
-	--: is(kind, Kind(T, N))
-	--: returns(Kind(Optional(T), Optional(N)))
+	--: is(kind, ValueWrapper(T, N))
+	--: returns(ValueWrapper(Optional(T), Optional(N)))
 	return { wrap = function(value)
 		if value == nil then return nil end
 		return kind.wrap(value)
 	end, unwrap = function(value)
 		if value == nil then return nil end
 		return kind.unwrap(value)
-	end, note = function(value)
+	end, create_observed_value = function(value)
 		if value == nil then return nil end
-		return kind.note(value)
+		return kind.create_observed_value(value)
 	end }
 end
 
 --: SeenLoss = { what = String, content = Optional(Content), why = String }
---: function SeenWithLosses(T) return { value = T, losses = List(SeenLoss) } end
+--: function ObservedWithDataLosses(T) return { value = T, losses = List(SeenLoss) } end
 -- What was lost in somebody's words is content, which nobody can ask for, as losses have no place of their own in an interface.
 local function seen_losses(losses)
-	--: is(losses, List(results.Loss))
+	--: is(losses, List(results.DataLoss))
 	--: returns(List(SeenLoss))
 	local all = {} --: is(all, List(SeenLoss))
 	for i, loss in ipairs(losses) do
 		local content = loss.content
 		local seen = nil --: is(seen, Optional(Content))
 		if content then seen = { is = "left out", size_bytes = #content } end
-		all[i] = { what = loss.what, content = seen, why = loss.why }
+		all[i] = { what = loss.lost_item_description, content = seen, why = loss.reason }
 	end
 	return all
 end
-M.loss = { wrap = same, unwrap = same, note = function(loss) return { what = loss.what, content = nil, why = loss.why, since_unix_seconds = loss.since_unix_seconds } end } --: is(M.loss, Kind(results.Loss, results.Loss))
+M.loss = { wrap = same, unwrap = same, create_observed_value = function(loss) return { lost_item_description = loss.lost_item_description, content = nil, reason = loss.reason, since_unix_seconds = loss.since_unix_seconds } end } --: is(M.loss, ValueWrapper(results.DataLoss, results.DataLoss))
 function M.with_losses(kind)
-	--: is(kind, Kind(T, N))
-	--: returns(Kind(results.WithLosses(T), SeenWithLosses(N)))
+	--: is(kind, ValueWrapper(T, N))
+	--: returns(ValueWrapper(results.WithDataLosses(T), ObservedWithDataLosses(N)))
 	return { wrap = function(value) return { value = kind.wrap(value.value), losses = value.losses } end, unwrap = function(value) return { value = kind.unwrap(value.value), losses = value.losses } end,
-		note = function(value) return { value = kind.note(value.value), losses = seen_losses(value.losses) } end }
+		create_observed_value = function(value) return { value = kind.create_observed_value(value.value), losses = seen_losses(value.losses) } end }
 end
 
-function M.called(call, kind, began, make)
-	--: is(call, Function({ results.Told(T) }, { results.Running }))
-	--: is(kind, Kind(T, N))
-	--: is(began, Began(C))
+function M.wrap_async_function(call, kind, began, make)
+	--: is(call, Function({ results.ResultCallback(T) }, { results.Operation }))
+	--: is(kind, ValueWrapper(T, N))
+	--: is(began, CallStartedCallback(C))
 	--: is(make, Function({ Optional(results.Result(N)) }, { C }))
-	--: returns(Function({ results.Told(T) }, { results.Running }))
+	--: returns(Function({ results.ResultCallback(T) }, { results.Operation }))
 	return function(told)
 		local went_on = began(make(nil))
 		return call(function(result)
 			-- Whoever watches first, as what is told can begin the next.
 			if result.is == "done" then
 				local wrapped = kind.wrap(result.value)
-				went_on(make(results.done(kind.note(wrapped))))
-				return told(results.done(wrapped))
+				went_on(make(results.success(kind.create_observed_value(wrapped))))
+				return told(results.success(wrapped))
 			end
 			went_on(make(result))
 			told(result)
@@ -175,84 +175,84 @@ function M.called(call, kind, began, make)
 end
 
 -- make(part, result). part: which one of the list
-function M.listed(call, kind, began, make, part)
-	--: is(call, Function({ results.Told(results.Part(T)) }, { results.Running }))
-	--: is(kind, Kind(T, N))
-	--: is(began, Began(C))
-	--: is(make, Function({ Number, Optional(results.Result(SomeOf(N))) }, { C }))
+function M.wrap_list_function(call, kind, began, make, part)
+	--: is(call, Function({ results.ResultCallback(results.ListPage(T)) }, { results.Operation }))
+	--: is(kind, ValueWrapper(T, N))
+	--: is(began, CallStartedCallback(C))
+	--: is(make, Function({ Number, Optional(results.Result(ObservedListPage(N))) }, { C }))
 	--: is(part, Number)
-	--: returns(Function({ results.Told(results.Part(T)) }, { results.Running }))
+	--: returns(Function({ results.ResultCallback(results.ListPage(T)) }, { results.Operation }))
 	local list = M.list(kind)
 	local parts = { unwrap = same, wrap = function(some)
 		local more = some.list_more
-		return { items = list.wrap(some.items), losses = some.losses, list_more = more and M.listed(more, kind, began, make, part + 1) or nil }
-	end, note = function(some) return { items = list.note(some.items), losses = seen_losses(some.losses), has_more = some.list_more ~= nil } end } --: is(parts, Kind(results.Part(T), SomeOf(N)))
-	return M.called(call, parts, began, function(result) return make(part, result) end)
+		return { items = list.wrap(some.items), losses = some.losses, list_more = more and M.wrap_list_function(more, kind, began, make, part + 1) or nil }
+	end, create_observed_value = function(some) return { items = list.create_observed_value(some.items), losses = seen_losses(some.losses), has_more = some.list_more ~= nil } end } --: is(parts, ValueWrapper(results.ListPage(T), ObservedListPage(N)))
+	return M.wrap_async_function(call, parts, began, function(result) return make(part, result) end)
 end
 
 -- is_watched: whether the watcher is told of a value.
 function M.followed_in_part(follow, kind, began, make, is_watched)
-	--: is(follow, Function({ results.Follower(T) }, { results.Running }))
-	--: is(kind, Kind(T, N))
-	--: is(began, Began(C))
-	--: is(make, Function({ Optional(Heard(N)) }, { C }))
+	--: is(follow, Function({ results.Follower(T) }, { results.Operation }))
+	--: is(kind, ValueWrapper(T, N))
+	--: is(began, CallStartedCallback(C))
+	--: is(make, Function({ Optional(SubscriptionEvent(N)) }, { C }))
 	--: is(is_watched, Function({ T }, { Boolean }))
-	--: returns(Function({ results.Follower(T) }, { results.Running }))
+	--: returns(Function({ results.Follower(T) }, { results.Operation }))
 	return function(follower)
 		local went_on, is_over = began(make(nil)), false
 		local running = follow({ started = function(gap)
-			went_on(make({ is = "started", can_have_missed_some = gap.can_have_missed_some }))
+			went_on(make({ is = "started", can_have_missed_some = gap.can_have_missed_events }))
 			follower.started(gap)
-		end, heard = function(value)
+		end, on_event = function(value)
 			local wrapped = kind.wrap(value)
-			if is_watched(value) then went_on(make({ is = "heard", value = kind.note(wrapped) })) end
-			follower.heard(wrapped)
+			if is_watched(value) then went_on(make({ is = "heard", value = kind.create_observed_value(wrapped) })) end
+			follower.on_event(wrapped)
 		end, interrupted = function(why)
 			went_on(make({ is = "interrupted", why = why }))
 			follower.interrupted(why)
 		end })
-		return { stop = function()
+		return { cancel = function()
 			if not is_over then
 				is_over = true
 				went_on(make({ is = "stopped" }))
 			end
-			running.stop()
+			running.cancel()
 		end }
 	end
 end
-function M.followed(follow, kind, began, make)
-	--: is(follow, Function({ results.Follower(T) }, { results.Running })); is(kind, Kind(T, N)); is(began, Began(C))
-	--: is(make, Function({ Optional(Heard(N)) }, { C }))
-	--: returns(Function({ results.Follower(T) }, { results.Running }))
+function M.observe_subscription(follow, kind, began, make)
+	--: is(follow, Function({ results.Follower(T) }, { results.Operation })); is(kind, ValueWrapper(T, N)); is(began, CallStartedCallback(C))
+	--: is(make, Function({ Optional(SubscriptionEvent(N)) }, { C }))
+	--: returns(Function({ results.Follower(T) }, { results.Operation }))
 	return M.followed_in_part(follow, kind, began, make, function() return true end)
 end
 
 -- Of a function that returns what it has at once.
-function M.answered(ask, kind, began, make)
+function M.wrap_sync_function(ask, kind, began, make)
 	--: is(ask, Function({}, { T }))
-	--: is(kind, Kind(T, N))
-	--: is(began, Began(C))
-	--: is(make, Function({ Optional(Answer(N)) }, { C }))
+	--: is(kind, ValueWrapper(T, N))
+	--: is(began, CallStartedCallback(C))
+	--: is(make, Function({ Optional(ReturnValue(N)) }, { C }))
 	--: returns(Function({}, { T }))
 	return function()
 		local went_on = began(make(nil))
 		local value = kind.wrap(ask())
-		went_on(make({ value = kind.note(value) }))
+		went_on(make({ value = kind.create_observed_value(value) }))
 		return value
 	end
 end
 
 -- Of a function that only compares, which nobody is told of.
 function M.compared(compare, kind)
-	--: is(compare, Function({ T }, { Boolean })); is(kind, Kind(T, N))
+	--: is(compare, Function({ T }, { Boolean })); is(kind, ValueWrapper(T, N))
 	--: returns(Function({ T }, { Boolean }))
 	return function(other) return compare(kind.unwrap(other)) end
 end
 
 function M.entries(tools, changed)
-	--: is(tools, results.Tools)
+	--: is(tools, results.EventLoop)
 	--: is(changed, Function({ Entry(C) }, {}))
-	--: returns(Began(C))
+	--: returns(CallStartedCallback(C))
 	local count = 0
 	return function(call)
 		count = count + 1
@@ -275,7 +275,7 @@ function M.walk_map(walk)
 end
 function M.walk_answer(walk)
 	--: is(walk, Function({ N, V }, {}))
-	--: returns(Function({ Optional(Answer(N)), V }, {}))
+	--: returns(Function({ Optional(ReturnValue(N)), V }, {}))
 	return function(value, visitor) if value ~= nil then walk(value.value, visitor) end end
 end
 function M.walk_optional(walk)
@@ -285,12 +285,12 @@ function M.walk_optional(walk)
 end
 function M.walk_losses(walk)
 	--: is(walk, Function({ N, V }, {}))
-	--: returns(Function({ SeenWithLosses(N), V }, {}))
+	--: returns(Function({ ObservedWithDataLosses(N), V }, {}))
 	return function(value, visitor) walk(value.value, visitor) end
 end
 function M.walk_some(walk)
 	--: is(walk, Function({ N, V }, {}))
-	--: returns(Function({ SomeOf(N), V }, {}))
+	--: returns(Function({ ObservedListPage(N), V }, {}))
 	return function(value, visitor) for _, one in ipairs(value.items) do walk(one, visitor) end end
 end
 function M.walk_result(walk)
@@ -302,7 +302,7 @@ function M.walk_result(walk)
 end end
 function M.walk_heard(walk)
 	--: is(walk, Function({ N, V }, {}))
-	--: returns(Function({ Optional(Heard(N)), V }, {}))
+	--: returns(Function({ Optional(SubscriptionEvent(N)), V }, {}))
 	return function(value, visitor)
 	if value == nil or value.is ~= "heard" then return end
 	walk(value.value, visitor)
@@ -329,12 +329,12 @@ function M.nothing_text()
 	return ""
 end
 function M.loss_text(value)
-	--: is(value, results.Loss)
+	--: is(value, results.DataLoss)
 	--: returns(String)
-	return M.quoted(value.what .. ": " .. value.why)
+	return M.quoted(value.lost_item_description .. ": " .. value.reason)
 end
 function M.login_text(value)
-	--: is(value, SeenLogin)
+	--: is(value, RedactedCredentials)
 	--: returns(String)
 	return "Login { user_name = " .. M.quoted(value.user_name) .. " }"
 end
@@ -402,17 +402,17 @@ local function with_lost(text, losses)
 end
 function M.losses_text(to_text)
 	--: is(to_text, Function({ N }, { String }))
-	--: returns(Function({ SeenWithLosses(N) }, { String }))
+	--: returns(Function({ ObservedWithDataLosses(N) }, { String }))
 	return function(value) return with_lost(to_text(value.value), value.losses) end
 end
 function M.some_text(to_text)
 	--: is(to_text, Function({ N }, { String }))
-	--: returns(Function({ SomeOf(N) }, { String }))
+	--: returns(Function({ ObservedListPage(N) }, { String }))
 	return function(value) return with_lost(M.list_text(to_text)(value.items) .. (value.has_more and " and more" or ""), value.losses) end
 end
 function M.answer_text(to_text)
 	--: is(to_text, Function({ N }, { String }))
-	--: returns(Function({ Optional(Answer(N)) }, { String }))
+	--: returns(Function({ Optional(ReturnValue(N)) }, { String }))
 	return function(value)
 	if value == nil then return "" end
 	return " -> " .. to_text(value.value)
@@ -422,13 +422,13 @@ function M.result_text(to_text)
 	--: returns(Function({ Optional(results.Result(N)) }, { String }))
 	return function(value)
 	if value == nil then return "" end
-	if value.is ~= "done" then return " -> " .. value.is .. ": " .. results.why(value) end
+	if value.is ~= "done" then return " -> " .. value.is .. ": " .. results.error_message_from_result(value) end
 	local text = to_text(value.value)
 	return " -> done" .. (text ~= "" and ": " .. text or "")
 end end
 function M.heard_text(to_text)
 	--: is(to_text, Function({ N }, { String }))
-	--: returns(Function({ Optional(Heard(N)) }, { String }))
+	--: returns(Function({ Optional(SubscriptionEvent(N)) }, { String }))
 	return function(value)
 	if value == nil then return "" end
 	if value.is == "started" then return " -> started" .. (value.can_have_missed_some and ", and can have missed some" or "") end

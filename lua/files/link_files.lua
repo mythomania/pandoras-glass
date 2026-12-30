@@ -22,7 +22,7 @@ local function clean(name)
 	name = name:gsub("%c", " "):gsub('[/\\:*?"<>|]', "-"):gsub("%s+", " ")
 	local most = LONGEST
 	while texts.size(name) > LONGEST do
-		name = texts.first(name, most)
+		name = texts.first_characters(name, most)
 		most = most - 10
 	end
 	return (name:gsub("^[%s.]+", ""):gsub("[%s.]+$", ""))

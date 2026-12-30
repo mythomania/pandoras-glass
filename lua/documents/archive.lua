@@ -10,42 +10,42 @@ local zips = require("files.formats.zip")
 
 local M = {}
 
---: Archive = { files = Map(String, files.File), read = Function({ String, results.Told(String) }, { results.Running }), write = Function({ Map(String, String), results.Told(String) }, { results.Running }) }
+--: Archive = { files = Map(String, files.File), read = Function({ String, results.ResultCallback(String) }, { results.Operation }), write = Function({ Map(String, String), results.ResultCallback(String) }, { results.Operation }) }
 --: Holder = { content = String }
 
 -- A File that is only in memory. holder: has its content after each change.
 local function held(tools, holder)
-	--: is(tools, zips.Tools); is(holder, Holder)
+	--: is(tools, zips.ZipFormatDependencies); is(holder, Holder)
 	--: returns(files.File)
 	local content = holder.content
-	return { is_same_as = function() return true end, size_bytes = #content, changed_at_unix_seconds = nil, is_program = nil, loses_if_changed = {}, read = function(told) return results.later(tools, told, results.done(content)) end, read_part = function(range, told)
-		return results.later(tools, told, results.done(content:sub(range.from_byte + 1, range.from_byte + range.count_bytes)))
+	return { is_same_as = function() return true end, size_bytes = #content, changed_at_unix_seconds = nil, is_program = nil, data_losses_on_change = {}, read = function(told) return results.deliver_later(tools, told, results.success(content)) end, read_part = function(range, told)
+		return results.deliver_later(tools, told, results.success(content:sub(range.from_byte + 1, range.from_byte + range.count_bytes)))
 	end, replace = function(new, told)
 		holder.content = new
-		return results.later(tools, told, results.done(held(tools, holder)))
+		return results.deliver_later(tools, told, results.success(held(tools, holder)))
 	end }
 end
 
 local function open_folder(tools, file, told)
-	--: is(tools, zips.Tools); is(file, files.File); is(told, results.Told(folders.Folder))
-	--: returns(results.Running)
+	--: is(tools, zips.ZipFormatDependencies); is(file, files.File); is(told, results.ResultCallback(folders.Folder))
+	--: returns(results.Operation)
 	return zips(tools).look_inside(file, function(looked)
 		if looked.is ~= "done" then return told(looked) end
 		local inside = looked.value
 		if inside.is ~= "folder" then return told(results.failed("it isn't a ZIP archive")) end
-		told(results.done(inside.folder))
+		told(results.success(inside.folder))
 	end)
 end
 
 function M.open_file(tools, original, told)
-	--: is(tools, zips.Tools); is(original, files.File); is(told, results.Told(Archive))
-	--: returns(results.Running)
-	local steps, found = results.steps(), {}
+	--: is(tools, zips.ZipFormatDependencies); is(original, files.File); is(told, results.ResultCallback(Archive))
+	--: returns(results.Operation)
+	local steps, found = results.create_operation_sequence(), {}
 	--: is(found, Map(String, files.File))
 	local function look(folder, before, next_)
 		--: is(folder, folders.Folder); is(before, String); is(next_, Function({}, {}))
 		--: returns()
-		steps.now(results.list_all(folder.list, function(listed)
+		steps.set_current_operation(results.list_all(folder.list, function(listed)
 			--: is(listed, results.Result(List(folders.Entry)))
 			if listed.is ~= "done" then return told(listed) end
 			local left = listed.value
@@ -61,12 +61,12 @@ function M.open_file(tools, original, told)
 			go_on()
 		end))
 	end
-	steps.now(open_folder(tools, original, function(opened)
+	steps.set_current_operation(open_folder(tools, original, function(opened)
 	if opened.is ~= "done" then return told(opened) end
 	look(opened.value, "", function()
 		local archive = { files = found, read = function(path, heard)
 			local file = found[path]
-			if not file then return results.later(tools, heard, results.failed("there is no " .. path .. " in it")) end
+			if not file then return results.deliver_later(tools, heard, results.failed("there is no " .. path .. " in it")) end
 			return file.read(heard)
 		end, write = function(new, heard)
 			--: is(new, Map(String, String))
@@ -74,14 +74,14 @@ function M.open_file(tools, original, told)
 			--: is(holder, Holder); is(left, List(String))
 			for path in pairs(new) do left[#left + 1] = path end
 			table.sort(left)
-			local writing = results.steps()
+			local writing = results.create_operation_sequence()
 			local own, go_on = nil, nil
 			--: is(own, Optional(folders.Folder)); is(go_on, Optional(Function({}, {})))
 			local function put(folder, names, text)
 				--: is(folder, folders.Folder); is(names, List(String)); is(text, String)
 				--: returns()
 				local name = table.remove(names, 1) or ""
-				writing.now(results.list_all(folder.list, function(listed)
+				writing.set_current_operation(results.list_all(folder.list, function(listed)
 					--: is(listed, results.Result(List(folders.Entry)))
 					if listed.is ~= "done" then return heard(listed) end
 					local function replaced(result)
@@ -90,26 +90,26 @@ function M.open_file(tools, original, told)
 						if result.is ~= "done" then return heard(result) end
 						if go then go() end
 					end
-					--: is(replaced, results.Told(files.File))
+					--: is(replaced, results.ResultCallback(files.File))
 					local function added_one(result)
 						--: is(result, results.Result(folders.PlacedFile))
 						local go = go_on
 						if result.is ~= "done" then return heard(result) end
 						if go then go() end
 					end
-					--: is(added_one, results.Told(folders.PlacedFile))
+					--: is(added_one, results.ResultCallback(folders.PlacedFile))
 					for _, entry in ipairs(listed.value) do
 						if entry.name == name then
 							local replace = entry.is == "file" and entry.file.replace or nil
 							if entry.is == "folder" and #names > 0 then return put(entry, names, text)
-							elseif replace and #names == 0 then return writing.now(replace(text, replaced))
+							elseif replace and #names == 0 then return writing.set_current_operation(replace(text, replaced))
 							else return heard(results.failed(name .. " is something else")) end
 						end
 					end
 					local add_file, add_folder = folder.add_file, folder.add_folder
 					if not add_file or not add_folder then return heard(results.failed("nothing can be added to it")) end
-					if #names == 0 then return writing.now(add_file({ name = name, content = text }, added_one)) end
-					writing.now(add_folder(name, function(added)
+					if #names == 0 then return writing.set_current_operation(add_file({ name = name, content = text }, added_one)) end
+					writing.set_current_operation(add_folder(name, function(added)
 						if added.is ~= "done" then return heard(added) end
 						put(added.value, names, text)
 					end))
@@ -118,32 +118,32 @@ function M.open_file(tools, original, told)
 			go_on = function()
 				if writing.is_stopped() then return heard({ is = "stopped" }) end
 				local path = table.remove(left)
-				if not path then return heard(results.done(holder.content)) end
+				if not path then return heard(results.success(holder.content)) end
 				local names = {}
 				--: is(names, List(String))
 				for name in path:gmatch("[^/]+") do names[#names + 1] = name end
 				if own then put(own, names, new[path] or "") end
 			end
-			writing.now(original.read(function(whole)
+			writing.set_current_operation(original.read(function(whole)
 				if whole.is ~= "done" or #left == 0 then return heard(whole) end
 				holder.content = whole.value
-				writing.now(open_folder(tools, held(tools, holder), function(again)
+				writing.set_current_operation(open_folder(tools, held(tools, holder), function(again)
 					if again.is ~= "done" then return heard(again) end
 					own = again.value
 					local go = go_on
 					if go then go() end
 				end))
 			end))
-			return writing.running
+			return writing.operation
 		end } --: is(archive, Archive)
-		told(results.done(archive))
+		told(results.success(archive))
 	end)
 	end))
-	return steps.running
+	return steps.operation
 end
 function M.open(tools, content, told)
-	--: is(tools, zips.Tools); is(content, String); is(told, results.Told(Archive))
-	--: returns(results.Running)
+	--: is(tools, zips.ZipFormatDependencies); is(content, String); is(told, results.ResultCallback(Archive))
+	--: returns(results.Operation)
 	return M.open_file(tools, held(tools, { content = content }), told)
 end
 

@@ -15,7 +15,7 @@ local sound_devices = require("sounds.sound_devices")
 local words = require("commands.words")
 local wpctl = require("commands.made.wpctl")
 
---: local Steps = results.Steps
+--: local Steps = results.OperationSequence
 --: local Fields = schema.Fields
 --: Options = { wpctl = running.Runner, cli = running.Runner, dump = running.Runner, metadata = running.Runner }
 -- serial: which one it is, for good. number: how the programs call it for now.
@@ -34,14 +34,14 @@ local DEEPEST = 64
 
 return function(options)
 	--: is(options, Options)
-	local tools = options.wpctl.tools
+	local tools = options.wpctl.event_loop
 	-- of: the number or the serial of what it's about, as pw-dump takes either; nil: all that there is.
 	local function look(steps, of, fail, next_)
 		--: is(steps, Steps); is(of, Optional(Number))
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ State }, {}))
 		--: returns()
-		following.look(options.dump, steps, pw_dump.itself.call({ pw_dump.itself.no_colors(), of and pw_dump.itself.raw(("%d"):format(of)) or nil }), fail, function(output)
+		following.run_read_only(options.dump, steps, pw_dump.itself.call({ pw_dump.itself.no_colors(), of and pw_dump.itself.raw(("%d"):format(of)) or nil }), fail, function(output)
 			-- It says nothing at all if there is no such thing.
 			local read, why = json.read(output:find("%S") and output or "[]", DEEPEST)
 			if read == nil then return fail(results.failed("pw-dump told something else than what there is: " .. (why or ""))) end
@@ -72,7 +72,7 @@ return function(options)
 	local function again(steps, serial, fail, next_)
 		--: is(steps, Steps)
 		--: is(serial, Number)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ Node }, {}))
 		--: returns()
 		look(steps, serial, fail, function(state)
@@ -85,14 +85,14 @@ return function(options)
 		--: is(serial, Number)
 		--: is(runner, Optional(running.Runner))
 		--: is(command, Function({ String }, { words.Call }))
-		--: returns(Function({ results.Told(results.Nothing) }, { results.Running }))
+		--: returns(Function({ results.ResultCallback(results.NoValue) }, { results.Operation }))
 		return function(told)
-			--: is(told, results.Told(results.Nothing))
-			local steps = results.steps()
+			--: is(told, results.ResultCallback(results.NoValue))
+			local steps = results.create_operation_sequence()
 			again(steps, serial, told, function(node)
-				running.run(runner or options.wpctl, steps, command(tostring(node.number)), told, function() told(results.nothing) end)
+				running.run(runner or options.wpctl, steps, command(tostring(node.number)), told, function() told(results.success_without_value) end)
 			end)
-			return steps.running
+			return steps.operation
 		end
 	end
 
@@ -100,8 +100,8 @@ return function(options)
 		--: is(serial, Number)
 		--: returns(sound_devices.Levels)
 		local own = { find_level = function(told)
-			--: is(told, results.Told(sound_devices.Level))
-			local steps = results.steps()
+			--: is(told, results.ResultCallback(sound_devices.Level))
+			local steps = results.create_operation_sequence()
 			again(steps, serial, told, function(node)
 				local props = (schema.items(node.params.Props) or {})[1]
 				local fields = schema.fields(props) or NONE
@@ -110,12 +110,12 @@ return function(options)
 				-- What the samples are multiplied by, which WirePlumber's own volumes are the cube root of.
 				told({ is = "done", value = { volume = most ^ (1 / 3), is_muted = fields.mute == true } })
 			end)
-			return steps.running
+			return steps.operation
 		end, change_volume = function(volume, told)
 			--: is(volume, Number)
-			--: is(told, results.Told(results.Nothing))
-			if not (volume >= 0) then return results.later(tools, told, results.failed("a volume can't be less than 0")) end
-			local steps = results.steps()
+			--: is(told, results.ResultCallback(results.NoValue))
+			if not (volume >= 0) then return results.deliver_later(tools, told, results.failed("a volume can't be less than 0")) end
+			local steps = results.create_operation_sequence()
 			again(steps, serial, told, function(node)
 				local device, profile = schema.number(node.properties["device.id"]), schema.number(node.properties["card.profile.device"])
 				local function set(state)
@@ -136,15 +136,15 @@ return function(options)
 						end
 					end
 					running.run(options.cli, steps, pw_cli.itself.call({ pw_cli.itself.raw("set-param"), pw_cli.itself.raw(tostring(to)), pw_cli.itself.raw(param), pw_cli.itself.raw(content) }), told,
-						function() told(results.nothing) end)
+						function() told(results.success_without_value) end)
 				end
 				local none = { nodes = {}, usual = {}, devices = {}, links = {} } --: is(none, State)
 				if device then look(steps, device, told, set) else set(none) end
 			end)
-			return steps.running
+			return steps.operation
 		end, change_is_muted = function(whether, told)
 			--: is(whether, Boolean)
-			--: is(told, results.Told(results.Nothing))
+			--: is(told, results.ResultCallback(results.NoValue))
 			return doing(serial, function(number) return wpctl.set_mute.call({ wpctl.set_mute.raw(number), wpctl.set_mute.raw(whether and "1" or "0") }) end)(told)
 		end }
 		--: is(own, sound_devices.Levels)
@@ -184,10 +184,10 @@ return function(options)
 	local function list_devices(classes, key)
 		--: is(classes, Set(String))
 		--: is(key, String)
-		--: returns(Function({ results.Told(List(sound_devices.SoundDevice)) }, { results.Running }))
+		--: returns(Function({ results.ResultCallback(List(sound_devices.SoundDevice)) }, { results.Operation }))
 		return function(told)
-			--: is(told, results.Told(List(sound_devices.SoundDevice)))
-			local steps = results.steps()
+			--: is(told, results.ResultCallback(List(sound_devices.SoundDevice)))
+			local steps = results.create_operation_sequence()
 			look(steps, nil, told, function(state)
 				local devices = {} --: is(devices, List(sound_devices.SoundDevice))
 				for _, node in ipairs(state.nodes) do
@@ -200,16 +200,16 @@ return function(options)
 						devices[#devices + 1] = device
 					end
 				end
-				told(results.done(devices))
+				told(results.success(devices))
 			end)
-			return steps.running
+			return steps.operation
 		end
 	end
 
 	local function list_recording(told)
-		--: is(told, results.Told(results.WithLosses(List(sound_devices.Recording))))
-		--: returns(results.Running)
-		local steps = results.steps()
+		--: is(told, results.ResultCallback(results.WithDataLosses(List(sound_devices.Recording))))
+		--: returns(results.Operation)
+		local steps = results.create_operation_sequence()
 		look(steps, nil, told, function(state)
 			local recording, by_number, from_of = {}, {}, {} --: is(recording, List(sound_devices.Recording))
 			--: is(by_number, Map(Number, Node)); is(from_of, Map(Number, List(Node)))
@@ -236,12 +236,12 @@ return function(options)
 			end
 			told(results.with_losses(recording, { sound_devices.PAST_THE_SERVER }))
 		end)
-		return steps.running
+		return steps.operation
 	end
 
 	return { list_recording = list_recording, list_outputs = list_devices(OUTPUTS, "default.audio.sink"), list_inputs = list_devices(INPUTS, "default.audio.source"), list_playing = function(told)
-		--: is(told, results.Told(List(sound_devices.Playing)))
-		local steps = results.steps()
+		--: is(told, results.ResultCallback(List(sound_devices.Playing)))
+		local steps = results.create_operation_sequence()
 		look(steps, nil, told, function(state)
 			local playing = {} --: is(playing, List(sound_devices.Playing))
 			for _, node in ipairs(state.nodes) do
@@ -250,20 +250,20 @@ return function(options)
 					playing[#playing + 1] = { program_name = schema.text(properties["application.name"]) or schema.text(properties["node.name"]), about = schema.text(properties["media.name"]), levels = levels_of(node.serial),
 						move_to = function(device, done)
 							local to = serials[device]
-							if not to then return results.later(tools, done, results.failed("this isn't an output of the same server")) end
-							local own = results.steps()
+							if not to then return results.deliver_later(tools, done, results.failed("this isn't an output of the same server")) end
+							local own = results.create_operation_sequence()
 							again(own, to, done, function() again(own, node.serial, done, function(from)
 								-- WirePlumber goes by it: "target.object" has the serial of where it is to be heard.
 								running.run(options.metadata, own, metadata_made.itself.call({ metadata_made.itself.raw(tostring(from.number)), metadata_made.itself.raw("target.object"), metadata_made.itself.raw(tostring(to)),
-									metadata_made.itself.raw("Spa:Id") }), done, function() done(results.nothing) end)
+									metadata_made.itself.raw("Spa:Id") }), done, function() done(results.success_without_value) end)
 							end) end)
-							return own.running
+							return own.operation
 						end }
 				end
 			end
-			told(results.done(playing))
+			told(results.success(playing))
 		end)
-		return steps.running
+		return steps.operation
 	end, follow = following.changes(options.dump, pw_dump.itself.call({ pw_dump.itself.monitor(), pw_dump.itself.no_colors() }), function(output)
 		-- All that there is comes first, as one list.
 		return output:find("\n%]\n") ~= nil

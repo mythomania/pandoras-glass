@@ -19,12 +19,12 @@ local M = {}
 
 --: local Doc = language.Doc
 --: local Entry = language.Entry
---: local Inside = language.Inside
+--: local Inside = language.ContainerContent
 --: local Edit = language.Edit
---: local Part = edits.Part
---: Structure = { doc = Function({}, { Doc }), entry_of = Function({ String }, { Optional(Entry) }), put = Function({ List(Part), Number, String }, {}) }
---: Options = { tools = results.Tools, list = String, language = language.Language, structure = Structure, changed = Function({ OneOf("table", "cells") }, {}), say = Function({ String }, {}) }
---: Records = { is_there = Function({}, { Boolean }), table = Function({}, { tables.Table }), writes = tables.Writes, entry = Function({ String, Number }, { Optional(Entry) }), read_again = Function({}, {}) }
+--: local Part = edits.TextReplacement
+--: Structure = { doc = Function({}, { Doc }), entry_of = Function({ String }, { Optional(Entry) }), apply_edit_parts = Function({ List(Part), Number, String }, {}) }
+--: Options = { event_loop = results.EventLoop, list = String, language = language.Language, structure = Structure, on_table_changed = Function({ OneOf("table", "cells") }, {}), show_message = Function({ String }, {}) }
+--: Records = { is_record_list = Function({}, { Boolean }), table = Function({}, { tables.Table }), table_editor = tables.TableEditor, entry = Function({ String, Number }, { Optional(Entry) }), read_again = Function({}, {}) }
 -- One of several edits after each other: it's asked for the text that those before it have made.
 --: Step = Function({ Doc }, { Optional(Edit), Optional(String) })
 -- What was replaced so far: from old_from to old_to in the text as it was, by what is from `from` to `to` now, both counted from the end.
@@ -37,11 +37,11 @@ local LONG = 60
 function M.is_table(doc, inside)
 	--: is(doc, Doc); is(inside, Inside)
 	--: returns(Boolean)
-	if inside.count == 0 or inside.kind ~= "list" and not (inside.kind == "file" and inside.count > 1) then return false end
+	if inside.count == 0 or inside.node_type ~= "list" and not (inside.node_type == "file" and inside.count > 1) then return false end
 	local has_names = false
 	for i = 1, math.min(FIRST, inside.count) do
 		local one = inside.entry(i)
-		if not one or one.kind ~= "record" then return false end
+		if not one or one.node_type ~= "record" then return false end
 		has_names = has_names or one.count > 0
 	end
 	return has_names
@@ -103,7 +103,7 @@ local function in_one(spoken, doc, steps)
 	local out, length = {}, pieces.length(now.content) --: is(out, List(Part))
 	for i = #done, 1, -1 do
 		local one = done[i]
-		if one then out[#out + 1] = { pos = one.old_from, removed = doc.between(one.old_from, one.old_to), inserted = now.between(length - one.from, length - one.to) } end
+		if one then out[#out + 1] = { pos = one.old_from, removed = doc.get_text_range(one.old_from, one.old_to), inserted = now.get_text_range(length - one.from, length - one.to) } end
 	end
 	return parts.in_order(out), nil
 end
@@ -131,9 +131,9 @@ function M.new(o)
 	local function list_in(doc)
 		--: is(doc, Doc)
 		--: returns(Optional(Inside))
-		if o.list == "" then return doc.inside(language.WHOLE, "") end
+		if o.list == "" then return doc.get_container_content(language.WHOLE, "") end
 		local one = structure.entry_of(o.list)
-		return one and one.kind == "list" and doc.inside(one.value_from, one.key) or nil
+		return one and one.node_type == "list" and doc.get_container_content(one.value_from, one.key) or nil
 	end
 	local function list_now()
 		--: returns(Optional(Inside))
@@ -156,7 +156,7 @@ function M.new(o)
 		local doc, list = structure.doc(), list_now()
 		for i = 1, math.min(NAMED, list and list.count or 0) do
 			local one = list and list.entry(i)
-			if one and one.kind == "record" then note(doc.inside(one.value_from, one.key)) end
+			if one and one.node_type == "record" then note(doc.get_container_content(one.value_from, one.key)) end
 		end
 		columns, has_more = tables.columns(names, false), false
 	end
@@ -164,13 +164,13 @@ function M.new(o)
 
 	local function value_of(doc, one)
 		--: is(doc, Doc); is(one, Entry)
-		--: returns(tables.Value, Optional(tables.Look))
-		if one.kind == "record" or one.kind == "list" then return { is = "nested", text = one.count == 0 and (one.kind == "list" and "[ ]" or "{ }") or short(spoken.glimpse(doc, one)) }, nil end
-		if one.kind == "nothing" then return { is = "null" }, nil end
+		--: returns(tables.Value, Optional(tables.CellStyle))
+		if one.node_type == "record" or one.node_type == "list" then return { is = "nested", text = one.count == 0 and (one.node_type == "list" and "[ ]" or "{ }") or short(spoken.glimpse(doc, one)) }, nil end
+		if one.node_type == "nothing" then return { is = "null" }, nil end
 		local said, is_source, lines = spoken.typed_of(doc, one)
-		if one.kind == "text" then return is_source and lines or said, nil end
-		if one.kind == "yes or no" then return said:lower() == "true", nil end
-		if one.kind == "number" and said:find("^%-?%d+%.?%d*[eE]?[+-]?%d*$") then
+		if one.node_type == "text" then return is_source and lines or said, nil end
+		if one.node_type == "yes or no" then return said:lower() == "true", nil end
+		if one.node_type == "number" and said:find("^%-?%d+%.?%d*[eE]?[+-]?%d*$") then
 			local number = tonumber(said)
 			if said:find("^%-?%d+$") and #said > 15 then return { is = "integer", digits = said }, nil end
 			if number and math.abs(number) < math.huge then
@@ -184,14 +184,14 @@ function M.new(o)
 	local function row_of(doc, one)
 		--: is(doc, Doc); is(one, Entry)
 		--: returns(tables.Row)
-		local row = { key = one.key, at = one.index, number = one.index, values = {} } --: is(row, tables.Row)
+		local row = { key = one.key, sort_position = one.index, number = one.index, values = {} } --: is(row, tables.Row)
 		for i = 1, #columns do row.values[i] = tables.NOTHING end
-		if one.kind ~= "record" then
-			row.values[1] = { is = "nested", text = short(doc.between(one.value_from, math.min(one.value_to, one.value_from + 4 * LONG))) }
+		if one.node_type ~= "record" then
+			row.values[1] = { is = "nested", text = short(doc.get_text_range(one.value_from, math.min(one.value_to, one.value_from + 4 * LONG))) }
 			return row
 		end
-		local inside, looks, has_look = doc.inside(one.value_from, one.key), {}, false
-		--: is(looks, List(tables.Look))
+		local inside, looks, has_look = doc.get_container_content(one.value_from, one.key), {}, false
+		--: is(looks, List(tables.CellStyle))
 		note(inside)
 		for i = 1, #columns do looks[i] = {} end
 		for _, each in ipairs(language.entries(inside)) do
@@ -201,7 +201,7 @@ function M.new(o)
 			row.values[column] = value
 			if look then looks[column], has_look = look, true end
 		end
-		if has_look then row.looks = looks end
+		if has_look then row.cell_styles = looks end
 		return row
 	end
 
@@ -213,41 +213,41 @@ function M.new(o)
 		local function ask()
 			if is_asked or not has_more then return end
 			is_asked = true
-			o.tools.wake(function() if has_more then o.changed("table") end end, o.tools.now_ms())
+			o.event_loop.schedule(function() if has_more then o.on_table_changed("table") end end, o.event_loop.now_ms())
 		end
 		local function count()
 			--: returns(Number)
 			local list = list_now()
 			return list and list.count or 0
 		end
-		local blocks = { size = BLOCK, guess = function() return count(), true end, count = function(told) return results.later(o.tools, told, results.done(count())) end, index_of = function(key)
+		local blocks = { size = BLOCK, guess = function() return count(), true end, count = function(told) return results.deliver_later(o.event_loop, told, results.success(count())) end, find_row_index = function(key)
 			local list = list_now()
 			local item = list and list.item_of(key)
 			local one = list and item and list.item(item)
 			return one and one.key == key and one.index or nil
 		end, read = function(i, told)
-			--: is(i, Number); is(told, results.Told(Optional(List(tables.Row))))
+			--: is(i, Number); is(told, results.ResultCallback(Optional(List(tables.Row))))
 			local doc, list, rows = structure.doc(), list_now(), {}
 			--: is(rows, List(tables.Row))
-			if not list or (i - 1) * BLOCK >= list.count then return results.later(o.tools, told, results.done(nil)) end
+			if not list or (i - 1) * BLOCK >= list.count then return results.deliver_later(o.event_loop, told, results.success(nil)) end
 			for k = (i - 1) * BLOCK + 1, math.min(i * BLOCK, list.count) do
 				local one = list.entry(k)
 				if one then rows[#rows + 1] = row_of(doc, one) end
 			end
 			ask()
-			return results.later(o.tools, told, results.done(rows))
+			return results.deliver_later(o.event_loop, told, results.success(rows))
 		end } --: is(blocks, walked.Blocks)
 		-- It keeps what it has read, which holds only for the text that it was read from.
-		local own, read_from = nil, nil --: is(own, Optional(walked.Walked)); is(read_from, Optional(Doc))
+		local own, read_from = nil, nil --: is(own, Optional(walked.SequentialTableReader)); is(read_from, Optional(Doc))
 		local function walk()
-			--: returns(walked.Walked)
+			--: returns(walked.SequentialTableReader)
 			local doc, known = structure.doc(), own
 			if known and read_from == doc then return known end
-			local new = walked.new({ tools = o.tools, columns = columns_now, blocks = blocks })
+			local new = walked.new({ event_loop = o.event_loop, columns = columns_now, blocks = blocks })
 			own, read_from = new, doc
 			return new
 		end
-		local kinds = { "text", "number", "integer", "boolean", "nothing" } --: is(kinds, List(tables.Kind))
+		local kinds = { "text", "number", "integer", "boolean", "nothing" } --: is(kinds, List(tables.ValueType))
 		if has_null then kinds[#kinds + 1] = "null" end
 		return { name = o.list, columns = columns, kinds = kinds, adds = "anywhere", removes = true, are_keys_places = true, read_rows = function(asked, told) return walk().read_rows(asked, told) end, count_rows = function(conditions, told) return walk().count_rows(conditions, told) end }
 	end
@@ -256,7 +256,7 @@ function M.new(o)
 	local function source_of(value, typed)
 		--: is(value, tables.Value); is(typed, Optional(String))
 		--: returns(Optional(String), Optional(String))
-		local kind = tables.kind(value)
+		local kind = tables.get_value_type(value)
 		if type(value) == "string" then return spoken.source_of(value, "text") end
 		if kind == "null" then return spoken.source_of("null", "") end
 		if kind == "boolean" then return spoken.source_of(value == true and "true" or "false", "") end
@@ -278,8 +278,8 @@ function M.new(o)
 		local out = {} --: is(out, List(String))
 		for i, value in ipairs(values) do
 			local name = names[i]
-			if not name or tables.kind(value) == "nothing" then continue end
-			local kind = tables.kind(value)
+			if not name or tables.get_value_type(value) == "nothing" then continue end
+			local kind = tables.get_value_type(value)
 			if kind == "nested" then return nil, "Arrays and objects can't be pasted into a table." end
 			local source = tables.text(value)
 			if type(value) == "string" then source = parts.quoted(value) elseif type(value) == "number" then source = ("%.17g"):format(value) end
@@ -296,9 +296,9 @@ function M.new(o)
 		--: is(rows, List(List(tables.Value))); is(before, Optional(Entry))
 		--: returns(Optional(List(language.New)), Optional(String))
 		local doc, out = structure.doc(), {} --: is(out, List(language.New))
-		local in_lines = before ~= nil and doc.between(before.value_from, before.value_to):find("\n", 1, true) ~= nil
+		local in_lines = before ~= nil and doc.get_text_range(before.value_from, before.value_to):find("\n", 1, true) ~= nil
 		-- As JSON without any spaces has it.
-		local is_tight = before ~= nil and doc.between(before.value_from, before.value_to):find('^{"[^"]*":[^%s]') ~= nil
+		local is_tight = before ~= nil and doc.get_text_range(before.value_from, before.value_to):find('^{"[^"]*":[^%s]') ~= nil
 		for i, values in ipairs(rows) do
 			local one, why = new_record(values, in_lines, is_tight)
 			if not one then return nil, why end
@@ -311,8 +311,8 @@ function M.new(o)
 	local function record_at(doc, at, key, index)
 		--: is(doc, Doc); is(at, Number); is(key, String); is(index, Number)
 		--: returns(Optional(Entry))
-		local one = doc.inside(at, key).entry(index)
-		return one and one.kind == "record" and one or nil
+		local one = doc.get_container_content(at, key).entry(index)
+		return one and one.node_type == "record" and one or nil
 	end
 	local function run(steps, what, renamed)
 		--: is(steps, List(Step)); is(what, String); is(renamed, Optional(Function({ Number }, { Optional(Number) })))
@@ -330,9 +330,9 @@ function M.new(o)
 		if not made then return nil, why end
 		local first = made[1]
 		called = renamed
-		if first then structure.put(made, first.pos, what == "typing" and "edit cell" or what:find(" ", 1, true) and what or what .. " cells") end
-		if has_more or renamed then o.changed("table") else o.changed("cells") end
-		if lost > 0 then o.say("Also deleted: " .. (lost == 1 and "1 comment" or lost .. " comments")) end
+		if first then structure.apply_edit_parts(made, first.pos, what == "typing" and "edit cell" or what:find(" ", 1, true) and what or what .. " cells") end
+		if has_more or renamed then o.on_table_changed("table") else o.on_table_changed("cells") end
+		if lost > 0 then o.show_message("Also deleted: " .. (lost == 1 and "1 comment" or lost .. " comments")) end
 		return true, nil
 	end
 	-- The number that a row's key has in it.
@@ -366,7 +366,7 @@ function M.new(o)
 			for _, one in ipairs(all) do
 				local record = record_at(doc, at, key, one.index)
 				if not record then return "This row isn't an object." end
-				local why = run_(record, doc.inside(record.value_from, record.key), one)
+				local why = run_(record, doc.get_container_content(record.value_from, record.key), one)
 				if why then return why end
 			end
 			return nil
@@ -375,7 +375,7 @@ function M.new(o)
 			--: is(doc, Doc)
 			local places, by_index = {}, {} --: is(places, List(language.Place)); is(by_index, Map(Number, language.Place))
 			local why = each_in(doc, function(record, inside, one)
-				if not is_new[one] or tables.kind(one.value) == "nothing" then return nil end
+				if not is_new[one] or tables.get_value_type(one.value) == "nothing" then return nil end
 				local source, no = source_of(one.value, one.text)
 				if not source then return no or "" end
 				local known = by_index[one.index]
@@ -394,10 +394,10 @@ function M.new(o)
 			local values = {} --: is(values, List(language.Value))
 			local why = each_in(doc, function(_, inside, one)
 				local there = named(inside, names[one.column] or "")
-				if is_new[one] or not there or tables.kind(one.value) == "nothing" then return nil end
+				if is_new[one] or not there or tables.get_value_type(one.value) == "nothing" then return nil end
 				local source, no = source_of(one.value, one.text)
 				if not source then return no or "" end
-				if doc.between(there.value_from, there.value_to) ~= source then values[#values + 1] = { entry = there, source = source } end
+				if doc.get_text_range(there.value_from, there.value_to) ~= source then values[#values + 1] = { entry = there, source = source } end
 				return nil
 			end)
 			if why then return nil, why end
@@ -407,7 +407,7 @@ function M.new(o)
 			local gone = {} --: is(gone, List(Entry))
 			local why = each_in(doc, function(_, inside, one)
 				local there = named(inside, names[one.column] or "")
-				if there and not is_new[one] and tables.kind(one.value) == "nothing" then gone[#gone + 1] = there end
+				if there and not is_new[one] and tables.get_value_type(one.value) == "nothing" then gone[#gone + 1] = there end
 				return nil
 			end)
 			if why then return nil, why end
@@ -416,7 +416,7 @@ function M.new(o)
 		end }
 	end
 	local writes = { set = function(what, puts, added)
-		--: is(what, String); is(puts, List(tables.Put)); is(added, List(List(tables.Value)))
+		--: is(what, String); is(puts, List(tables.CellEdit)); is(added, List(List(tables.Value)))
 		local list, steps, all = list_now(), {}, {}
 		--: is(steps, List(Step)); is(all, List(Change))
 		if not list then return nil, parts.FAILED end
@@ -435,7 +435,7 @@ function M.new(o)
 		local can_share = doc_now.whole():find("&", 1, true) ~= nil
 		for _, one in ipairs(all) do
 			local record = record_at(doc_now, at, key, one.index)
-			local there = record and named(doc_now.inside(record.value_from, record.key), names[one.column] or "") or nil
+			local there = record and named(doc_now.get_container_content(record.value_from, record.key), names[one.column] or "") or nil
 			is_new[one] = record ~= nil and not there
 			if can_share and names[one.column] == "<<" then return nil, "<< merges another mapping. Edit it as text." end
 			local meant = there or record
@@ -454,13 +454,13 @@ function M.new(o)
 		for _, step in ipairs(all_at_once(at, key, all, is_new)) do at_once[#at_once + 1] = step end
 		if run(at_once, what, renamed) then return true, nil end
 		for _, one in ipairs(all) do
-			local name, is_nothing = names[one.column] or "", tables.kind(one.value) == "nothing"
+			local name, is_nothing = names[one.column] or "", tables.get_value_type(one.value) == "nothing"
 			if is_new[one] and is_nothing then continue end
 			steps[#steps + 1] = function(doc)
 				--: is(doc, Doc)
 				local record = record_at(doc, at, key, one.index)
 				if not record then return nil, "This row isn't an object." end
-				local inside = doc.inside(record.value_from, record.key)
+				local inside = doc.get_container_content(record.value_from, record.key)
 				local there = named(inside, name)
 				if is_nothing then
 					if there then return doc.remove({ there }) end
@@ -469,14 +469,14 @@ function M.new(o)
 				local source, why = source_of(one.value, one.text)
 				if not source then return nil, why end
 				if there then
-					if doc.between(there.value_from, there.value_to) == source then return { parts = {}, key = nil, after = 0, lost = 0 }, nil end
+					if doc.get_text_range(there.value_from, there.value_to) == source then return { parts = {}, key = nil, after = 0, lost = 0 }, nil end
 					return doc.set(there, source)
 				end
 				return doc.add(record.value_from, record.key, inside.count, { { name = name, source = source } })
 			end
 		end
 		return run(steps, what, renamed)
-	end, add = function(what, before, rows)
+	end, insert_rows = function(what, before, rows)
 		--: is(what, String); is(before, Optional(tables.Row)); is(rows, List(List(tables.Value)))
 		local list = list_now()
 		if not list then return nil, parts.FAILED end
@@ -514,28 +514,28 @@ function M.new(o)
 		local list = list_now()
 		local one = list and list.entry(index_of(row.key) or 0)
 		return one and row_of(structure.doc(), one) or row
-	end, called = function(key)
+	end, find_current_key = function(key)
 		--: is(key, String)
 		local list, i, renamed = list_now(), index_of(key), called
 		if not list or not i then return nil end
 		-- Where a row is gone, the next one is meant, or the last.
 		local one = list.entry(math.min(renamed and renamed(i) or i, list.count))
 		return one and one.key
-	end } --: is(writes, tables.Writes)
+	end } --: is(writes, tables.TableEditor)
 
-	return { is_there = function()
+	return { is_record_list = function()
 		local list = list_now()
 		return list ~= nil and M.is_table(structure.doc(), list)
-	end, table = table_now, writes = writes, entry = function(key, column)
+	end, table = table_now, table_editor = writes, entry = function(key, column)
 		--: is(key, String); is(column, Number)
 		local list, doc = list_now(), structure.doc()
 		local one = list and list.entry(index_of(key) or 0)
-		if not one or one.kind ~= "record" then return one end
-		return named(doc.inside(one.value_from, one.key), names[column] or "") or one
+		if not one or one.node_type ~= "record" then return one end
+		return named(doc.get_container_content(one.value_from, one.key), names[column] or "") or one
 	end, read_again = function()
 		called = nil
 		look_for_names()
-		o.changed("table")
+		o.on_table_changed("table")
 	end }
 end
 

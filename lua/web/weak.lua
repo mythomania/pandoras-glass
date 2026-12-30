@@ -1,12 +1,12 @@
 -- What belongs to a thing, without keeping the thing. In a page, page/web/weak.js stands for this.
 --
---   weak.create() -> a Weak: get(key), set(key, value)
+--   weak.create() -> a WeakTable: get(key), set(key, value)
 local M = {}
 
---: function Weak(K, V) return { get = Function({ K }, { Optional(V) }), set = Function({ K, V }, {}) } end
+--: function WeakTable(K, V) return { get = Function({ K }, { Optional(V) }), set = Function({ K, V }, {}) } end
 
 function M.create()
-	--: returns(Weak(K, V))
+	--: returns(WeakTable(K, V))
 	local all = weak_map() --: is(all, Map(K, V))
 	local function get(key)
 		if key == nil then return nil end

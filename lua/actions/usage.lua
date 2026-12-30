@@ -6,10 +6,10 @@
 --   contexts: from the most specific to the most general, such as this thing, its type and everywhere
 local M = {}
 
---: Use = { weight = Number, at = Number }
---: Context = { clock = Number, uses = Map(String, Use) }
+--: ActionUsage = { weight = Number, last_use_clock = Number }
+--: Context = { clock = Number, usage_by_action_id = Map(String, ActionUsage) }
 --: State = Map(String, Context)
---: Usage = { use = Function({ List(String), String, Optional(Number) }, {}), score = Function({ List(String), String }, { Number }) }
+--: Usage = { record_use = Function({ List(String), String, Optional(Number) }, {}), score = Function({ List(String), String }, { Number }) }
 
 -- After so many uses in a context an old one weighs half; so many a context has to see before its own count outweighs the next one's.
 local HALF_LIFE, STRENGTH = 50, 2
@@ -22,19 +22,19 @@ function M.new(state, changed)
 		--: is(context, Optional(Context))
 		--: is(id, String)
 		--: returns(Number)
-		local use = context and context.uses[id]
+		local use = context and context.usage_by_action_id[id]
 		if not context or not use then return 0 end
-		return use.weight * 2 ^ ((use.at - context.clock) / HALF_LIFE)
+		return use.weight * 2 ^ ((use.last_use_clock - context.clock) / HALF_LIFE)
 	end
 	return {
-		use = function(contexts, id, weight)
+		record_use = function(contexts, id, weight)
 			for _, name in ipairs(contexts) do
-				local context = state[name] or { clock = 0, uses = {} }
+				local context = state[name] or { clock = 0, usage_by_action_id = {} }
 				--: is(context, Context)
 				local before = weight_in(context, id)
 				context.clock = context.clock + 1
-				local now = { at = context.clock, weight = before * 2 ^ (-1 / HALF_LIFE) + (weight or 1) } --: is(now, Use)
-				context.uses[id] = now
+				local now = { last_use_clock = context.clock, weight = before * 2 ^ (-1 / HALF_LIFE) + (weight or 1) } --: is(now, ActionUsage)
+				context.usage_by_action_id[id] = now
 				state[name] = context
 			end
 			changed()
@@ -43,7 +43,7 @@ function M.new(state, changed)
 			local estimate = 0
 			for i = #contexts, 1, -1 do
 				local context, total = state[contexts[i] or ""], 0
-				for each in pairs(context and context.uses or {}) do total = total + weight_in(context, each) end
+				for each in pairs(context and context.usage_by_action_id or {}) do total = total + weight_in(context, each) end
 				estimate = (weight_in(context, id) + STRENGTH * estimate) / (total + STRENGTH)
 			end
 			return estimate

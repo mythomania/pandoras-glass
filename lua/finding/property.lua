@@ -23,20 +23,20 @@ local results = require("results")
 local M = {}
 
 --: Text = { is = "text", name = String, text = results.Content(String) }
---: UnreadText = { name = String, read = results.ReadOnly(Function({ results.Told(Optional(results.Content(String))) }, { results.Running })) }
---: OwnNumber = { is = "number", name = String, number = Number }
+--: UnreadText = { name = String, read = results.ReadOnly(Function({ results.ResultCallback(Optional(results.Content(String))) }, { results.Operation })) }
+--: NumberProperty = { is = "number", name = String, number = Number }
 --: Time = { is = "time", name = String, unix_seconds = Number }
---: YesOrNo = { is = "yes or no", name = String, is_so = Boolean }
---: Property = OneOf(Text, OwnNumber, Time, YesOrNo)
+--: YesOrNo = { is = "yes or no", name = String, is_true = Boolean }
+--: Property = OneOf(Text, NumberProperty, Time, YesOrNo)
 --: Has = { is = "has", name = String }
---: TextHas = { is = "text has", name = Optional(String), text = results.Content(String) }
---: TextIs = { is = "text is", name = Optional(String), text = results.Content(String) }
---: NumberFromTo = { is = "number from to", name = Optional(String), from = Optional(Number), to = Optional(Number) }
+--: TextContains = { is = "text has", name = Optional(String), text = results.Content(String) }
+--: TextEquals = { is = "text is", name = Optional(String), text = results.Content(String) }
+--: NumberFromTo = { is = "number from to", name = Optional(String), min_number = Optional(Number), max_number = Optional(Number) }
 --: TimeFromBefore = { is = "time from before", name = Optional(String), from_unix_seconds = Optional(Number), before_unix_seconds = Optional(Number) }
---: IsSo = { is = "is so", name = Optional(String), is_so = Boolean }
+--: IsSo = { is = "is so", name = Optional(String), is_true = Boolean }
 --: Not = { is = "not", condition = Condition }
 --: AnyOf = { is = "any of", conditions = List(Condition) }
---: Condition = OneOf(Has, TextHas, TextIs, NumberFromTo, TimeFromBefore, IsSo, Not, AnyOf)
+--: Condition = OneOf(Has, TextContains, TextEquals, NumberFromTo, TimeFromBefore, IsSo, Not, AnyOf)
 
 M.names = { tag = "tag", title = "title", note = "note", person = "person", text = "text" }
 
@@ -50,7 +50,7 @@ function M.title(text)
 	--: returns(Text)
 	return { is = "text", name = M.names.title, text = text }
 end
-function M.note(text)
+function M.create_note_property(text)
 	--: is(text, String)
 	--: returns(Text)
 	return { is = "text", name = M.names.note, text = text }
@@ -61,7 +61,7 @@ function M.person(name)
 	return { is = "text", name = M.names.person, text = name }
 end
 
-function M.typed(text)
+function M.conditions_from_search_text(text)
 	--: is(text, String)
 	--: returns(List(Condition))
 	local all = {}
@@ -102,11 +102,11 @@ local function holds(properties, wanted, unread, seen)
 			if wanted.is == "text is" and seen(own.text) == seen(wanted.text) then return true, nil end
 			if wanted.is == "text has" and seen(own.text):find(seen(wanted.text), 1, true) then return true, nil end
 		elseif own.is == "number" then
-			if wanted.is == "number from to" and own.number >= (wanted.from or -math.huge) and own.number <= (wanted.to or math.huge) then return true, nil end
+			if wanted.is == "number from to" and own.number >= (wanted.min_number or -math.huge) and own.number <= (wanted.max_number or math.huge) then return true, nil end
 		elseif own.is == "time" then
 			if wanted.is == "time from before" and own.unix_seconds >= (wanted.from_unix_seconds or -math.huge) and own.unix_seconds < (wanted.before_unix_seconds or math.huge) then return true, nil end
 		else
-			if wanted.is == "is so" and own.is_so == wanted.is_so then return true, nil end
+			if wanted.is == "is so" and own.is_true == wanted.is_true then return true, nil end
 		end
 	end
 	for _, one in ipairs(unread) do

@@ -8,34 +8,34 @@ local watching = require("watching")
 --: TextChange = { name = String, from_byte = Number, to_byte = Number, text = watching.Content }
 --: TextEdit = { from_byte = Number, to_byte = Number, text = watching.Content }
 --: SeenPlace = { line_number = Number, line_text = watching.Content, name_text = watching.Content }
---: TextPlace = { name = String, from_byte = Number, to_byte = Number, seen_place = Optional(SeenPlace) }
+--: TextPlace = { name = String, from_byte = Number, to_byte = Number, source_excerpt = Optional(SeenPlace) }
 --: Fix = { title = watching.Content, changes = List(TextChange) }
 --: RelatedPlace = { related_place = TextPlace, how_related = watching.Content }
---: Problem = { from_byte = Number, to_byte = Number, kind = helper.ProblemKind, message = watching.Content, related_places = Optional(List(RelatedPlace)), list_fixes = Function({ results.Told(List(helper.Fix)) }, { results.Running }) }
+--: Problem = { from_byte = Number, to_byte = Number, diagnostic_severity = helper.ProblemKind, message = watching.Content, related_places = Optional(List(RelatedPlace)), list_fixes = Function({ results.ResultCallback(List(helper.Fix)) }, { results.Operation }) }
 --: Completion = { label = watching.Content, explanation = Optional(watching.Content), changes = List(TextChange) }
 --: Renaming = { at_byte = Number, new_name = watching.Content }
---: OpenText = { name = String, content = watching.Content, list_problems = Function({ results.Told(List(helper.Problem)) }, { results.Running }), change = Function({ results.Content(String), results.Told(helper.OpenText) }, { results.Running }), edit = Optional(Function({ List(helper.TextEdit), results.Told(helper.OpenText) }, { results.Running })), close = Function({ results.Told(results.Nothing) }, { results.Running }), complete = Optional(Function({ Number, results.Told(List(helper.Completion)) }, { results.Running })), find_definitions = Optional(Function({ Number, results.Told(List(helper.TextPlace)) }, { results.Running })), find_uses = Optional(Function({ Number, results.Told(List(helper.TextPlace)) }, { results.Running })), explain = Optional(Function({ Number, results.Told(results.Content(String)) }, { results.Running })), rename = Optional(Function({ helper.Renaming, results.Told(List(helper.TextChange)) }, { results.Running })) }
+--: OpenText = { name = String, content = watching.Content, list_problems = Function({ results.ResultCallback(List(helper.Problem)) }, { results.Operation }), change = Function({ results.Content(String), results.ResultCallback(helper.OpenText) }, { results.Operation }), edit = Optional(Function({ List(helper.TextEdit), results.ResultCallback(helper.OpenText) }, { results.Operation })), close = Function({ results.ResultCallback(results.NoValue) }, { results.Operation }), complete = Optional(Function({ Number, results.ResultCallback(List(helper.Completion)) }, { results.Operation })), find_definitions = Optional(Function({ Number, results.ResultCallback(List(helper.TextPlace)) }, { results.Operation })), find_uses = Optional(Function({ Number, results.ResultCallback(List(helper.TextPlace)) }, { results.Operation })), explain = Optional(Function({ Number, results.ResultCallback(results.Content(String)) }, { results.Operation })), rename = Optional(Function({ helper.Renaming, results.ResultCallback(List(helper.TextChange)) }, { results.Operation })) }
 --: Problem_list_fixes = { does = "helper.Problem.list_fixes", on = Problem, result = Optional(results.Result(List(Fix))) }
 --: OpenText_list_problems = { does = "helper.OpenText.list_problems", on = OpenText, result = Optional(results.Result(List(Problem))) }
 --: OpenText_change = { does = "helper.OpenText.change", on = OpenText, given = watching.Content, result = Optional(results.Result(OpenText)) }
 --: OpenText_edit = { does = "helper.OpenText.edit", on = OpenText, given = List(TextEdit), result = Optional(results.Result(OpenText)) }
---: OpenText_close = { does = "helper.OpenText.close", on = OpenText, result = Optional(results.Result(results.Nothing)) }
+--: OpenText_close = { does = "helper.OpenText.close", on = OpenText, result = Optional(results.Result(results.NoValue)) }
 --: OpenText_complete = { does = "helper.OpenText.complete", on = OpenText, given = Number, result = Optional(results.Result(List(Completion))) }
 --: OpenText_find_definitions = { does = "helper.OpenText.find_definitions", on = OpenText, given = Number, result = Optional(results.Result(List(TextPlace))) }
 --: OpenText_find_uses = { does = "helper.OpenText.find_uses", on = OpenText, given = Number, result = Optional(results.Result(List(TextPlace))) }
 --: OpenText_explain = { does = "helper.OpenText.explain", on = OpenText, given = Number, result = Optional(results.Result(watching.Content)) }
 --: OpenText_rename = { does = "helper.OpenText.rename", on = OpenText, given = Renaming, result = Optional(results.Result(List(TextChange))) }
---: Helper_open = { does = "helper.Helper.open", on = helper.Helper, given = NewText, result = Optional(results.Result(OpenText)) }
---: Helper_close = { does = "helper.Helper.close", on = helper.Helper, result = Optional(results.Result(results.Nothing)) }
+--: Helper_open = { does = "helper.Helper.open", on = helper.LanguageAssistant, given = NewText, result = Optional(results.Result(OpenText)) }
+--: Helper_close = { does = "helper.Helper.close", on = helper.LanguageAssistant, result = Optional(results.Result(results.NoValue)) }
 --: Call = OneOf(Problem_list_fixes, OpenText_list_problems, OpenText_change, OpenText_edit, OpenText_close, OpenText_complete, OpenText_find_definitions, OpenText_find_uses, OpenText_explain, OpenText_rename, Helper_open, Helper_close)
---: Watcher = { began = watching.Began(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
---: Visitor = { Problem = Optional(Function({ Problem }, {})), OpenText = Optional(Function({ OpenText }, {})), Helper = Optional(Function({ helper.Helper }, {})) }
+--: Watcher = { began = watching.CallStartedCallback(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
+--: Visitor = { Problem = Optional(Function({ Problem }, {})), OpenText = Optional(Function({ OpenText }, {})), Helper = Optional(Function({ helper.LanguageAssistant }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
 -- What each wrapped one was, for when it's given back.
 local Problem_originals = weak_map() --: is(Problem_originals, Map(helper.Problem, helper.Problem))
 local OpenText_originals = weak_map() --: is(OpenText_originals, Map(helper.OpenText, helper.OpenText))
-local Helper_originals = weak_map() --: is(Helper_originals, Map(helper.Helper, helper.Helper))
+local Helper_originals = weak_map() --: is(Helper_originals, Map(helper.LanguageAssistant, helper.LanguageAssistant))
 local Problem_whole = weak_map() --: is(Problem_whole, Map(Problem, helper.Problem))
 local OpenText_whole = weak_map() --: is(OpenText_whole, Map(OpenText, helper.OpenText))
 
@@ -49,14 +49,14 @@ end
 
 function kinds.NewText(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(helper.NewText, NewText))
+	--: returns(watching.ValueWrapper(helper.NewText, NewText))
 	local function note(value)
 		--: is(value, helper.NewText)
 		--: returns(NewText)
-		local own = { name = value.name, content = watching.content(keeps(watcher, "NewText.content")).note(value.content) } --: is(own, NewText)
+		local own = { name = value.name, content = watching.content(keeps(watcher, "NewText.content")).create_observed_value(value.content) } --: is(own, NewText)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.NewText(value)
 	--: is(value, NewText)
@@ -66,14 +66,14 @@ end
 
 function kinds.TextChange(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(helper.TextChange, TextChange))
+	--: returns(watching.ValueWrapper(helper.TextChange, TextChange))
 	local function note(value)
 		--: is(value, helper.TextChange)
 		--: returns(TextChange)
-		local own = { name = value.name, from_byte = value.from_byte, to_byte = value.to_byte, text = watching.content(keeps(watcher, "TextChange.text")).note(value.text) } --: is(own, TextChange)
+		local own = { name = value.name, from_byte = value.from_byte, to_byte = value.to_byte, text = watching.content(keeps(watcher, "TextChange.text")).create_observed_value(value.text) } --: is(own, TextChange)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.TextChange(value)
 	--: is(value, TextChange)
@@ -83,14 +83,14 @@ end
 
 function kinds.TextEdit(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(helper.TextEdit, TextEdit))
+	--: returns(watching.ValueWrapper(helper.TextEdit, TextEdit))
 	local function note(value)
 		--: is(value, helper.TextEdit)
 		--: returns(TextEdit)
-		local own = { from_byte = value.from_byte, to_byte = value.to_byte, text = watching.content(keeps(watcher, "TextEdit.text")).note(value.text) } --: is(own, TextEdit)
+		local own = { from_byte = value.from_byte, to_byte = value.to_byte, text = watching.content(keeps(watcher, "TextEdit.text")).create_observed_value(value.text) } --: is(own, TextEdit)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.TextEdit(value)
 	--: is(value, TextEdit)
@@ -100,14 +100,14 @@ end
 
 function kinds.SeenPlace(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(helper.SeenPlace, SeenPlace))
+	--: returns(watching.ValueWrapper(helper.SeenPlace, SeenPlace))
 	local function note(value)
 		--: is(value, helper.SeenPlace)
 		--: returns(SeenPlace)
-		local own = { line_number = value.line_number, line_text = watching.content(keeps(watcher, "SeenPlace.line_text")).note(value.line_text), name_text = watching.content(keeps(watcher, "SeenPlace.name_text")).note(value.name_text) } --: is(own, SeenPlace)
+		local own = { line_number = value.line_number, line_text = watching.content(keeps(watcher, "SeenPlace.line_text")).create_observed_value(value.line_text), name_text = watching.content(keeps(watcher, "SeenPlace.name_text")).create_observed_value(value.name_text) } --: is(own, SeenPlace)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.SeenPlace(value)
 	--: is(value, SeenPlace)
@@ -117,31 +117,31 @@ end
 
 function kinds.TextPlace(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(helper.TextPlace, TextPlace))
+	--: returns(watching.ValueWrapper(helper.TextPlace, TextPlace))
 	local function note(value)
 		--: is(value, helper.TextPlace)
 		--: returns(TextPlace)
-		local own = { name = value.name, from_byte = value.from_byte, to_byte = value.to_byte, seen_place = watching.optional(kinds.SeenPlace(watcher)).note(value.seen_place) } --: is(own, TextPlace)
+		local own = { name = value.name, from_byte = value.from_byte, to_byte = value.to_byte, source_excerpt = watching.optional(kinds.SeenPlace(watcher)).create_observed_value(value.source_excerpt) } --: is(own, TextPlace)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.TextPlace(value)
 	--: is(value, TextPlace)
 	--: returns(String)
-	return watching.fields("TextPlace", watching.field("name", watching.quoted(value.name)) .. watching.field("from_byte", watching.number_text(value.from_byte)) .. watching.field("to_byte", watching.number_text(value.to_byte)) .. watching.field("seen_place", watching.optional_text(texts.SeenPlace)(value.seen_place)))
+	return watching.fields("TextPlace", watching.field("name", watching.quoted(value.name)) .. watching.field("from_byte", watching.number_text(value.from_byte)) .. watching.field("to_byte", watching.number_text(value.to_byte)) .. watching.field("seen_place", watching.optional_text(texts.SeenPlace)(value.source_excerpt)))
 end
 
 function kinds.Fix(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(helper.Fix, Fix))
+	--: returns(watching.ValueWrapper(helper.Fix, Fix))
 	local function note(value)
 		--: is(value, helper.Fix)
 		--: returns(Fix)
-		local own = { title = watching.content(keeps(watcher, "Fix.title")).note(value.title), changes = watching.list(kinds.TextChange(watcher)).note(value.changes) } --: is(own, Fix)
+		local own = { title = watching.content(keeps(watcher, "Fix.title")).create_observed_value(value.title), changes = watching.list(kinds.TextChange(watcher)).create_observed_value(value.changes) } --: is(own, Fix)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.Fix(value)
 	--: is(value, Fix)
@@ -151,8 +151,8 @@ end
 
 function kinds.ProblemKind(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(helper.ProblemKind, helper.ProblemKind))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(helper.ProblemKind, helper.ProblemKind))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.ProblemKind(value)
 	--: is(value, helper.ProblemKind)
@@ -162,14 +162,14 @@ end
 
 function kinds.RelatedPlace(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(helper.RelatedPlace, RelatedPlace))
+	--: returns(watching.ValueWrapper(helper.RelatedPlace, RelatedPlace))
 	local function note(value)
 		--: is(value, helper.RelatedPlace)
 		--: returns(RelatedPlace)
-		local own = { related_place = kinds.TextPlace(watcher).note(value.related_place), how_related = watching.content(keeps(watcher, "RelatedPlace.how_related")).note(value.how_related) } --: is(own, RelatedPlace)
+		local own = { related_place = kinds.TextPlace(watcher).create_observed_value(value.related_place), how_related = watching.content(keeps(watcher, "RelatedPlace.how_related")).create_observed_value(value.how_related) } --: is(own, RelatedPlace)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.RelatedPlace(value)
 	--: is(value, RelatedPlace)
@@ -179,11 +179,11 @@ end
 
 function kinds.Problem(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(helper.Problem, Problem))
+	--: returns(watching.ValueWrapper(helper.Problem, Problem))
 	local function note(value)
 		--: is(value, helper.Problem)
 		--: returns(Problem)
-		local own = { from_byte = value.from_byte, to_byte = value.to_byte, kind = value.kind, message = watching.content(keeps(watcher, "Problem.message")).note(value.message), related_places = watching.optional(watching.list(kinds.RelatedPlace(watcher))).note(value.related_places), list_fixes = value.list_fixes } --: is(own, Problem)
+		local own = { from_byte = value.from_byte, to_byte = value.to_byte, diagnostic_severity = value.diagnostic_severity, message = watching.content(keeps(watcher, "Problem.message")).create_observed_value(value.message), related_places = watching.optional(watching.list(kinds.RelatedPlace(watcher))).create_observed_value(value.related_places), list_fixes = value.list_fixes } --: is(own, Problem)
 		if keeps(watcher, "Problem.message") and keeps(watcher, "RelatedPlace.how_related") and keeps(watcher, "SeenPlace.line_text") and keeps(watcher, "SeenPlace.name_text") then Problem_whole[own] = value end
 		return own
 	end
@@ -201,10 +201,10 @@ function kinds.Problem(watcher)
 		local wrapped = {
 			from_byte = value.from_byte,
 			to_byte = value.to_byte,
-			kind = value.kind,
+			diagnostic_severity = value.diagnostic_severity,
 			message = value.message,
 			related_places = value.related_places,
-			list_fixes = watching.called(own_list_fixes, watching.list(kinds.Fix(watcher)), watcher.began, function(result)
+			list_fixes = watching.wrap_async_function(own_list_fixes, watching.list(kinds.Fix(watcher)), watcher.began, function(result)
 				local call = { does = "helper.Problem.list_fixes", on = on(), result = result } --: is(call, Problem_list_fixes)
 				return call
 			end),
@@ -213,12 +213,12 @@ function kinds.Problem(watcher)
 		Problem_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
 end
 function texts.Problem(value)
 	--: is(value, Problem)
 	--: returns(String)
-	return watching.fields("Problem", watching.field("from_byte", watching.number_text(value.from_byte)) .. watching.field("to_byte", watching.number_text(value.to_byte)) .. watching.field("kind", texts.ProblemKind(value.kind)) .. watching.field("message", watching.content_text(value.message)) .. watching.field("related_places", watching.optional_text(watching.list_text(texts.RelatedPlace))(value.related_places)))
+	return watching.fields("Problem", watching.field("from_byte", watching.number_text(value.from_byte)) .. watching.field("to_byte", watching.number_text(value.to_byte)) .. watching.field("kind", texts.ProblemKind(value.diagnostic_severity)) .. watching.field("message", watching.content_text(value.message)) .. watching.field("related_places", watching.optional_text(watching.list_text(texts.RelatedPlace))(value.related_places)))
 end
 function walks.Problem(value, visitor)
 	--: is(value, Problem)
@@ -230,14 +230,14 @@ end
 
 function kinds.Completion(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(helper.Completion, Completion))
+	--: returns(watching.ValueWrapper(helper.Completion, Completion))
 	local function note(value)
 		--: is(value, helper.Completion)
 		--: returns(Completion)
-		local own = { label = watching.content(keeps(watcher, "Completion.label")).note(value.label), explanation = watching.optional(watching.content(keeps(watcher, "Completion.explanation"))).note(value.explanation), changes = watching.list(kinds.TextChange(watcher)).note(value.changes) } --: is(own, Completion)
+		local own = { label = watching.content(keeps(watcher, "Completion.label")).create_observed_value(value.label), explanation = watching.optional(watching.content(keeps(watcher, "Completion.explanation"))).create_observed_value(value.explanation), changes = watching.list(kinds.TextChange(watcher)).create_observed_value(value.changes) } --: is(own, Completion)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.Completion(value)
 	--: is(value, Completion)
@@ -247,14 +247,14 @@ end
 
 function kinds.Renaming(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(helper.Renaming, Renaming))
+	--: returns(watching.ValueWrapper(helper.Renaming, Renaming))
 	local function note(value)
 		--: is(value, helper.Renaming)
 		--: returns(Renaming)
-		local own = { at_byte = value.at_byte, new_name = watching.content(keeps(watcher, "Renaming.new_name")).note(value.new_name) } --: is(own, Renaming)
+		local own = { at_byte = value.at_byte, new_name = watching.content(keeps(watcher, "Renaming.new_name")).create_observed_value(value.new_name) } --: is(own, Renaming)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.Renaming(value)
 	--: is(value, Renaming)
@@ -264,11 +264,11 @@ end
 
 function kinds.OpenText(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(helper.OpenText, OpenText))
+	--: returns(watching.ValueWrapper(helper.OpenText, OpenText))
 	local function note(value)
 		--: is(value, helper.OpenText)
 		--: returns(OpenText)
-		local own = { name = value.name, content = watching.content(keeps(watcher, "OpenText.content")).note(value.content), list_problems = value.list_problems, change = value.change, edit = value.edit, close = value.close, complete = value.complete, find_definitions = value.find_definitions, find_uses = value.find_uses, explain = value.explain, rename = value.rename } --: is(own, OpenText)
+		local own = { name = value.name, content = watching.content(keeps(watcher, "OpenText.content")).create_observed_value(value.content), list_problems = value.list_problems, change = value.change, edit = value.edit, close = value.close, complete = value.complete, find_definitions = value.find_definitions, find_uses = value.find_uses, explain = value.explain, rename = value.rename } --: is(own, OpenText)
 		if keeps(watcher, "OpenText.content") then OpenText_whole[own] = value end
 		return own
 	end
@@ -294,59 +294,59 @@ function kinds.OpenText(watcher)
 		local wrapped = {
 			name = value.name,
 			content = value.content,
-			list_problems = watching.called(own_list_problems, watching.list(kinds.Problem(watcher)), watcher.began, function(result)
+			list_problems = watching.wrap_async_function(own_list_problems, watching.list(kinds.Problem(watcher)), watcher.began, function(result)
 				local call = { does = "helper.OpenText.list_problems", on = on(), result = result } --: is(call, OpenText_list_problems)
 				return call
 			end),
 			change = function(given, told)
-			local given_noted = watching.content(keeps(watcher, "OpenText.change")).note(given)
-			return watching.called(function(own_told) return own_change(watching.content(keeps(watcher, "OpenText.change")).unwrap(given), own_told) end, kinds.OpenText(watcher), watcher.began, function(result)
+			local given_noted = watching.content(keeps(watcher, "OpenText.change")).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_change(watching.content(keeps(watcher, "OpenText.change")).unwrap(given), own_told) end, kinds.OpenText(watcher), watcher.began, function(result)
 				local call = { does = "helper.OpenText.change", on = on(), given = given_noted, result = result } --: is(call, OpenText_change)
 				return call
 			end)(told)
 		end,
 			edit = own_edit and function(given, told)
-			local given_noted = watching.list(kinds.TextEdit(watcher)).note(given)
-			return watching.called(function(own_told) return own_edit(watching.list(kinds.TextEdit(watcher)).unwrap(given), own_told) end, kinds.OpenText(watcher), watcher.began, function(result)
+			local given_noted = watching.list(kinds.TextEdit(watcher)).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_edit(watching.list(kinds.TextEdit(watcher)).unwrap(given), own_told) end, kinds.OpenText(watcher), watcher.began, function(result)
 				local call = { does = "helper.OpenText.edit", on = on(), given = given_noted, result = result } --: is(call, OpenText_edit)
 				return call
 			end)(told)
 		end or nil,
-			close = watching.called(own_close, watching.nothing, watcher.began, function(result)
+			close = watching.wrap_async_function(own_close, watching.no_value, watcher.began, function(result)
 				local call = { does = "helper.OpenText.close", on = on(), result = result } --: is(call, OpenText_close)
 				return call
 			end),
 			complete = own_complete and function(given, told)
-			local given_noted = watching.number.note(given)
-			return watching.called(function(own_told) return own_complete(watching.number.unwrap(given), own_told) end, watching.list(kinds.Completion(watcher)), watcher.began, function(result)
+			local given_noted = watching.number.create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_complete(watching.number.unwrap(given), own_told) end, watching.list(kinds.Completion(watcher)), watcher.began, function(result)
 				local call = { does = "helper.OpenText.complete", on = on(), given = given_noted, result = result } --: is(call, OpenText_complete)
 				return call
 			end)(told)
 		end or nil,
 			find_definitions = own_find_definitions and function(given, told)
-			local given_noted = watching.number.note(given)
-			return watching.called(function(own_told) return own_find_definitions(watching.number.unwrap(given), own_told) end, watching.list(kinds.TextPlace(watcher)), watcher.began, function(result)
+			local given_noted = watching.number.create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_find_definitions(watching.number.unwrap(given), own_told) end, watching.list(kinds.TextPlace(watcher)), watcher.began, function(result)
 				local call = { does = "helper.OpenText.find_definitions", on = on(), given = given_noted, result = result } --: is(call, OpenText_find_definitions)
 				return call
 			end)(told)
 		end or nil,
 			find_uses = own_find_uses and function(given, told)
-			local given_noted = watching.number.note(given)
-			return watching.called(function(own_told) return own_find_uses(watching.number.unwrap(given), own_told) end, watching.list(kinds.TextPlace(watcher)), watcher.began, function(result)
+			local given_noted = watching.number.create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_find_uses(watching.number.unwrap(given), own_told) end, watching.list(kinds.TextPlace(watcher)), watcher.began, function(result)
 				local call = { does = "helper.OpenText.find_uses", on = on(), given = given_noted, result = result } --: is(call, OpenText_find_uses)
 				return call
 			end)(told)
 		end or nil,
 			explain = own_explain and function(given, told)
-			local given_noted = watching.number.note(given)
-			return watching.called(function(own_told) return own_explain(watching.number.unwrap(given), own_told) end, watching.content(keeps(watcher, "OpenText.explain")), watcher.began, function(result)
+			local given_noted = watching.number.create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_explain(watching.number.unwrap(given), own_told) end, watching.content(keeps(watcher, "OpenText.explain")), watcher.began, function(result)
 				local call = { does = "helper.OpenText.explain", on = on(), given = given_noted, result = result } --: is(call, OpenText_explain)
 				return call
 			end)(told)
 		end or nil,
 			rename = own_rename and function(given, told)
-			local given_noted = kinds.Renaming(watcher).note(given)
-			return watching.called(function(own_told) return own_rename(kinds.Renaming(watcher).unwrap(given), own_told) end, watching.list(kinds.TextChange(watcher)), watcher.began, function(result)
+			local given_noted = kinds.Renaming(watcher).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_rename(kinds.Renaming(watcher).unwrap(given), own_told) end, watching.list(kinds.TextChange(watcher)), watcher.began, function(result)
 				local call = { does = "helper.OpenText.rename", on = on(), given = given_noted, result = result } --: is(call, OpenText_rename)
 				return call
 			end)(told)
@@ -356,7 +356,7 @@ function kinds.OpenText(watcher)
 		OpenText_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
 end
 function texts.OpenText(value)
 	--: is(value, OpenText)
@@ -373,45 +373,45 @@ end
 
 function kinds.Helper(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(helper.Helper, helper.Helper))
+	--: returns(watching.ValueWrapper(helper.LanguageAssistant, helper.LanguageAssistant))
 	local function unwrap(value)
-		--: is(value, helper.Helper)
-		--: returns(helper.Helper)
+		--: is(value, helper.LanguageAssistant)
+		--: returns(helper.LanguageAssistant)
 		return Helper_originals[value] or value
 	end
 	local function wrap(value)
-		--: is(value, helper.Helper)
-		--: returns(helper.Helper)
+		--: is(value, helper.LanguageAssistant)
+		--: returns(helper.LanguageAssistant)
 		local own_open = value.open
 		local own_close = value.close
-		local kept = {} --: is(kept, List(helper.Helper))
+		local kept = {} --: is(kept, List(helper.LanguageAssistant))
 		local function on() return kept[1] or value end
 		local wrapped = {
 			open = function(given, told)
-			local given_noted = kinds.NewText(watcher).note(given)
-			return watching.called(function(own_told) return own_open(kinds.NewText(watcher).unwrap(given), own_told) end, kinds.OpenText(watcher), watcher.began, function(result)
+			local given_noted = kinds.NewText(watcher).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_open(kinds.NewText(watcher).unwrap(given), own_told) end, kinds.OpenText(watcher), watcher.began, function(result)
 				local call = { does = "helper.Helper.open", on = on(), given = given_noted, result = result } --: is(call, Helper_open)
 				return call
 			end)(told)
 		end,
-			close = watching.called(own_close, watching.nothing, watcher.began, function(result)
+			close = watching.wrap_async_function(own_close, watching.no_value, watcher.began, function(result)
 				local call = { does = "helper.Helper.close", on = on(), result = result } --: is(call, Helper_close)
 				return call
 			end),
-		} --: is(wrapped, helper.Helper)
+		} --: is(wrapped, helper.LanguageAssistant)
 		kept[1] = wrapped
 		Helper_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Helper(_)
-	--: is(_, helper.Helper)
+	--: is(_, helper.LanguageAssistant)
 	--: returns(String)
 	return "Helper"
 end
 function walks.Helper(value, visitor)
-	--: is(value, helper.Helper)
+	--: is(value, helper.LanguageAssistant)
 	--: is(visitor, Visitor)
 	--: returns()
 	local take = visitor.Helper
@@ -433,9 +433,9 @@ function M.OpenText(value, watcher)
 end
 
 function M.Helper(value, watcher)
-	--: is(value, helper.Helper)
+	--: is(value, helper.LanguageAssistant)
 	--: is(watcher, Watcher)
-	--: returns(helper.Helper)
+	--: returns(helper.LanguageAssistant)
 	return kinds.Helper(watcher).wrap(value)
 end
 

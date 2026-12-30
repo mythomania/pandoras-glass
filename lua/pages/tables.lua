@@ -42,7 +42,7 @@ local function stronger(one, other)
 	if not one then return other end
 	if not other then return one end
 	if one.edge.style == "hidden" then return one elseif other.edge.style == "hidden" then return other end
-	local a, b = placed.edge(one.edge), placed.edge(other.edge)
+	local a, b = placed.get_used_border_width(one.edge), placed.get_used_border_width(other.edge)
 	if a ~= b then return a > b and one or other end
 	local c, d = RANKS[one.edge.style] or 0, RANKS[other.edge.style] or 0
 	if c ~= d then return c > d and one or other end
@@ -58,7 +58,7 @@ function M.new(within)
 	local function side_width(side)
 		--: is(side, Optional(Side))
 		--: returns(Number)
-		return side and placed.edge(side.edge) or 0
+		return side and placed.get_used_border_width(side.edge) or 0
 	end
 
 	local function grid_of(box, made)
@@ -186,7 +186,7 @@ function M.new(within)
 					bottom = max(bottom, side_width(down[(spot.row + spot.rows - 1) * FAR + c]))
 				end
 				local own = spot.style
-				spot.edges = { top = top / 2 + placed.at(own.padding_top, 0), right = right / 2 + placed.at(own.padding_right, 0), bottom = bottom / 2 + placed.at(own.padding_bottom, 0), left = left / 2 + placed.at(own.padding_left, 0) }
+				spot.edges = { top = top / 2 + placed.resolve_length(own.padding_top, 0), right = right / 2 + placed.resolve_length(own.padding_right, 0), bottom = bottom / 2 + placed.resolve_length(own.padding_bottom, 0), left = left / 2 + placed.resolve_length(own.padding_left, 0) }
 			end
 		end
 
@@ -320,7 +320,7 @@ function M.new(within)
 	local function outer(style, grid, length, of)
 		--: is(style, Style); is(grid, Grid); is(length, values.Length); is(of, Number)
 		--: returns(Number)
-		local own = placed.at(length, of)
+		local own = placed.resolve_length(length, of)
 		if style.has_border_box then return own end
 		return own + grid.border.left + grid.border.right
 	end

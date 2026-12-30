@@ -28,10 +28,10 @@ function M.find(sessions, path, lines, told)
 	--: is(sessions, List(session.Session))
 	--: is(path, String)
 	--: is(lines, List(repositories.Line))
-	--: is(told, results.Told(results.WithLosses(List(LineOfWriters))))
-	--: returns(results.Running)
-	local steps, found, wanted, losses, left = results.steps(), {}, {}, {}, {}
-	--: is(found, List(LineOfWriters)); is(wanted, Map(String, List(LineOfWriters))); is(losses, List(results.Loss)); is(left, List(session.Session))
+	--: is(told, results.ResultCallback(results.WithDataLosses(List(LineOfWriters))))
+	--: returns(results.Operation)
+	local steps, found, wanted, losses, left = results.create_operation_sequence(), {}, {}, {}, {}
+	--: is(found, List(LineOfWriters)); is(wanted, Map(String, List(LineOfWriters))); is(losses, List(results.DataLoss)); is(left, List(session.Session))
 	for i, line in ipairs(lines) do
 		local one = { line = line, writers = {} } --: is(one, LineOfWriters)
 		found[i] = one
@@ -75,10 +75,10 @@ function M.find(sessions, path, lines, told)
 		local own = table.remove(left)
 		if not own then return finish() end
 		local function hear(result)
-			--: is(result, results.Result(results.Part(session.Entry)))
+			--: is(result, results.Result(results.ListPage(session.Entry)))
 			if result.is == "stopped" then return told(result) end
 			if result.is ~= "done" then
-				losses[#losses + 1] = { what = "a session of " .. own.about.program_name, content = own.about.title, why = results.why(result) }
+				losses[#losses + 1] = { lost_item_description = "a session of " .. own.about.program_name, content = own.about.title, reason = results.error_message_from_result(result) }
 				return next_one()
 			end
 			for _, loss in ipairs(result.value.losses) do losses[#losses + 1] = loss end
@@ -96,13 +96,13 @@ function M.find(sessions, path, lines, told)
 				end
 			end
 			local more = result.value.list_more
-			if more then steps.now(more(hear)) else next_one() end
+			if more then steps.set_current_operation(more(hear)) else next_one() end
 		end
-		--: is(hear, results.Told(results.Part(session.Entry)))
-		steps.now(own.list_entries(hear))
+		--: is(hear, results.ResultCallback(results.ListPage(session.Entry)))
+		steps.set_current_operation(own.list_entries(hear))
 	end
 	next_one()
-	return steps.running
+	return steps.operation
 end
 
 return M

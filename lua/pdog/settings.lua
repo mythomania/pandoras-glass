@@ -41,7 +41,7 @@ local M = {}
 -- The pause after the last change (ms), because changes often come in groups.
 local SAVE_MS = 3000
 M.NAME = "settings.toml"
-local spoken = assert(languages.of(M.NAME)).language
+local spoken = assert(languages.find_format_by_file_name(M.NAME)).language
 
 local function object(fields)
 	--: is(fields, Fields)
@@ -104,14 +104,14 @@ local function changed_text(text, all)
 			for i, each in ipairs(more) do pieces[i] = "{ \"value\": " .. in_a_line(each) .. " }" end
 			now = setting.append(spoken, text, one.names, pieces)
 		end
-		if now then no = nil elseif value == nil then now, no = setting.drop(spoken, text, one.names)
+		if now then no = nil elseif value == nil then now, no = setting.remove_value(spoken, text, one.names)
 		else
 			local piece = "{ \"value\": " .. in_a_line(value) .. " }"
-			now, no = setting.put(spoken, text, one.names, piece)
+			now, no = setting.set_value(spoken, text, one.names, piece)
 			if not now then
 				-- A table of TOML has lines in several places, so it's taken out as a whole before another value comes there.
-				local without = setting.drop(spoken, text, one.names)
-				if without and without ~= text then now, no = setting.put(spoken, without, one.names, piece) end
+				local without = setting.remove_value(spoken, text, one.names)
+				if without and without ~= text then now, no = setting.set_value(spoken, without, one.names, piece) end
 			end
 		end
 		if not now then return nil, no or parts.FAILED end
@@ -274,7 +274,7 @@ function M.new(o)
 	end, fields = function() return fields end, is_readable = function() return is_readable(text_now()) end, change = function(changes)
 		local all = {} --: is(all, List(Change))
 		for _, one in ipairs(changes) do
-			local before = declared.at(fields, one.names)
+			local before = declared.find_value(fields, one.names)
 			-- What isn't there can't be taken out.
 			if one.value ~= nil or before ~= nil then all[#all + 1] = { names = one.names, value = one.value, added = added(before, one.value) } end
 		end

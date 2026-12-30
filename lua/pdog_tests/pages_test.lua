@@ -76,10 +76,10 @@ function CHECKS.what_is_on_a_page(world, own)
 	local by_kind = {}
 	for _, one in ipairs(page.facts) do by_kind[one.kinds[1]] = one end
 	eq(facts_of.text(by_kind.Event, "name"), "Concert")
-	eq(facts_of.text(facts_of.thing(by_kind.Event, "location"), "name"), "Hall")
-	eq(facts_of.text(facts_of.thing(by_kind.Event, "offers"), "price"), "12.5")
+	eq(facts_of.text(facts_of.find_nested_item(by_kind.Event, "location"), "name"), "Hall")
+	eq(facts_of.text(facts_of.find_nested_item(by_kind.Event, "offers"), "price"), "12.5")
 	eq(facts_of.text(by_kind.Product, "name"), "Tea")
-	eq(facts_of.text(facts_of.thing(by_kind.Product, "offers"), "price"), "3.50")
+	eq(facts_of.text(facts_of.find_nested_item(by_kind.Product, "offers"), "price"), "3.50")
 	eq(facts_of.text(by_kind["og:website"], "og:title"), "Made up")
 end
 
@@ -168,7 +168,7 @@ function tests.addresses_within_addresses()
 	for text, wanted in pairs({ g = "http://a/b/c/g", ["./g"] = "http://a/b/c/g", ["g/"] = "http://a/b/c/g/", ["/g"] = "http://a/g", ["//g"] = "http://g/", ["?y"] = "http://a/b/c/d;p?y", ["g?y"] = "http://a/b/c/g?y", ["#s"] = "http://a/b/c/d;p?q#s", ["g?y#s"] = "http://a/b/c/g?y#s",
 		[";x"] = "http://a/b/c/;x", [""] = "http://a/b/c/d;p?q", ["."] = "http://a/b/c/", ["./"] = "http://a/b/c/", [".."] = "http://a/b/", ["../g"] = "http://a/b/g", ["../.."] = "http://a/", ["../../g"] = "http://a/g", ["../../../g"] = "http://a/g", ["/./g"] = "http://a/g", ["/../g"] = "http://a/g",
 		["g."] = "http://a/b/c/g.", ["..g"] = "http://a/b/c/..g", ["./../g"] = "http://a/b/g", ["g/./h"] = "http://a/b/c/g/h", ["g/../h"] = "http://a/b/c/h", ["g?y/./x"] = "http://a/b/c/g?y/./x", ["mailto:x@y"] = "mailto:x@y", ["HTTPS://A:443/x y"] = "https://a/x%20y", ["http://a:81"] = "http://a:81/" }) do
-		eq(addresses.write(addresses.inside(base, text)), wanted, text)
+		eq(addresses.write(addresses.resolve_reference(base, text)), wanted, text)
 	end
 	for _, text in ipairs({ "", "a/b", "http://", "http:///x", "http://a b/", "https://[::1" }) do eq(addresses.read(text), nil, text) end
 	eq(addresses.read("http://[::1]:8080/").port, 8080)

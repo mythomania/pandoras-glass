@@ -18,7 +18,7 @@ return function(o)
 	local function notebook_folders()
 		local own, out = settings.now().notebooks, {} --: is(out, List(note_files.Folder))
 		for _, path in ipairs(own.names) do
-			local one = own.at(path)
+			local one = own.get_table(path)
 			local title, file, folder = one.journal_title_format.value, one.journal_file_name_format.value, one.journal_folder.value
 			local format = one.format.value
 			local kind = format == "logseq" and "logseq" or format == "org" and "org" or "obsidian"
@@ -30,7 +30,7 @@ return function(o)
 	end
 	-- A graph of Logseq has its settings in "logseq"; files of Org are told by their names, if no Markdown is beside them.
 	local function notebook_kind(path)
-		if sys.files.kind(path .. "/logseq/config.edn") or sys.files.kind(path .. "/logseq/pages-metadata.edn") then return "logseq" end
+		if sys.files.find_file_type(path .. "/logseq/config.edn") or sys.files.find_file_type(path .. "/logseq/pages-metadata.edn") then return "logseq" end
 		local has_org, has_markdown = false, false
 		for _, one in ipairs(sys.files.list(path) or {}) do
 			local name = one.name
@@ -43,12 +43,12 @@ return function(o)
 		return false
 	end, set = function(path, is_one)
 		local notebooks = settings.now().notebooks
-		if not is_one then return settings.change({ notebooks.drop(path) }) end
-		local one, kind = notebooks.at(path), notebook_kind(path)
-		local changes = { one.format.to(kind) }
+		if not is_one then return settings.change({ notebooks.create_remove_change(path) }) end
+		local one, kind = notebooks.get_table(path), notebook_kind(path)
+		local changes = { one.format.create_change(kind) }
 		if kind == "logseq" then
 			local said = require("notes.logseq").settings(sys.files.read_file(path .. "/logseq/config.edn") or "")
-			changes[2], changes[3], changes[4] = one.journal_title_format.to(said.title_format), one.journal_file_name_format.to(said.file_format), one.journal_folder.to(said.journals)
+			changes[2], changes[3], changes[4] = one.journal_title_format.create_change(said.title_format), one.journal_file_name_format.create_change(said.file_format), one.journal_folder.create_change(said.journals)
 		end
 		return settings.change(changes)
 	end, has_texts = function(path) return o.has_index(path) end } --: is(made, Notebooks)

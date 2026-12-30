@@ -21,20 +21,20 @@ local M = {}
 
 --: local Rule = rule_kind.Rule
 --: History = { enabled = declared.Setting(Boolean), record_other_programs = declared.Setting(Boolean), excluded_programs = declared.Setting(List(String)), max_format_mebibytes = declared.Setting(Number), max_total_mebibytes = declared.Setting(Number), rules = declared.Setting(List(Rule)) }
---: Settings = { is_on = Boolean, rules = List(Rule), other_programs = Boolean, most_format_bytes = Number, most_bytes = Number }
+--: Settings = { is_enabled = Boolean, rules = List(Rule), other_programs = Boolean, most_format_bytes = Number, most_bytes = Number }
 --: About = { types = List(String), origin = String, program = Optional(String), is_secret = Boolean, is_encrypted = Boolean, is_removable = Boolean, hour = Number }
 
 M.THIS, M.ANOTHER = rule_kind.THIS, rule_kind.ANOTHER
 
 local MIB = 2 ^ 20
 
-function M.of(history)
+function M.settings_from_config(history)
 	--: is(history, History)
 	--: returns(Settings)
 	local rules = {} --: is(rules, List(Rule))
 	for i, one in ipairs(history.excluded_programs.value) do rules[i] = { when = { rule_kind.condition_of("program", one) }, remember = "no", days = nil, said = one } end
 	for _, one in ipairs(history.rules.value) do rules[#rules + 1] = one end
-	return { is_on = history.enabled.value, rules = rules, other_programs = history.record_other_programs.value, most_format_bytes = history.max_format_mebibytes.value * MIB, most_bytes = history.max_total_mebibytes.value * MIB }
+	return { is_enabled = history.enabled.value, rules = rules, other_programs = history.record_other_programs.value, most_format_bytes = history.max_format_mebibytes.value * MIB, most_bytes = history.max_total_mebibytes.value * MIB }
 end
 
 function M.properties(about)
@@ -44,7 +44,7 @@ function M.properties(about)
 	--: is(out, List(property.Property))
 	if about.program then out[#out + 1] = { is = "text", name = "program", text = about.program } end
 	for _, one in ipairs(about.types) do out[#out + 1] = { is = "text", name = "format", text = one } end
-	for name, is_so in pairs({ secret = about.is_secret, encrypted = about.is_encrypted, removable = about.is_removable }) do if is_so then out[#out + 1] = { is = "yes or no", name = name, is_so = true } end end
+	for name, is_so in pairs({ secret = about.is_secret, encrypted = about.is_encrypted, removable = about.is_removable }) do if is_so then out[#out + 1] = { is = "yes or no", name = name, is_true = true } end end
 	return out
 end
 
@@ -61,11 +61,11 @@ end
 function M.decide(settings)
 	--: is(settings, Settings)
 	--: returns(Function({ List(property.Property) }, { Optional(Rule) }))
-	local rules = by.new() --: is(rules, by.Fitting(Number))
-	for i, one in ipairs(settings.rules) do rules.add(one.when, i) end
+	local rules = by.new() --: is(rules, by.ConditionMatcher(Number))
+	for i, one in ipairs(settings.rules) do rules.add_conditions(one.when, i) end
 	return function(properties)
 		local first = math.huge
-		for _, i in ipairs(rules.of(properties, nil)) do first = math.min(first, i) end
+		for _, i in ipairs(rules.find_matches(properties, nil)) do first = math.min(first, i) end
 		return settings.rules[first]
 	end
 end

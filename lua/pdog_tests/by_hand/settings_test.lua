@@ -27,7 +27,7 @@ end
 
 local tests = neighbors.each(support, IMPLS, require("pdog_tests.setting_checks"))
 
-local function find(world, own, name) return world.value(function(told) return settings.find(own.settings, name, told) end) end
+local function find(world, own, name) return world.value(function(told) return settings.get_setting(own.settings, name, told) end) end
 tests.several_values_in_git = neighbors.each(support, { it = IMPLS.git }, { it = function(world, own, eq)
 	local helper = find(world, own, "credential.helper")
 	eq(table.concat(world.value(helper.find_state).in_effect.texts, " "), "first second")

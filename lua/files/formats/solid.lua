@@ -13,7 +13,7 @@ local results = require("results")
 local unpacked = require("files.unpacked")
 
 --: Kind = OneOf("7z", "RAR")
---: Options = { tools = results.Tools, libarchive = libarchives.Libarchive }
+--: Options = { event_loop = results.EventLoop, libarchive = libarchives.Libarchive }
 -- index: which one it is. first: whose content it has, if it has none of its own
 --: Entry = { index = Number, before_bytes = Number, first = Optional(archives.Item), is_encrypted = Boolean }
 
@@ -29,7 +29,7 @@ local function tail_of(file, from_byte, size)
 	--: is(from_byte, Number)
 	--: is(size, Number)
 	--: returns(files.File)
-	local tail = { is_same_as = function() return false end, size_bytes = size - from_byte, unpacks_before_bytes = file.unpacks_before_bytes and file.unpacks_before_bytes + from_byte, loses_if_changed = {}, read = function() error("it's set below") end, read_part = function(range, told)
+	local tail = { is_same_as = function() return false end, size_bytes = size - from_byte, unpacks_before_bytes = file.unpacks_before_bytes and file.unpacks_before_bytes + from_byte, data_losses_on_change = {}, read = function() error("it's set below") end, read_part = function(range, told)
 		return file.read_part({ from_byte = from_byte + range.from_byte, count_bytes = math.max(0, math.min(range.count_bytes, size - from_byte - range.from_byte)) }, told)
 	end } --: is(tail, files.File)
 	tail.read = function(told) return files.read_whole(tail, told) end
@@ -39,22 +39,22 @@ end
 return function(options, kind)
 	--: is(options, Options)
 	--: is(kind, Kind)
-	local tools, beginning = options.tools, BEGINNINGS[kind] or ""
+	local tools, beginning = options.event_loop, BEGINNINGS[kind] or ""
 	local streams = weak_map() --: is(streams, Map(archives.Item, Function({ Number }, { unpacked.Stream })))
 	local known = weak_map() --: is(known, Map(archives.Item, Entry))
 
 	-- next_ gets where the archive begins, or nil if there is none.
 	local function find_beginning(steps, file, fail, next_)
-		--: is(steps, results.Steps)
+		--: is(steps, results.OperationSequence)
 		--: is(file, files.File)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ Optional(Number) }, {}))
 		--: returns()
-		steps.now(file.read_part({ from_byte = 0, count_bytes = 8 }, function(head)
+		steps.set_current_operation(file.read_part({ from_byte = 0, count_bytes = 8 }, function(head)
 			if head.is ~= "done" then return fail(head) end
 			if head.value:sub(1, #beginning) == beginning then return next_(0) end
 			if head.value:sub(1, 2) ~= "MZ" and head.value:sub(1, 4) ~= "\127ELF" then return next_(nil) end
-			steps.now(file.read_part({ from_byte = 0, count_bytes = PROGRAM }, function(got)
+			steps.set_current_operation(file.read_part({ from_byte = 0, count_bytes = PROGRAM }, function(got)
 				if got.is ~= "done" then return fail(got) end
 				local found = got.value:find(beginning, 1, true)
 				next_(found and found - 1)
@@ -63,14 +63,14 @@ return function(options, kind)
 	end
 
 	local function list(steps, file, fail, next_)
-		--: is(steps, results.Steps)
+		--: is(steps, results.OperationSequence)
 		--: is(file, files.File)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ archives.Listing }, {}))
 		--: returns()
 		find_beginning(steps, file, fail, function(from_byte)
 			if not from_byte then return fail(results.failed("it isn't a " .. kind .. " archive")) end
-			steps.now(files.find_size(file, function(size)
+			steps.set_current_operation(files.find_size(file, function(size)
 				if size.is ~= "done" then return fail(size) end
 				local tail = tail_of(file, from_byte, size.value)
 				local function open()
@@ -83,7 +83,7 @@ return function(options, kind)
 				local items = listing.items
 				local function go_on()
 					--: returns()
-					steps.now(archive.next_entry(function(result)
+					steps.set_current_operation(archive.next_entry(function(result)
 						if result.is ~= "done" then
 							archive.close()
 							return fail(result)
@@ -122,13 +122,13 @@ return function(options, kind)
 		local entry = assert(known[item])
 		local held = entry.first or item
 		local own, stream = known[held] or entry, assert(streams[held])
-		if own.is_encrypted then return { unpacks_before_bytes = own.before_bytes, read_part = function(_, told) return results.later(tools, told, results.failed("it's encrypted")) end } end
+		if own.is_encrypted then return { unpacks_before_bytes = own.before_bytes, read_part = function(_, told) return results.deliver_later(tools, told, results.failed("it's encrypted")) end } end
 		return { unpacks_before_bytes = own.before_bytes + (file.unpacks_before_bytes or 0), read_part = unpacked.reader(tools, function() return stream(own.index) end, held.size_bytes) }
 	end
 
 	return archives.format({ tools = tools, codec = { name = kind, needs_size = true, takes_pieces = false, has_links = false, has_programs = false, has_same_files = false, write = nil, list = list, content = content, recognize = function(file, told)
-		local steps = results.steps()
-		find_beginning(steps, file, told, function(found) told(results.done(found ~= nil)) end)
-		return steps.running
+		local steps = results.create_operation_sequence()
+		find_beginning(steps, file, told, function(found) told(results.success(found ~= nil)) end)
+		return steps.operation
 	end } })
 end

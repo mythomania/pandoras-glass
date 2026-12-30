@@ -12,7 +12,7 @@ local results = require("results")
 local sources = require("software.source")
 
 --: Options = {
---:   tools = results.Tools,
+--:   event_loop = results.EventLoop,
 --:   disk = sources.Disk,
 --:   root = String,
 --:   database = String,
@@ -77,10 +77,10 @@ return function(o)
 	end
 
 	local own = { id = "apk", name = "apk", list = function(told)
-		--: is(told, results.Told(results.WithLosses(List(sources.Package))))
+		--: is(told, results.ResultCallback(results.WithDataLosses(List(sources.Package))))
 		local all, why = read()
-		if not all then return results.later(o.tools, told, results.failed(why or "")) end
-		return results.later(o.tools, told, results.with_losses(all, {}))
+		if not all then return results.deliver_later(o.event_loop, told, results.failed(why or "")) end
+		return results.deliver_later(o.event_loop, told, results.with_losses(all, {}))
 	end, find_owner = function(path)
 		--: is(path, String)
 		return owners[path:sub(1, #o.root) == o.root and path:sub(#o.root + 1) or path]

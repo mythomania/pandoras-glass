@@ -11,8 +11,8 @@ local services = require("dbus.service")
 local values = require("dbus.values")
 
 local PATH = "/org/freedesktop/Notifications"
-local OPTIONS = { within = bus_outcomes.WITHIN_MS }
---: is(OPTIONS, services.Options)
+local OPTIONS = { timeout_ms = bus_outcomes.WITHIN_MS }
+--: is(OPTIONS, services.CallOptions)
 local URGENCIES = { low = 0, normal = 1, critical = 2 }
 --: is(URGENCIES, Map(String, Number))
 -- What NotificationClosed says.
@@ -23,13 +23,13 @@ local USUAL = -1
 local ENTITIES = { ["&"] = "&amp;", ["<"] = "&lt;", [">"] = "&gt;" }
 
 return function(tools, service, program_name)
-	--: is(tools, results.Tools)
+	--: is(tools, results.EventLoop)
 	--: is(service, services.Service)
 	--: is(program_name, String)
 	local object = service.object(PATH)
 	local function abilities(steps, fail, next_)
-		--: is(steps, results.Steps)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(steps, results.OperationSequence)
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ Set(String) }, {}))
 		--: returns()
 		bus_outcomes.ask(steps, false, function(done) return made.call.GetCapabilities(object, OPTIONS, done) end, fail, function(answer)
@@ -41,9 +41,9 @@ return function(tools, service, program_name)
 
 	local function show(notification, told)
 		--: is(notification, notifiers.Notification)
-		--: is(told, results.Told(notifiers.Reaction))
-		--: returns(results.Running)
-		local steps = results.steps()
+		--: is(told, results.ResultCallback(notifiers.Reaction))
+		--: returns(results.Operation)
+		local steps = results.create_operation_sequence()
 		abilities(steps, told, function(can)
 			local id, is_over, is_unwanted, chosen = nil, false, false, nil
 			--: is(id, Optional(Number)); is(chosen, Optional(notifiers.Reaction))
@@ -60,7 +60,7 @@ return function(tools, service, program_name)
 			local function lost(problem)
 				--: is(problem, Optional(problems.Problem))
 				--: returns()
-				finish({ is = "unclear", why = problem and problem.text or "the outcome is unknown" })
+				finish({ is = "unclear", error_message = problem and problem.text or "the outcome is unknown" })
 			end
 			-- It can be chosen or closed before the answer with its number is here.
 			local function once_known(f)
@@ -72,9 +72,9 @@ return function(tools, service, program_name)
 				if not signal then return lost(problem) end
 				once_known(function()
 					if signal.id ~= id then return end
-					if signal.actionKey == WHOLE then chosen = { is = "opened" } else chosen = { is = "chosen", answer = tonumber(signal.actionKey) or 0 } end
+					if signal.actionKey == WHOLE then chosen = { is = "opened" } else chosen = { is = "chosen", answer_index = tonumber(signal.actionKey) or 0 } end
 					-- Some stay on the screen after that, but the person has decided.
-					finish(results.done(chosen))
+					finish(results.success(chosen))
 				end)
 			end)
 			stops[#stops + 1] = made.hear.NotificationClosed(object, function(signal, problem)
@@ -86,7 +86,7 @@ return function(tools, service, program_name)
 					lost(nil)
 				end)
 			end)
-			stops[#stops + 1] = object.there(function(is_there, problem) if not is_there then lost(problem) end end)
+			stops[#stops + 1] = object.subscribe_to_availability(function(is_there, problem) if not is_there then lost(problem) end end)
 			local function take_back(own)
 				--: is(own, Number)
 				--: returns()
@@ -106,12 +106,12 @@ return function(tools, service, program_name)
 			local hints = { urgency = values.variant("y", values.number(URGENCIES[notification.urgency] or 1)) }
 			made.call.Notify(object, program_name, 0, "", notification.title, text, actions, hints, math.floor(notification.shown_ms or USUAL), OPTIONS, function(answer, problem)
 				if is_over then return end
-				if not answer then return finish(bus_outcomes.trouble(problem, true)) end
+				if not answer then return finish(bus_outcomes.error_result_from_problem(problem, true)) end
 				id = answer.id
 				if is_unwanted then return take_back(answer.id) end
 				for _, f in ipairs(early) do f() end
 			end)
-			steps.now({ stop = function()
+			steps.set_current_operation({ cancel = function()
 				if is_over then return end
 				-- Without its number it can't be taken back yet.
 				is_unwanted = true
@@ -119,17 +119,17 @@ return function(tools, service, program_name)
 				if own then take_back(own) end
 			end })
 		end)
-		return steps.running
+		return steps.operation
 	end
 
 	local made = { find_abilities = function(told)
-		--: is(told, results.Told(notifiers.Abilities))
-		local steps = results.steps()
+		--: is(told, results.ResultCallback(notifiers.Abilities))
+		local steps = results.create_operation_sequence()
 		abilities(steps, told, function(can)
 			local own = { has_answers = can.actions == true, says_what_became_of_it = true } --: is(own, notifiers.Abilities)
-			told(results.done(own))
+			told(results.success(own))
 		end)
-		return steps.running
-	end, show = show } --: is(made, notifiers.Notifier)
+		return steps.operation
+	end, show_notification = show } --: is(made, notifiers.Notifier)
 	return made
 end

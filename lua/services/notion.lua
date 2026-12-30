@@ -529,13 +529,13 @@ end
 function M.get_data_source(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Get_data_source_takes)
-	--: is(done, Function({ Optional(Get_data_source_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(Get_data_source_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.data_source_id = M.write_text(arguments.data_source_id)
-	return connection.call("get_data_source", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("get_data_source", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_Get_data_source_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -543,14 +543,14 @@ end
 function M.list_pages(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, List_pages_takes)
-	--: is(done, Function({ Optional(List_pages_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(List_pages_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.data_source_id = M.write_text(arguments.data_source_id)
 	own.body = M.write_List_pages_body(arguments.body)
-	return connection.call("list_pages", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("list_pages", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_List_pages_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -558,13 +558,13 @@ end
 function M.add_page(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Add_page_takes)
-	--: is(done, Function({ Optional(Page), services.Outcome }, {}))
+	--: is(done, Function({ Optional(Page), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.body = M.write_Add_page_body(arguments.body)
-	return connection.call("add_page", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("add_page", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_Page(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -572,13 +572,13 @@ end
 function M.get_page(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Get_page_takes)
-	--: is(done, Function({ Optional(Page), services.Outcome }, {}))
+	--: is(done, Function({ Optional(Page), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.page_id = M.write_text(arguments.page_id)
-	return connection.call("get_page", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("get_page", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_Page(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -586,14 +586,14 @@ end
 function M.change_page(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Change_page_takes)
-	--: is(done, Function({ Optional(Page), services.Outcome }, {}))
+	--: is(done, Function({ Optional(Page), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.page_id = M.write_text(arguments.page_id)
 	own.body = M.write_Change_page_body(arguments.body)
-	return connection.call("change_page", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("change_page", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_Page(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -601,7 +601,7 @@ end
 function M.get_markdown(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Get_markdown_takes)
-	--: is(done, Function({ Optional(Markdown), services.Outcome }, {}))
+	--: is(done, Function({ Optional(Markdown), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
@@ -609,7 +609,7 @@ function M.get_markdown(connection, arguments, done, hearing)
 	own.page_id = M.write_text(arguments.page_id)
 	local v2 = arguments.markdown_version
 	if v2 ~= nil then own.markdown_version = M.write_text(v2) end
-	return connection.call("get_markdown", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("get_markdown", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_Markdown(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -618,14 +618,14 @@ end
 function M.change_markdown(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Change_markdown_takes)
-	--: is(done, Function({ Optional(Markdown), services.Outcome }, {}))
+	--: is(done, Function({ Optional(Markdown), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.page_id = M.write_text(arguments.page_id)
 	own.body = M.write_Change_markdown_body(arguments.body)
-	return connection.call("change_markdown", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("change_markdown", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_Markdown(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end

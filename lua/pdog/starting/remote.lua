@@ -25,7 +25,7 @@ local LEFT_OUT = { XDG_ACTIVATION_TOKEN = true, DESKTOP_STARTUP_ID = true, SSH_A
 
 -- remote, places, saved: nil where no server can be reached
 --: Remote = {
---:   place = Function({ String, results.Told(folders.Folder) }, { results.Running }),
+--:   place = Function({ String, results.ResultCallback(folders.Folder) }, { results.Operation }),
 --:   remote = Optional(remotes.Remote),
 --:   places = Optional(remote_places.Places),
 --:   saved = Optional(Function({}, { List(remote_places.Saved) })),
@@ -45,14 +45,14 @@ local LEFT_OUT = { XDG_ACTIVATION_TOKEN = true, DESKTOP_STARTUP_ID = true, SSH_A
 return function(o)
 	--: is(o, Options)
 	local sys = o.sys
-	local tools = { now_ms = sys.now_ms, unix_time = sys.unix_time, wake = sys.wake, random = sys.random } --: is(tools, remotes.Tools)
-	local ssh = sys.installed and installed.find(sys.installed, "ssh")
+	local tools = { now_ms = sys.now_ms, unix_time = sys.unix_time, schedule = sys.schedule, random = sys.random } --: is(tools, remotes.RemoteFoldersDependencies)
+	local ssh = sys.installed and installed.find_path(sys.installed, "ssh")
 	local network, answering, list_environment = sys.network, sys.answering, sys.list_environment
 	if not ssh or not network or not answering or not list_environment then
 		local why = results.failed("Folders on servers need the program “ssh”, which isn't installed.")
 		local nothing = { place = function(_, told)
-			--: is(told, results.Told(folders.Folder))
-			return results.later(tools, told, why)
+			--: is(told, results.ResultCallback(folders.Folder))
+			return results.deliver_later(tools, told, why)
 		end, remote = nil, close = function() end } --: is(nothing, Remote)
 		return nothing
 	end
@@ -65,22 +65,22 @@ return function(o)
 	local stop, trouble = answering(socket_path, function(line, waiter)
 		local token, kind, hex = line:match("^(%x+) (%a+) (%x*)$")
 		local server = token and remote and remote.server_of_token(token)
-		if not server or not kind or not hex then return waiter.answer("1\n") end
+		if not server or not kind or not hex then return waiter.send_response("1\n") end
 		local text = hex:gsub("%x%x", function(two) return string.char(tonumber(two, 16) or 0) end)
 		local key = server .. "\0" .. text
 		local times = asked_before[key] or 0
 		asked_before[key] = times + 1
 		local question = questions.read(kind, text, server:match("([^@]*)$") or server, times)
 		local label, answer = question.field, nil --: is(answer, Optional(String))
-		local asked = { question = question.title, about = question.about, yes = question.yes, field = label and { label = label, is_password = question.is_hidden } or nil,
-			typed = function(typed) answer = question.answer(typed) end,
-			run = function() waiter.answer("0\n" .. (answer or question.answer(""))) end,
+		local asked = { question = question.title, description = question.description, yes = question.yes, field = label and { label = label, is_password = question.is_hidden } or nil,
+			typed = function(typed) answer = question.response_from_input(typed) end,
+			run = function() waiter.send_response("0\n" .. (answer or question.response_from_input(""))) end,
 			-- After run() this does nothing, as an answer is sent once.
-			closed = function() waiter.answer("1\n") end } --: is(asked, confirms.Asked)
+			closed = function() waiter.send_response("1\n") end } --: is(asked, confirms.Asked)
 		o.confirm(asked)
 	end)
 	if not stop then o.log("Can't ask for passwords of servers: " .. tostring(trouble)) end
-	local made = remotes.new({ tools = tools, read = sftp.service(assert((sys.files.read_file(o.root .. "/data/net/sftp.packets")))), changed = function(server)
+	local made = remotes.new({ dependencies = tools, read = sftp.service(assert((sys.files.read_file(o.root .. "/data/net/sftp.packets")))), on_server_state_changed = function(server)
 		if remote and remote.state(server).is == "there" then for key in pairs(asked_before) do if key:sub(1, #server + 1) == server .. "\0" then asked_before[key] = nil end end end
 		o.changed(server)
 	end, program = function(arguments, token)
@@ -102,13 +102,13 @@ return function(o)
 	remote = made
 	local function saved()
 		local own, out = o.settings().now().saved_servers, {} --: is(out, List(remote_places.Saved))
-		for _, name in ipairs(own.names) do out[#out + 1] = { name = name, address = own.at(name).address.value } end
+		for _, name in ipairs(own.names) do out[#out + 1] = { name = name, address = own.get_table(name).address.value } end
 		table.sort(out, function(a, b) return a.name < b.name end)
 		return out
 	end
 	local places = remote_places({ remote = made, saved = saved, again = o.again,
-		save = function(name, address) return o.settings().change({ o.settings().now().saved_servers.at(name).address.to(address) }) end,
-		forget = function(name) return o.settings().change({ o.settings().now().saved_servers.drop(name) }) end })
+		save = function(name, address) return o.settings().change({ o.settings().now().saved_servers.get_table(name).address.create_change(address) }) end,
+		forget = function(name) return o.settings().change({ o.settings().now().saved_servers.create_remove_change(name) }) end })
 	local made = { place = made.open, remote = made, places = places, saved = saved, close = function()
 		made.close()
 		if stop then stop() end

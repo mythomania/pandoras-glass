@@ -18,9 +18,9 @@ local visiting = require("net.visiting")
 
 local M = {}
 
---: local Running = results.Running
---: local Nothing = results.Nothing
---: Options = { tools = results.Tools, visitor = visiting.Visitor, folder = folders.Folder, kept = folders.Folder, piece_bytes = Number, retry_ms = Number }
+--: local Running = results.Operation
+--: local Nothing = results.NoValue
+--: Options = { tools = results.EventLoop, visitor = visiting.Visitor, folder = folders.Folder, kept = folders.Folder, piece_bytes = Number, retry_ms = Number }
 --: Piece = { at = Number, file = folders.PlacedFile }
 --: Record = { address = String, name = String, tag = Optional(String), total = Optional(Number), is_paused = Boolean, is_complete = Boolean, failure = String }
 
@@ -60,7 +60,7 @@ end
 
 function M.open(options, told)
 	--: is(options, Options)
-	--: is(told, results.Told(downloads.Downloads))
+	--: is(told, results.ResultCallback(downloads.Downloads))
 	--: returns(Running)
 	local tools, all, last_number = options.tools, {}, 0
 	--: is(all, List(downloads.Download))
@@ -86,7 +86,7 @@ function M.open(options, told)
 		end
 		local function tell()
 			last_told = tools.now_ms()
-			for one in pairs(followers) do one.heard(state()) end
+			for one in pairs(followers) do one.on_event(state()) end
 		end
 
 		-- What is done with the disk, one after the other, so that nothing overtakes.
@@ -95,7 +95,7 @@ function M.open(options, told)
 		local function work()
 			local job = table.remove(jobs, 1)
 			is_working = job ~= nil
-			if job then job(function() tools.wake(work, tools.now_ms()) end) end
+			if job then job(function() tools.schedule(work, tools.now_ms()) end) end
 		end
 		local function then_(job)
 			--: is(job, Function({ Function({}, {}) }, {}))
@@ -103,13 +103,13 @@ function M.open(options, told)
 			jobs[#jobs + 1] = job
 			if not is_working then
 				is_working = true
-				tools.wake(work, tools.now_ms())
+				tools.schedule(work, tools.now_ms())
 			end
 		end
 		local function halt()
 			local running = loading
 			round, is_loading, loading = round + 1, false, nil
-			if running then running.stop() end
+			if running then running.cancel() end
 		end
 		local function save(is_done)
 			--: is(is_done, Function({ results.Result(Nothing) }, {}))
@@ -124,7 +124,7 @@ function M.open(options, told)
 				replace(json.write({ is = "object", fields = fields }), function(result)
 					if result.is == "done" then
 						record_file = result.value
-						is_done(results.nothing)
+						is_done(results.success_without_value)
 					else is_done(result) end
 					next_()
 				end)
@@ -151,11 +151,11 @@ function M.open(options, told)
 						-- What came after it is of no use without it.
 						kept_bytes = 0
 						for _, one in ipairs(pieces) do kept_bytes = kept_bytes + (one.file.file.size_bytes or 0) end
-						fail("it can't be kept: " .. results.why(result))
+						fail("it can't be kept: " .. results.error_message_from_result(result))
 					end
 					next_()
 				end
-				--: is(added, results.Told(folders.PlacedFile))
+				--: is(added, results.ResultCallback(folders.PlacedFile))
 				local add_file = sub.add_file
 				if add_file then add_file({ name = ("%015d"):format(at), content = content }, added) else added(results.failed(NOTHING_ADDED)) end
 			end)
@@ -166,10 +166,10 @@ function M.open(options, told)
 				local function go(_)
 					local one = table.remove(pieces)
 					local remove = one and one.file.remove
-					if remove then remove(go) elseif one then go(results.nothing) else next_() end
+					if remove then remove(go) elseif one then go(results.success_without_value) else next_() end
 				end
-				--: is(go, results.Told(Nothing))
-				go(results.nothing)
+				--: is(go, results.ResultCallback(Nothing))
+				go(results.success_without_value)
 			end)
 		end
 
@@ -181,7 +181,7 @@ function M.open(options, told)
 					--: is(name, String)
 					--: returns()
 					if result.is ~= "done" then
-						fail("it can't be put into the folder: " .. results.why(result))
+						fail("it can't be put into the folder: " .. results.error_message_from_result(result))
 						return next_()
 					end
 					record.name, record.is_complete, record.total = name, true, kept_bytes
@@ -234,15 +234,15 @@ function M.open(options, told)
 							local one = pieces[i]
 							if not one then
 								writing.finish(function(result)
-									if result.is ~= "done" then return writing.give_up(function() finish(result, name) end) end
+									if result.is ~= "done" then return writing.cancel(function() finish(result, name) end) end
 									finish(result, name)
 								end)
 								return
 							end
 							one.file.file.read(function(content)
-								if content.is ~= "done" then return writing.give_up(function() finish(content, name) end) end
+								if content.is ~= "done" then return writing.cancel(function() finish(content, name) end) end
 								writing.write(content.value, function(written)
-									if written.is ~= "done" then return writing.give_up(function() finish(written, name) end) end
+									if written.is ~= "done" then return writing.cancel(function() finish(written, name) end) end
 									copy(i + 1)
 								end)
 							end)
@@ -263,7 +263,7 @@ function M.open(options, told)
 			local own_round = round
 			flush()
 			tell()
-			tools.wake(function() if own_round == round then run() end end, tools.now_ms() + (again_in_ms or math.min(options.retry_ms * 2 ^ (tries - 1), LONGEST_WAIT_MS)))
+			tools.schedule(function() if own_round == round then run() end end, tools.now_ms() + (again_in_ms or math.min(options.retry_ms * 2 ^ (tries - 1), LONGEST_WAIT_MS)))
 		end
 		run = function()
 			if record.is_paused or record.is_complete or record.failure ~= "" or is_removed or is_loading then return end
@@ -318,12 +318,12 @@ function M.open(options, told)
 					buffer[#buffer + 1], buffered = bytes, buffered + #bytes
 					if buffered >= options.piece_bytes then flush() end
 					if tools.now_ms() - last_told >= TELL_MS then tell() end
-				end, ended = function(trouble)
+				end, on_ended = function(trouble)
 					if own_round ~= round then return end
 					if problem then return retry(problem, again_in_ms) end
 					if trouble and not is_all then
-						if trouble.is == "failed" then return fail(trouble.why) end
-						return retry(results.why(trouble), nil)
+						if trouble.is == "failed" then return fail(trouble.error_message) end
+						return retry(results.error_message_from_result(trouble), nil)
 					end
 					flush()
 					is_loading, loading = false, nil
@@ -337,17 +337,17 @@ function M.open(options, told)
 		end
 
 		if record.is_complete and #pieces > 0 then start_over() end
-		local own = { read_state = function(told_state) return results.later(tools, told_state, results.done(state())) end, follow = function(follower)
-			tools.wake(function()
+		local own = { read_state = function(told_state) return results.deliver_later(tools, told_state, results.success(state())) end, follow = function(follower)
+			tools.schedule(function()
 				if followers[follower] == nil then
 					followers[follower] = true
-					follower.started({ can_have_missed_some = false })
-					follower.heard(state())
+					follower.started({ can_have_missed_events = false })
+					follower.on_event(state())
 				end
 			end, tools.now_ms())
-			return { stop = function() followers[follower] = nil end }
+			return { cancel = function() followers[follower] = nil end }
 		end, pause = function(told_it)
-			if record.is_complete or record.failure ~= "" then return results.later(tools, told_it, results.nothing) end
+			if record.is_complete or record.failure ~= "" then return results.deliver_later(tools, told_it, results.success_without_value) end
 			halt()
 			flush()
 			record.is_paused, why = true, ""
@@ -355,16 +355,16 @@ function M.open(options, told)
 				tell()
 				told_it(result)
 			end)
-			return { stop = function() end }
+			return { cancel = function() end }
 		end, go_on = function(told_it)
-			if not (record.is_paused or record.failure ~= "") then return results.later(tools, told_it, results.nothing) end
+			if not (record.is_paused or record.failure ~= "") then return results.deliver_later(tools, told_it, results.success_without_value) end
 			record.is_paused, record.failure, tries = false, "", 0
 			save(function(result)
 				told_it(result)
 				tell()
 				run()
 			end)
-			return { stop = function() end }
+			return { cancel = function() end }
 		end, remove = function(told_it)
 			halt()
 			is_removed = true
@@ -379,42 +379,42 @@ function M.open(options, told)
 					next_()
 				end)
 			end)
-			return { stop = function() end }
+			return { cancel = function() end }
 		end } --: is(own, downloads.Download)
 		is_me = function(one) return one == own end
 		all[#all + 1] = own
-		tools.wake(run, tools.now_ms())
+		tools.schedule(run, tools.now_ms())
 		return own
 	end
 
-	local steps = results.steps()
+	local steps = results.create_operation_sequence()
 	local function finish()
 		local made = { start = function(address, told_it)
 			local read = addresses.read(address)
-			if not read or read.scheme ~= "http" and read.scheme ~= "https" then return results.later(tools, told_it, results.failed("only addresses on the web can be loaded")) end
+			if not read or read.scheme ~= "http" and read.scheme ~= "https" then return results.deliver_later(tools, told_it, results.failed("only addresses on the web can be loaded")) end
 			local record = { address = address, name = name_of(read, nil), tag = nil, total = nil, is_paused = false, is_complete = false, failure = "" } --: is(record, Record)
-			local own, add_folder = results.steps(), options.kept.add_folder
-			if not add_folder then return results.later(tools, told_it, results.failed(NOTHING_ADDED)) end
+			local own, add_folder = results.create_operation_sequence(), options.kept.add_folder
+			if not add_folder then return results.deliver_later(tools, told_it, results.failed(NOTHING_ADDED)) end
 			last_number = last_number + 1
-			own.now(add_folder(("%06d"):format(last_number), function(added)
+			own.set_current_operation(add_folder(("%06d"):format(last_number), function(added)
 				if added.is ~= "done" then return told_it(added) end
 				local add_file = added.value.add_file
 				if not add_file then return told_it(results.failed(NOTHING_ADDED)) end
-				own.now(add_file({ name = RECORD, content = json.write({ is = "object", fields = { address = address, name = record.name } }) }, function(kept)
+				own.set_current_operation(add_file({ name = RECORD, content = json.write({ is = "object", fields = { address = address, name = record.name } }) }, function(kept)
 					if kept.is ~= "done" then return told_it(kept) end
-					told_it(results.done(make(added.value, record, kept.value.file, {})))
+					told_it(results.success(make(added.value, record, kept.value.file, {})))
 				end))
 			end))
-			return own.running
+			return own.operation
 		end, start_torrent = nil, limit_speed = nil, list = function(told_it)
 			local copy = {}
 			--: is(copy, List(downloads.Download))
 			for i, one in ipairs(all) do copy[i] = one end
-			return results.later(tools, told_it, results.done(copy))
+			return results.deliver_later(tools, told_it, results.success(copy))
 		end } --: is(made, downloads.Downloads)
-		told(results.done(made))
+		told(results.success(made))
 	end
-	steps.now(results.list_all(options.kept.list, function(listed)
+	steps.set_current_operation(results.list_all(options.kept.list, function(listed)
 		--: is(listed, results.Result(List(folders.Entry)))
 		if listed.is ~= "done" then return told(listed) end
 		local left = listed.value
@@ -427,7 +427,7 @@ function M.open(options, told)
 			if one.is ~= "folder" then return go() end
 			last_number = math.max(last_number, tonumber(one.name) or 0)
 			local sub = one
-			steps.now(results.list_all(sub.list, function(inner)
+			steps.set_current_operation(results.list_all(sub.list, function(inner)
 				--: is(inner, results.Result(List(folders.Entry)))
 				if inner.is ~= "done" then return told(inner) end
 				local pieces, record_file = {}, nil
@@ -447,7 +447,7 @@ function M.open(options, told)
 				local found = record_file
 				-- It ended before anything was known of it.
 				if not found then return go() end
-				steps.now(found.read(function(content)
+				steps.set_current_operation(found.read(function(content)
 					if content.is ~= "done" then return told(content) end
 					local record = read_record(content.value)
 					if record then make(sub, record, found, pieces) end
@@ -457,7 +457,7 @@ function M.open(options, told)
 		end
 		go()
 	end))
-	return steps.running
+	return steps.operation
 end
 
 return M

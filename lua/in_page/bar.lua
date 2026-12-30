@@ -31,7 +31,7 @@ M.BUTTONS = "buttons"
 
 --: local Difference = parts.Difference
 --: local Rule = Function({ String }, { Optional(looks.Rule) })
---: Options = { tabs_above = Boolean, title = String, above = List(parts.Above), controls = List(presentations.Control), seen = seens.Seen, rule = Rule, opened = Optional(String), open_chooser = Function({ Optional(String) }, {}), close = Optional(Function({}, {})), menu = Function({}, { List(things.Item) }) }
+--: Options = { tabs_above = Boolean, title = String, above = List(parts.Above), controls = List(presentations.Control), seen = seens.Theme, rule = Rule, opened = Optional(String), open_chooser = Function({ Optional(String) }, {}), close = Optional(Function({}, {})), menu = Function({}, { List(things.Item) }) }
 --: local PictureOf = Function({ String, Number, Number }, { paints.Image })
 --: Made = { group = things.Group, panels = List(things.Dialog) }
 --: Bar = { of = Function({ Options }, { Made }), pictures = Function({ String }, { Optional(paints.Image) }) }
@@ -39,65 +39,65 @@ M.BUTTONS = "buttons"
 local function halo_of(name, colors)
 	--: is(name, String); is(colors, markings.Colors)
 	--: returns(Optional(looks.Halo))
-	local halo = colors.halo
+	local halo = colors.text_halo
 	if not halo then return nil end
-	return { color = looks.color(name, halo.color), wide = halo.wide }
+	return { color = looks.color(name, halo.color), width_em = halo.width_em }
 end
 
 local function danger_halo(name, colors)
 	--: is(name, String); is(colors, markings.Colors)
 	--: returns(Optional(looks.Halo))
 	local halo = colors.danger_halo
-	return halo and { color = looks.color(name, halo.color), wide = halo.wide } or nil
+	return halo and { color = looks.color(name, halo.color), width_em = halo.width_em } or nil
 end
 local DESTRUCTIVE, ON = { "destructive" }, { "on" } --: is(DESTRUCTIVE, List(String)); is(ON, List(String))
 
-local with_rules = weak.create() --: is(with_rules, weak.Weak(looks.Sheet, looks.Sheet))
+local with_rules = weak.create() --: is(with_rules, weak.WeakTable(looks.Sheet, looks.Sheet))
 function M.with_rules(sheet, seen)
-	--: is(sheet, looks.Sheet); is(seen, seens.Seen)
+	--: is(sheet, looks.Sheet); is(seen, seens.Theme)
 	--: returns(looks.Sheet)
 	local known = with_rules.get(sheet)
 	if known then return known end
-	local marking, panel, changed = seen.marking, seen.panel, code_colors.changed(seen.colors.ink)
+	local marking, panel, changed = seen.marking, seen.panel, code_colors.get_diff_background_colors(seen.colors.ink)
 	local halo, panel_halo = halo_of("bar_halo", marking), halo_of("bar_panel_halo", panel)
 	local fill, line, active = looks.color("bar_menu", marking.fill), looks.color("bar_line", marking.line), looks.color("bar_active", marking.active)
-	local destructive = { state = "destructive", color = looks.color("bar_danger", marking.danger), halo = danger_halo("bar_danger_halo", marking) } --: is(destructive, looks.When)
+	local destructive = { state = "destructive", color = looks.color("bar_danger", marking.danger), text_halo = danger_halo("bar_danger_halo", marking) } --: is(destructive, looks.ConditionalStyle)
 	local all = {} --: is(all, looks.Sheet)
 	for name, rule in pairs(sheet) do all[name] = rule end
-	all.bar = { lay = { kind = "across", gap = 0.25 }, across = 0.5, down = 0.25 }
-	all.bar_buttons = { lay = { kind = "across", gap = 0.25 } }
-	all.bar_toolbar = { lay = { kind = "across", gap = 0.5 } }
-	all.bar_range = { least_w = 8 }
-	all[LEVELS] = { least_w = 6, most_w = 6 }
-	all.bar_short_range = { most_w = 5 }
-	all.bar_path = { lay = { kind = "across", gap = 0.25 } }
-	all.bar_above = { down = 0.25, when = { { hovered = true, solid = 0.7 } } }
-	all.bar_between = { down = 0.25, solid = 0.5 }
-	all.bar_name = { weight = 600, down = 0.25 }
-	all.bar_line = { size = 0.875, solid = 0.75, down = 0.25 }
-	all.bar_press = { across = 0.625, down = 0.375, round = 0.375, when = { { hovered = true, fill = looks.color("bar_pointed", 0x20808080) }, { state = "destructive", color = looks.color("bar_panel_danger", panel.danger), halo = danger_halo("bar_panel_danger_halo", panel) } } }
+	all.bar = { layout = { kind = "across", gap_rem = 0.25 }, padding_inline_rem = 0.5, padding_block_rem = 0.25 }
+	all.bar_buttons = { layout = { kind = "across", gap_rem = 0.25 } }
+	all.bar_toolbar = { layout = { kind = "across", gap_rem = 0.5 } }
+	all.bar_range = { min_width_rem = 8 }
+	all[LEVELS] = { min_width_rem = 6, max_width_rem = 6 }
+	all.bar_short_range = { max_width_rem = 5 }
+	all.bar_path = { layout = { kind = "across", gap_rem = 0.25 } }
+	all.bar_above = { padding_block_rem = 0.25, conditional_styles = { { hovered = true, solid = 0.7 } } }
+	all.bar_between = { padding_block_rem = 0.25, solid = 0.5 }
+	all.bar_name = { weight = 600, padding_block_rem = 0.25 }
+	all.bar_line = { size = 0.875, solid = 0.75, padding_block_rem = 0.25 }
+	all.bar_press = { padding_inline_rem = 0.625, padding_block_rem = 0.375, corner_radius_rem = 0.375, conditional_styles = { { hovered = true, fill = looks.color("bar_pointed", 0x20808080) }, { state = "destructive", color = looks.color("bar_panel_danger", panel.danger), text_halo = danger_halo("bar_panel_danger_halo", panel) } } }
 	-- As opaque as what is beside a window on the desktop, whatever is behind the window.
-	all.bar_button = { across = 0.625, down = 0.375, round = 0.375, line = line, fill = fill, halo = halo, when = { { hovered = true, fill = active }, { state = "on", fill = active }, destructive } }
+	all.bar_button = { padding_inline_rem = 0.625, padding_block_rem = 0.375, corner_radius_rem = 0.375, line = line, fill = fill, text_halo = halo, conditional_styles = { { hovered = true, fill = active }, { state = "on", fill = active }, destructive } }
 	-- One of a few choices that stay in view: joined, the current one marked.
-	all.bar_segments = { lay = { kind = "across", gap = 0 }, round = 0.375, line = line, fill = fill, halo = halo }
-	all.bar_segment = { across = 0.5, down = 0.375, round = 0.375, when = { { hovered = true, fill = active }, { state = "on", fill = active } } }
+	all.bar_segments = { layout = { kind = "across", gap_rem = 0 }, corner_radius_rem = 0.375, line = line, fill = fill, text_halo = halo }
+	all.bar_segment = { padding_inline_rem = 0.5, padding_block_rem = 0.375, corner_radius_rem = 0.375, conditional_styles = { { hovered = true, fill = active }, { state = "on", fill = active } } }
 	-- The tabs of the window: each is its name and a button that closes it, and the one that is shown is marked.
-	all.bar_tabs = { lay = { kind = "across", gap = 0.25 } }
-	all.bar_tab = { lay = { kind = "across", gap = 0 }, round = 0.375, line = line, fill = fill, halo = halo, when = { { state = "on", fill = active } } }
-	all.bar_tab_part = { across = 0.5, down = 0.25, round = 0.375, when = { { hovered = true, fill = active } } }
-	all.changes = { lay = { kind = "down", gap = 0.75 }, across = 0.75, down = 0.5 }
-	all.change = { lay = { kind = "down" } }
-	all.added = { fill = looks.color("added", changed.added), across = 0.25 }
-	all.removed = { fill = looks.color("removed", changed.removed), across = 0.25 }
+	all.bar_tabs = { layout = { kind = "across", gap_rem = 0.25 } }
+	all.bar_tab = { layout = { kind = "across", gap_rem = 0 }, corner_radius_rem = 0.375, line = line, fill = fill, text_halo = halo, conditional_styles = { { state = "on", fill = active } } }
+	all.bar_tab_part = { padding_inline_rem = 0.5, padding_block_rem = 0.25, corner_radius_rem = 0.375, conditional_styles = { { hovered = true, fill = active } } }
+	all.changes = { layout = { kind = "down", gap_rem = 0.75 }, padding_inline_rem = 0.75, padding_block_rem = 0.5 }
+	all.change = { layout = { kind = "down" } }
+	all.added = { fill = looks.color("added", changed.added), padding_inline_rem = 0.25 }
+	all.removed = { fill = looks.color("removed", changed.removed), padding_inline_rem = 0.25 }
 	all.bar_pale = { size = 0.875, solid = 0.75 }
-	all.bar_panel = { lay = { kind = "down", gap = 0.625 }, across = 0.875, down = 0.75, round = 0.5, line = looks.color("bar_panel_line", panel.line), fill = looks.color("bar_panel_fill", panel.fill), halo = panel_halo }
-	all.bar_groups = { lay = { kind = "tiles", gap = 1.25, least = 9 } }
-	all.bar_group = { lay = { kind = "down", gap = 0.25 } }
-	all.bar_one = { spread = true, lay = { kind = "down", gap = 0.25 } }
-	all.bar_field = { across = 0.375, down = 0.25, round = 0.375, line = looks.color("bar_line", seen.colors.line) }
+	all.bar_panel = { layout = { kind = "down", gap_rem = 0.625 }, padding_inline_rem = 0.875, padding_block_rem = 0.75, corner_radius_rem = 0.5, line = looks.color("bar_panel_line", panel.line), fill = looks.color("bar_panel_fill", panel.fill), text_halo = panel_halo }
+	all.bar_groups = { layout = { kind = "tiles", gap_rem = 1.25, min_column_width_rem = 9 } }
+	all.bar_group = { layout = { kind = "down", gap_rem = 0.25 } }
+	all.bar_one = { spread = true, layout = { kind = "down", gap_rem = 0.25 } }
+	all.bar_field = { padding_inline_rem = 0.375, padding_block_rem = 0.25, corner_radius_rem = 0.375, line = looks.color("bar_line", seen.colors.line) }
 	-- As the marking menu of a window on the desktop.
-	all.menu = { fill = fill, line = line, round = 0.375, down = 0.25, halo = halo }
-	all.item = { across = 0.75, down = 0.375, when = { { active = true, fill = active }, destructive } }
+	all.menu = { fill = fill, line = line, corner_radius_rem = 0.375, padding_block_rem = 0.25, text_halo = halo }
+	all.item = { padding_inline_rem = 0.75, padding_block_rem = 0.375, conditional_styles = { { active = true, fill = active }, destructive } }
 	local out = looks.sheet(all)
 	with_rules.set(sheet, out)
 	return out
@@ -111,15 +111,15 @@ function M.changes(difference, go, rule)
 	--: is(difference, Difference); is(go, Function({ Number }, {})); is(rule, Rule)
 	--: returns(things.Group)
 	local regions, left = difference.regions, MOST_CHANGED
-	local children = { { kind = "text", key = "count", look = rule("bar_pale"), text = #regions == 1 and "1 change" or #regions .. " changes", live = "status" } } --: is(children, List(things.Thing))
+	local children = { { kind = "text", key = "count", style_rule = rule("bar_pale"), text = #regions == 1 and "1 change" or #regions .. " changes", live = "status" } } --: is(children, List(things.PageElement))
 	for _, region in ipairs(regions) do
 		if left <= 0 then
-			children[#children + 1] = { kind = "text", key = "more", look = rule("bar_pale"), text = "The other changes aren't shown." }
+			children[#children + 1] = { kind = "text", key = "more", style_rule = rule("bar_pale"), text = "The other changes aren't shown." }
 			break
 		end
 		local line = region.from_after + 1
 		local name = region.to_after > line and "Lines " .. line .. "–" .. region.to_after or "Line " .. line
-		local inside = { { kind = "button", key = "go", look = rule("bar_press"), text = name, press = function() go(line) end } } --: is(inside, List(things.Thing))
+		local inside = { { kind = "button", key = "go", style_rule = rule("bar_press"), text = name, press = function() go(line) end } } --: is(inside, List(things.PageElement))
 		local function add(key, sign, lines, from, to)
 			--: is(key, String); is(sign, String); is(lines, List(String)); is(from, Number); is(to, Number)
 			--: returns()
@@ -128,13 +128,13 @@ function M.changes(difference, go, rule)
 			for i = from + 1, last do some[#some + 1] = sign .. " " .. (lines[i] or "") end
 			left = left - (last - from)
 			if last < to then some[#some + 1] = "…" end
-			inside[#inside + 1] = { kind = "text", key = key, look = rule(key), letters = "fixed", text = table.concat(some, "\n") }
+			inside[#inside + 1] = { kind = "text", key = key, style_rule = rule(key), letters = "fixed", text = table.concat(some, "\n") }
 		end
 		add("removed", "−", difference.before, region.from_before, region.to_before)
 		add("added", "+", difference.after, region.from_after, region.to_after)
-		children[#children + 1] = { kind = "group", key = region.from_before .. " " .. region.from_after, look = rule("change"), label = name, children = inside }
+		children[#children + 1] = { kind = "group", key = region.from_before .. " " .. region.from_after, style_rule = rule("change"), label = name, children = inside }
 	end
-	return { kind = "group", key = "changes", look = rule("changes"), label = "Changes", children = children }
+	return { kind = "group", key = "changes", style_rule = rule("changes"), label = "Changes", children = children }
 end
 
 -- Exactly one of these, as a list's source.
@@ -164,24 +164,24 @@ end
 local function panel_of(own, is_open, close, rule)
 	--: is(own, choosers.Chooser); is(is_open, Boolean); is(close, Function({}, {})); is(rule, Rule)
 	--: returns(things.Dialog)
-	local children = {} --: is(children, List(things.Thing))
+	local children = {} --: is(children, List(things.PageElement))
 	if is_open then
 		local field, clear = own.field, own.clear
-		local labeled, others = {}, {} --: is(labeled, List(things.Thing)); is(others, List(things.Thing))
+		local labeled, others = {}, {} --: is(labeled, List(things.PageElement)); is(others, List(things.PageElement))
 		for i, group in ipairs(own.groups()) do
 			local label, kind = group.label, group.is
-			local inside = {} --: is(inside, List(things.Thing))
-			if label ~= "" then inside[1] = { kind = "text", key = "label", look = rule("bar_pale"), text = label } end
+			local inside = {} --: is(inside, List(things.PageElement))
+			if label ~= "" then inside[1] = { kind = "text", key = "label", style_rule = rule("bar_pale"), text = label } end
 			if kind == "one" then
 				local value = nil --: is(value, Optional(String))
-				for _, one in ipairs(group.choices) do if one.is_on and not value then value = one.id end end
-				inside[#inside + 1] = { kind = "one_of", key = "choices", look = rule("bar_one"), label = label ~= "" and label or own.label, source = source_of(group.choices), value = value, set = function(id) own.pick(id) end }
+				for _, one in ipairs(group.choices) do if one.is_checked and not value then value = one.id end end
+				inside[#inside + 1] = { kind = "one_of", key = "choices", style_rule = rule("bar_one"), label = label ~= "" and label or own.label, source = source_of(group.choices), value = value, set = function(id) own.pick(id) end }
 			else
 				for _, one in ipairs(group.choices) do
-					local id, note = one.id, one.note
+					local id, note = one.id, one.secondary_text
 					local text = note and one.label .. " (" .. note .. ")" or one.label
-					if kind == "any" then inside[#inside + 1] = { kind = "check", key = id, text = text, checked = tostring(one.is_on), set = function() own.pick(id) end }
-					else inside[#inside + 1] = { kind = "button", key = id, look = rule("bar_press"), states = one.is_destructive and DESTRUCTIVE or nil, text = text, label = one.label, press = function()
+					if kind == "any" then inside[#inside + 1] = { kind = "check", key = id, text = text, checked_state = tostring(one.is_checked), set = function() own.pick(id) end }
+					else inside[#inside + 1] = { kind = "button", key = id, style_rule = rule("bar_press"), states = one.is_destructive and DESTRUCTIVE or nil, text = text, label = one.label, press = function()
 						own.pick(id)
 						close()
 					end } end
@@ -189,21 +189,21 @@ local function panel_of(own, is_open, close, rule)
 			end
 			if #group.choices > 0 then
 				local to = label ~= "" and labeled or others
-				to[#to + 1] = { kind = "group", key = tostring(i - 1), look = rule("bar_group"), label = label ~= "" and label or own.label, children = inside }
+				to[#to + 1] = { kind = "group", key = tostring(i - 1), style_rule = rule("bar_group"), label = label ~= "" and label or own.label, children = inside }
 			end
 		end
-		if field then children[1] = { kind = "field", key = "field", look = rule("bar_field"), label = own.label, field = field, done = function(how) if how == "enter" then close() end end } end
-		if #labeled > 0 then children[#children + 1] = { kind = "group", key = "groups", look = rule("bar_groups"), children = labeled } end
+		if field then children[1] = { kind = "field", key = "field", style_rule = rule("bar_field"), label = own.label, field = field, on_editing_ended = function(how) if how == "enter" then close() end end } end
+		if #labeled > 0 then children[#children + 1] = { kind = "group", key = "groups", style_rule = rule("bar_groups"), children = labeled } end
 		for _, one in ipairs(others) do children[#children + 1] = one end
 		if clear and own.is_kept() then
-			children[#children + 1] = { kind = "button", key = "clear", look = rule("bar_press"), text = "Remove " .. texts.fold(own.label), press = function()
+			children[#children + 1] = { kind = "button", key = "clear", style_rule = rule("bar_press"), text = "Remove " .. texts.fold(own.label), press = function()
 				clear()
 				close()
 			end }
 		end
-		children[#children + 1] = { kind = "button", key = "close", look = rule("bar_press"), text = "Close", press = close }
+		children[#children + 1] = { kind = "button", key = "close", style_rule = rule("bar_press"), text = "Close", press = close }
 	end
-	return { kind = "dialog", key = "chooser " .. own.id, look = rule("bar_panel"), name = own.label, open = is_open, close = close, children = children }
+	return { kind = "dialog", key = "chooser " .. own.id, style_rule = rule("bar_panel"), name = own.label, open = is_open, close = close, children = children }
 end
 
 function M.new(picture_of)
@@ -239,23 +239,23 @@ function M.new(picture_of)
 	local function tools_of(own, run, rule, color)
 		--: is(own, toolbars.Toolbar); is(run, Optional(Function({ String }, {}))); is(rule, Rule); is(color, Number)
 		--: returns(things.Group)
-		local out = {} --: is(out, List(things.Thing))
-		for _, part in ipairs(own.parts()) do
+		local out = {} --: is(out, List(things.PageElement))
+		for _, part in ipairs(own.list_items()) do
 			if part.is == "button" then
 				local id, picture = part.id, sign_picture(part.sign, color)
-				out[#out + 1] = { kind = "button", key = id, look = rule("bar_button"), text = picture and "" or part.label, label = part.label, press = function() if run then run(id) end end, picture = picture }
+				out[#out + 1] = { kind = "button", key = id, style_rule = rule("bar_button"), text = picture and "" or part.label, label = part.label, press = function() if run then run(id) end end, picture = picture }
 			elseif part.is == "slider" then
 				local slider = part --: is(slider, toolbars.Slider)
 				local value, text, set = slider.value, slider.text, slider.set
-				out[#out + 1] = { kind = "range", key = slider.id, look = rule(slider.wide and "bar_short_range" or "bar_range"), label = slider.label, value = value(), text = text(), set = set, wave = slider.peaks and slider.peaks() or nil }
+				out[#out + 1] = { kind = "range", key = slider.id, style_rule = rule(slider.width_px and "bar_short_range" or "bar_range"), label = slider.label, value = value(), text = text(), set = set, waveform = slider.peaks and slider.peaks() or nil }
 			elseif part.is == "levels" then
 				-- Its shape comes from in_page.playing_here while something sounds, not from here.
 				local id, action = part.id, part.action or part.id
-				out[#out + 1] = { kind = "button", key = id, look = rule(LEVELS), text = "", label = part.label, press = function() if run then run(action) end end }
-			elseif part.is == "text" then out[#out + 1] = { kind = "text", key = part.id, look = rule("bar_line"), text = part.text }
+				out[#out + 1] = { kind = "button", key = id, style_rule = rule(LEVELS), text = "", label = part.label, press = function() if run then run(action) end end }
+			elseif part.is == "text" then out[#out + 1] = { kind = "text", key = part.id, style_rule = rule("bar_line"), text = part.text }
 			else end
 		end
-		return { kind = "group", key = "toolbar " .. own.id, look = rule("bar_toolbar"), label = own.label, children = out }
+		return { kind = "group", key = "toolbar " .. own.id, style_rule = rule("bar_toolbar"), label = own.label, children = out }
 	end
 
 	return { pictures = function(name) return drawn[name] end, of = function(o)
@@ -269,44 +269,44 @@ function M.new(picture_of)
 			return sign_picture(name, is_destructive and seen.marking.danger or ink)
 		end
 		local path, bar, tools, first, choices, actions, last = {}, {}, {}, {}, {}, {}, {}
-		--: is(path, List(things.Thing)); is(bar, List(things.Thing)); is(tools, List(things.Thing)); is(first, List(things.Thing)); is(choices, List(things.Thing)); is(actions, List(things.Thing)); is(last, List(things.Thing))
-		local playing = {} --: is(playing, List(things.Thing))
+		--: is(path, List(things.PageElement)); is(bar, List(things.PageElement)); is(tools, List(things.PageElement)); is(first, List(things.PageElement)); is(choices, List(things.PageElement)); is(actions, List(things.PageElement)); is(last, List(things.PageElement))
+		local playing = {} --: is(playing, List(things.PageElement))
 		local panels, has_name = {}, false --: is(panels, List(things.Dialog))
-		local strip = nil --: is(strip, Optional(things.Thing))
+		local strip = nil --: is(strip, Optional(things.PageElement))
 		for _, one in ipairs(o.above) do
-			path[#path + 1] = { kind = "link", key = one.to, look = rule("bar_above"), text = one.name, to = one.to }
-			path[#path + 1] = { kind = "text", key = one.to .. " /", look = rule("bar_between"), text = "/" }
+			path[#path + 1] = { kind = "link", key = one.to, style_rule = rule("bar_above"), text = one.name, target_url = one.to }
+			path[#path + 1] = { kind = "text", key = one.to .. " /", style_rule = rule("bar_between"), text = "/" }
 		end
 		for _, one in ipairs(o.controls) do if one.id == "name" then has_name = true end end
 		-- Elsewhere, what is said or asked takes the place of the name.
-		if not has_name then path[#path + 1] = { kind = "heading", key = "name", look = rule("bar_name"), text = o.title } end
+		if not has_name then path[#path + 1] = { kind = "heading", key = "name", style_rule = rule("bar_name"), text = o.title } end
 		for _, one in ipairs(o.controls) do
-			local field, done, chooser, buttons, run = one.field, one.done, one.chooser, one.buttons, one.run
+			local field, done, chooser, buttons, run = one.field, one.on_editing_finished, one.chooser, one.buttons, one.run
 			local toolbar = one.toolbar
 			if one.id == "name" then
-				path[#path + 1] = { kind = "heading", key = "name", look = rule("bar_name"), text = one.label }
-				if #one.lines > 0 then bar[#bar + 1] = { kind = "text", key = "lines", look = rule("bar_line"), text = table.concat(one.lines, "\n") } end
+				path[#path + 1] = { kind = "heading", key = "name", style_rule = rule("bar_name"), text = one.label }
+				if #one.lines > 0 then bar[#bar + 1] = { kind = "text", key = "lines", style_rule = rule("bar_line"), text = table.concat(one.lines, "\n") } end
 			elseif one.id == "said" then
-				bar[#bar + 1] = { kind = "text", key = "said", look = rule("bar_line"), text = one.label, live = "status" }
+				bar[#bar + 1] = { kind = "text", key = "said", style_rule = rule("bar_line"), text = one.label, live = "status" }
 			elseif one.id == "typed" and field then
-				bar[#bar + 1] = { kind = "field", key = "typed", look = rule("bar_field"), label = one.label, field = field, done = function(how)
+				bar[#bar + 1] = { kind = "field", key = "typed", style_rule = rule("bar_field"), label = one.label, field = field, on_editing_ended = function(how)
 					local text = nil --: is(text, Optional(String))
 					if how == "enter" then text = field:text() end
 					if done then done(text) end
 				end }
 			elseif one.id == "tabs" and one.tabs then
-				local all = {} --: is(all, List(things.Thing))
+				local all = {} --: is(all, List(things.PageElement))
 				for i, tab in ipairs(one.tabs) do
 					local name, cross = (tab.is_unsaved and "• " or "") .. tab.label, pictured("close", false)
-					all[i] = { kind = "group", key = "tab " .. i, look = rule("bar_tab"), states = tab.is_shown and ON or nil, children = {
-						{ kind = "button", key = "show", look = rule("bar_tab_part"), text = name, label = tab.is_shown and name .. " (shown)" or name, press = tab.show },
-						{ kind = "button", key = "close", look = rule("bar_tab_part"), picture = cross, text = cross and "" or "×", label = "Close tab “" .. tab.label .. "”", press = tab.close },
+					all[i] = { kind = "group", key = "tab " .. i, style_rule = rule("bar_tab"), states = tab.is_active and ON or nil, children = {
+						{ kind = "button", key = "show", style_rule = rule("bar_tab_part"), text = name, label = tab.is_active and name .. " (shown)" or name, press = tab.activate },
+						{ kind = "button", key = "close", style_rule = rule("bar_tab_part"), picture = cross, text = cross and "" or "×", label = "Close tab “" .. tab.label .. "”", press = tab.close },
 					} }
 				end
-				strip = { kind = "group", key = "tabs", look = rule("bar_tabs"), label = one.label, children = all }
+				strip = { kind = "group", key = "tabs", style_rule = rule("bar_tabs"), label = one.label, children = all }
 			elseif toolbar then playing[#playing + 1] = tools_of(toolbar, run, rule, seen.colors.ink)
 			elseif chooser then
-				local id, label, says, is_all = chooser.id, chooser.label, chooser.says(), chooser.id == "more"
+				local id, label, says, is_all = chooser.id, chooser.label, chooser.get_value_text(), chooser.id == "more"
 				local color, text, picture = chooser.color and chooser.color(), "", nil --: is(picture, Optional(String))
 				local to = is_all and last or choices
 				-- The few choices that everybody knows by their signs stay in view, joined; the button then only opens the rest.
@@ -317,25 +317,25 @@ function M.new(picture_of)
 					if all and not joined then joined = group end
 				end
 				if joined then
-					local segments = {} --: is(segments, List(things.Thing))
+					local segments = {} --: is(segments, List(things.PageElement))
 					for _, choice in ipairs(joined.choices) do
 						local choice_id, hint = choice.id, choice.hint
-						local name = choice.label .. (choice.is_on and " (on)" or "") .. (hint and " · " .. hint or "")
-						segments[#segments + 1] = { kind = "button", key = choice_id, look = rule("bar_segment"), states = choice.is_on and ON or nil, picture = pictured(choice.sign, false), text = "", label = name, press = function() chooser.pick(choice_id) end }
+						local name = choice.label .. (choice.is_checked and " (on)" or "") .. (hint and " · " .. hint or "")
+						segments[#segments + 1] = { kind = "button", key = choice_id, style_rule = rule("bar_segment"), states = choice.is_checked and ON or nil, picture = pictured(choice.sign, false), text = "", label = name, press = function() chooser.pick(choice_id) end }
 					end
-					segments[#segments + 1] = { kind = "button", key = "chooser " .. id, look = rule("bar_segment"), picture = pictured("more_choices", false), text = "", label = label .. " options", press = function() open_chooser(id) end }
-					to[#to + 1] = { kind = "group", key = "segments " .. id, look = rule("bar_segments"), label = label, children = segments }
+					segments[#segments + 1] = { kind = "button", key = "chooser " .. id, style_rule = rule("bar_segment"), picture = pictured("more_choices", false), text = "", label = label .. " options", press = function() open_chooser(id) end }
+					to[#to + 1] = { kind = "group", key = "segments " .. id, style_rule = rule("bar_segments"), label = label, children = segments }
 				else
 					if color then picture = swatch(color)
 					else
 						local on = nil --: is(on, Optional(String))
 						for _, group in ipairs(one.sign and {} or chooser.groups()) do
-							for _, choice in ipairs(group.is == "one" and group.choices or {}) do if choice.is_on then on = on or choice.sign end end
+							for _, choice in ipairs(group.is == "one" and group.choices or {}) do if choice.is_checked then on = on or choice.sign end end
 						end
 						picture = pictured(one.sign or on, false)
 						if picture and shows == "icon" and (is_all or chooser.is_brief) then text = "" elseif is_all then text = label else text = says or label end
 					end
-					local opener = { kind = "button", key = "chooser " .. id, look = rule("bar_button"), text = text, picture = picture, label = says and label .. ": " .. says or label, press = function() open_chooser(id) end }
+					local opener = { kind = "button", key = "chooser " .. id, style_rule = rule("bar_button"), text = text, picture = picture, label = says and label .. ": " .. says or label, press = function() open_chooser(id) end }
 					--: is(opener, things.Button)
 					to[#to + 1] = opener
 				end
@@ -347,7 +347,7 @@ function M.new(picture_of)
 					if id ~= "close" then
 						local picture = pictured(sign, button.is_destructive)
 						local is_alone = picture and shows == "icon"
-						to[#to + 1] = { kind = "button", key = one.id .. " " .. id, look = rule("bar_button"), states = button.is_destructive and DESTRUCTIVE or button.is_on and ON or nil, picture = picture, text = is_alone and "" or (button.is_on and not picture and "✓ " or "") .. label, label = button.is_on and label .. " (on)" or label, press = function()
+						to[#to + 1] = { kind = "button", key = one.id .. " " .. id, style_rule = rule("bar_button"), states = button.is_destructive and DESTRUCTIVE or button.is_checked and ON or nil, picture = picture, text = is_alone and "" or (button.is_checked and not picture and "✓ " or "") .. label, label = button.is_checked and label .. " (on)" or label, press = function()
 							if run then run(id) end
 						end }
 					end
@@ -358,7 +358,7 @@ function M.new(picture_of)
 		local close = o.close
 		if close then
 			local picture = pictured("close", false)
-			bar[#bar + 1] = { kind = "button", key = "close", look = rule("bar_button"), picture = picture, text = picture and shows == "icon" and "" or "Close", label = "Close", press = close }
+			bar[#bar + 1] = { kind = "button", key = "close", style_rule = rule("bar_button"), picture = picture, text = picture and shows == "icon" and "" or "Close", label = "Close", press = close }
 		end
 		-- The menu that a right click opens, wherever that was.
 		bar[#bar + 1] = { kind = "group", key = "menu", label = "Menu", menu = o.menu, children = {} }
@@ -367,14 +367,14 @@ function M.new(picture_of)
 		local with_choices = #tools > 0 and tools or first
 		for _, one in ipairs(choices) do with_choices[#with_choices + 1] = one end
 		for _, one in ipairs(actions) do first[#first + 1] = one end
-		if #tools > 0 then bar[#bar + 1] = { kind = "group", key = "tools", look = rule("bar_buttons"), label = "Tools", children = tools } end
-		if #first > 0 then bar[#bar + 1] = { kind = "group", key = M.BUTTONS, look = rule("bar_buttons"), label = "Actions", children = first } end
-		local children = {} --: is(children, List(things.Thing))
+		if #tools > 0 then bar[#bar + 1] = { kind = "group", key = "tools", style_rule = rule("bar_buttons"), label = "Tools", children = tools } end
+		if #first > 0 then bar[#bar + 1] = { kind = "group", key = M.BUTTONS, style_rule = rule("bar_buttons"), label = "Actions", children = first } end
+		local children = {} --: is(children, List(things.PageElement))
 		if strip and o.tabs_above then children[1] = strip end
-		children[#children + 1] = { kind = "group", is_navigation = true, key = "path", label = "Path", look = rule("bar_path"), children = path }
+		children[#children + 1] = { kind = "group", is_navigation = true, key = "path", label = "Path", style_rule = rule("bar_path"), children = path }
 		for _, one in ipairs(bar) do children[#children + 1] = one end
 		if strip and not o.tabs_above then children[#children + 1] = strip end
-		return { group = { kind = "group", key = "bar", look = rule("bar"), children = children }, panels = panels }
+		return { group = { kind = "group", key = "bar", style_rule = rule("bar"), children = children }, panels = panels }
 	end }
 end
 

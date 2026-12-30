@@ -14,7 +14,7 @@ M.LOW, M.HIGH, M.QUIET = 40, 16000, -72
 --: Shown = {
 --:   levels = Function({}, { List(Number) }),
 --:   peaks = Function({}, { List(Number) }),
---:   take = Function({ List(Number), Number, Number, Number }, {}),
+--:   update_levels = Function({ List(Number), Number, Number, Number }, {}),
 --: }
 
 local function mel(hz)
@@ -23,7 +23,7 @@ local function mel(hz)
 	return log(1 + hz / 700)
 end
 
-function M.of(decibels, rate, count, scale)
+function M.levels_from_spectrum(decibels, rate, count, scale)
 	--: is(decibels, List(Number)); is(rate, Number); is(count, Number); is(scale, String)
 	--: returns(List(Number))
 	local out = {} --: is(out, List(Number))
@@ -46,7 +46,7 @@ end
 function M.falling()
 	--: returns(Shown)
 	local levels, peaks, held = {}, {}, {} --: is(levels, List(Number)); is(peaks, List(Number)); is(held, List(Number))
-	local own = { levels = function() return levels end, peaks = function() return peaks end, take = function(new, ms, fall_ms, hold_ms)
+	local own = { levels = function() return levels end, peaks = function() return peaks end, update_levels = function(new, ms, fall_ms, hold_ms)
 		local fall = fall_ms > 0 and ms / fall_ms or 1
 		local next_levels, next_peaks, next_held = {}, {}, {} --: is(next_levels, List(Number)); is(next_peaks, List(Number)); is(next_held, List(Number))
 		for i = 1, #new > 0 and #new or #levels do

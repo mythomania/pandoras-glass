@@ -10,7 +10,7 @@ local M = {}
 --: State = OneOf("runs", "not_executable", "missing")
 --: Installed = { find_state = Function({ String }, { State }), list_folders = Function({}, { List(String) }) }
 
-function M.find(installed, name)
+function M.find_path(installed, name)
 	--: is(installed, Installed); is(name, String)
 	--: returns(Optional(String))
 	if name == "" or name:find("/", 1, true) then return nil end

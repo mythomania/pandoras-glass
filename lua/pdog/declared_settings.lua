@@ -20,13 +20,13 @@ local web_rules = require("pdog.web_rules")
 
 local M = {}
 
---: local At = declared.At
---: local Known = declared.Known
+--: local At = declared.TableContext
+--: local Known = declared.NameSuggestion
 local setting, optional, entries, section, cascade, named = declared.setting, declared.optional, declared.entries, declared.section, declared.cascade, declared.named
-local SWITCH, TEXT, COLOR, number, whole, choice, list = declared.SWITCH, declared.TEXT, declared.COLOR, declared.number, declared.whole, declared.choice, declared.list
+local SWITCH, TEXT, COLOR, number, whole, choice, list = declared.SWITCH, declared.TEXT, declared.COLOR, declared.number, declared.integer, declared.choice, declared.list
 
 M.MOST_EDGE = 65535
-local TEXTS = list(TEXT) --: is(TEXTS, declared.Kind(List(String)))
+local TEXTS = list(TEXT) --: is(TEXTS, declared.ValueType(List(String)))
 
 -- Appearance -----------------------------------------------------------------------------------------------------
 
@@ -36,15 +36,15 @@ function Font.read(at, format)
 	--: is(at, At); is(format, String)
 	--: returns(Font)
 	local face = declared.text({ is = "text", format = format }, function(text) return text ~= "" end, "the name of a font or the path of its file")
-	local faces = list(face) --: is(faces, declared.Kind(List(String)))
+	local faces = list(face) --: is(faces, declared.ValueType(List(String)))
 	return setmetatable({
 		family = optional(at, "family", face, "Installed font name, path of a font file, or sans-serif, serif or monospace for the system default."),
 		fallback_families = optional(at, "fallback_families", faces, "Fallback fonts for missing glyphs, in order. The system's fallbacks follow."),
 		size_scale = setting(at, "size_scale", number(0.5, 4), 1, "Size of this font, relative to normal."),
 		weight = setting(at, "weight", number(1, 1000), 400, "400: regular, 700: bold."),
 		-- What is said of another font doesn't fit this one.
-		opentype_features = entries(at, "opentype_features", whole(0, 65535), {}, "OpenType features by tag, such as ss01 or liga. 1: on, 0: off.", { gone_with = "family" }),
-		variation_axes = entries(at, "variation_axes", number(-32768, 32767), {}, "Variable font axes by tag, such as opsz.", { gone_with = "family" }),
+		opentype_features = entries(at, "opentype_features", whole(0, 65535), {}, "OpenType features by tag, such as ss01 or liga. 1: on, 0: off.", { hidden_by_name = "family" }),
+		variation_axes = entries(at, "variation_axes", number(-32768, 32767), {}, "Variable font axes by tag, such as opsz.", { hidden_by_name = "family" }),
 	}, Font)
 end
 
@@ -67,14 +67,14 @@ function Opacity.read(at)
 		window = setting(at, "window", PART, 0.75, "Windows."),
 		search_window = setting(at, "search_window", PART, 0.8, "The search window."),
 		menu = setting(at, "menu", PART, 0.9, "Menus."),
-		marking_menu = setting(at, "marking_menu", PART, READABLE, "The marking menu. Default: as menus, but at least 0.9.", { follows = { "menu" }, adjusted = readable }),
-		panel = setting(at, "panel", PART, READABLE, "Sort and filter panels, and completion suggestions. Default: as the marking menu.", { follows = { "marking_menu", "menu" }, adjusted = readable }),
-		folder_item = setting(at, "folder_item", PART, 0.75, "Text previews in folders. Default: as windows.", { follows = { "window" } }),
+		marking_menu = setting(at, "marking_menu", PART, READABLE, "The marking menu. Default: as menus, but at least 0.9.", { fallback_names = { "menu" }, adjusted = readable }),
+		panel = setting(at, "panel", PART, READABLE, "Sort and filter panels, and completion suggestions. Default: as the marking menu.", { fallback_names = { "marking_menu", "menu" }, adjusted = readable }),
+		folder_item = setting(at, "folder_item", PART, 0.75, "Text previews in folders. Default: as windows.", { fallback_names = { "window" } }),
 		border = setting(at, "border", PART, 1, "Lines and borders."),
 	}, Opacity)
 end
 
-local EFFECTS = list(effects.KIND) --: is(EFFECTS, declared.Kind(List(effect_kinds.Effect)))
+local EFFECTS = list(effects.KIND) --: is(EFFECTS, declared.ValueType(List(effect_kinds.Effect)))
 local BackdropEffects = {}
 BackdropEffects.__index = BackdropEffects
 function BackdropEffects.read(at)
@@ -85,8 +85,8 @@ function BackdropEffects.read(at)
 		window = optional(at, "window", EFFECTS, "Windows. Default: blurred, unless fully transparent."),
 		search_window = optional(at, "search_window", EFFECTS, "The search window. Default: blurred, unless fully transparent."),
 		menu = optional(at, "menu", EFFECTS, "Menus."),
-		marking_menu = optional(at, "marking_menu", EFFECTS, "Default: as menus.", { follows = { "menu" } }),
-		panel = optional(at, "panel", EFFECTS, "Default: as the marking menu.", { follows = { "marking_menu", "menu" } }),
+		marking_menu = optional(at, "marking_menu", EFFECTS, "Default: as menus.", { fallback_names = { "menu" } }),
+		panel = optional(at, "panel", EFFECTS, "Default: as the marking menu.", { fallback_names = { "marking_menu", "menu" } }),
 	}, BackdropEffects)
 end
 
@@ -110,7 +110,7 @@ local function read_list_filters(at, kind)
 	for _, group in ipairs(kind.groups) do
 		local ids = {} --: is(ids, List(String))
 		for i, one in ipairs(group.choices) do ids[i] = one.id end
-		local chosen = list(choice(ids), nil, group.is ~= "text" and 1 or nil) --: is(chosen, declared.Kind(List(String)))
+		local chosen = list(choice(ids), nil, group.is ~= "text" and 1 or nil) --: is(chosen, declared.ValueType(List(String)))
 		out[group.id] = optional(at, "filter_" .. group.id, chosen, group.label .. (group.is == "text" and ": only items with one of these." or ": only items with this. One at most.") .. " []: all items.")
 	end
 	return out
@@ -128,18 +128,18 @@ function ListSettings.read(at, kind)
 	-- A property that people set is a part as well (pdog.set_parts), under a name that only the store knows.
 	local function part(among)
 		--: is(among, List(String))
-		--: returns(declared.Kind(String))
+		--: returns(declared.ValueType(String))
 		local is_among = {} --: is(is_among, Set(String))
 		for _, id in ipairs(among) do is_among[id] = true end
 		return declared.text({ is = "text", choices = among }, function(text) return is_among[text] == true or text:find("^set_%S+$") ~= nil end, "one of " .. table.concat(among, ", ") .. ", or set_ and the name of a property")
 	end
-	local parts = list(part(ids)) --: is(parts, declared.Kind(List(String)))
+	local parts = list(part(ids)) --: is(parts, declared.ValueType(List(String)))
 	local sort, layout, wide, preview_wide = kind.sort, kind.layout, json.read(kind.layout.preview_wide or ""), 320
 	if type(wide) == "number" then preview_wide = wide end
 	local folder_position = nil --: is(folder_position, Optional(declared.Setting(String)))
 	if kind.has_folders then folder_position = setting(at, "folder_position", FOLDER_POSITION, sort.folders or "mixed", "mixed: folders among files. first: folders before files.") end
 	return setmetatable({
-		sort_by = setting(at, "sort_by", part(arranging.orders(kind, nil)), sort.by or "name", "What the list is sorted by."),
+		sort_by = setting(at, "sort_by", part(arranging.list_sort_keys(kind, nil)), sort.by or "name", "What the list is sorted by."),
 		direction = setting(at, "direction", DIRECTION, sort.direction or "ascending", ""),
 		name_order = setting(at, "name_order", NAME_ORDER, sort.names or "natural", "natural: 2 before 10. plain: 10 before 2."),
 		folder_position = folder_position,
@@ -178,7 +178,7 @@ function TypingHelp.read(at)
 end
 
 -- The checkers that there are (lua/writing/checkers), by the names of the languages (writing.languages) whose texts they read. Each language is one line.
-local CHECKERS = list(choice({ "shellcheck" })) --: is(CHECKERS, declared.Kind(List(String)))
+local CHECKERS = list(choice({ "shellcheck" })) --: is(CHECKERS, declared.ValueType(List(String)))
 --: Checkers = Map(String, declared.Setting(List(String)))
 local function read_checkers(at)
 	--: is(at, At)
@@ -265,7 +265,7 @@ end
 local MODES = "fit: scaled to fit inside the window. cover: scaled to fill the window, edges cropped. stretch: stretched to the window. center: original size. tile: repeated. mirrored_tile: repeated, every second copy mirrored. "
 	.. "nine_patch: corners keep their size, the rest is stretched. tiled_nine_patch: corners keep their size, the rest is repeated."
 local EDGES = "Nine-patch edge widths, in pixels of the image: top, right, bottom, left. Default: the marks of a .9.png file, otherwise a third of the shorter side."
-local MODE, FOUR_EDGES = choice(filling.MODES), list(whole(0, M.MOST_EDGE), 4, 4) --: is(FOUR_EDGES, declared.Kind(List(Number)))
+local MODE, FOUR_EDGES = choice(filling.MODES), list(whole(0, M.MOST_EDGE), 4, 4) --: is(FOUR_EDGES, declared.ValueType(List(Number)))
 
 local Picture = {}
 Picture.__index = Picture
@@ -419,7 +419,7 @@ function Layer.read(at)
 end
 M.read_layer = Layer.read
 
-local INTERFACE = { name = "interface", about = "Search, menus and dialogs. Toolbars only take the fonts." } --: is(INTERFACE, Known)
+local INTERFACE = { name = "interface", description = "Search, menus and dialogs. Toolbars only take the fonts." } --: is(INTERFACE, Known)
 
 local Appearance = {}
 Appearance.__index = Appearance
@@ -427,7 +427,7 @@ function Appearance.read(at)
 	--: is(at, At)
 	--: returns(Appearance)
 	local kinds = {} --: is(kinds, List(Known))
-	for i, one in ipairs(at.known.types or {}) do kinds[i] = one end
+	for i, one in ipairs(at.name_suggestions_by_list_name.types or {}) do kinds[i] = one end
 	kinds[#kinds + 1] = INTERFACE
 	return setmetatable({
 		color_scheme = setting(at, "color_scheme", choice({ "system", "dark", "light" }), "system", ""),
@@ -465,7 +465,7 @@ local function read_views(at)
 	--: is(at, At)
 	--: returns(Views)
 	local out = {} --: is(out, Views)
-	for _, one in ipairs(format_names.all) do out[one.id] = optional(at, one.id, choice({ "tree", "text" }), one.label .. " files. Default: tree, or text for large files.", { unset = "by size" }) end
+	for _, one in ipairs(format_names.formats) do out[one.id] = optional(at, one.id, choice({ "tree", "text" }), one.label .. " files. Default: tree, or text for large files.", { unset = "by size" }) end
 	for _, one in ipairs({ { id = "markdown", label = "Markdown" }, { id = "html", label = "HTML" }, { id = "org", label = "Org" } }) do
 		out[one.id] = optional(at, one.id, choice({ "formatted", "text" }), one.label .. " files. Default: formatted, or text for very large files.", { unset = "by size" })
 	end
@@ -485,7 +485,7 @@ local function read_formats(at)
 	--: returns(Switches)
 	optional(at, "default", SWITCH, "Every format below that isn't set.")
 	local out = {} --: is(out, Switches)
-	for _, one in ipairs(format_names.all) do out[one.id] = setting(at, one.id, SWITCH, true, one.label .. " files.") end
+	for _, one in ipairs(format_names.formats) do out[one.id] = setting(at, one.id, SWITCH, true, one.label .. " files.") end
 	return out
 end
 
@@ -657,7 +657,7 @@ function Desktop.read(at)
 end
 
 local NOTATIONS, SHOWN = {}, {} --: is(NOTATIONS, List(String)); is(SHOWN, List(String))
-for i, one in ipairs(notations.all) do NOTATIONS[i], SHOWN[i] = one.id, one.id .. ": " .. one.label end
+for i, one in ipairs(notations.all_notations) do NOTATIONS[i], SHOWN[i] = one.id, one.id .. ": " .. one.label end
 
 local Settings = {}
 Settings.__index = Settings
@@ -665,9 +665,9 @@ function Settings.read(at)
 	--: is(at, At)
 	--: returns(Settings)
 	local cards = { "none", "auto" } --: is(cards, List(String))
-	for _, one in ipairs(at.known.graphics_cards or {}) do cards[#cards + 1] = one.name end
+	for _, one in ipairs(at.name_suggestions_by_list_name.graphics_cards or {}) do cards[#cards + 1] = one.name end
 	local card = declared.text({ is = "text", choices = cards }, function(text) return text == "none" or text == "auto" or text:find("^%x%x%x%x:%x%x%x%x$") ~= nil end, "\"none\", \"auto\" or a PCI ID such as \"1002:744c\"")
-	local commands = at.known.commands or {}
+	local commands = at.name_suggestions_by_list_name.commands or {}
 	return setmetatable({
 		graphics_card = setting(at, "graphics_card", card, "auto", "GPU that draws windows. none: the CPU draws them. auto: the GPU that the desktop uses. Or the PCI ID of a GPU."),
 		color_notation = setting(at, "color_notation", choice(NOTATIONS), notations.by_id(nil).id, "Notation of picked colors: " .. table.concat(SHOWN, ", ") .. "."),

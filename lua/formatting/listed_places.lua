@@ -1,6 +1,6 @@
 -- Made by lua/annotated_lua/places.lua --write from what lua/annotated_lua/syntax.lua reads. Which kinds of nodes have which neighbors in them, after what the language allows between the two; and which kinds each of their fields can have.
 local M = {
-	places = {
+	gap_positions = {
 		"line\tAnnotation\t;\t;",
 		"line\tAnnotation\t;\tannotation_end",
 		"line\tAnnotation\t;\tstatements",
@@ -362,6 +362,6 @@ local M = {
 		"While\ttest\tBinary Call Chain False Function Index Name Nil Number Paren String Table Ternary True Unary Vararg",
 	},
 }
---: is(M, { places = List(String), children = List(String) })
+--: is(M, { gap_positions = List(String), children = List(String) })
 
 return M

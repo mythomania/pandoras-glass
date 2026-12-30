@@ -10,21 +10,21 @@ local file_carried = require("files.file_carried")
 local VERSION = "0784f1c6"
 local M = {}
 -- What each thing is that was given out, by its Entry; and in the page, where each came from.
-local Tiles_of = weak.create() --: is(Tiles_of, weak.Weak(carried.Entry, tiles.Tiles))
-local Tiles_at = weak.create() --: is(Tiles_at, weak.Weak(tiles.Tiles, String))
+local Tiles_of = weak.create() --: is(Tiles_of, weak.WeakTable(carried.Entry, tiles.Tiles))
+local Tiles_at = weak.create() --: is(Tiles_at, weak.WeakTable(tiles.Tiles, String))
 
 function M.Look(_)
-	--: is(_, carried.Side)
-	--: returns(carried.Carried(tiles.Look))
+	--: is(_, carried.Endpoint)
+	--: returns(carried.JsonCodec(tiles.TiledImageInfo))
 	local function write(value, way)
-		--: is(value, tiles.Look)
+		--: is(value, tiles.TiledImageInfo)
 		--: is(way, String)
 		--: returns(String)
 		return "{" .. carried.join({ carried.field("width", carried.number.write(value.width, way .. "/width")), carried.field("height", carried.number.write(value.height, way .. "/height")), carried.field("count", carried.number.write(value.count, way .. "/count")), carried.field("has_alpha", carried.boolean.write(value.has_alpha, way .. "/has_alpha")), carried.field("is_small", carried.boolean.write(value.is_small, way .. "/is_small")), carried.field("media_type", carried.text.write(value.media_type, way .. "/media_type")), carried.field("finest", carried.number.write(value.finest, way .. "/finest")), carried.field("problem", carried.optional(carried.text).write(value.problem, way .. "/problem")), carried.field("shows_preview", carried.boolean.write(value.shows_preview, way .. "/shows_preview")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
-		--: returns(tiles.Look)
+		--: returns(tiles.TiledImageInfo)
 		local f = values.fields(value)
 		return { width = carried.number.read(f.width), height = carried.number.read(f.height), count = carried.number.read(f.count), has_alpha = carried.boolean.read(f.has_alpha), is_small = carried.boolean.read(f.is_small), media_type = carried.text.read(f.media_type), finest = carried.number.read(f.finest), problem = carried.optional(carried.text).read(f.problem), shows_preview = carried.boolean.read(f.shows_preview) }
 	end
@@ -36,19 +36,19 @@ function M.Look(_)
 end
 
 function M.Tile(_)
-	--: is(_, carried.Side)
-	--: returns(carried.Carried(tiles.Tile))
+	--: is(_, carried.Endpoint)
+	--: returns(carried.JsonCodec(tiles.Tile))
 	local function write(value, way)
 		--: is(value, tiles.Tile)
 		--: is(way, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("step", carried.number.write(value.step, way .. "/step")), carried.field("column", carried.number.write(value.column, way .. "/column")), carried.field("row", carried.number.write(value.row, way .. "/row")), carried.field("number", carried.number.write(value.number, way .. "/number")) }) .. "}"
+		return "{" .. carried.join({ carried.field("step", carried.number.write(value.mipmap_level, way .. "/step")), carried.field("column", carried.number.write(value.column, way .. "/column")), carried.field("row", carried.number.write(value.row, way .. "/row")), carried.field("number", carried.number.write(value.number, way .. "/number")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(tiles.Tile)
 		local f = values.fields(value)
-		return { step = carried.number.read(f.step), column = carried.number.read(f.column), row = carried.number.read(f.row), number = carried.number.read(f.number) }
+		return { mipmap_level = carried.number.read(f.step), column = carried.number.read(f.column), row = carried.number.read(f.row), number = carried.number.read(f.number) }
 	end
 	local function key()
 		--: returns(Optional(String))
@@ -58,17 +58,17 @@ function M.Tile(_)
 end
 
 function M.Wanted(side)
-	--: is(side, carried.Side)
-	--: returns(carried.Carried(tiles.Wanted))
+	--: is(side, carried.Endpoint)
+	--: returns(carried.JsonCodec(tiles.TileRequest))
 	local function write(value, way)
-		--: is(value, tiles.Wanted)
+		--: is(value, tiles.TileRequest)
 		--: is(way, String)
 		--: returns(String)
 		return "{" .. carried.join({ carried.field("file", file_carried.File(side).write(value.file, way .. "/file")), carried.field("tile", M.Tile(side).write(value.tile, way .. "/tile")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
-		--: returns(tiles.Wanted)
+		--: returns(tiles.TileRequest)
 		local f = values.fields(value)
 		return { file = file_carried.File(side).read(f.file), tile = M.Tile(side).read(f.tile) }
 	end
@@ -80,31 +80,31 @@ function M.Wanted(side)
 end
 
 function M.Tiles(side)
-	--: is(side, carried.Side)
-	--: returns(carried.Carried(tiles.Tiles))
+	--: is(side, carried.Endpoint)
+	--: returns(carried.JsonCodec(tiles.Tiles))
 	local function write(value, way)
 		--: is(value, tiles.Tiles)
 		--: is(way, String)
 		--: returns(String)
 		local at = Tiles_at.get(value)
 		if at then return carried.reference(at, {  }) end
-		local calls = {} --: is(calls, Map(String, carried.Callable))
-		local own_look = value.look
-		calls["look"] = { does = "reads", lasts = true, call = function(given, own_way, hear)
+		local calls = {} --: is(calls, Map(String, carried.RemoteMethod))
+		local own_look = value.read_info
+		calls["look"] = { side_effects = "reads", is_immutable = true, call = function(given, own_way, hear)
 			local own_given = file_carried.File(side).read(given)
 			return carried.give(function(told) return own_look(own_given, told) end, M.Look(side), own_way, hear)
 		end }
 		local own_read_small = value.read_small
-		calls["read_small"] = { does = "reads", lasts = true, call = function(given, own_way, hear)
+		calls["read_small"] = { side_effects = "reads", is_immutable = true, call = function(given, own_way, hear)
 			local own_given = file_carried.File(side).read(given)
 			return carried.give(function(told) return own_read_small(own_given, told) end, carried.content, own_way, hear)
 		end }
 		local own_read_tile = value.read_tile
-		calls["read_tile"] = { does = "reads", lasts = true, call = function(given, own_way, hear)
+		calls["read_tile"] = { side_effects = "reads", is_immutable = true, call = function(given, own_way, hear)
 			local own_given = M.Wanted(side).read(given)
 			return carried.give(function(told) return own_read_tile(own_given, told) end, carried.content, own_way, hear)
 		end }
-		local entry = side.add(way, "picture.tiles.Tiles", carried.join({  }), calls)
+		local entry = side.register_object(way, "picture.tiles.Tiles", carried.join({  }), calls)
 		Tiles_of.set(entry, value)
 		return entry.text
 	end
@@ -114,11 +114,11 @@ function M.Tiles(side)
 		local f = values.fields(value)
 		local at = values.text(f.at)
 		if values.is_nil(f.can) then
-			local entry = side.find(at)
+			local entry = side.find_object(at)
 			return entry and Tiles_of.get(entry) or values.wrong("Tiles")
 		end
 		local own = {
-			look = function(given, told) return carried.ask(side, at, "look", "reads", file_carried.File(side).write(given, ""), M.Look(side), told) end,
+			read_info = function(given, told) return carried.ask(side, at, "look", "reads", file_carried.File(side).write(given, ""), M.Look(side), told) end,
 			read_small = function(given, told) return carried.ask(side, at, "read_small", "reads", file_carried.File(side).write(given, ""), carried.content, told) end,
 			read_tile = function(given, told) return carried.ask(side, at, "read_tile", "reads", M.Wanted(side).write(given, ""), carried.content, told) end,
 		} --: is(own, tiles.Tiles)

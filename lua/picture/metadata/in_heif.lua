@@ -6,7 +6,7 @@ local founds = require("picture.metadata.found")
 
 local M = {}
 
-local number, part = bytes.number, bytes.part
+local number, part = bytes.number, bytes.read_byte_range
 local MOST_BOXES, MOST_ITEMS = 10000, 10000
 -- What replaces EXIF and XMP: valid, and without any content. The offset before EXIF says how many bytes are skipped until TIFF begins.
 local EMPTY_EXIF, EMPTY_XMP = "\0\0\0\0MM\0*\0\0\0\8\0\0\0\0\0\0", '<x:xmpmeta xmlns:x="adobe:ns:meta/"/>'
@@ -112,7 +112,7 @@ local function largest(s, meta, found)
 		if one.kind == "ispe" then
 			local wide, high = number(s, one.from + 4, 4, false), number(s, one.from + 8, 4, false)
 			if wide * high > w * h then w, h = wide, high end
-		elseif one.kind == "colr" and s:sub(one.from, one.from + 3) == "prof" then founds.add(found, "icc", "Color profile", s:sub(one.from + 4, one.to)) end
+		elseif one.kind == "colr" and s:sub(one.from, one.from + 3) == "prof" then founds.add_block(found, "icc", "Color profile", s:sub(one.from + 4, one.to)) end
 	end
 	if w > 0 then found.width, found.height = w, h end
 end
@@ -123,8 +123,8 @@ function M.read(s, found)
 	local all = boxes(s, 1, #s)
 	local meta = find(all, "meta")
 	for _, one in ipairs(all) do
-		if one.kind == "uuid" and s:sub(one.from, one.from + 15) == C2PA then founds.add(found, "other", "Content Credentials (C2PA)", s:sub(one.from, one.to))
-		elseif is_other(one) then founds.add(found, "other", "Box " .. bytes.text(one.kind), s:sub(one.from, one.to)) end
+		if one.kind == "uuid" and s:sub(one.from, one.from + 15) == C2PA then founds.add_block(found, "other", "Content Credentials (C2PA)", s:sub(one.from, one.to))
+		elseif is_other(one) then founds.add_block(found, "other", "Box " .. bytes.text(one.kind), s:sub(one.from, one.to)) end
 	end
 	if not meta then return end
 	founds.attempt_part(found, "Dimensions", function() largest(s, meta, found) end)
@@ -132,15 +132,15 @@ function M.read(s, found)
 		founds.attempt_part(found, item.kind, function()
 			local data = content(s, item)
 			if item.kind == "Exif" then
-				if data:sub(1, #EMPTY_EXIF) ~= EMPTY_EXIF then founds.add(found, "exif", "EXIF", data:sub(5 + number(data, 1, 4, false))) end
+				if data:sub(1, #EMPTY_EXIF) ~= EMPTY_EXIF then founds.add_block(found, "exif", "EXIF", data:sub(5 + number(data, 1, 4, false))) end
 			elseif item.mime == "application/rdf+xml" then
-				if data:sub(1, #EMPTY_XMP) ~= EMPTY_XMP then founds.add(found, "xmp", "XMP", data) end
-			elseif data:find("[^ ]") then founds.add(found, "other", "Item " .. bytes.text(item.mime ~= "" and item.mime or item.kind), data) end
+				if data:sub(1, #EMPTY_XMP) ~= EMPTY_XMP then founds.add_block(found, "xmp", "XMP", data) end
+			elseif data:find("[^ ]") then founds.add_block(found, "other", "Item " .. bytes.text(item.mime ~= "" and item.mime or item.kind), data) end
 		end)
 	end
 end
 
-function M.without(s)
+function M.remove_metadata(s)
 	--: is(s, String)
 	--: returns(String)
 	local all, patches = boxes(s, 1, #s), {} --: is(patches, List(bytes.Patch))

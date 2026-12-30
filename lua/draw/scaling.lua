@@ -14,7 +14,7 @@ local abs, ceil, floor, max, min, pi, sin = math.abs, math.ceil, math.floor, mat
 
 -- weight(distance, ratio): the weight of a source pixel. distance: from the sampled point, between -reach and reach. When shrinking,
 -- the kernel is stretched by ratio, which is at least 1. The weights are normalized, so they needn't add up to 1.
---: Kernel = { reach = Number, weight = Function({ Number, Number }, { Number }) }
+--: Kernel = { support_radius = Number, weight = Function({ Number, Number }, { Number }) }
 -- moving: a faster replacement while the size or angle changes; nil: none. The processor also shows it until the actual one is
 -- finished, so slow Scalings should have one. finer: how many halvings above the needed size the source for shrinking is
 -- quick: what the processor shows of a large picture until it has calculated the pixels as requested; nil: `moving`. narrow: takes the same source pixels when shrinking as when enlarging,
@@ -39,21 +39,21 @@ local function sinc(x)
 end
 
 -- If two pixels are equally far away, the later one. Also takes a single pixel when shrinking.
-local nearest = { reach = 0.5, weight = function(x, ratio) return x * ratio > -0.5 and x * ratio <= 0.5 and 1 or 0 end }
+local nearest = { support_radius = 0.5, weight = function(x, ratio) return x * ratio > -0.5 and x * ratio <= 0.5 and 1 or 0 end }
 --: is(nearest, Kernel)
-local linear = { reach = 1, weight = function(x) return max(0, 1 - abs(x)) end }
+local linear = { support_radius = 1, weight = function(x) return max(0, 1 - abs(x)) end }
 --: is(linear, Kernel)
 -- The fraction of the source pixel that lies within the area of the screen pixel.
-local mean = { reach = 1, weight = function(x, ratio) return max(0, min(1, (0.5 - abs(x)) * ratio + 0.5)) end }
+local mean = { support_radius = 1, weight = function(x, ratio) return max(0, min(1, (0.5 - abs(x)) * ratio + 0.5)) end }
 --: is(mean, Kernel)
 -- Keys, "Cubic convolution interpolation for digital image processing" (1981), a = -1/2, also known as Catmull-Rom.
-local cubic = { reach = 2, weight = function(x)
+local cubic = { support_radius = 2, weight = function(x)
 	x = abs(x)
 	if x < 1 then return (1.5 * x - 2.5) * x * x + 1 end
 	return x < 2 and ((-0.5 * x + 2.5) * x - 4) * x + 2 or 0
 end }
 --: is(cubic, Kernel)
-local sincs = { reach = 3, weight = function(x) return abs(x) < 3 and sinc(x) * sinc(x / 3) or 0 end }
+local sincs = { support_radius = 3, weight = function(x) return abs(x) < 3 and sinc(x) * sinc(x / 3) or 0 end }
 --: is(sincs, Kernel)
 
 local by_nearest = { larger = nearest, smaller = nearest, moving = nil, finer = 0 }
@@ -93,7 +93,7 @@ local function shares_of(memory, weights, count)
 	return shares
 end
 
-function M.taps(memory, scaling, ratio)
+function M.get_taps(memory, scaling, ratio)
 	--: is(memory, memories.Memory)
 	--: is(scaling, Scaling)
 	--: is(ratio, Number)
@@ -105,7 +105,7 @@ function M.taps(memory, scaling, ratio)
 	for _, one in ipairs(list) do
 		if one.memory == memory and abs(one.ratio - stretch) < 1e-6 * stretch then return one.taps end
 	end
-	local half = max(1, min(M.HALF, ceil(kernel.reach * stretch - 1e-6)))
+	local half = max(1, min(M.HALF, ceil(kernel.support_radius * stretch - 1e-6)))
 	local count, first = 2 * half, 1 - half
 	local weights = memory.Floats(PHASES * count)
 	for phase = 0, PHASES - 1 do

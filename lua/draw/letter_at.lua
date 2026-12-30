@@ -10,12 +10,12 @@ local layouts = require("text.layout")
 --: Letter = { cp = Number, face = fonts.Face, fonts = layouts.Fonts, language = Optional(String) }
 
 local function in_line(line, x)
-	--: is(line, layouts.Drawn); is(x, Number)
+	--: is(line, layouts.DrawableLine); is(x, Number)
 	--: returns(Optional(Letter))
-	for _, run in ipairs(line.runs) do
+	for _, run in ipairs(line.glyph_runs) do
 		local pen = run.x
 		for _, glyph in ipairs(run.glyphs) do
-			local cp = line.cps[line.first + run.base + glyph.cp]
+			local cp = line.cps[line.first_code_point_index + run.base + glyph.cp]
 			if cp and x >= pen and x < pen + glyph.adv then return { cp = cp, face = run.face, fonts = line.fonts, language = line.language } end
 			pen = pen + glyph.adv
 		end
@@ -36,13 +36,13 @@ local function letter_at(contents, x, y)
 				end
 			elseif op.kind == "line" then found = in_line(op.line, x - op.x)
 			elseif op.kind == "bent" then
-				local u, v = op.at(x, y)
-				found = letter_at(op.own, u, v)
-			elseif op.kind == "filtered" then found = letter_at(op.own, x, y)
+				local u, v = op.map_to_source(x, y)
+				found = letter_at(op.contents, u, v)
+			elseif op.kind == "filtered" then found = letter_at(op.contents, x, y)
 			elseif op.kind == "group" then
 				local own_x, own_y, movable, map = x - op.x, y - op.y, op.movable, op.map
 				local back = affine.inverse(movable and movable.map or map or { a = 1, b = 0, c = 0, d = 1, e = 0, f = 0 })
-				if back then found = letter_at(op.own, back.a * own_x + back.c * own_y + back.e, back.b * own_x + back.d * own_y + back.f) end
+				if back then found = letter_at(op.contents, back.a * own_x + back.c * own_y + back.e, back.b * own_x + back.d * own_y + back.f) end
 			else found = nil end
 			if found then return found end
 		end

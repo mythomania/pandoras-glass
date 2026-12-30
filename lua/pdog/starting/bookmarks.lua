@@ -25,13 +25,13 @@ local stores = require("things.store")
 --: Options = {
 --:   files = on_disk.Files,
 --:   random = Function({ Number }, { String }),
---:   open_database = Optional(Function({ String }, { sqlite.Asking })),
+--:   open_database = Optional(Function({ String }, { sqlite.DatabaseClient })),
 --:   cache = Optional(String),
 --:   home = String,
 --:   config = Optional(String),
---:   tools = results.Tools,
+--:   tools = results.EventLoop,
 --:   properties = set_properties.SetProperties,
---:   kept = settable_in_store.InStore,
+--:   kept = settable_in_store.EditablePropertyStore,
 --:   store = stores.Store,
 --:   path_of = Function({ String }, { Optional(String) }),
 --: }
@@ -79,7 +79,7 @@ return function(o)
 				local below, called = folder, name
 				if is_profile and below then
 					local at = is_relative and root .. "/" .. below or below
-					if files.kind(at .. "/places.sqlite") == "file" then all[#all + 1] = { name = called or below, reads = at .. "/places.sqlite" } end
+					if files.find_file_type(at .. "/places.sqlite") == "file" then all[#all + 1] = { name = called or below, reads = at .. "/places.sqlite" } end
 				end
 				name, folder, is_relative, is_profile = nil, nil, false, false
 			end
@@ -118,12 +118,12 @@ return function(o)
 		return nil, nil, "the browser kept writing to it"
 	end
 	local function read_firefox(profile, told)
-		--: is(profile, bookmark_import.Profile); is(told, results.Told(List(sources.Bookmark)))
-		--: returns(results.Running)
+		--: is(profile, bookmark_import.Profile); is(told, results.ResultCallback(List(sources.Bookmark)))
+		--: returns(results.Operation)
 		local own, open = o.cache, o.open_database
-		if not own or not open then return results.later(tools, told, results.failed("there is no folder for a copy")) end
+		if not own or not open then return results.deliver_later(tools, told, results.failed("there is no folder for a copy")) end
 		local bytes, log, why = bytes_of(profile.reads)
-		if not bytes then return results.later(tools, told, results.failed(why or "it can't be read")) end
+		if not bytes then return results.deliver_later(tools, told, results.failed(why or "it can't be read")) end
 		local folder = own .. "/bookmark import " .. o.random(8):gsub(".", function(one)
 			--: is(one, String)
 			return ("%02x"):format(one:byte() or 0)
@@ -139,7 +139,7 @@ return function(o)
 		if made and log then made, trouble = files.replace_file(copy .. "-wal", log, true) end
 		if not made then
 			remove()
-			return results.later(tools, told, results.failed(trouble or "the copy can't be written"))
+			return results.deliver_later(tools, told, results.failed(trouble or "the copy can't be written"))
 		end
 		return firefox.read(open(copy), function(read)
 			remove()
@@ -153,18 +153,18 @@ return function(o)
 		local all = {} --: is(all, List(bookmark_import.Profile))
 		for _, one in ipairs(files.list(root) or {}) do
 			local at = root .. "/" .. one.name .. "/Bookmarks"
-			if is_chromium_profile(one.name) and files.kind(at) == "file" then all[#all + 1] = { name = one.name, reads = at } end
+			if is_chromium_profile(one.name) and files.find_file_type(at) == "file" then all[#all + 1] = { name = one.name, reads = at } end
 		end
 		return all
 	end
 	local function read_chromium(profile, told)
-		--: is(profile, bookmark_import.Profile); is(told, results.Told(List(sources.Bookmark)))
-		--: returns(results.Running)
+		--: is(profile, bookmark_import.Profile); is(told, results.ResultCallback(List(sources.Bookmark)))
+		--: returns(results.Operation)
 		local text, why = files.read_file(profile.reads)
 		local all, trouble = nil, why --: is(all, Optional(List(sources.Bookmark)))
 		if text then all, trouble = chromium.read(text) end
-		if not all then return results.later(tools, told, results.failed(trouble or "it can't be read")) end
-		return results.later(tools, told, results.done(all))
+		if not all then return results.deliver_later(tools, told, results.failed(trouble or "it can't be read")) end
+		return results.deliver_later(tools, told, results.success(all))
 	end
 
 	-- Firefox keeps profiles below XDG_CONFIG_HOME if the older folder isn't there (from memory of its release notes for version 147, not checked).
@@ -181,7 +181,7 @@ return function(o)
 		end
 	end
 
-	local import = bookmark_import.new({ importing = importing.new({ kept = o.kept, store = o.store }), browsers = browsers, path_of = o.path_of,
+	local import = bookmark_import.new({ importing = importing.new({ stored_editable_properties = o.kept, store = o.store }), browsers = browsers, path_of = o.path_of,
 		read_file = function(p) return files.read_file(p) end, shown = shown })
 	local properties = o.properties
 	local both = { of = properties.of, key_of = properties.key_of, source = properties.source, find_kept = properties.find_kept, kind_of = properties.kind_of, names = properties.names, follow = properties.follow, suggest = properties.suggest, actions_of = function(things, told)

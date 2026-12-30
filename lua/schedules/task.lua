@@ -34,16 +34,16 @@ local M = {}
 
 M.MOST_DUE = 1000
 
---: local Running = results.Running
---: local Nothing = results.Nothing
+--: local Running = results.Operation
+--: local Nothing = results.NoValue
 --: Outcome = OneOf("running", "went well", "failed", "cut short", "unknown")
 --: Run = { began_at_unix_seconds = Number, ended_at_unix_seconds = Optional(Number), became = Outcome, why = Optional(String) }
 --: History = { runs = List(Run), known_since_unix_seconds = Optional(Number) }
 --: Span = { from_unix_seconds = Number, to_unix_seconds = Number }
---: Holding = { is_held = Boolean, hold = results.Idempotent(Function({ results.Told(Nothing) }, { Running })), let_go = results.Idempotent(Function({ results.Told(Nothing) }, { Running })) }
---: NotingEnds = { is_noted = Boolean, plan_change = Function({ Boolean, results.Told(plans.Plan) }, { Running }) }
---: Task = { name = String, about = Optional(String), times = String, makes_up_for_missed = Boolean, list_due = results.ReadOnly(Function({ Span, results.Told(List(Number)) }, { Running })), list_runs = Optional(results.ReadOnly(Function({ results.Told(History) }, { Running }))), run_now = Function({ results.Told(Nothing) }, { Running }), holding = Optional(Holding), noting_ends = Optional(NotingEnds) }
---: Tasks = { list = results.ReadOnly(Function({ results.Told(List(Task)) }, { Running })) }
+--: Holding = { is_held = Boolean, hold = results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running })), let_go = results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running })) }
+--: NotingEnds = { is_noted = Boolean, plan_change = Function({ Boolean, results.ResultCallback(plans.Plan) }, { Running }) }
+--: Task = { name = String, about = Optional(String), times = String, makes_up_for_missed = Boolean, list_due = results.ReadOnly(Function({ Span, results.ResultCallback(List(Number)) }, { Running })), list_runs = Optional(results.ReadOnly(Function({ results.ResultCallback(History) }, { Running }))), run_now = Function({ results.ResultCallback(Nothing) }, { Running }), holding = Optional(Holding), noting_ends = Optional(NotingEnds) }
+--: Tasks = { list = results.ReadOnly(Function({ results.ResultCallback(List(Task)) }, { Running })) }
 --: WentWell = { is = "went well", last = Run }
 --: Failed = { is = "failed", failures = List(Run), unknown = List(Run) }
 --: Unknown = { is = "unknown", runs = List(Run) }
@@ -55,17 +55,17 @@ M.MOST_DUE = 1000
 
 -- All of a span, however often it's due.
 local function list_all_due(steps, task, span, fail, next_)
-	--: is(steps, results.Steps)
+	--: is(steps, results.OperationSequence)
 	--: is(task, Task)
 	--: is(span, Span)
-	--: is(fail, Function({ results.Trouble }, {}))
+	--: is(fail, Function({ results.ErrorResult }, {}))
 	--: is(next_, Function({ List(Number) }, {}))
 	--: returns()
 	local all = {} --: is(all, List(Number))
 	local function part(from)
 		--: is(from, Number)
 		--: returns()
-		steps.now(task.list_due({ from_unix_seconds = from, to_unix_seconds = span.to_unix_seconds }, function(due)
+		steps.set_current_operation(task.list_due({ from_unix_seconds = from, to_unix_seconds = span.to_unix_seconds }, function(due)
 			--: is(due, results.Result(List(Number)))
 			if due.is ~= "done" then return fail(due) end
 			for _, at in ipairs(due.value) do all[#all + 1] = at end
@@ -80,12 +80,12 @@ function M.find_missed(task, span, slack_seconds, told)
 	--: is(task, Task)
 	--: is(span, Span)
 	--: is(slack_seconds, Number)
-	--: is(told, results.Told(Missed))
+	--: is(told, results.ResultCallback(Missed))
 	--: returns(Running)
-	local steps, list_runs = results.steps(), task.list_runs
+	local steps, list_runs = results.create_operation_sequence(), task.list_runs
 	list_all_due(steps, task, span, told, function(due)
 		if not list_runs then return told(results.failed("nobody keeps when this ran")) end
-		steps.now(list_runs(function(history)
+		steps.set_current_operation(list_runs(function(history)
 			--: is(history, results.Result(History))
 			if history.is ~= "done" then return told(history) end
 			local missed, unknown, begins, count, next_run = {}, {}, {}, 0, 1
@@ -111,19 +111,19 @@ function M.find_missed(task, span, slack_seconds, told)
 			local verdict = { is = "none missed", count_due = count } --: is(verdict, Missed)
 			if #missed > 0 then verdict = { is = "missed", due = missed, unknown = unknown }
 			elseif #unknown > 0 then verdict = { is = "unknown", due = unknown } end
-			told(results.done(verdict))
+			told(results.success(verdict))
 		end))
 	end)
-	return steps.running
+	return steps.operation
 end
 
 function M.find_failures(tools, task, told)
-	--: is(tools, results.Tools)
+	--: is(tools, results.EventLoop)
 	--: is(task, Task)
-	--: is(told, results.Told(Verdict))
+	--: is(told, results.ResultCallback(Verdict))
 	--: returns(Running)
 	local list_runs = task.list_runs
-	if not list_runs then return results.later(tools, told, results.failed("nobody keeps when this ran")) end
+	if not list_runs then return results.deliver_later(tools, told, results.failed("nobody keeps when this ran")) end
 	return list_runs(function(history)
 		--: is(history, results.Result(History))
 		if history.is ~= "done" then return told(history) end
@@ -142,7 +142,7 @@ function M.find_failures(tools, task, told)
 		if #failures > 0 then verdict = { is = "failed", failures = failures, unknown = unknown }
 		elseif #unknown == 0 and last then verdict = { is = "went well", last = last }
 		elseif #unknown == 0 and under_way then verdict = { is = "unknown", runs = { under_way } } end
-		told(results.done(verdict))
+		told(results.success(verdict))
 	end)
 end
 

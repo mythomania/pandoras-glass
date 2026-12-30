@@ -27,13 +27,13 @@ local picture_formats = require("pdog.picture_formats")
 local M = {}
 
 --: ImageToConvert = { original_path = String, copy_folder = String, copy_name = String, is_copy_numbered = Boolean, image_pixels = Optional(Number), image_width = Optional(Number), image_height = Optional(Number), is_already_so = Boolean }
---: PickedForConverting = { picked_paths = List(String), has_subfolders = Boolean, copy_format = picture_formats.How }
+--: PickedForConverting = { picked_paths = List(String), has_subfolders = Boolean, copy_format = picture_formats.ImageFormatOptions }
 --: LookingResults = { to_convert = Function({ ImageToConvert }, {}), not_convertible = Function({ String, String }, {}), not_images = Function({ Number }, {}), all_found = Function({}, {}), in_subfolders = Function({ Number, Number }, {}), look_ended = Function({ Optional(String) }, {}) }
 --: ConvertedCopy = { written_name = Optional(String), copy_byte_count = Optional(Number), copy_lacks = Optional(String), failed_why = Optional(String), is_folder_closed = Boolean }
 --: ConvertOutcome = { converted_image = ImageToConvert, converted_copy = ConvertedCopy }
---: ImageConverter = { look_through = Function({ PickedForConverting, LookingResults }, {}), convert_image = Function({ ImageToConvert, picture_formats.How, String, Function({ ConvertedCopy }, {}) }, {}), stop_image = Function({ Function({}, {}) }, {}), close_converter = Function({}, {}), converter_lost = Optional(Function({ String }, {})) }
+--: ImageConverter = { look_through = Function({ PickedForConverting, LookingResults }, {}), convert_image = Function({ ImageToConvert, picture_formats.ImageFormatOptions, String, Function({ ConvertedCopy }, {}) }, {}), stop_image = Function({ Function({}, {}) }, {}), close_converter = Function({}, {}), converter_lost = Optional(Function({ String }, {})) }
 --: ManyConvertingOptions = { new_converter = Function({}, { Optional(ImageConverter), Optional(String) }), converting_room = Function({}, { Number, Number }), part_files = on_disk.Files, random_text = Function({ Number }, { String }), log_converting = Function({ String }, {}) }
---: ManyConverting = { look_for_images = Function({ PickedForConverting, LookingResults }, { Function({}, {}) }), convert_images = Function({ List(ImageToConvert), picture_formats.How, Function({ ConvertOutcome }, {}), Function({}, {}) }, { Function({}, {}) }) }
+--: ManyConverting = { look_for_images = Function({ PickedForConverting, LookingResults }, { Function({}, {}) }), convert_images = Function({ List(ImageToConvert), picture_formats.ImageFormatOptions, Function({ ConvertOutcome }, {}), Function({}, {}) }, { Function({}, {}) }) }
 --: ConvertJob = { job_image = ImageToConvert, job_tries = Number }
 --: BusyConverter = { busy_converter = ImageConverter, current_job = Optional(ConvertJob), held_pixels = Number, part_name = String }
 
@@ -67,7 +67,7 @@ function M.new(o)
 	end
 
 	local function convert(all, how, heard, told)
-		--: is(all, List(ImageToConvert)); is(how, picture_formats.How); is(heard, Function({ ConvertOutcome }, {})); is(told, Function({}, {}))
+		--: is(all, List(ImageToConvert)); is(how, picture_formats.ImageFormatOptions); is(heard, Function({ ConvertOutcome }, {})); is(told, Function({}, {}))
 		--: returns(Function({}, {}))
 		local next_, again, working, pixels, parts = 1, {}, {}, 0, 0 --: is(again, List(ConvertJob)); is(working, List(BusyConverter))
 		local closed, is_stopped, is_told = {}, false, false --: is(closed, Map(String, String))

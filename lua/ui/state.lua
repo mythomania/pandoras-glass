@@ -30,7 +30,7 @@ function M.new()
 	--: is(over, Names)
 	--: is(down, Names)
 	--: is(asked, Set(Number))
-	return setmetatable({ over = over, down = down, asked = asked, w = 0, at = nil, by_key = false, wanted = nil, changes = changes.new() }, State)
+	return setmetatable({ over = over, down = down, asked = asked, w = 0, focused_path = nil, by_key = false, wanted = nil, changes = changes.new() }, State)
 end
 
 -- Requests the focus for an element, which gets it if it exists after the next update.
@@ -58,15 +58,15 @@ function State:active(name)
 	--: is(name, String)
 	--: returns(Boolean, Boolean)
 	self.changes:read("at " .. name)
-	local active = self.at == name
+	local active = self.focused_path == name
 	return active, active and self.by_key
 end
 
-function State:holds(name)
+function State:has_focus_within(name)
 	--: is(name, String)
 	--: returns(Boolean)
 	self.changes:read("in " .. name)
-	return self.at ~= nil and lies_in(self.at, name)
+	return self.focused_path ~= nil and lies_in(self.focused_path, name)
 end
 
 function State:below(w)
@@ -86,10 +86,10 @@ local function other(self, word, before, now)
 	--: is(now, Names)
 	--: returns()
 	for name in pairs(before) do
-		if not now[name] then self.changes:wrote(word .. name) end
+		if not now[name] then self.changes:record_change(word .. name) end
 	end
 	for name in pairs(now) do
-		if not before[name] then self.changes:wrote(word .. name) end
+		if not before[name] then self.changes:record_change(word .. name) end
 	end
 end
 
@@ -111,7 +111,7 @@ local function moved(self, a, b)
 	--: returns()
 	local outer = a
 	while outer and outer ~= "" and not (b and lies_in(b, outer)) do
-		self.changes:wrote("in " .. outer)
+		self.changes:record_change("in " .. outer)
 		outer = outer:match("^(.*)/")
 	end
 end
@@ -120,11 +120,11 @@ function State:go(name, by_key)
 	--: is(name, Optional(String))
 	--: is(by_key, Boolean)
 	--: returns()
-	local before = self.at
+	local before = self.focused_path
 	if before == name and self.by_key == by_key then return end
-	self.at, self.by_key = name, by_key
-	if before then self.changes:wrote("at " .. before) end
-	if name and name ~= before then self.changes:wrote("at " .. name) end
+	self.focused_path, self.by_key = name, by_key
+	if before then self.changes:record_change("at " .. before) end
+	if name and name ~= before then self.changes:record_change("at " .. name) end
 	if name ~= before then
 		moved(self, before, name)
 		moved(self, name, before)
@@ -137,7 +137,7 @@ function State:resize(w)
 	local before = self.w
 	self.w = w
 	for edge in pairs(self.asked) do
-		if (before < edge) ~= (w < edge) then self.changes:wrote(("w %d"):format(edge)) end
+		if (before < edge) ~= (w < edge) then self.changes:record_change(("w %d"):format(edge)) end
 	end
 end
 

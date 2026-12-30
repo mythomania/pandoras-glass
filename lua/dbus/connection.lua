@@ -44,7 +44,7 @@ local LONGEST_LINE = 16384
 --: local Descriptor = libc.Descriptor
 --: local Problem = problems.Problem
 --: local Message = messages.Message
---: local Got = messages.Got
+--: local Got = messages.ReceivedMessage
 --: local Writer = wire.Writer
 --: Options = { sockets = sockets.M, now_ms = Function({}, { Number }), uid = Number, close = Function({ Descriptor }, {}), memory = memories.Memory, log = Function({ String }, {}) }
 --: Request = { to = String, path = String, interface = String, member = String, signature = String, write = Function({ Writer }, {}), within = Optional(Number), no_start = Optional(Boolean), may_ask = Optional(Boolean), silent = Optional(Boolean) }
@@ -56,7 +56,7 @@ local LONGEST_LINE = 16384
 --: Waiting = { done = Done, expire = Optional(Function({}, {})) }
 --: Sending = { bytes = String, fds = List(Descriptor) }
 -- answer(signature, write) or refuse(name, text), once, now or later. Neither does anything if the caller wants no answer.
---: Call = { message = Message, body = wire.Reader, answer = Function({ String, Function({ Writer }, {}) }, {}), refuse = Function({ String, String }, {}) }
+--: Call = { message = Message, body = wire.Reader, reply = Function({ String, Function({ Writer }, {}) }, {}), refuse = Function({ String, String }, {}) }
 --: Serve = Function({ Call }, {})
 
 return function(opts)
@@ -83,7 +83,7 @@ return function(opts)
 		--: is(f, Function({}, {}))
 		--: returns()
 		self.soon[#self.soon + 1] = f
-		opts.sockets.wake(self.run_soon, now_ms())
+		opts.sockets.schedule(self.run_soon, now_ms())
 	end
 
 	local function no_arguments(_) end
@@ -111,7 +111,7 @@ return function(opts)
 		soon(self, function()
 			for _, each in pairs(waiting) do
 				local expire = each.expire
-				if expire then opts.sockets.wake(expire, nil) end
+				if expire then opts.sockets.schedule(expire, nil) end
 				run("what waits for an answer", function() each.done(nil, problem) end)
 			end
 			for _, list in pairs(listening) do
@@ -209,7 +209,7 @@ return function(opts)
 		local function stop()
 			self.waiting[serial] = nil
 			local expire = one.expire
-			if expire then opts.sockets.wake(expire, nil) end
+			if expire then opts.sockets.schedule(expire, nil) end
 		end
 		local within = request.within
 		if within then
@@ -219,7 +219,7 @@ return function(opts)
 				run("what waits for an answer", function() done(nil, problems.new("late", ("no answer in %d ms"):format(within))) end)
 			end
 			one.expire = expire
-			opts.sockets.wake(expire, now_ms() + within)
+			opts.sockets.schedule(expire, now_ms() + within)
 		end
 		self.waiting[serial] = one
 		return stop
@@ -466,7 +466,7 @@ return function(opts)
 				send(self, { kind = ERROR, flags = flags, to = head.sender, answers = got.serial, error = BUS .. ".Error.Failed", signature = "" }, no_arguments)
 			end
 		end
-		local call = { message = head, body = got.body, answer = function(signature, write) reply(RETURN, nil, signature, write) end,
+		local call = { message = head, body = got.body, reply = function(signature, write) reply(RETURN, nil, signature, write) end,
 			refuse = function(name, text) reply(ERROR, name, "s", function(to) to:s(wire.is_text(text) and text or "") end) end }
 		--: is(call, Call)
 		local serve = self.serve
@@ -491,11 +491,11 @@ return function(opts)
 			if not waiting then return end
 			self.waiting[answers] = nil
 			local expire = waiting.expire
-			if expire then opts.sockets.wake(expire, nil) end
+			if expire then opts.sockets.schedule(expire, nil) end
 			run("what waits for an answer", function()
 				if head.kind == RETURN then return waiting.done(got, nil) end
 				local text = head.signature:sub(1, 1) == "s" and got.body:s() or ""
-				waiting.done(nil, problems.of(head.error or "", text, {}))
+				waiting.done(nil, problems.call_error_from_dbus_error(head.error or "", text, {}))
 			end)
 		elseif head.kind == SIGNAL then
 			local path, member = head.path, head.member

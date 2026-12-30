@@ -13,7 +13,7 @@ local ROWS = { { "Pear", 3, "ripe" }, { "Plum", 12, "" }, { "Äpfel, rot", 0.5, 
 local IMPLS = {}
 local function file_of(world, folder, name)
 	return function(told)
-		return require("folders.folder").find(folder, name, function(found) told(found.is == "done" and { is = "done", value = found.value.file } or found) end)
+		return require("folders.folder").get_entry(folder, name, function(found) told(found.is == "done" and { is = "done", value = found.value.file } or found) end)
 	end
 end
 
@@ -111,7 +111,7 @@ local function rows_of(world, table_, conditions)
 end
 local function shown(values)
 	local all = {}
-	for i, value in ipairs(values) do all[i] = tables.kind(value) .. ":" .. tables.text(value) end
+	for i, value in ipairs(values) do all[i] = tables.get_value_type(value) .. ":" .. tables.text(value) end
 	return table.concat(all, "|")
 end
 -- The values as this one can hold them.
@@ -124,7 +124,7 @@ local function row_with(rows, name) for _, row in ipairs(rows) do if row.values[
 -- What makes these values of a row, and what removes it.
 local function to(own, row, values)
 	local cells = {}
-	for i, value in ipairs(held(own, values)) do if not tables.same(row.values[i], value) then cells[#cells + 1] = { column = i, was = row.values[i] or NOTHING, value = value } end end
+	for i, value in ipairs(held(own, values)) do if not tables.is_same_value(row.values[i], value) then cells[#cells + 1] = { column = i, was = row.values[i] or NOTHING, value = value } end end
 	return { key = row.key, cells = cells }
 end
 local function gone(row) return { key = row.key, cells = { { column = 1, was = row.values[1], value = NOTHING } } } end
@@ -257,8 +257,8 @@ function CHECKS.any_place_in_any_order(world, own, eq)
 			local column, had_nothing = table_.columns[number], false
 			for k = 2, i == 1 and #all or 0 do
 				local a, b = tables.read(all[k - 1].values[number], column.reads), tables.read(all[k].values[number], column.reads)
-				had_nothing = had_nothing or tables.kind(a) == "nothing"
-				if had_nothing then eq(tables.kind(b), "nothing", "nothing comes last") elseif tables.kind(b) ~= "nothing" then assert(tables.compare(a, b) * (one.is_descending and -1 or 1) <= 0, "in order") end
+				had_nothing = had_nothing or tables.get_value_type(a) == "nothing"
+				if had_nothing then eq(tables.get_value_type(b), "nothing", "nothing comes last") elseif tables.get_value_type(b) ~= "nothing" then assert(tables.compare(a, b) * (one.is_descending and -1 or 1) <= 0, "in order") end
 			end
 		end
 		for _, row in ipairs(all) do assert(tables.fits(table_.columns, row.values, case.conditions), "each meets the conditions") end
@@ -306,7 +306,7 @@ function CHECKS.kinds_of_values(world, own, eq)
 		if result.is == "done" then
 			local row = row_with(rows_of(world, table_of(world, own)), "the " .. kind)
 			local got = row.values[2]
-			eq(tables.kind(got) .. row.values[3], (own.only_texts and "text" or kind) .. "x_x0041_", "kind")
+			eq(tables.get_value_type(got) .. row.values[3], (own.only_texts and "text" or kind) .. "x_x0041_", "kind")
 			if kind == "formula" then eq(got.source, value.source, "formula") else eq(tables.compare(got, own.only_texts and tables.text(value) or value), 0, kind .. ": " .. tables.text(got)) end
 		end
 	end
@@ -627,7 +627,7 @@ tests.null_nested_and_columns_that_move = with_world(function(world, eq)
 	local rows, columns, last_put = { { key = "/1", values = { "Pear", 1, { is = "null" } }, looks = { {}, { text = "1.0", typing = "1.0" }, {} } }, { key = "/2", values = { "Fig", NOTHING, { is = "nested", text = "{…}" } } } }, tables.columns({ "name", "n", "more" }, false), nil
 	local names, opened, grid = {}, nil, nil
 	local function made()
-		return { name = "x", columns = columns, kinds = KINDS, removes = false, count_rows = function(_, told) return results.later(world.tools, told, results.done(#rows)) end, read_rows = function(asked, told)
+		return { name = "x", columns = columns, kinds = KINDS, removes = false, count_rows = function(_, told) return results.deliver_later(world.tools, told, results.success(#rows)) end, read_rows = function(asked, told)
 			local out, is_on = {}, asked.place.is ~= "from"
 			for i, row in ipairs(rows) do
 				is_on = is_on or row.key == asked.place.key
@@ -635,7 +635,7 @@ tests.null_nested_and_columns_that_move = with_world(function(world, eq)
 				for k = asked.from_column or 1, asked.to_column or #columns do values[#values + 1], looks[#looks + 1] = row.values[k], row.looks and row.looks[k] or {} end
 				if is_on then out[#out + 1] = { key = row.key, at = i, values = values, looks = looks } end
 			end
-			return results.later(world.tools, told, results.done({ rows = out, from = 0, to = 1, is_first = true, is_last = true }))
+			return results.deliver_later(world.tools, told, results.success({ rows = out, from = 0, to = 1, is_first = true, is_last = true }))
 		end }
 	end
 	grid = require("ui.grid").new({ tools = world.tools, table = made(), open = function(key, column) opened = key .. column end, writes = { set = function(_, puts) last_put = puts return true end, add = function() return {} end, remove = function() return true end, table = made, renew = function(row) return row end, called = function(key) return names[key] or key end } })
@@ -687,7 +687,7 @@ tests.cells_from_a_page = with_world(function(_, eq)
 		local lines = {}
 		for i, row in ipairs(found.rows) do
 			local cells = {}
-			for k, value in ipairs(row) do cells[k] = (found.typed[i][k] and "~" or "") .. tables.kind(value):sub(1, 2) .. ":" .. tables.text(value) end
+			for k, value in ipairs(row) do cells[k] = (found.typed[i][k] and "~" or "") .. tables.get_value_type(value):sub(1, 2) .. ":" .. tables.text(value) end
 			lines[i] = table.concat(cells, "|")
 		end
 		return table.concat(lines, "/")
@@ -708,7 +708,7 @@ tests.many_rows_are_sorted_in_slices = with_world(function(world, eq)
 		for i = 1, count do list[i] = i end
 		-- Many are alike, and those stay as they were.
 		local function rank(one) return one * 7919 % 97 end
-		walked.sort(world.tools, results.steps(), list, function(a, b) return rank(a) < rank(b) end, function(part) assert(part >= last and part <= 1, part) last = part end, function() is_over = true end)
+		walked.sort(world.tools, results.create_operation_sequence(), list, function(a, b) return rank(a) < rank(b) end, function(part) assert(part >= last and part <= 1, part) last = part end, function() is_over = true end)
 		world.run(function() return is_over end)
 		eq(#list, count, "all of them")
 		for i = 2, count do

@@ -46,12 +46,12 @@ local M = {}
 --: MixedStep = { is = "mixed", frame = Frame, from = Image, to = Image, share = Number, mask = Optional(Image), mixing = Mixing }
 --: LaidStep = { is = "laid", frame = Frame, below = Image, above = Image, blend = pictures.Blend, mixing = Mixing }
 --: Step = OneOf(NoiseStep, TextStep, SvgStep, BlurredStep, ResizedStep, MovedStep, CalculatedStep, MixedStep, LaidStep)
---: Painter = { name = String, most_off = Number, why_not = Function({ Step }, { Optional(String) }), paint = results.ReadOnly(Function({ Step, results.Told(Image) }, { results.Running })) }
+--: Painter = { name = String, most_off = Number, why_not = Function({ Step }, { Optional(String) }), paint = results.ReadOnly(Function({ Step, results.ResultCallback(Image) }, { results.Operation })) }
 --: local Wanted = { picture = Picture, scale = Number, at_seconds = Number, frame = Optional(Frame) }
---: local Options = { tools = results.Tools, memory = memories.Memory, painter = Painter }
+--: local Options = { tools = results.EventLoop, memory = memories.Memory, painter = Painter }
 --: local Cached = { at = Number, scale = Number, frame = Frame, image = Image }
 -- what: is called for each step instead of painting it, if somebody only wants to know which there are.
---: local Job = { options = Options, steps = results.Steps, fail = Function({ results.Trouble }, {}), painted = Map(Picture, List(Cached)) }
+--: local Job = { options = Options, steps = results.OperationSequence, fail = Function({ results.ErrorResult }, {}), painted = Map(Picture, List(Cached)) }
 
 -- As far as a Gaussian is more than 1/255 of anything (5 standard deviations: less than 1e-6).
 local FAR = 5
@@ -73,7 +73,7 @@ local function carry_out(job, step, next_)
 	local painter, frame = job.options.painter, step.frame
 	local why = painter.why_not(step)
 	if why then return job.fail(results.failed(why)) end
-	job.steps.now(painter.paint(step, function(result)
+	job.steps.set_current_operation(painter.paint(step, function(result)
 		if result.is ~= "done" then return job.fail(result) end
 		if not images.same_frame(result.value.frame, frame) then return job.fail(results.failed(painter.name .. " painted something of another size")) end
 		next_(result.value)
@@ -98,12 +98,12 @@ local function pause(job, next_)
 		is_over = true
 		next_()
 	end
-	job.steps.now({ stop = function()
+	job.steps.set_current_operation({ cancel = function()
 		if is_over then return end
 		is_over = true
-		job.options.tools.wake(function() job.fail({ is = "stopped" }) end, job.options.tools.now_ms())
+		job.options.tools.schedule(function() job.fail({ is = "stopped" }) end, job.options.tools.now_ms())
 	end })
-	job.options.tools.wake(go, job.options.tools.now_ms())
+	job.options.tools.schedule(go, job.options.tools.now_ms())
 end
 
 local paint_picture = nil
@@ -173,20 +173,20 @@ local function turned(job, picture, scale, at, window, next_)
 	--: is(window, Frame)
 	--: is(next_, Function({ Image }, {}))
 	--: returns()
-	local memory, degrees, inner = job.options.memory, values.at(picture.degrees_clockwise, at) % 360, pictures.frame_at(picture.picture, at)
+	local memory, degrees, inner = job.options.memory, values.evaluate_at(picture.degrees_clockwise, at) % 360, pictures.frame_at(picture.picture, at)
 	if not inner then return job.fail(results.failed("what goes on for ever has no middle to be turned around: frame it first")) end
-	local own = images.whole(inner, scale)
-	local all = images.whole(pictures.turned_frame(own, degrees), 1)
+	local own = images.round_scaled_frame(inner, scale)
+	local all = images.round_scaled_frame(pictures.turned_frame(own, degrees), 1)
 	paint(job, picture.picture, scale, at, own, function(image)
 		if degrees % 90 == 0 then
 			local w, h = own.width_px - 1, own.height_px - 1
 			local from = degrees == 0 and function(x, y) return x, y end or degrees == 90 and function(x, y) return y, h - x end or degrees == 180 and function(x, y) return w - x, h - y end or function(x, y) return w - y, x end
 			--: is(from, Function({ Number, Number }, { Number, Number }))
-			return next_(images.cut(memory, images.copied(memory, image, all, from), window))
+			return next_(images.crop_image(memory, images.remap_image(memory, image, all, from), window))
 		end
 		local wanted = images.intersection(all, window)
 		carry_out(job, { is = "moved", frame = wanted, image = image, degrees_clockwise = degrees, around_x_px = own.left_px + own.width_px / 2, around_y_px = own.top_px + own.height_px / 2, right_px = 0, down_px = 0, mixing = picture.mixing or "light" },
-			function(done) next_(images.cut(memory, done, window)) end)
+			function(done) next_(images.crop_image(memory, done, window)) end)
 	end)
 end
 
@@ -201,17 +201,17 @@ local function painted(job, picture, scale, at, window, next_)
 	local memory = job.options.memory
 	local own = pictures.frame_at(picture, at)
 	-- Its edges, and what of them is wanted.
-	local whole = own and images.whole(own, scale) or window
+	local whole = own and images.round_scaled_frame(own, scale) or window
 	local wanted = images.intersection(whole, window)
 	if own and (own.width_px <= 0 or own.height_px <= 0) or count_of(wanted) <= 0 then return next_(images.new(memory, window)) end
 	local function cut(image)
 		--: is(image, Image)
 		--: returns()
-		next_(images.cut(memory, image, window))
+		next_(images.crop_image(memory, image, window))
 	end
 	if picture.is == "given" then
 		local source = picture.source
-		return job.steps.now(source.read(at, function(result)
+		return job.steps.set_current_operation(source.read(at, function(result)
 			if result.is ~= "done" then return job.fail(result) end
 			local image = result.value
 			if image.frame.width_px ~= source.width_px or image.frame.height_px ~= source.height_px then return job.fail(results.failed("a picture that was given has another size than it says")) end
@@ -227,7 +227,7 @@ local function painted(job, picture, scale, at, window, next_)
 	elseif picture.is == "in time" then return paint(job, picture.picture, scale, picture.from_seconds + at * picture.speed, window, next_)
 	elseif picture.is == "turned" then return turned(job, picture, scale, at, window, next_)
 	elseif picture.is == "moved" then
-		local right, down = values.at(picture.right_px, at) * scale, values.at(picture.down_px, at) * scale
+		local right, down = values.evaluate_at(picture.right_px, at) * scale, values.evaluate_at(picture.down_px, at) * scale
 		local whole_right, whole_down = floor(right + 0.5), floor(down + 0.5)
 		-- Less than this is only what adding up numbers is off by.
 		if math.abs(right - whole_right) < 1e-6 and math.abs(down - whole_down) < 1e-6 then
@@ -242,7 +242,7 @@ local function painted(job, picture, scale, at, window, next_)
 		local is_across = picture.exchanged == "left and right"
 		local from = { left_px = is_across and 2 * whole.left_px + whole.width_px - wanted.left_px - wanted.width_px or wanted.left_px, top_px = is_across and wanted.top_px or 2 * whole.top_px + whole.height_px - wanted.top_px - wanted.height_px, width_px = wanted.width_px, height_px = wanted.height_px } --: is(from, Frame)
 		return paint(job, picture.picture, scale, at, from, function(image)
-			cut(images.copied(memory, image, wanted, function(x, y)
+			cut(images.remap_image(memory, image, wanted, function(x, y)
 				if is_across then return wanted.width_px - 1 - x, y end
 				return x, wanted.height_px - 1 - y
 			end))
@@ -250,21 +250,21 @@ local function painted(job, picture, scale, at, window, next_)
 	elseif picture.is == "resized" then
 		local inner = pictures.frame_at(picture.picture, at)
 		if not inner then return job.fail(results.failed("what goes on for ever has no size that could be another: frame it first")) end
-		return paint(job, picture.picture, 1, at, images.whole(inner, 1), function(image)
+		return paint(job, picture.picture, 1, at, images.round_scaled_frame(inner, 1), function(image)
 			local width, height, kernel = image.frame.width_px, image.frame.height_px, picture.kernel
 			if width == whole.width_px and height == whole.height_px then return cut(placed(image, whole.left_px, whole.top_px)) end
 			if kernel == "nearest" then
-				return cut(images.copied(memory, image, whole, function(x, y) return floor((x + 0.5) * width / whole.width_px), floor((y + 0.5) * height / whole.height_px) end))
+				return cut(images.remap_image(memory, image, whole, function(x, y) return floor((x + 0.5) * width / whole.width_px), floor((y + 0.5) * height / whole.height_px) end))
 			end
 			carry_out(job, { is = "resized", frame = whole, image = image, kernel = kernel == "triangle" and "triangle" or "lanczos3", mixing = picture.mixing or "light" }, cut)
 		end)
 	elseif picture.is == "blurred" then
-		local deviation = values.at(picture.standard_deviation_px, at) * scale
+		local deviation = values.evaluate_at(picture.standard_deviation_px, at) * scale
 		if deviation <= 0 then return paint(job, picture.picture, scale, at, window, next_) end
 		local from = images.grown(wanted, ceil(FAR * deviation) + 1)
 		if picture.edges ~= "transparent" and own then from = images.intersection(from, whole) end
 		return paint(job, picture.picture, scale, at, from, function(image)
-			carry_out(job, { is = "blurred", frame = from, image = image, standard_deviation_px = deviation, mixing = picture.mixing or "light" }, function(done) cut(images.cut(memory, done, wanted)) end)
+			carry_out(job, { is = "blurred", frame = from, image = image, standard_deviation_px = deviation, mixing = picture.mixing or "light" }, function(done) cut(images.crop_image(memory, done, wanted)) end)
 		end)
 	elseif picture.is == "laid" then
 		return paint_all(job, { picture.below, picture.above }, scale, at, wanted, function(both)
@@ -272,7 +272,7 @@ local function painted(job, picture, scale, at, window, next_)
 			if below and above then carry_out(job, { is = "laid", frame = wanted, below = below, above = above, blend = picture.blend or "normal", mixing = picture.mixing or "light" }, cut) end
 		end)
 	elseif picture.is == "mixed" then
-		local share, list, mask = max(0, min(1, values.at(picture.share, at))), { picture.from, picture.to }, picture.mask
+		local share, list, mask = max(0, min(1, values.evaluate_at(picture.share, at))), { picture.from, picture.to }, picture.mask
 		--: is(list, List(Picture))
 		if share == 0 then return paint(job, picture.from, scale, at, wanted, cut) end
 		if share == 1 and not mask then return paint(job, picture.to, scale, at, wanted, cut) end
@@ -295,7 +295,7 @@ local function painted(job, picture, scale, at, window, next_)
 			local opacity = 1 --: is(opacity, formulas.Formula)
 			if #all > 0 then opacity = { is = "color of", picture = 1, channel = "opacity" } end
 			opacity = picture.opacity or opacity
-			carry_out(job, { is = "calculated", frame = wanted, images = all, px_per_unit = scale, red = formulas.at(picture.red, at), green = formulas.at(picture.green, at), blue = formulas.at(picture.blue, at), opacity = formulas.at(opacity, at), mixing = picture.mixing or "light" }, cut)
+			carry_out(job, { is = "calculated", frame = wanted, images = all, px_per_unit = scale, red = formulas.substitute_time(picture.red, at), green = formulas.substitute_time(picture.green, at), blue = formulas.substitute_time(picture.blue, at), opacity = formulas.substitute_time(opacity, at), mixing = picture.mixing or "light" }, cut)
 		end)
 	else return paint(job, pictures.simplified(picture), scale, at, window, next_) end
 end
@@ -308,7 +308,7 @@ paint_picture = function(job, picture, scale, at, window, next_)
 	local known = job.painted[picture] or {} --: is(known, List(Cached))
 	job.painted[picture] = known
 	for _, one in ipairs(known) do
-		if one.at == at and one.scale == scale and images.same_frame(images.intersection(one.frame, window), window) then return next_(images.cut(job.options.memory, one.image, window)) end
+		if one.at == at and one.scale == scale and images.same_frame(images.intersection(one.frame, window), window) then return next_(images.crop_image(job.options.memory, one.image, window)) end
 	end
 	pause(job, function()
 		painted(job, picture, scale, at, window, function(image)
@@ -321,16 +321,16 @@ end
 function M.paint(options, wanted, told)
 	--: is(options, Options)
 	--: is(wanted, Wanted)
-	--: is(told, results.Told(Image))
-	--: returns(results.Running)
+	--: is(told, results.ResultCallback(Image))
+	--: returns(results.Operation)
 	local picture = wanted.picture
-	local steps, problem, frame = results.steps(), pictures.problem_of(picture), wanted.frame
+	local steps, problem, frame = results.create_operation_sequence(), pictures.problem_of(picture), wanted.frame
 	local own = not problem and pictures.frame_at(picture, wanted.at_seconds) or nil
 	if not problem and not frame then
-		if own then frame = images.whole(own, wanted.scale) else problem = "this picture goes on for ever: frame it first" end
+		if own then frame = images.round_scaled_frame(own, wanted.scale) else problem = "this picture goes on for ever: frame it first" end
 	end
 	if not (wanted.scale > 0) then problem = "it can only be painted larger than nothing" end
-	if problem or not frame then return results.later(options.tools, told, results.failed(problem or "it has no frame")) end
+	if problem or not frame then return results.deliver_later(options.tools, told, results.failed(problem or "it has no frame")) end
 	local painted_before = {} --: is(painted_before, Map(Picture, List(Cached)))
 	local is_over = false
 	local function tell(result)
@@ -340,8 +340,8 @@ function M.paint(options, wanted, told)
 		is_over = true
 		told(result)
 	end
-	paint({ options = options, steps = steps, fail = tell, painted = painted_before }, picture, wanted.scale, wanted.at_seconds, frame, function(image) tell(results.done(image)) end)
-	return steps.running
+	paint({ options = options, steps = steps, fail = tell, painted = painted_before }, picture, wanted.scale, wanted.at_seconds, frame, function(image) tell(results.success(image)) end)
+	return steps.operation
 end
 
 -- For programs that put letters on whole px: how many times as large they should draw them, to be averaged then. Few enough for 400 MB.
@@ -360,18 +360,18 @@ function M.source(options, picture, scale, seconds)
 	--: returns(Optional(pictures.PictureSource))
 	local own = pictures.frame_of(picture)
 	if not own then return nil end
-	local frame = images.whole(own, scale)
+	local frame = images.round_scaled_frame(own, scale)
 	return { width_px = frame.width_px, height_px = frame.height_px, seconds = seconds, read = function(at, told)
 		return M.paint(options, { picture = picture, scale = scale, at_seconds = at, frame = frame }, function(result)
 			if result.is ~= "done" then return told(result) end
 			local image = { frame = { left_px = 0, top_px = 0, width_px = frame.width_px, height_px = frame.height_px }, values = result.value.values } --: is(image, Image)
-			told(results.done(image))
+			told(results.success(image))
 		end)
 	end }
 end
 
 function M.first_of(tools, painters)
-	--: is(tools, results.Tools)
+	--: is(tools, results.EventLoop)
 	--: is(painters, List(Painter))
 	--: returns(Painter)
 	local names, most_off = {}, 0
@@ -393,7 +393,7 @@ function M.first_of(tools, painters)
 	end
 	return { name = table.concat(names, " or "), most_off = most_off, why_not = why_not, paint = function(step, told)
 		for _, one in ipairs(painters) do if not one.why_not(step) then return one.paint(step, told) end end
-		return results.later(tools, told, results.failed(why_not(step) or "nobody can do it"))
+		return results.deliver_later(tools, told, results.failed(why_not(step) or "nobody can do it"))
 	end }
 end
 

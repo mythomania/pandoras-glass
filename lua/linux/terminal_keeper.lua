@@ -13,7 +13,7 @@ local starting = require("terminals.starting")
 local terminal_programs = require("linux.terminal_programs")
 local watchings = require("linux.watching")
 
---: extends(terminal_programs.Program, starting.Started)
+--: extends(terminal_programs.Program, starting.TerminalProcess)
 
 -- A picture that unpacks to more isn't shown (bytes), and so much of it is unpacked before it's looked at again.
 local MOST_UNPACKED, PIECE = 32 * 1048576, 1024
@@ -41,8 +41,8 @@ return function(c, memory, place, say)
 			if not decoder:finish() then return nil end
 			return table.concat(pieces)
 		end
-		local terminals, end_all = kept.new({ start = start, tools = tools, environment = {}, history_bytes = place.keeper_numbers[1] or 0, decompress = decompress, changed = changed })
-		return { serve_connection = servings({ terminals = terminals, tools = tools, instance = ("%d %.3f"):format(c.getpid(), tools.now_ms()) }), end_all_kept = function()
+		local terminals, end_all = kept.new({ start = start, event_loop = tools, environment = {}, history_bytes = place.keeper_numbers[1] or 0, decompress = decompress, on_terminal_count_changed = changed })
+		return { serve_connection = servings({ terminals = terminals, event_loop = tools, instance = ("%d %.3f"):format(c.getpid(), tools.now_ms()) }), end_all_kept = function()
 			end_all()
 			watching.close()
 		end }

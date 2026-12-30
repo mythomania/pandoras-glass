@@ -26,14 +26,14 @@ end
 M.OWN = "pdog:"
 -- What boards have in them from before the program's name changed.
 local EARLIER_OWN = "everything:"
-function M.own(address)
+function M.resource_address_from_link(address)
 	--: is(address, String)
 	--: returns(Optional(String))
-	local at = texts.after(address, M.OWN) or texts.after(address, EARLIER_OWN)
+	local at = texts.strip_prefix(address, M.OWN) or texts.strip_prefix(address, EARLIER_OWN)
 
 	return at ~= "" and at or nil
 end
-function M.to(at)
+function M.link_from_resource_address(at)
 	--: is(at, String)
 	--: returns(String)
 	return M.is_web(at) and at or M.OWN .. at
@@ -47,7 +47,7 @@ function M.is_followed(address)
 end
 
 -- It has no scheme, so it's followed as any link, and leads to no file.
---: Offer = { says = String, to = Optional(String) }
+--: Offer = { label = String, target_url = Optional(String) }
 local OFFER = "?load="
 function M.loaded(address)
 	--: is(address, String)
@@ -58,9 +58,9 @@ end
 function M.offer(address)
 	--: is(address, String)
 	--: returns(Offer)
-	return { says = "Image from " .. (address:match("^[^/]*//([^/?#]*)") or address), to = OFFER .. address }
+	return { label = "Image from " .. (address:match("^[^/]*//([^/?#]*)") or address), target_url = OFFER .. address }
 end
-function M.offered(to)
+function M.image_address_from_load_link(to)
 	--: is(to, String)
 	--: returns(Optional(String))
 	return texts.starts(to, OFFER) and to:match("^%?load=(.*)$") or nil
@@ -71,10 +71,10 @@ function M.failure(address, why)
 	--: is(address, String); is(why, String)
 	--: returns(Offer)
 	local host = address:match("^[^/]*//([^/?#]*)") or address
-	local first = texts.first(why, 1)
-	return { says = "Can't load the image from " .. host .. ". " .. texts.capital(first) .. (texts.after(why, first) or "") .. (texts.last(why, 1) == "." and "" or ".") .. " Try again", to = AGAIN .. address }
+	local first = texts.first_characters(why, 1)
+	return { label = "Can't load the image from " .. host .. ". " .. texts.capital(first) .. (texts.strip_prefix(why, first) or "") .. (texts.last_characters(why, 1) == "." and "" or ".") .. " Try again", target_url = AGAIN .. address }
 end
-function M.again(to)
+function M.image_address_from_retry_link(to)
 	--: is(to, String)
 	--: returns(Optional(String))
 	return texts.starts(to, AGAIN) and to:match("^%?again=(.*)$") or nil
@@ -84,7 +84,7 @@ function M.names(address)
 	--: is(address, String)
 	--: returns(Optional(List(String)), Boolean)
 	-- Org writes "file:" before a path.
-	local after = texts.after(address, "file:")
+	local after = texts.strip_prefix(address, "file:")
 	if after and not texts.starts(after, "//") then address = after end
 	local path, out = address:match("^[^?#]*") or "", {} --: is(out, List(String))
 	if path == "" or address:find("^%a[%w+.-]*:") or texts.starts(address, "//") then return nil, false end

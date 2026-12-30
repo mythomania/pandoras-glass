@@ -8,22 +8,22 @@ local texts = require("unicode.texts")
 local M = {}
 
 -- one: for one file, after its ending. counted, counted_many: what one and several of the kind are called after their count: "1 image", "9 images"
---: Kind = { id = String, label = String, one = String, counted = String, counted_many = String }
+--: Kind = { id = String, label = String, one = String, count_noun_singular = String, counted_many = String }
 
-M.all = {
-	{ id = "folder", label = "Folders", one = "folder", counted = "folder", counted_many = "folders" },
-	{ id = "image", label = "Images", one = "image", counted = "image", counted_many = "images" },
-	{ id = "video", label = "Videos", one = "video", counted = "video", counted_many = "videos" },
-	{ id = "audio", label = "Audio", one = "audio", counted = "audio file", counted_many = "audio files" },
-	{ id = "document", label = "Documents", one = "document", counted = "document", counted_many = "documents" },
-	{ id = "table", label = "Spreadsheets and tables", one = "table", counted = "table", counted_many = "tables" },
-	{ id = "text", label = "Text and code", one = "file", counted = "text file", counted_many = "text files" },
-	{ id = "archive", label = "Archives", one = "archive", counted = "archive", counted_many = "archives" },
-	{ id = "model", label = "3D models", one = "3D model", counted = "3D model", counted_many = "3D models" },
-	{ id = "font", label = "Fonts", one = "font", counted = "font", counted_many = "fonts" },
-	{ id = "other", label = "Other files", one = "file", counted = "other file", counted_many = "other files" },
+M.all_categories = {
+	{ id = "folder", label = "Folders", one = "folder", count_noun_singular = "folder", counted_many = "folders" },
+	{ id = "image", label = "Images", one = "image", count_noun_singular = "image", counted_many = "images" },
+	{ id = "video", label = "Videos", one = "video", count_noun_singular = "video", counted_many = "videos" },
+	{ id = "audio", label = "Audio", one = "audio", count_noun_singular = "audio file", counted_many = "audio files" },
+	{ id = "document", label = "Documents", one = "document", count_noun_singular = "document", counted_many = "documents" },
+	{ id = "table", label = "Spreadsheets and tables", one = "table", count_noun_singular = "table", counted_many = "tables" },
+	{ id = "text", label = "Text and code", one = "file", count_noun_singular = "text file", counted_many = "text files" },
+	{ id = "archive", label = "Archives", one = "archive", count_noun_singular = "archive", counted_many = "archives" },
+	{ id = "model", label = "3D models", one = "3D model", count_noun_singular = "3D model", counted_many = "3D models" },
+	{ id = "font", label = "Fonts", one = "font", count_noun_singular = "font", counted_many = "fonts" },
+	{ id = "other", label = "Other files", one = "file", count_noun_singular = "other file", counted_many = "other files" },
 }
---: is(M.all, List(Kind))
+--: is(M.all_categories, List(Kind))
 
 local ENDINGS = {
 	image = "png jpg jpeg jpe jfif gif webp avif jxl bmp svg svgz tif tiff ico heic heif psd psb xcf kra raw dng cr2 cr3 nef arw orf rw2 tga exr hdr qoi ora krz",
@@ -41,21 +41,21 @@ local ENDINGS = {
 local by_ending = {} --: is(by_ending, Map(String, String))
 for id, endings in pairs(ENDINGS) do for one in endings:gmatch("%S+") do by_ending[one] = id end end
 
-function M.ending(name)
+function M.file_extension_from_name(name)
 	--: is(name, String)
 	--: returns(String)
 	-- What only begins with a dot has no ending.
 	return texts.fold(name:match("^.+%.([^.%s]+)$") or "")
 end
 
-function M.of(name)
+function M.category_id_from_file_name(name)
 	--: is(name, String)
 	--: returns(String)
-	return by_ending[M.ending(name)] or "other"
+	return by_ending[M.file_extension_from_name(name)] or "other"
 end
 
 local ones = {} --: is(ones, Map(String, String))
-for _, one in ipairs(M.all) do ones[one.id] = one.one end
+for _, one in ipairs(M.all_categories) do ones[one.id] = one.one end
 -- string.upper counts bytes, which a page has none of.
 local SMALL, LARGE = "abcdefghijklmnopqrstuvwxyz", "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 local large, capitals = {}, {} --: is(large, Map(String, String)); is(capitals, List(String))
@@ -68,7 +68,7 @@ end
 function M.type_text(name)
 	--: is(name, String)
 	--: returns(String)
-	local ending, one = M.ending(name), ones[M.of(name)] or "file"
+	local ending, one = M.file_extension_from_name(name), ones[M.category_id_from_file_name(name)] or "file"
 	if ending == "" then return "File" end
 	if not ending:find("^%w+$") then return ending .. " " .. one end
 	local out = {} --: is(out, List(String))

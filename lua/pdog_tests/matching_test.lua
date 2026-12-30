@@ -15,8 +15,8 @@ local function replaced(sought, how, content, by)
 	assert(one, why or "")
 	local out, at = {}, 0
 	for _, match in ipairs((one.find(content, 100))) do
-		out[#out + 1], out[#out + 2] = content:sub(at + 1, match.from), one.replaced(content, match, by)
-		at = match.to
+		out[#out + 1], out[#out + 2] = content:sub(at + 1, match.start_byte), one.replaced(content, match, by)
+		at = match.end_byte
 	end
 	return table.concat(out) .. content:sub(at + 1)
 end
@@ -32,7 +32,7 @@ end
 
 function T.as_git_does()
 	local rules = ignoring.parse("# no\n*.o\n!keep.o\n/build/\nsrc/*.gen\n**/tmp\ndocs/**\na/**/z\n\\#x\n[!a-c]q\ncache/\n")
-	local function says(path, is_folder) return ignoring.says(rules, path, is_folder or false) end
+	local function says(path, is_folder) return ignoring.match_path(rules, path, is_folder or false) end
 	eq(says("x/y.o"), true) eq(says("keep.o"), false) eq(says("a.c"), nil)
 	eq(says("build", true), true) eq(says("build"), nil) eq(says("x/build", true), nil)
 	eq(says("src/a.gen"), true) eq(says("src/b/a.gen"), nil)
@@ -44,12 +44,12 @@ function T.as_git_does()
 end
 
 function T.as_typed()
-	local rules = ignoring.typed("*.{lua,md}, docs/, ./top.txt")
-	eq(ignoring.is_in(rules, "a/b.lua", false), true) eq(ignoring.is_in(rules, "a/b.c", false), false)
-	eq(ignoring.is_in(rules, "x/docs/a.c", false), true) eq(ignoring.is_in(rules, "docs", false), false)
-	eq(ignoring.is_in(rules, "top.txt", false), true) eq(ignoring.is_in(rules, "a/top.txt", false), false)
+	local rules = ignoring.parse_comma_separated("*.{lua,md}, docs/, ./top.txt")
+	eq(ignoring.is_path_or_ancestor_matched(rules, "a/b.lua", false), true) eq(ignoring.is_path_or_ancestor_matched(rules, "a/b.c", false), false)
+	eq(ignoring.is_path_or_ancestor_matched(rules, "x/docs/a.c", false), true) eq(ignoring.is_path_or_ancestor_matched(rules, "docs", false), false)
+	eq(ignoring.is_path_or_ancestor_matched(rules, "top.txt", false), true) eq(ignoring.is_path_or_ancestor_matched(rules, "a/top.txt", false), false)
 	-- Many wildcards and a long name.
-	eq(ignoring.says(ignoring.parse(("*a"):rep(60) .. "b"), ("a"):rep(5000), false), nil)
+	eq(ignoring.match_path(ignoring.parse(("*a"):rep(60) .. "b"), ("a"):rep(5000), false), nil)
 end
 
 return T

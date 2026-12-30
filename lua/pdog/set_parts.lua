@@ -25,19 +25,19 @@ local typed_names = require("pdog.typed_names")
 
 local M = {}
 
---: local KindOf = Function({ String }, { Optional(property_kind.Kind) })
+--: local KindOf = Function({ String }, { Optional(property_kind.PropertyType) })
 --: local Pieces = Function({ String }, { List(arranging.TypedPiece) })
 --: MoreOptions = {
 --:   names = Function({}, { List(String) }),
 --:   kind_of = KindOf,
---:   of = Function({ thing.Thing }, { settable.Settable }),
+--:   of = Function({ thing.Resource }, { settable.EditableProperties }),
 --:   follow = Function({ Function({ Optional(List(String)) }, {}) }, { Function({}, {}) }),
 --:   key_of = Function({ String }, { String }),
 --:   suggest = Optional(Function({ String, Number }, { List(arranging.Suggestion) })),
 --: }
 
 --: Options = {
---:   of = Function({ String }, { Optional(settable.Settable) }),
+--:   of = Function({ String }, { Optional(settable.EditableProperties) }),
 --:   came = Function({ String }, {}),
 --:   at_once = Number,
 --: }
@@ -75,7 +75,7 @@ local function part_of(name, kind_of)
 	return part
 end
 
-function M.kind(base, names, kind_of)
+function M.list_type_with_properties(base, names, kind_of)
 	--: is(base, arranging.Kind); is(names, List(String)); is(kind_of, KindOf)
 	--: returns(arranging.Kind)
 	local parts = {} --: is(parts, List(arranging.Part))
@@ -174,7 +174,7 @@ function M.supply(inner, read, kind, kind_of, pieces, suggest)
 	end, name = inner.name, is_folder = inner.is_folder, value = function(key, part)
 		if not name_of(part) then return inner.value(key, part) end
 		local all, said = of(key, part), {} --: is(said, List(String))
-		for i, one in ipairs(all or {}) do said[i] = property_kind.said(one) end
+		for i, one in ipairs(all or {}) do said[i] = property_kind.format_value(one) end
 		return all and table.concat(said, ", ") or nil
 	end, sorts = function(key, part)
 		local name = name_of(part)
@@ -199,10 +199,10 @@ function M.supply(inner, read, kind, kind_of, pieces, suggest)
 	return own
 end
 
-function M.more(o)
+function M.create_property_columns_provider(o)
 	--: is(o, MoreOptions)
 	--: returns(arranging.More)
-	local more = { kind = function(base) return M.kind(base, o.names(), o.kind_of) end, label = function(id)
+	local more = { kind = function(base) return M.list_type_with_properties(base, o.names(), o.kind_of) end, label = function(id)
 		local part = id:match("^sort_by_(.*)$") or id:match("^show_(.*)$")
 		local name = part and M.name(part)
 		if not name then return nil end
@@ -227,7 +227,7 @@ function M.more(o)
 			for _, key in ipairs(keys) do is_meant[key] = true end
 			read.again_if(function(key)
 				local one = thing_of(key)
-				return one ~= nil and is_meant[o.key_of(one.at)] == true
+				return one ~= nil and is_meant[o.key_of(one.address)] == true
 			end)
 		end)
 		local function typed(word)
@@ -246,7 +246,7 @@ function M.more(o)
 		local function pieces(text)
 			--: is(text, String)
 			local out = {} --: is(out, List(arranging.TypedPiece))
-			for _, piece in ipairs(typed_names.pieces(text)) do
+			for _, piece in ipairs(typed_names.tokenize(text)) do
 				local name, whole = piece.typed, text:sub(piece.from, piece.to - 1)
 				local own = typed(name and name .. ":" .. piece.value or whole)
 				if own then out[#out + 1] = { from = piece.from, to = piece.to, colon = piece.from + (whole:find(":", 1, true) or 0), conditions = own, word = whole }

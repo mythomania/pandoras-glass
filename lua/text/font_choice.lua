@@ -32,7 +32,7 @@ function M.over(under, over)
 end
 
 -- The values of a map as text, in the order of their names.
-function M.said(all)
+function M.serialize_tag_values(all)
 	--: is(all, Map(String, Number))
 	--: returns(String)
 	local out = {} --: is(out, List(String))
@@ -44,7 +44,7 @@ end
 function M.key(one)
 	--: is(one, Choice)
 	--: returns(String)
-	return table.concat({ one.family or "", table.concat(one.fallback or {}, "\1"), tostring(one.weight or ""), M.said(one.features), M.said(one.axes) }, "\0")
+	return table.concat({ one.family or "", table.concat(one.fallback or {}, "\1"), tostring(one.weight or ""), M.serialize_tag_values(one.features), M.serialize_tag_values(one.axes) }, "\0")
 end
 
 return M

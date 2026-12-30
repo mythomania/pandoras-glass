@@ -66,7 +66,7 @@ local function the_model(world, models, name)
 	for _, one in ipairs(world.value(models.list_models)) do if one.name == name then return one end end
 	error("there is no " .. name)
 end
-local function whole(world, model, asked) return world.ask(function(told) return language_models.whole(function(own) return model.ask(asked, own) end, told) end) end
+local function whole(world, model, asked) return world.ask(function(told) return language_models.collect_answer(function(own) return model.ask(asked, own) end, told) end) end
 
 function CHECKS.what_can_be_asked(world, own)
 	eq(#world.value(own.models.list_models), 2)

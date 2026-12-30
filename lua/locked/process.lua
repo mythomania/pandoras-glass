@@ -43,12 +43,12 @@ local LEAST_MS = 10
 
 -- compiles: whether LuaJIT may compile in it, which needs memory that can be executed. Only for a module in Lua without a C library: docs/media.md, "What it may still do"
 --: Limits = { memory = Number, file = Number, compiles = Optional(Boolean) }
---: Other = { hear = Function({ Optional(Function({}, {})) }, {}), read = Function({ Number }, { Optional(String) }), write = Function({ String }, {}), settle = Function({ String }, { Boolean }), progress = Function({}, { Optional(Number), Number }), look = Function({ Number, memories.Bytes }, { Boolean }), leave = Function({ Optional(Number), Function({ String }, {}) }, {}), close = Function({}, {}) }
---: StartOther = Function({ Work }, { Optional(Other), Optional(String) })
---: Options = { start = StartOther, wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), log = Function({ String }, {}) }
---: Work = { directory = String, module = String, libraries = List(String), film = Optional(on_disk.File), readable = List(String), limits = Limits, start_ms = Number }
---: Done = Function({ Optional(message.Message), Optional(String) }, {})
---: Question = { bytes = String, most_ms = Number, done = Done }
+--: ProcessHandle = { set_readable_handler = Function({ Optional(Function({}, {})) }, {}), read = Function({ Number }, { Optional(String) }), write = Function({ String }, {}), accept_message_attachments = Function({ String }, { Boolean }), progress = Function({}, { Optional(Number), Number }), read_shared_memory = Function({ Number, memories.Bytes }, { Boolean }), terminate_after = Function({ Optional(Number), Function({ String }, {}) }, {}), close = Function({}, {}) }
+--: StartProcess = Function({ SandboxedProcessOptions }, { Optional(ProcessHandle), Optional(String) })
+--: Options = { start = StartProcess, schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), log = Function({ String }, {}) }
+--: SandboxedProcessOptions = { directory = String, module = String, libraries = List(String), film = Optional(on_disk.File), readable = List(String), limits = Limits, start_ms = Number }
+--: AnswerCallback = Function({ Optional(message.Message), Optional(String) }, {})
+--: Question = { bytes = String, most_ms = Number, done = AnswerCallback }
 
 local Process = {}
 Process.__index = Process
@@ -58,7 +58,7 @@ local ended, next_question
 -- Told what it asked, in the middle of other work, which goes on if that fails.
 local function tell(self, done, answer, why)
 	--: is(self, Process)
-	--: is(done, Done)
+	--: is(done, AnswerCallback)
 	--: is(answer, Optional(message.Message))
 	--: is(why, Optional(String))
 	--: returns()
@@ -77,7 +77,7 @@ local function give_time(self, most_ms)
 	self.most_ms, self.began_at, self.changed_at = most_ms, now, now
 	self.calculated, self.read_bytes = self.other.progress()
 	self.calculated_before = self.calculated or 0
-	self.opts.wake(self.on_time, now + math.min(most_ms, LOOK_MS))
+	self.opts.schedule(self.on_time, now + math.min(most_ms, LOOK_MS))
 end
 
 -- Nothing is asked or read any more. why: for all that still wait.
@@ -87,7 +87,7 @@ function ended(self, why)
 	--: returns()
 	if self.why then return end
 	self.why = why
-	self.opts.wake(self.on_time, nil)
+	self.opts.schedule(self.on_time, nil)
 	self.other.close()
 	local questions = self.questions
 	self.questions = {}
@@ -99,7 +99,7 @@ local function stop(self, why)
 	--: is(why, String)
 	--: returns()
 	if self.why or self.is_leaving then return ended(self, why) end
-	self.other.leave(nil, function() end)
+	self.other.terminate_after(nil, function() end)
 	ended(self, why)
 end
 
@@ -119,11 +119,11 @@ local function hear(self, said)
 	--: is(self, Process)
 	--: is(said, message.Message)
 	--: returns(Boolean)
-	if not self.other.settle(said.kind) then return false end
+	if not self.other.accept_message_attachments(said.kind) then return false end
 	if said.kind == "p" then return not self.is_ready end
 	if said.kind == "r" and not self.is_ready then
 		self.is_ready, self.is_doubly = true, said.numbers[1] == 1
-		self.opts.wake(self.on_time, nil)
+		self.opts.schedule(self.on_time, nil)
 		next_question(self)
 		return true
 	elseif said.kind == "e" and not self.is_ready then
@@ -133,7 +133,7 @@ local function hear(self, said)
 		return false
 	end
 	local question = table.remove(self.questions, 1)
-	self.opts.wake(self.on_time, nil)
+	self.opts.schedule(self.on_time, nil)
 	next_question(self)
 	if question then
 		tell(self, question.done, said.kind == "a" and said or nil, said.kind == "e" and said.text or nil)
@@ -147,8 +147,8 @@ local function receive(self)
 	if not got then
 		-- It closed the connection, and most likely ends now, or has, which says more.
 		self.is_leaving = true
-		self.other.hear(nil)
-		return self.other.leave(LEAVE_MS, function(how) ended(self, how) end)
+		self.other.set_readable_handler(nil)
+		return self.other.terminate_after(LEAVE_MS, function(how) ended(self, how) end)
 	end
 	self.heard = self.heard .. got
 	if #self.heard < message.SIZE then return end
@@ -158,11 +158,11 @@ local function receive(self)
 end
 
 function Process:ask(numbers, text, most_ms, done)
-	--: is(done, Done)
+	--: is(done, AnswerCallback)
 	--: returns()
 	local why = self.why
 	if why then
-		self.opts.wake(function() done(nil, why) end, self.opts.now_ms())
+		self.opts.schedule(function() done(nil, why) end, self.opts.now_ms())
 		return
 	end
 	local question = { bytes = message.write("q", numbers, text), most_ms = most_ms, done = done }
@@ -174,7 +174,7 @@ end
 function Process:read(at, into)
 	--: is(into, memories.Bytes)
 	--: returns(Boolean)
-	return not self.why and self.other.look(at, into)
+	return not self.why and self.other.read_shared_memory(at, into)
 end
 
 function Process:calculated_ms() return self.why and 0 or (self.other.progress()) or 0 end
@@ -188,7 +188,7 @@ function Process:close() stop(self, "it was closed") end
 return function(opts)
 	--: is(opts, Options)
 	local function start(work)
-		--: is(work, Work)
+		--: is(work, SandboxedProcessOptions)
 		--: returns(Optional(Process), Optional(String))
 		local other, why = opts.start(work)
 		if not other then return nil, why end
@@ -206,9 +206,9 @@ return function(opts)
 			local spent = calculated and calculated - self.calculated_before or now - self.began_at
 			if spent >= self.most_ms then return stop(self, "it took too long") end
 			if now - self.changed_at >= (self.is_ready and STILL_MS or START_STILL_MS) then return stop(self, self.is_ready and "it has done nothing for 30 seconds" or "it hasn't started within 5 minutes") end
-			opts.wake(self.on_time, now + math.max(LEAST_MS, math.min(self.most_ms - spent, LOOK_MS)))
+			opts.schedule(self.on_time, now + math.max(LEAST_MS, math.min(self.most_ms - spent, LOOK_MS)))
 		end
-		other.hear(function() receive(self) end)
+		other.set_readable_handler(function() receive(self) end)
 		give_time(self, work.start_ms)
 		return self
 	end

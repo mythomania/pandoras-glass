@@ -24,11 +24,11 @@ local tmsu = require("commands.made.tmsu")
 local fold = require("unicode.folding")
 local words = require("commands.words")
 
---: Options = { tools = results.Tools, program = commands.Program, place = places.Place, folder = folders.Folder, name_new_file = Optional(placing.NameNewFile) }
---: local Nothing = results.Nothing
---: local Running = results.Running
+--: Options = { tools = results.EventLoop, program = commands.Program, place = places.Place, folder = folders.Folder, name_new_file = Optional(placing.NameNewFile) }
+--: local Nothing = results.NoValue
+--: local Running = results.Operation
 --: Known = { path = String, placed = folders.PlacedFile }
---: local Fail = Function({ results.Trouble }, {})
+--: local Fail = Function({ results.ErrorResult }, {})
 --: local Tags = Map(String, List(named_texts.NamedText))
 
 local OWN, TAG = ".tmsu", property.names.tag
@@ -66,15 +66,15 @@ end
 return function(options)
 	--: is(options, Options)
 	local tools, folder = options.tools, options.folder
-	local runner = running.new({ tools = tools, program = options.program, place = options.place, environment = { "TMSU_DB=" .. OWN .. "/db" },
+	local runner = running.new({ event_loop = tools, program = options.program, working_directory = options.place, environment = { "TMSU_DB=" .. OWN .. "/db" },
 		-- What went while it was being asked about, and SQLite's words for another program that writes.
-		is_busy = function(said) return said:find("no such file", 1, true) ~= nil or said:find("database is locked", 1, true) ~= nil end })
+		is_busy_message = function(said) return said:find("no such file", 1, true) ~= nil or said:find("database is locked", 1, true) ~= nil end })
 	local M, originals = {}, weak_map()
 	--: is(originals, Map(files.File, files.File))
 
 	-- next_ gets all files below it, by path. is_wanted(path): whether to look into this folder
 	local function walk(steps, at, prefix, is_wanted, found, fail, next_)
-		--: is(steps, results.Steps)
+		--: is(steps, results.OperationSequence)
 		--: is(at, folders.Folder)
 		--: is(prefix, String)
 		--: is(is_wanted, Function({ String }, { Boolean }))
@@ -82,7 +82,7 @@ return function(options)
 		--: is(fail, Fail)
 		--: is(next_, Function({}, {}))
 		--: returns()
-		steps.now(results.list_all(at.list, function(listed)
+		steps.set_current_operation(results.list_all(at.list, function(listed)
 			--: is(listed, results.Result(List(folders.Entry)))
 			if listed.is ~= "done" then return fail(listed) end
 			local below = {} --: is(below, List(folders.Subfolder))
@@ -109,7 +109,7 @@ return function(options)
 
 	-- The names in TMSU of which a file must have one to fit, by the first condition that says so, or nil if none does. Queries fold letters, which TMSU doesn't.
 	local function needed(steps, conditions, fail, next_)
-		--: is(steps, results.Steps)
+		--: is(steps, results.OperationSequence)
 		--: is(conditions, List(property.Condition))
 		--: is(fail, Fail)
 		--: is(next_, Function({ Optional(List(String)) }, {}))
@@ -130,7 +130,7 @@ return function(options)
 		for _, one in ipairs(conditions) do if not name and not tag then look(one) end end
 		if name then return next_({ name }) end
 		if not tag then return next_(nil) end
-		running.look(runner, steps, tmsu.tags.call({ tmsu.tags._1() }), fail, function(output)
+		running.run_read_only(runner, steps, tmsu.tags.call({ tmsu.tags._1() }), fail, function(output)
 			local names = {} --: is(names, List(String))
 			for line in output:gmatch("[^\n]+") do
 				local own = read_tag(line).name
@@ -142,7 +142,7 @@ return function(options)
 
 	-- The paths that TMSU has with one of these names, or with any if it's nil.
 	local function tagged(steps, names, fail, next_)
-		--: is(steps, results.Steps)
+		--: is(steps, results.OperationSequence)
 		--: is(names, Optional(List(String)))
 		--: is(fail, Fail)
 		--: is(next_, Function({ List(String) }, {}))
@@ -155,9 +155,9 @@ return function(options)
 			if #some == 0 then return next_({}) end
 			arguments[2] = tmsu.files.raw(table.concat(some, " or "))
 		end
-		running.look(runner, steps, tmsu.files.call(arguments), function(trouble)
+		running.run_read_only(runner, steps, tmsu.files.call(arguments), function(trouble)
 			-- There is no other way to know it: it ends as for any other reason.
-			if trouble.is == "failed" and trouble.why:find("no such tag '", 1, true) then return next_({}) end
+			if trouble.is == "failed" and trouble.error_message:find("no such tag '", 1, true) then return next_({}) end
 			fail(trouble)
 		end, function(output)
 			local paths = {} --: is(paths, List(String))
@@ -172,7 +172,7 @@ return function(options)
 
 	-- The tags of all these paths.
 	local function read_tags(steps, paths, fail, next_)
-		--: is(steps, results.Steps)
+		--: is(steps, results.OperationSequence)
 		--: is(paths, List(String))
 		--: is(fail, Fail)
 		--: is(next_, Function({ Tags }, {}))
@@ -200,7 +200,7 @@ return function(options)
 			end
 			local arguments = { tmsu.tags._1(), tmsu.tags.name(is_alone and "never" or "always") }
 			for _, path in ipairs(asked) do arguments[#arguments + 1] = tmsu.tags.raw("./" .. path) end
-			running.look(runner, steps, tmsu.tags.call(arguments), fail, function(output)
+			running.run_read_only(runner, steps, tmsu.tags.call(arguments), fail, function(output)
 				local i, tags = 0, {}
 				--: is(tags, List(named_texts.NamedText))
 				if is_alone then
@@ -223,7 +223,7 @@ return function(options)
 
 	-- next_ once it's sure that the path still has this file.
 	local function look_again(steps, path, file, fail, next_)
-		--: is(steps, results.Steps)
+		--: is(steps, results.OperationSequence)
 		--: is(path, String)
 		--: is(file, files.File)
 		--: is(fail, Fail)
@@ -238,7 +238,7 @@ return function(options)
 	end
 
 	local function change(steps, call, fail, next_)
-		--: is(steps, results.Steps); is(call, words.Call); is(fail, Fail); is(next_, Function({}, {}))
+		--: is(steps, results.OperationSequence); is(call, words.Call); is(fail, Fail); is(next_, Function({}, {}))
 		--: returns()
 		running.run(runner, steps, call, fail, function() next_() end)
 	end
@@ -249,14 +249,14 @@ return function(options)
 		--: is(file, files.File)
 		--: returns(files.File)
 		local function again(told)
-			--: is(told, results.Told(files.File))
-			--: returns(results.Told(files.File))
+			--: is(told, results.ResultCallback(files.File))
+			--: returns(results.ResultCallback(files.File))
 			return function(result)
 			if result.is ~= "done" then return told(result) end
-			told(results.done(M.file(path, result.value)))
+			told(results.success(M.file(path, result.value)))
 		end end
 		local function known(steps, fail, next_)
-			--: is(steps, results.Steps)
+			--: is(steps, results.OperationSequence)
 			--: is(fail, Fail)
 			--: is(next_, Function({ List(named_texts.NamedText) }, {}))
 			--: returns()
@@ -278,7 +278,7 @@ return function(options)
 			return some
 		end
 		local function untag(steps, tags, fail, next_)
-			--: is(steps, results.Steps)
+			--: is(steps, results.OperationSequence)
 			--: is(tags, List(named_texts.NamedText))
 			--: is(fail, Fail)
 			--: is(next_, Function({}, {}))
@@ -292,17 +292,17 @@ return function(options)
 		local function add(this_property, is_only, told)
 			--: is(this_property, property.Property)
 			--: is(is_only, Boolean)
-			--: is(told, results.Told(Nothing))
+			--: is(told, results.ResultCallback(Nothing))
 			--: returns(Running)
 			local new, why = named_texts.write(this_property)
-			if not new then return results.later(tools, told, results.failed(why or "")) end
+			if not new then return results.deliver_later(tools, told, results.failed(why or "")) end
 			return running.queued(runner, function(steps, tell)
 				known(steps, tell, function(tags)
 					local function take_others()
 						--: returns()
 						untag(steps, is_only and some_of(tags, this_property, false) or {}, function(trouble)
-							tell({ is = "unclear", why = "it has " .. this_property.name .. " now, but maybe also as it was before: " .. results.why(trouble) })
-						end, function() tell(results.nothing) end)
+							tell({ is = "unclear", error_message = "it has " .. this_property.name .. " now, but maybe also as it was before: " .. results.error_message_from_result(trouble) })
+						end, function() tell(results.success_without_value) end)
 					end
 					if #some_of(tags, this_property, true) > 0 then return take_others() end
 					change(steps, tmsu.tag.call({ tmsu.tag.raw("--"), tmsu.tag.raw("./" .. path), tmsu.tag.raw(written(new)) }), tell, take_others)
@@ -311,19 +311,19 @@ return function(options)
 		end
 		local replace, replace_in_pieces, set_is_program, delete = file.replace, file.replace_in_pieces, file.set_is_program, file.delete_everywhere
 		local own = { is_same_as = function(other) return file.is_same_as(originals[other] or other) end, size_bytes = file.size_bytes, changed_at_unix_seconds = file.changed_at_unix_seconds,
-			is_program = file.is_program, unpacks_before_bytes = file.unpacks_before_bytes, loses_if_changed = file.loses_if_changed, read = file.read, read_part = file.read_part,
+			is_program = file.is_program, unpacks_before_bytes = file.unpacks_before_bytes, data_losses_on_change = file.data_losses_on_change, read = file.read, read_part = file.read_part,
 			replace = replace and function(content, told) return replace(content, again(told)) end, is_size_needed_first = file.is_size_needed_first,
 			replace_in_pieces = replace_in_pieces and function(coming, told)
 				return replace_in_pieces(coming, function(begun)
 					if begun.is ~= "done" then return told(begun) end
 					local writing = begun.value
-					local wrapped = { write = writing.write, give_up = writing.give_up, finish = function(finished) return writing.finish(again(finished)) end } --: is(wrapped, files.Writing)
-					told(results.done(wrapped))
+					local wrapped = { write = writing.write, cancel = writing.cancel, finish = function(finished) return writing.finish(again(finished)) end } --: is(wrapped, files.Writing)
+					told(results.success(wrapped))
 				end)
 			end, set_is_program = set_is_program and function(whether, told) return set_is_program(whether, again(told)) end,
 			delete_everywhere = delete and function(told)
 				return running.queued(runner, function(steps, tell)
-					steps.now(delete(function(deleted)
+					steps.set_current_operation(delete(function(deleted)
 						if deleted.is ~= "done" then return tell(deleted) end
 						local function forget(paths)
 							--: is(paths, List(String))
@@ -331,25 +331,25 @@ return function(options)
 							for _, one in ipairs(paths) do
 								if one == path then
 									return change(steps, tmsu.untag.call({ tmsu.untag.all(), tmsu.untag.raw("./" .. path) }), function(trouble)
-										tell({ is = "unclear", why = "it was deleted, but TMSU may still have its tags: " .. results.why(trouble) })
-									end, function() tell(results.nothing) end)
+										tell({ is = "unclear", error_message = "it was deleted, but TMSU may still have its tags: " .. results.error_message_from_result(trouble) })
+									end, function() tell(results.success_without_value) end)
 								end
 							end
-							tell(results.nothing)
+							tell(results.success_without_value)
 						end
-						tagged(steps, nil, function(trouble) tell({ is = "unclear", why = "it was deleted, but TMSU may still have its tags: " .. results.why(trouble) }) end, forget)
+						tagged(steps, nil, function(trouble) tell({ is = "unclear", error_message = "it was deleted, but TMSU may still have its tags: " .. results.error_message_from_result(trouble) }) end, forget)
 					end))
 				end, told)
 			end,
 			list_properties = function(told) return running.queued(runner, function(steps, tell) known(steps, tell, function(tags)
 				local properties = {} --: is(properties, List(property.Property))
 				for i, one in ipairs(tags) do properties[i] = named_texts.read(one) end
-				tell(results.done(properties))
+				tell(results.success(properties))
 			end) end, told) end,
 			set_property = function(this_property, told) return add(this_property, true, told) end, add_another_property = function(this_property, told) return add(this_property, false, told) end,
 			remove_property = function(this_property, told)
 				return running.queued(runner, function(steps, tell)
-					known(steps, tell, function(tags) untag(steps, some_of(tags, this_property, true), tell, function() tell(results.nothing) end) end)
+					known(steps, tell, function(tags) untag(steps, some_of(tags, this_property, true), tell, function() tell(results.success_without_value) end) end)
 				end, told)
 			end } --: is(own, files.File)
 		originals[own] = file
@@ -359,7 +359,7 @@ return function(options)
 	-- Those that fit, by path.
 	--: Described = { file = files.File, properties = List(property.Property), is_shared = Boolean }
 	local function find(steps, conditions, fail, next_)
-		--: is(steps, results.Steps)
+		--: is(steps, results.OperationSequence)
 		--: is(conditions, List(property.Condition))
 		--: is(fail, Fail)
 		--: is(next_, Function({ List(Described) }, {}))
@@ -394,7 +394,7 @@ return function(options)
 		end) end)
 	end
 
-	local own = { find = function(conditions, told)
+	local own = { find_items = function(conditions, told)
 		return running.queued(runner, function(steps, tell)
 			find(steps, conditions, tell, function(all)
 				local found, shared = {}, {}
@@ -407,7 +407,7 @@ return function(options)
 					end
 					if not is_known then found[#found + 1] = file end
 				end
-				tell(results.part(found, nil))
+				tell(results.list_page_result(found, nil))
 			end)
 		end, told)
 	end, list_property_names = function(told)
@@ -419,7 +419,7 @@ return function(options)
 					if not seen[this_property.name] then names[#names + 1], seen[this_property.name] = this_property.name, true end
 				end end
 				table.sort(names)
-				tell(results.done(names))
+				tell(results.success(names))
 			end)
 		end, told)
 	end } --: is(own, collections.Collection)
@@ -432,8 +432,8 @@ return function(options)
 				at = at + 1
 				local this_property = properties[at]
 				local add = file.add_another_property
-				if not this_property or not add then return told(results.done(file)) end
-				steps.now(add(this_property, function(done)
+				if not this_property or not add then return told(results.success(file)) end
+				steps.set_current_operation(add(this_property, function(done)
 					if done.is ~= "done" then return told(done) end
 					go_on()
 				end))

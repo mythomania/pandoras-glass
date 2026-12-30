@@ -25,14 +25,14 @@ local M = {}
 
 --: local Json = json.Json
 --: local Writer = savings.Writer
---: Disk = { read = Function({ String }, { Optional(String) }), is_behind = Optional(Function({}, { Boolean })), replace = Function({ String, String, savings.Done }, {}), begin = Function({ String, Function({ String }, {}) }, { Writer }), remove = Function({ String }, {}), part = Optional(Function({ String, Number, Number }, { Optional(String) })), freed = Optional(Function({}, {})), list = Function({}, { List(String) }) }
+--: Disk = { read = Function({ String }, { Optional(String) }), is_behind = Optional(Function({}, { Boolean })), replace = Function({ String, String, savings.SaveCallback }, {}), begin = Function({ String, Function({ String }, {}) }, { Writer }), remove = Function({ String }, {}), part = Optional(Function({ String, Number, Number }, { Optional(String) })), freed = Optional(Function({}, {})), list = Function({}, { List(String) }) }
 -- "new": a new undo step. "more": replaces the last step, which it extends. "undo" and "redo": of the last step.
 --: New = { is = "new", edit = edits.Edit }
 --: More = { is = "more", edit = edits.Edit }
 --: Undo = { is = "undo" }
 --: Redo = { is = "redo" }
 --: Step = OneOf(New, More, Undo, Redo)
---: Written = { of = String, name = String, saved = edits.Saved }
+--: Written = { of = String, name = String, saved = edits.SavedTextState }
 --: Other = { of = String, name = String, number = Number }
 
 -- One writes the next part of a long text.
@@ -104,7 +104,7 @@ function Journal:keep(state, done)
 		self.is_failing = not ok
 		done()
 	end
-	--: is(told, savings.Done)
+	--: is(told, savings.SaveCallback)
 	if not worked then return told(false, new_or_why) end
 	self.before = new_or_why
 	self.disk.replace(self.name, new_or_why, told)
@@ -113,7 +113,7 @@ end
 -- Edited texts ---------------------------------------------------------------------------------------
 
 local function sum(held)
-	--: is(held, List(edits.Held))
+	--: is(held, List(edits.TextSource))
 	--: returns(Number)
 	local bytes = 0
 	for _, one in ipairs(held) do bytes = bytes + one.bytes end
@@ -132,14 +132,14 @@ local function reads(self, number, at)
 end
 -- These were added to the file, one after another from `at` on. Once they're in it, memory doesn't need them any more.
 local function let_go(self, number, held, at)
-	--: is(self, Journal); is(number, Number); is(held, List(edits.Held)); is(at, Number)
+	--: is(self, Journal); is(number, Number); is(held, List(edits.TextSource)); is(at, Number)
 	--: returns()
 	if #held == 0 or not self.disk.part then return end
 	self:settled(number, function(ok)
 		if not ok then return end
 		for _, one in ipairs(held) do
 			local read = reads(self, number, at)
-			if read then one.between = read end
+			if read then one.read_text_range = read end
 			at = at + one.bytes
 		end
 		local freed = self.disk.freed
@@ -151,7 +151,7 @@ function Journal:settled(number, done)
 	--: is(number, Number); is(done, Function({ Boolean }, {}))
 	--: returns()
 	local writer = self.writers[number]
-	if writer then writer.settled(done) else done(false) end
+	if writer then writer.call_when_written(done) else done(false) end
 end
 
 function Journal:is_behind()
@@ -166,15 +166,15 @@ function Journal:begin(of, name, state, failed)
 	local number = self.last + 1
 	-- A long text comes after the rest, as it is: as JSON, reading it would make many times its size of small strings.
 	local content = state.content
-	local held = {} --: is(held, List(edits.Held))
-	local done, undone = kept_json.write_edits(state.done, held), kept_json.write_edits(state.undone, held)
+	local held = {} --: is(held, List(edits.TextSource))
+	local done, undone = kept_json.write_edits(state.undo_stack, held), kept_json.write_edits(state.redo_stack, held)
 	local is_long = content.bytes > PART or #held > 0
 	local worked, text = pcall(function()
-		return json.write_any(object({ of = of, name = name, text = not is_long and pieces.whole(content) or nil, bytes = is_long and content.bytes or nil, held = #held > 0 and sum(held) or nil, anchor = state.anchor, caret = state.caret, affinity = state.affinity, done = done, undone = undone })) .. "\n"
+		return json.write_any(object({ of = of, name = name, text = not is_long and pieces.get_text(content) or nil, bytes = is_long and content.bytes or nil, held = #held > 0 and sum(held) or nil, anchor = state.anchor, caret = state.caret, affinity = state.affinity, done = done, undone = undone })) .. "\n"
 	end)
 	if not worked then return nil, "it can't be written as JSON" end
 	local writer = self.disk.begin(PREFIX .. number, failed)
-	writer.add(text)
+	writer.append(text)
 	self.last, self.writers[number] = number, writer
 	self.sizes[number] = #text + (is_long and content.bytes + sum(held) + 1 or 0)
 	if not is_long then return number, nil end
@@ -185,14 +185,14 @@ function Journal:begin(of, name, state, failed)
 		local size = own and own.bytes or content.bytes
 		local last = math.min(size, at + PART)
 		local part = nil --: is(part, Optional(String))
-		if own then part = own.between(at, last) else part = pieces.between(content, at, last) end
+		if own then part = own.read_text_range(at, last) else part = pieces.get_text_range(content, at, last) end
 		if not part then return false, "what undo needs can't be read", false end
-		writer.add(part)
+		writer.append(part)
 		at = last
 		if at == size then at, index = 0, index + 1 end
 		local is_last = index > #held
 		if is_last then
-			writer.add("\n")
+			writer.append("\n")
 			let_go(self, number, held, #text + content.bytes)
 		end
 		return true, nil, is_last
@@ -205,7 +205,7 @@ function Journal:add(number, step)
 	local writer = self.writers[number]
 	if not writer then return false, "the journal file isn't open" end
 	local fields = { is = step.is } --: is(fields, Map(String, Json))
-	local held = {} --: is(held, List(edits.Held))
+	local held = {} --: is(held, List(edits.TextSource))
 	if step.is == "new" then fields.edit = kept_json.write_edits({ step.edit }, held)
 	elseif step.is == "more" then fields.edit = kept_json.write_edits({ step.edit }, held)
 	else fields.edit = nil end
@@ -215,13 +215,13 @@ function Journal:add(number, step)
 	local size = self.sizes[number]
 	local texts = {} --: is(texts, List(String))
 	for i, one in ipairs(held) do
-		local text = one.between(0, one.bytes)
+		local text = one.read_text_range(0, one.bytes)
 		if not text then return false, "what undo needs can't be read" end
 		texts[i] = text
 	end
-	writer.add(line)
-	for _, text in ipairs(texts) do writer.add(text) end
-	if #held > 0 then writer.add("\n") end
+	writer.append(line)
+	for _, text in ipairs(texts) do writer.append(text) end
+	if #held > 0 then writer.append("\n") end
 	if size then
 		let_go(self, number, held, size + #line)
 		self.sizes[number] = size + #line + (#held > 0 and sum(held) + 1 or 0)
@@ -230,7 +230,7 @@ function Journal:add(number, step)
 end
 
 -- take: as kept_json.read_edits has it.
---: Take = Function({ Number }, { edits.Held })
+--: Take = Function({ Number }, { edits.TextSource })
 local function read_step(line, take)
 	--: is(line, String); is(take, Take)
 	--: returns(Step)
@@ -246,10 +246,10 @@ end
 local function do_again(on, step)
 	--: is(on, edits.Text); is(step, Step)
 	--: returns()
-	if step.is == "new" then on:again(step.edit)
+	if step.is == "new" then on:replay_edit(step.edit)
 	elseif step.is == "more" then
 		on:undo()
-		on:again(step.edit)
+		on:replay_edit(step.edit)
 	elseif step.is == "undo" then on:undo()
 	else on:redo() end
 end
@@ -304,12 +304,12 @@ end
 local READ = 8 * 2 ^ 20
 local function long_text(source, from, bytes)
 	--: is(source, Source); is(from, Number); is(bytes, Number)
-	--: returns(pieces.Pieces)
-	local all, at = pieces.of(""), 0
+	--: returns(pieces.PieceTree)
+	local all, at = pieces.from_text(""), 0
 	while at < bytes do
 		local text = source.bytes(from + at, math.min(READ, bytes - at))
 		if text == "" then error("it isn't all there", 0) end
-		all, at = pieces.joined(all, pieces.of(text)), at + #text
+		all, at = pieces.concatenate(all, pieces.from_text(text)), at + #text
 	end
 	return all
 end
@@ -325,19 +325,19 @@ function Journal:text(number)
 	local worked, value = pcall(function()
 		local f = values.fields(json.read_any(first))
 		local bytes = f.bytes and values.number(f.bytes)
-		local content = bytes and long_text(source, from, bytes) or pieces.of(values.text(f.text))
+		local content = bytes and long_text(source, from, bytes) or pieces.from_text(values.text(f.text))
 		-- Where the next line begins, or the next long text behind one.
 		local at = bytes and from + bytes or from
 		local function take(count)
 			--: is(count, Number)
 			local begins = at
 			at = at + count
-			return { bytes = count, between = reads(self, number, begins) or function(one, other) return source.bytes(begins + one, other - one) end }
+			return { bytes = count, read_text_range = reads(self, number, begins) or function(one, other) return source.bytes(begins + one, other - one) end }
 		end
 		--: is(take, Take)
 		local done, undone = kept_json.read_edits(f.done, take), kept_json.read_edits(f.undone, take)
 		if bytes then at = at + 1 end
-		local on = edits.new({ multiline = true, now_ms = function() return 0 end, saved = { content = content, anchor = values.number(f.anchor), caret = values.number(f.caret), affinity = values.text(f.affinity), done = done, undone = undone } })
+		local on = edits.new({ multiline = true, now_ms = function() return 0 end, saved_state = { content = content, anchor = values.number(f.anchor), caret = values.number(f.caret), affinity = values.text(f.affinity), undo_stack = done, redo_stack = undone } })
 		-- The last line is incomplete if the program ended while writing it. Stop at the first invalid line, because later edits apply to a text that includes it.
 		while true do
 			local line, after = source.line(at)
@@ -352,7 +352,7 @@ function Journal:text(number)
 				do_again(on, step)
 			end) then break end
 		end
-		local saved = on:out()
+		local saved = on:create_saved_state()
 		if not saved then error("nothing", 0) end
 		local out = { of = values.text(f.of), name = values.text(f.name), saved = saved } --: is(out, Written)
 		return out

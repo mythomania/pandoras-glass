@@ -12,10 +12,10 @@ local NAME = "org.bluez.Bearer.LE1"
 local hear = {}
 
 function hear.Disconnected(object, heard)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(heard, Function({ Optional(DisconnectedSignal), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.hear(object, NAME, "Disconnected", "ss", function(from)
+	return calls.subscribe_to_signal(object, NAME, "Disconnected", "ss", function(from)
 		--: is(from, wire.Reader)
 		local all = { name = from:s(), message = from:s() }
 		--: is(all, DisconnectedSignal)

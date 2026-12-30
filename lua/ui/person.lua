@@ -21,12 +21,12 @@ function M.new(list, scale, rtl, weighted, lettered, chosen)
 	--: is(lettered, Optional(Function({ String }, { Optional(layouts.Fonts) })))
 	--: returns(elements.Person)
 	-- Text is laid out again if it gets another style object.
-	local styles = {} --: is(styles, Map(layouts.Fonts, Map(Number, layouts.Wanted)))
+	local styles = {} --: is(styles, Map(layouts.Fonts, Map(Number, layouts.TextStyle)))
 	local function style_of(fonts, size)
 		--: is(fonts, layouts.Fonts); is(size, Number)
-		--: returns(layouts.Wanted)
-		local by = styles[fonts] or {} --: is(by, Map(Number, layouts.Wanted))
-		local style = by[size] or { fonts = fonts, size = size * scale } --: is(style, layouts.Wanted)
+		--: returns(layouts.TextStyle)
+		local by = styles[fonts] or {} --: is(by, Map(Number, layouts.TextStyle))
+		local style = by[size] or { fonts = fonts, size = size * scale } --: is(style, layouts.TextStyle)
 		by[size] = style
 		styles[fonts] = by
 		return style

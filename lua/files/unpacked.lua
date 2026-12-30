@@ -12,18 +12,18 @@ local results = require("results")
 
 local M = {}
 
---: local Running = results.Running
---: Tools = { now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), memory = memories.Memory }
---: extends(Tools, results.Tools)
---: Stream = { read = Function({ results.Told(String) }, { Running }), close = Function({}, {}) }
+--: local Running = results.Operation
+--: Tools = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), memory = memories.Memory }
+--: extends(Tools, results.EventLoop)
+--: Stream = { read = Function({ results.ResultCallback(String) }, { Running }), close = Function({}, {}) }
 
 -- How many bytes are packed or unpacked before other tasks run. Packed bytes can expand a thousandfold.
 M.IN_A_ROW, M.PACKED_IN_A_ROW = 131072, 16384
 local PIECE = 2 ^ 20
 
 function M.slowly(tools, steps, text, take, next_)
-	--: is(tools, results.Tools)
-	--: is(steps, results.Steps)
+	--: is(tools, results.EventLoop)
+	--: is(steps, results.OperationSequence)
 	--: is(text, String)
 	--: is(take, Function({ String }, { Optional(String) }))
 	--: is(next_, Function({ Optional(String) }, {}))
@@ -36,7 +36,7 @@ function M.slowly(tools, steps, text, take, next_)
 		at = at + M.IN_A_ROW
 		if why or at >= #text then return next_(why) end
 		if steps.is_stopped() then return next_("it was stopped") end
-		tools.wake(go_on, tools.now_ms())
+		tools.schedule(go_on, tools.now_ms())
 	end
 	go_on()
 end
@@ -50,7 +50,7 @@ function M.inflating(tools, file, from_byte, count_bytes, head, tail)
 	--: returns(Stream)
 	local decoder, packed, packed_at, read, is_all, is_over = inflates(tools.memory).decoder(), head, 0, 0, false, false
 	return { close = function() is_over = true end, read = function(told)
-		local steps, parts = results.steps(), {}
+		local steps, parts = results.create_operation_sequence(), {}
 		--: is(parts, List(String))
 		local function emit(chunk)
 			--: is(chunk, String)
@@ -59,21 +59,21 @@ function M.inflating(tools, file, from_byte, count_bytes, head, tail)
 		end
 		local function go_on()
 			--: returns()
-			if is_over then return told(results.done("")) end
+			if is_over then return told(results.success("")) end
 			if steps.is_stopped() then return told({ is = "stopped" }) end
 			if packed_at < #packed then
 				local some = packed:sub(packed_at + 1, packed_at + M.PACKED_IN_A_ROW)
 				packed_at = packed_at + #some
 				local ok, why = decoder:push(some, emit)
 				if not ok then return told(results.failed("it's damaged: " .. (why or "unknown error"))) end
-				if #parts > 0 then return told(results.done(table.concat(parts))) end
-				return tools.wake(go_on, tools.now_ms())
+				if #parts > 0 then return told(results.success(table.concat(parts))) end
+				return tools.schedule(go_on, tools.now_ms())
 			end
 			if is_all then
 				is_over = true
 				local ok, why = decoder:finish()
 				if not ok then return told(results.failed("it's damaged: " .. (why or "unknown error"))) end
-				return told(results.done(""))
+				return told(results.success(""))
 			end
 			local count = math.min(PIECE, count_bytes and count_bytes - read or PIECE)
 			local function got(part)
@@ -82,21 +82,21 @@ function M.inflating(tools, file, from_byte, count_bytes, head, tail)
 				packed, packed_at, read = part.value, 0, read + #part.value
 				is_all = #part.value < count or read == count_bytes
 				if is_all then packed = packed .. tail end
-				tools.wake(go_on, tools.now_ms())
+				tools.schedule(go_on, tools.now_ms())
 			end
-			--: is(got, results.Told(String))
-			steps.now(file.read_part({ from_byte = from_byte + read, count_bytes = count }, got))
+			--: is(got, results.ResultCallback(String))
+			steps.set_current_operation(file.read_part({ from_byte = from_byte + read, count_bytes = count }, got))
 		end
-		tools.wake(go_on, tools.now_ms())
-		return steps.running
+		tools.schedule(go_on, tools.now_ms())
+		return steps.operation
 	end }
 end
 
 function M.reader(tools, start, size)
-	--: is(tools, results.Tools)
+	--: is(tools, results.EventLoop)
 	--: is(start, Function({}, { Stream }))
 	--: is(size, Optional(Number))
-	--: returns(Function({ files.Range, results.Told(String) }, { Running }))
+	--: returns(Function({ files.Range, results.ResultCallback(String) }, { Running }))
 	-- rest: received but not yet read; it begins at `at`. came: the total number of bytes received
 	local stream, rest, at, came, is_all = nil, "", 0, 0, false
 	--: is(stream, Optional(Stream))
@@ -112,20 +112,20 @@ function M.reader(tools, start, size)
 		local first = table.remove(queue, 1)
 		if first then
 			is_busy = true
-			tools.wake(first, tools.now_ms())
+			tools.schedule(first, tools.now_ms())
 		end
 	end
 	return function(range, told)
-		local steps, parts, left, from = results.steps(), {}, range.count_bytes, range.from_byte
+		local steps, parts, left, from = results.create_operation_sequence(), {}, range.count_bytes, range.from_byte
 		--: is(parts, List(String))
 		local function finish(result)
 			--: is(result, results.Result(String))
 			next_one()
 			told(result)
 		end
-		--: is(finish, results.Told(String))
+		--: is(finish, results.ResultCallback(String))
 		local function fail(trouble)
-			--: is(trouble, results.Trouble)
+			--: is(trouble, results.ErrorResult)
 			--: returns()
 			begin()
 			finish(trouble)
@@ -144,10 +144,10 @@ function M.reader(tools, start, size)
 				at, from, left = at + #some, from + #some, left - #some
 			end
 			-- If the range ends at the end of the content, the stream is read to its end, because checksums are only checked there.
-			if is_all or left <= 0 and came ~= size then return finish(results.done(table.concat(parts))) end
+			if is_all or left <= 0 and came ~= size then return finish(results.success(table.concat(parts))) end
 			local own = stream or start()
 			stream = own
-			steps.now(own.read(function(result)
+			steps.set_current_operation(own.read(function(result)
 				if result.is ~= "done" then return fail(result) end
 				came = came + #result.value
 				if size and came > size then return fail(results.failed(("it's damaged: it unpacks to more than the expected %.0f bytes"):format(size))) end
@@ -163,13 +163,13 @@ function M.reader(tools, start, size)
 			go_on()
 		end
 		local problem = files.problem_of_size(range.count_bytes)
-		if problem then return results.later(tools, told, results.failed(problem)) end
+		if problem then return results.deliver_later(tools, told, results.failed(problem)) end
 		if is_busy then queue[#queue + 1] = first
 		else
 			is_busy = true
-			tools.wake(first, tools.now_ms())
+			tools.schedule(first, tools.now_ms())
 		end
-		return steps.running
+		return steps.operation
 	end
 end
 

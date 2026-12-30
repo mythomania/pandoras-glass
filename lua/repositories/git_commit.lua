@@ -23,9 +23,9 @@ local MOST, MOST_ASKED, MOST_STEPS, SMALL = 10 * 2 ^ 20, 2 ^ 24, 50000, 4096
 local START_MS, STEP_MS, IDLE_MS, GATHER_MS = 10000, 20000, 2000, 150
 local LIMITS = { memory = 768 * 2 ^ 20, file = MOST + 65536 } --: is(LIMITS, processes.Limits)
 
---: Options = { start = Function({ processes.Work }, { Optional(processes.Process), Optional(String) }), files = on_disk.Files, memory = memories.Memory, root = String, at = Function({ String }, { folders.Folder }), wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), log = Function({ String }, {}) }
+--: Options = { start = Function({ processes.SandboxedProcessOptions }, { Optional(processes.Process), Optional(String) }), files = on_disk.Files, memory = memories.Memory, root = String, get_folder = Function({ String }, { folders.Folder }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), log = Function({ String }, {}) }
 -- path: in the repository. known: the id of what it was told.
---: Listener = { path = String, known = String, told = earlier.Told, is_asked = Boolean }
+--: Listener = { path = String, known = String, told = earlier.PreviousContentCallback, is_asked = Boolean }
 --: Watch = { name = String, stop = Function({}, {}) }
 -- own: the folder of this working tree, with HEAD; common: that of all working trees of the repository. Nil until they're known. watches: by the folder that is followed, as a path in the repository's.
 --: Repository = { own = Optional(folders.Folder), common = Optional(folders.Folder), listeners = List(Listener), watches = Map(String, Watch), is_changed = Boolean, look = Function({}, {}) }
@@ -82,7 +82,7 @@ return function(o)
 		--: returns()
 		local first, rest = name:match("^([^/]+)/(.+)$")
 		folder.find_one(first or name, function(found)
-			if found.is ~= "done" then return told(nil, results.why(found)) end
+			if found.is ~= "done" then return told(nil, results.error_message_from_result(found)) end
 			local one = found.value
 			if one and one.is == "folder" and rest then return walk(one, rest, told, told_last) end
 			if told_last then told_last(folder, first or name, rest or "") end
@@ -103,8 +103,8 @@ return function(o)
 		local running = follow({ started = function()
 			-- It could have changed before that.
 			repository.look()
-		end, heard = function(one) if one == name then repository.look() end end, interrupted = function() end })
-		repository.watches[key] = { name = name, stop = running.stop }
+		end, on_event = function(one) if one == name then repository.look() end end, interrupted = function() end })
+		repository.watches[key] = { name = name, stop = running.cancel }
 	end
 	local function unwatch(repository)
 		--: is(repository, Repository)
@@ -147,7 +147,7 @@ return function(o)
 			--: returns()
 			file.read_part({ from_byte = from, count_bytes = count }, function(result)
 				if job ~= own then return end
-				if result.is ~= "done" then return fail(own, results.why(result)) end
+				if result.is ~= "done" then return fail(own, results.error_message_from_result(result)) end
 				give(own, result.value)
 			end)
 		end
@@ -192,17 +192,17 @@ return function(o)
 				local is_failed = false
 				local add
 				function add(result)
-					--: is(result, results.Result(results.Part(folders.Entry)))
+					--: is(result, results.Result(results.ListPage(folders.Entry)))
 					if job ~= own or is_failed then return end
 					if result.is ~= "done" then
 						is_failed = true
-						return fail(own, results.why(result))
+						return fail(own, results.error_message_from_result(result))
 					end
 					for _, each in ipairs(result.value.items) do if #names < 2 ^ 16 then names[#names + 1] = each.name .. "\0" end end
 					local more = result.value.list_more
 					if more then more(add) else give(own, table.concat(names)) end
 				end
-				--: is(add, results.Told(results.Part(folders.Entry)))
+				--: is(add, results.ResultCallback(results.ListPage(folders.Entry)))
 				one.list(add)
 			end, nil)
 		end
@@ -243,8 +243,8 @@ return function(o)
 		--: returns()
 		if job then return end
 		local own = table.remove(waiting, 1)
-		if not own then return o.wake(finish, o.now_ms() + IDLE_MS) end
-		o.wake(finish, nil)
+		if not own then return o.schedule(finish, o.now_ms() + IDLE_MS) end
+		o.schedule(finish, nil)
 		job, own.listener.is_asked = own, false
 		begin(own)
 	end
@@ -288,13 +288,13 @@ return function(o)
 		local function with(place)
 			--: is(place, String)
 			--: returns()
-			local own = o.at(place)
-			led(own, "commondir", function(common) ready(own, common and o.at(based(place, common)) or own) end)
+			local own = o.get_folder(place)
+			led(own, "commondir", function(common) ready(own, common and o.get_folder(based(place, common)) or own) end)
 		end
 		local place = path_of.join(above, ".git")
-		if o.files.kind(place) == "dir" then return with(place) end
+		if o.files.find_file_type(place) == "dir" then return with(place) end
 		-- Of a submodule, or of another working tree.
-		led(o.at(above), ".git", function(line)
+		led(o.get_folder(above), ".git", function(line)
 			local to = line and line:match("^gitdir: (.+)$")
 			if to then with(based(above, to)) end
 		end)
@@ -314,7 +314,7 @@ return function(o)
 		function own.look()
 			if own.is_changed or #own.listeners == 0 then return end
 			own.is_changed = true
-			o.wake(look_now, o.now_ms() + GATHER_MS)
+			o.schedule(look_now, o.now_ms() + GATHER_MS)
 		end
 		repositories[above] = own
 		return own, true
@@ -323,7 +323,7 @@ return function(o)
 	local last_commit = { label = "last commit", follow = function(path, told)
 		local whole = o.files.realpath(path) or path
 		local above, last = path_of.dirname(whole), whole
-		while above ~= last and not o.files.kind(path_of.join(above, ".git")) do above, last = path_of.dirname(above), above end
+		while above ~= last and not o.files.find_file_type(path_of.join(above, ".git")) do above, last = path_of.dirname(above), above end
 		-- What is in the repository's own folder isn't in its commits.
 		if above == last or whole:sub(#above + 1):find("^/?%.git/") then return nil end
 		local repository, is_new = repository_at(above)
@@ -332,7 +332,7 @@ return function(o)
 		if is_new then open(repository, above)
 		elseif repository.own then
 			ask(repository, listener)
-			o.wake(go_on, o.now_ms())
+			o.schedule(go_on, o.now_ms())
 		end
 		return function()
 			for i, one in ipairs(repository.listeners) do if one == listener then table.remove(repository.listeners, i) break end end
@@ -343,6 +343,6 @@ return function(o)
 				unwatch(repository)
 			end
 		end
-	end } --: is(last_commit, earlier.Earlier)
+	end } --: is(last_commit, earlier.PreviousVersionSource)
 	return last_commit
 end

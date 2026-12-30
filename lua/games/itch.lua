@@ -15,9 +15,9 @@ local services = require("net.service")
 local times = require("services.times")
 
 --: Connect = Function({ Function({ String, schema.Fields }, { Optional(json.Json) }), Function({ String, schema.Fields }, {}) }, { services.Connection })
---: Options = { tools = results.Tools, connect = Connect, accept_license = Function({ String }, { Boolean }) }
---: local Told = results.Told(results.Nothing)
---: local Running = results.Running
+--: Options = { tools = results.EventLoop, connect = Connect, accept_license = Function({ String }, { Boolean }) }
+--: local Told = results.ResultCallback(results.NoValue)
+--: local Running = results.Operation
 
 return function(options)
 	--: is(options, Options)
@@ -27,10 +27,10 @@ return function(options)
 
 	local function launch(cave_id, told)
 		--: is(cave_id, String)
-		--: is(told, results.Told(games.Play))
+		--: is(told, results.ResultCallback(games.Play))
 		--: returns(Running)
 		local waiting, ending, is_told, is_asked = {}, nil, false, false
-		--: is(waiting, List(Told)); is(ending, Optional(results.Result(results.Nothing)))
+		--: is(waiting, List(Told)); is(ending, Optional(results.Result(results.NoValue)))
 		local mine = plays[cave_id] or {}
 		plays[cave_id] = mine
 		local play = nil
@@ -45,16 +45,16 @@ return function(options)
 			if name ~= "LaunchRunning" or is_told or not new then return end
 			is_told = true
 			mine[#mine + 1] = new
-			told(results.done(new))
+			told(results.success(new))
 		end)
 		local function close() if own.close then own.close() end end
 		local function wait(hear)
 			--: is(hear, Told)
 			--: returns(Running)
 			local result = ending
-			if result then return results.later(tools, hear, result) end
+			if result then return results.deliver_later(tools, hear, result) end
 			waiting[#waiting + 1] = hear
-			return { stop = function() for i, one in ipairs(waiting) do if one == hear then return table.remove(waiting, i) end end end }
+			return { cancel = function() for i, one in ipairs(waiting) do if one == hear then return table.remove(waiting, i) end end end }
 		end
 		local made = { wait_for_end = wait, quit = function(hear)
 			is_asked = true
@@ -63,21 +63,21 @@ return function(options)
 		end } --: is(made, games.Play)
 		play = made
 		local call = butlerd.Launch(own, { caveId = cave_id }, function(_, outcome)
-			local result = (outcome.is == "answer" or is_asked) and results.nothing or outcomes.trouble(outcome, true)
+			local result = (outcome.is == "answer" or is_asked) and results.success_without_value or outcomes.error_result_from_outcome(outcome, true)
 			ending = result
 			for i, one in ipairs(mine) do if one == made then
 				table.remove(mine, i)
 				break
 			end end
 			for _, hear in ipairs(waiting) do hear(result) end
-			tools.wake(close, tools.now_ms())
+			tools.schedule(close, tools.now_ms())
 			if is_told then return end
 			is_told = true
-			if result.is == "done" then told(results.done(made)) else told(result) end
+			if result.is == "done" then told(results.success(made)) else told(result) end
 		end)
-		return { stop = function()
+		return { cancel = function()
 			is_told = true
-			call.stop()
+			call.cancel()
 			close()
 		end }
 	end
@@ -88,7 +88,7 @@ return function(options)
 		local id, game, stats, info = cave.id, cave.game, cave.stats, cave.installInfo
 		local title = game and game.title
 		if not id or not title then return nil end
-		local about, last = games.about(title), stats and stats.lastTouchedAt
+		local about, last = games.create_metadata(title), stats and stats.lastTouchedAt
 		about.description = game and game.shortText or ""
 		about.played_seconds = stats and stats.secondsRun
 		about.last_played_unix_seconds = last and times.seconds(last) or nil
@@ -97,20 +97,20 @@ return function(options)
 			local some = {}
 			--: is(some, List(games.Play))
 			for i, one in ipairs(plays[id] or {}) do some[i] = one end
-			return results.later(tools, told, results.done(some))
+			return results.deliver_later(tools, told, results.success(some))
 		end }, install = nil, uninstall = function(told)
-			return butlerd.Uninstall_Perform(connection, { caveId = id }, function(_, outcome) if outcome.is == "answer" then told(results.nothing) else told(outcomes.trouble(outcome, true)) end end)
+			return butlerd.Uninstall_Perform(connection, { caveId = id }, function(_, outcome) if outcome.is == "answer" then told(results.success_without_value) else told(outcomes.error_result_from_outcome(outcome, true)) end end)
 		end, saves = nil, list_mods = nil, language = nil, ways = {} }
 	end
 
 	return { name = "itch.io", list_games = function(told)
-		local steps, all = results.steps(), {}
+		local steps, all = results.create_operation_sequence(), {}
 		--: is(all, List(games.Entry))
 		local function ask(cursor)
 			--: is(cursor, Optional(String))
 			--: returns()
-			steps.now(butlerd.Fetch_Caves(connection, { limit = 100, cursor = cursor }, function(answer, outcome)
-				if outcome.is ~= "answer" or not answer then return told(outcomes.trouble(outcome, false)) end
+			steps.set_current_operation(butlerd.Fetch_Caves(connection, { limit = 100, cursor = cursor }, function(answer, outcome)
+				if outcome.is ~= "answer" or not answer then return told(outcomes.error_result_from_outcome(outcome, false)) end
 				for _, one in ipairs(answer.items or {}) do
 					local entry = entry_of(one)
 					if entry then all[#all + 1] = entry end
@@ -121,11 +121,11 @@ return function(options)
 			end))
 		end
 		ask(nil)
-		return steps.running
+		return steps.operation
 	end, find_one = function(key, told)
 		return butlerd.Fetch_Cave(connection, { caveId = key, profileId = nil }, outcomes.expect(false, told, function(answer)
 			--: is(answer, butlerd.Fetch_Cave_gives)
-			told(results.done(answer.cave and entry_of(answer.cave)))
+			told(results.success(answer.cave and entry_of(answer.cave)))
 		end))
 	end }
 end

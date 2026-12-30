@@ -4,13 +4,13 @@ local results = require("results")
 local watching = require("watching")
 
 --: Contrast_find_share = { does = "screen_light.Contrast.find_share", on = screen_light.Contrast, result = Optional(results.Result(Number)) }
---: Contrast_change = { does = "screen_light.Contrast.change", on = screen_light.Contrast, given = Number, result = Optional(results.Result(results.Nothing)) }
+--: Contrast_change = { does = "screen_light.Contrast.change", on = screen_light.Contrast, given = Number, result = Optional(results.Result(results.NoValue)) }
 --: ScreenLight_find_brightness = { does = "screen_light.ScreenLight.find_brightness", on = screen_light.ScreenLight, result = Optional(results.Result(Number)) }
---: ScreenLight_change_brightness = { does = "screen_light.ScreenLight.change_brightness", on = screen_light.ScreenLight, given = Number, result = Optional(results.Result(results.Nothing)) }
---: ScreenLight_follow = { does = "screen_light.ScreenLight.follow", on = screen_light.ScreenLight, heard = Optional(watching.Heard(Number)) }
+--: ScreenLight_change_brightness = { does = "screen_light.ScreenLight.change_brightness", on = screen_light.ScreenLight, given = Number, result = Optional(results.Result(results.NoValue)) }
+--: ScreenLight_follow = { does = "screen_light.ScreenLight.follow", on = screen_light.ScreenLight, heard = Optional(watching.SubscriptionEvent(Number)) }
 --: ScreenLights_list = { does = "screen_light.ScreenLights.list", on = screen_light.ScreenLights, result = Optional(results.Result(List(screen_light.ScreenLight))) }
 --: Call = OneOf(Contrast_find_share, Contrast_change, ScreenLight_find_brightness, ScreenLight_change_brightness, ScreenLight_follow, ScreenLights_list)
---: Watcher = { began = watching.Began(Call) }
+--: Watcher = { began = watching.CallStartedCallback(Call) }
 --: Visitor = { Contrast = Optional(Function({ screen_light.Contrast }, {})), ScreenLight = Optional(Function({ screen_light.ScreenLight }, {})), ScreenLights = Optional(Function({ screen_light.ScreenLights }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
@@ -21,7 +21,7 @@ local ScreenLights_originals = weak_map() --: is(ScreenLights_originals, Map(scr
 
 function kinds.Contrast(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(screen_light.Contrast, screen_light.Contrast))
+	--: returns(watching.ValueWrapper(screen_light.Contrast, screen_light.Contrast))
 	local function unwrap(value)
 		--: is(value, screen_light.Contrast)
 		--: returns(screen_light.Contrast)
@@ -35,13 +35,13 @@ function kinds.Contrast(watcher)
 		local kept = {} --: is(kept, List(screen_light.Contrast))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			find_share = watching.called(own_find_share, watching.number, watcher.began, function(result)
+			find_share = watching.wrap_async_function(own_find_share, watching.number, watcher.began, function(result)
 				local call = { does = "screen_light.Contrast.find_share", on = on(), result = result } --: is(call, Contrast_find_share)
 				return call
 			end),
 			change = function(given, told)
-			local given_noted = watching.number.note(given)
-			return watching.called(function(own_told) return own_change(watching.number.unwrap(given), own_told) end, watching.nothing, watcher.began, function(result)
+			local given_noted = watching.number.create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_change(watching.number.unwrap(given), own_told) end, watching.no_value, watcher.began, function(result)
 				local call = { does = "screen_light.Contrast.change", on = on(), given = given_noted, result = result } --: is(call, Contrast_change)
 				return call
 			end)(told)
@@ -51,7 +51,7 @@ function kinds.Contrast(watcher)
 		Contrast_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Contrast(_)
 	--: is(_, screen_light.Contrast)
@@ -68,7 +68,7 @@ end
 
 function kinds.ScreenLight(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(screen_light.ScreenLight, screen_light.ScreenLight))
+	--: returns(watching.ValueWrapper(screen_light.ScreenLight, screen_light.ScreenLight))
 	local function unwrap(value)
 		--: is(value, screen_light.ScreenLight)
 		--: returns(screen_light.ScreenLight)
@@ -85,19 +85,19 @@ function kinds.ScreenLight(watcher)
 		local wrapped = {
 			screen_name = value.screen_name,
 			plug_name = value.plug_name,
-			find_brightness = watching.called(own_find_brightness, watching.number, watcher.began, function(result)
+			find_brightness = watching.wrap_async_function(own_find_brightness, watching.number, watcher.began, function(result)
 				local call = { does = "screen_light.ScreenLight.find_brightness", on = on(), result = result } --: is(call, ScreenLight_find_brightness)
 				return call
 			end),
 			change_brightness = function(given, told)
-			local given_noted = watching.number.note(given)
-			return watching.called(function(own_told) return own_change_brightness(watching.number.unwrap(given), own_told) end, watching.nothing, watcher.began, function(result)
+			local given_noted = watching.number.create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_change_brightness(watching.number.unwrap(given), own_told) end, watching.no_value, watcher.began, function(result)
 				local call = { does = "screen_light.ScreenLight.change_brightness", on = on(), given = given_noted, result = result } --: is(call, ScreenLight_change_brightness)
 				return call
 			end)(told)
 		end,
 			contrast = watching.optional(kinds.Contrast(watcher)).wrap(value.contrast),
-			follow = own_follow and watching.followed(own_follow, watching.number, watcher.began, function(heard)
+			follow = own_follow and watching.observe_subscription(own_follow, watching.number, watcher.began, function(heard)
 				local call = { does = "screen_light.ScreenLight.follow", on = on(), heard = heard } --: is(call, ScreenLight_follow)
 				return call
 			end) or nil,
@@ -106,7 +106,7 @@ function kinds.ScreenLight(watcher)
 		ScreenLight_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.ScreenLight(value)
 	--: is(value, screen_light.ScreenLight)
@@ -124,7 +124,7 @@ end
 
 function kinds.ScreenLights(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(screen_light.ScreenLights, screen_light.ScreenLights))
+	--: returns(watching.ValueWrapper(screen_light.ScreenLights, screen_light.ScreenLights))
 	local function unwrap(value)
 		--: is(value, screen_light.ScreenLights)
 		--: returns(screen_light.ScreenLights)
@@ -137,7 +137,7 @@ function kinds.ScreenLights(watcher)
 		local kept = {} --: is(kept, List(screen_light.ScreenLights))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			list = watching.called(own_list, watching.list(kinds.ScreenLight(watcher)), watcher.began, function(result)
+			list = watching.wrap_async_function(own_list, watching.list(kinds.ScreenLight(watcher)), watcher.began, function(result)
 				local call = { does = "screen_light.ScreenLights.list", on = on(), result = result } --: is(call, ScreenLights_list)
 				return call
 			end),
@@ -146,7 +146,7 @@ function kinds.ScreenLights(watcher)
 		ScreenLights_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.ScreenLights(_)
 	--: is(_, screen_light.ScreenLights)

@@ -36,9 +36,9 @@ local M = {}
 --: Paging = { given = String, found = String }
 --: Routes = Map(String, Route)
 --: Sign = Function({ http.Request, List(List(String)) }, { Optional(http.Request), Optional(String) })
---: Options = { base = String, sign = Optional(Sign), headers = List(http.Header), failure = Optional(Function({ http.Head, String }, { Optional(services.Outcome) })), silent_ms = Optional(Number) }
---: Tools = { now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), decoder = Function({}, { http.Decoder }) }
---: extends(Tools, http.Tools)
+--: Options = { base = String, sign = Optional(Sign), headers = List(http.Header), failure = Optional(Function({ http.Head, String }, { Optional(services.CallOutcome) })), silent_ms = Optional(Number) }
+--: HttpServiceDependencies = { now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), decoder = Function({}, { http.Decoder }) }
+--: extends(HttpServiceDependencies, http.HttpClientDependencies)
 
 -- What is kept of an answer that nobody hears in parts (bytes).
 local MOST = 256 * 1024 * 1024
@@ -146,12 +146,12 @@ local function multipart(value, record, names)
 	local fields = schema.fields(value) or error("a form is a record", 0)
 	for _, name in ipairs(sorted(fields)) do
 		local field = record and types.field(record, name)
-		local own = field and types.flat(field.type, names) or types.anything("")
+		local own = field and types.flat(field.data_type, names) or types.anything("")
 		local list = types.as_list(own)
 		local item = fields[name]
 		if item == nil then continue end
 		local is_file = own.is == "bytes"
-		if list then is_file = types.flat(list.of, names).is == "bytes" end
+		if list then is_file = types.flat(list.element_type, names).is == "bytes" end
 		for _, one in ipairs(list and schema.items(item) or { item }) do
 			local quoted = name:gsub('["\r\n]', "_")
 			local head = 'Content-Disposition: form-data; name="' .. quoted .. '"'
@@ -316,7 +316,7 @@ local function read_body(text, media, reply, names)
 		result = { is = "object", fields = fields }
 	end
 	if reply then
-		for _, problem in ipairs(types.check(result, own, names)) do notes[#notes + 1] = problem end
+		for _, problem in ipairs(types.validate_value(result, own, names)) do notes[#notes + 1] = problem end
 	end
 	return result, notes
 end
@@ -391,8 +391,8 @@ local function arguments_of(target, route, before)
 end
 
 function M.connect(tools, reach, about, list, options)
-	--: is(tools, Tools)
-	--: is(reach, streams.Reach)
+	--: is(tools, HttpServiceDependencies)
+	--: is(reach, streams.Connector)
 	--: is(about, services.Service)
 	--: is(list, Routes)
 	--: is(options, Options)
@@ -408,13 +408,13 @@ function M.connect(tools, reach, about, list, options)
 		local stop_request = nil
 		--: is(stop_request, Optional(Function({}, { Boolean })))
 		local function finish(outcome)
-			--: is(outcome, services.Outcome)
+			--: is(outcome, services.CallOutcome)
 			--: returns()
 			if is_over then return end
 			is_over = true
-			hearing.ended(outcome)
+			hearing.on_ended(outcome)
 		end
-		local handle = { stop = function()
+		local handle = { cancel = function()
 			if is_over then return end
 			if stop_request then was_sent = stop_request() end
 			finish({ is = "stopped", was_sent = was_sent })
@@ -422,13 +422,13 @@ function M.connect(tools, reach, about, list, options)
 		--: is(handle, services.Call)
 		-- Told of only once the caller has the Call.
 		local function later(outcome)
-			--: is(outcome, services.Outcome)
+			--: is(outcome, services.CallOutcome)
 			--: returns(services.Call)
-			tools.wake(function() finish(outcome) end, tools.now_ms())
+			tools.schedule(function() finish(outcome) end, tools.now_ms())
 			return handle
 		end
 		local route = list[name]
-		local problems = services.checked(about, name, arguments)
+		local problems = services.check_arguments(about, name, arguments)
 		if problems or not route then return later({ is = "wrong", problems = problems or { "there is no " .. name } }) end
 		local worked, request_or_why = pcall(function() return M.request(route, arguments, names, options.base) end)
 		if not worked then return later({ is = "wrong", problems = { request_or_why } }) end
@@ -454,9 +454,9 @@ function M.connect(tools, reach, about, list, options)
 		end
 		local head, parts, size, items, collected = nil, {}, 0, nil, {}
 		--: is(head, Optional(http.Head)); is(parts, List(String)); is(items, Optional(Function({ String }, {}))); is(collected, List(Json))
-		local is_success, is_carried, media, on_part = false, false, "", hearing.part
+		local is_success, is_carried, media, on_part = false, false, "", hearing.on_partial_result
 		stop_request = http.ask(tools, reach, request, {
-			sent = function(done, all) if hearing.progress then hearing.progress(done, all) end end,
+			on_upload_progress = function(done, all) if hearing.progress then hearing.progress(done, all) end end,
 			head = function(got)
 				head = got
 				is_success = got.status >= 200 and got.status < 300
@@ -478,16 +478,16 @@ function M.connect(tools, reach, about, list, options)
 				if is_success and is_plain and on_part then return on_part(piece) end
 				if size > MOST then
 					if stop_request then stop_request() end
-					return finish({ is = "broken", why = "an answer larger than " .. MOST .. " bytes" })
+					return finish({ is = "broken", error_message = "an answer larger than " .. MOST .. " bytes" })
 				end
 				parts[#parts + 1] = piece
 			end,
-			ended = function(ending)
+			on_ended = function(ending)
 				if is_over then return end
-				if ending.is == "unreachable" then return finish({ is = "not now", why = ending.why }) end
-				if ending.is == "odd" then return finish({ is = "broken", why = ending.why }) end
+				if ending.is == "unreachable" then return finish({ is = "not now", error_message = ending.error_message }) end
+				if ending.is == "odd" then return finish({ is = "broken", error_message = ending.error_message }) end
 				local got = head
-				if ending.is == "cut" or not got then return finish({ is = "unclear", why = ending.why }) end
+				if ending.is == "cut" or not got then return finish({ is = "unclear", error_message = ending.error_message }) end
 				local status, headers = got.status, got.headers
 				if items then return finish({ is = "answer", value = { is = "list", items = collected }, notes = {} }) end
 				local reply = reply_for(route, status, media)
@@ -512,7 +512,7 @@ function M.connect(tools, reach, about, list, options)
 								fields[place.field] = { is = "object", fields = found }
 							elseif said then
 								local field = typed and types.field(typed, place.field)
-								fields[place.field] = field and xml_values.read_word(said, types.flat(field.type, names)) or said
+								fields[place.field] = field and xml_values.read_word(said, types.flat(field.data_type, names)) or said
 							end
 						end
 						local whole = { is = "object", fields = fields }
@@ -539,14 +539,14 @@ function M.connect(tools, reach, about, list, options)
 					return finish({ is = "answer", value = value, notes = notes, more = following and arguments_of(following, route, arguments) or nil })
 				end
 				if status == 429 or status == 503 or status == 408 or status == 425 then
-					return finish({ is = "not now", why = status .. " " .. got.reason, after_ms = http.after_ms(headers, tools.unix_time()) })
+					return finish({ is = "not now", error_message = status .. " " .. got.reason, after_ms = http.after_ms(headers, tools.unix_time()) })
 				end
 				if options.failure then
 					local own = options.failure(got, table.concat(parts))
 					if own then return finish(own) end
 				end
 				-- Something in between didn't get an answer from the service itself.
-				if status == 502 or status == 504 then return finish({ is = "unclear", why = status .. " " .. got.reason }) end
+				if status == 502 or status == 504 then return finish({ is = "unclear", error_message = status .. " " .. got.reason }) end
 				local reason = got.reason
 				local said = schema.fields(value)
 				for _, key in ipairs({ "message", "detail", "title", "error_description", "error" }) do
@@ -554,12 +554,12 @@ function M.connect(tools, reach, about, list, options)
 					if text then reason = text break end
 				end
 				if headers.location then reason = reason .. " (it's at " .. headers.location .. ")" end
-				finish({ is = "refused", code = tostring(status), why = reason, value = value })
+				finish({ is = "refused", code = tostring(status), error_message = reason, value = value })
 			end,
 		})
 		return handle
 	end
-	return { about = about, call = call }
+	return { service_description = about, call = call }
 end
 
 return M

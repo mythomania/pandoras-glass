@@ -40,25 +40,25 @@ local function screen_when(world, own, is_so, what)
 	if result.is ~= "done" then error(("%s isn't there, but: %s: %s"):format(what, result.why or "", last and table.concat(using.texts(last), "|") or ""), 3) end
 	return result.value
 end
-local function screen_with(world, own, text) return screen_when(world, own, function(screen) return #using.find(screen, text) > 0 end, text) end
+local function screen_with(world, own, text) return screen_when(world, own, function(screen) return #using.find_text(screen, text) > 0 end, text) end
 local function ended(world, own) return screen_when(world, own, function(screen) return screen.ending ~= nil end, "an end") end
 local function type_text(world, own, text) world.value(function(told) return own.type_text({ text = text }, told) end) end
 
 function CHECKS.shows_what_a_program_writes(world, impl, eq)
 	local own = run(world, impl, [[printf 'hello \033[1;31mred\033[0m\r\n%s' '漢字 und é'; read x]])
 	local screen = screen_with(world, own, "und é")
-	eq(using.text_of(screen.rows[1]), "hello red")
-	eq(using.text_of(screen.rows[2]), "漢字 und é")
+	eq(using.text_from_row(screen.rows[1]), "hello red")
+	eq(using.text_from_row(screen.rows[2]), "漢字 und é")
 	eq(screen.columns, 40)
 	eq(#screen.rows, 10)
 	eq(screen.cursor.row, 2)
 	eq(screen.cursor.column, 11)
-	local found = using.find(screen, "red")[1]
+	local found = using.find_text(screen, "red")[1]
 	eq(found.row, 1)
 	eq(found.column, 7)
 	eq(found.look.is_bold, true)
 	eq(told_as(found.look.text_color), told_as({ is = "numbered", number = 1 }))
-	local wide = using.find(screen, "字")[1]
+	local wide = using.find_text(screen, "字")[1]
 	eq(wide.column, 3)
 	eq(wide.columns, 2)
 	eq(screen.ending, nil)
@@ -74,7 +74,7 @@ function CHECKS.types_and_presses(world, impl, eq)
 	world.value(function(told) return own.press({ key = { is = "character", text = "x" }, has_shift = false, has_ctrl = false, has_alt = true, has_super = false }, told) end)
 	world.value(function(told) return own.press(using.named("tab"), told) end)
 	local screen = screen_with(world, own, "over")
-	eq(#using.find(screen, "1b 5b 41 01 1b 78 09"), 1)
+	eq(#using.find_text(screen, "1b 5b 41 01 1b 78 09"), 1)
 	eq(world.ask(function(told) return own.type_text({ text = "a\27[A" }, told) end).is, "failed")
 end
 
@@ -89,7 +89,7 @@ function CHECKS.says_how_it_ended(world, impl, eq)
 	local own = run(world, impl, "echo last words; exit 3")
 	local screen = ended(world, own)
 	eq(told_as(screen.ending), told_as({ is = "returned", exit_code = 3 }))
-	eq(using.text_of(screen.rows[1]), "last words")
+	eq(using.text_from_row(screen.rows[1]), "last words")
 	eq(world.ask(function(told) return own.type_text({ text = "a" }, told) end).is, "failed")
 	eq(world.ask(own.end_now).is, "done")
 end
@@ -115,7 +115,7 @@ function CHECKS.keeps_what_scrolled_away(world, impl, eq)
 	local history = own.history
 	local lines = world.value(function(told) return results.list_all(history.list_lines, told) end)
 	local texts, at = {}, nil
-	for i, line in ipairs(lines) do texts[i] = using.text_of(line) end
+	for i, line in ipairs(lines) do texts[i] = using.text_from_row(line) end
 	-- The newest first, and a line is whole again.
 	for i, text in ipairs(texts) do if text:find("^a line that") then at = i end end
 	eq(texts[at], "a line that is longer than the forty columns of it, at last")
@@ -123,7 +123,7 @@ function CHECKS.keeps_what_scrolled_away(world, impl, eq)
 	eq(texts[at + 200], "1")
 	local found = world.value(function(told) return results.list_all(function(own_told) return using.find_in_history(own, "77", own_told) end, told) end)
 	eq(#found, 2)
-	eq(using.text_of(found[1]), "177")
+	eq(using.text_from_row(found[1]), "177")
 	world.value(history.forget)
 	eq(#world.value(function(told) return results.list_all(history.list_lines, told) end), 0)
 end
@@ -173,9 +173,9 @@ function CHECKS.knows_what_it_waits_for(world, impl, eq)
 	end
 	do
 		local own = run(world, impl, [[read -s -p 'Password: ' x; echo thanks; read x]])
-		eq(#using.find(screen_when(world, own, function(one) return one.waits_for == "a password" end, "a password"), "Password:"), 1)
+		eq(#using.find_text(screen_when(world, own, function(one) return one.waits_for == "a password" end, "a password"), "Password:"), 1)
 		type_text(world, own, "secret\n")
-		eq(#using.find(screen_with(world, own, "thanks"), "secret"), 0)
+		eq(#using.find_text(screen_with(world, own, "thanks"), "secret"), 0)
 		screen_when(world, own, function(one) return one.waits_for == nil end, "nothing it waits for")
 	end
 end
@@ -184,11 +184,11 @@ function CHECKS.shows_a_whole_page(world, impl, eq)
 	local own = run(world, impl, [[echo before; printf '\033[?1049h\033[H'; printf 'page'; read x; printf '\033[?1049l'; echo after; read x]])
 	local screen = screen_with(world, own, "page")
 	eq(screen.is_whole_page, true)
-	eq(#using.find(screen, "before"), 0)
+	eq(#using.find_text(screen, "before"), 0)
 	type_text(world, own, "\n")
 	screen = screen_with(world, own, "after")
 	eq(screen.is_whole_page, false)
-	eq(#using.find(screen, "before"), 1)
+	eq(#using.find_text(screen, "before"), 1)
 end
 
 function CHECKS.hands_the_pointer_on(world, impl, eq)
@@ -196,7 +196,7 @@ function CHECKS.hands_the_pointer_on(world, impl, eq)
 	local screen = screen_with(world, own, "ready")
 	eq(screen.takes_pointer, true)
 	world.value(function(told) return own.point({ is = "press", button = "left", column = 3, row = 2, x = 0, y = 0, has_shift = false, has_ctrl = false, has_alt = false }, told) end)
-	eq(#using.find(screen_with(world, own, "over"), "^[[<0;3;2M"), 1)
+	eq(#using.find_text(screen_with(world, own, "over"), "^[[<0;3;2M"), 1)
 end
 
 function CHECKS.says_what_the_program_calls_itself(world, impl, eq)
@@ -207,8 +207,8 @@ end
 function CHECKS.leads_only_to_pages_and_people(world, impl, eq)
 	local own = run(world, impl, [[printf '\033]8;;https://example.org/a\033\\page\033]8;;\033\\ \033]8;;file:///etc/passwd\033\\file\033]8;;\033\\ over'; read x]])
 	local screen = screen_with(world, own, "over")
-	eq(using.find(screen, "page")[1].look.link, "https://example.org/a")
-	eq(using.find(screen, "file")[1].look.link, nil)
+	eq(using.find_text(screen, "page")[1].look.link, "https://example.org/a")
+	eq(using.find_text(screen, "file")[1].look.link, nil)
 end
 
 function CHECKS.lists_names_and_removes(world, impl, eq)

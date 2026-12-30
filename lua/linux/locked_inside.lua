@@ -17,7 +17,7 @@ local function inside(sys, parent, limits, paths)
 	--: is(parent, Number)
 	--: is(limits, processes.Limits)
 	--: is(paths, List(String))
-	--: returns(Optional(child.Inside))
+	--: returns(Optional(child.ChildProcessPlatform))
 	local c, memory = sys.c, sys.memory
 
 	-- If the other side ends, so does this, whatever it does then.
@@ -56,20 +56,20 @@ local function inside(sys, parent, limits, paths)
 		--: returns(Boolean)
 		local sent = 0
 		while sent < bytes:size() do
-			local n, reason = c.pwrite(place, bytes:part(sent, bytes:size() - sent), at + sent)
+			local n, reason = c.pwrite(place, bytes:subarray(sent, bytes:size() - sent), at + sent)
 			if not n and reason ~= c.EINTR then return false end
 			sent = sent + (n or 0)
 		end
 		return true
 	end
 
-	return { memory = memory, film = { read = function(at, room) return read_from(film_file, at, room) end, rewind = function() c.lseek(film_file, 0, c.SEEK_SET) end }, readable = readable, place = { write = write }, now_ms = function()
+	return { memory = memory, film = { read = function(at, room) return read_from(film_file, at, room) end, rewind = function() c.lseek(film_file, 0, c.SEEK_SET) end }, readable = readable, shared_memory = { write = write }, now_ms = function()
 		c.clock_gettime(c.CLOCK_MONOTONIC, time)
 		return time:get_tv_sec(0) * 1000 + time:get_tv_nsec(0) / 1e6
-	end, begin = function()
+	end, share_memory = function()
 		local is_sent, why = socket:send(message.write("p", {}, ""), { place })
 		if not is_sent then error(why or "", 0) end
-	end, lock = function() return lock(c, sys.architecture, limits) end, say = function(written)
+	end, lock = function() return lock(c, sys.architecture, limits) end, write_bytes = function(written)
 		local bytes, sent = memory.view(written), 0
 		while sent < #written do
 			local n, reason = c.write(fd, bytes:view(sent, #written - sent))
@@ -77,7 +77,7 @@ local function inside(sys, parent, limits, paths)
 			sent = sent + (n or 0)
 		end
 		return true
-	end, hear = function(count)
+	end, receive_bytes = function(count)
 		local parts, got = {}, 0
 		--: is(parts, List(String))
 		while got < count do

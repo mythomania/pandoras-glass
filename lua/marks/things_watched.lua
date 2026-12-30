@@ -27,16 +27,16 @@ local page_watched = require("pages.page_watched")
 --: Message = { is = "message", chat_name = String, message = chat_watched.Message }
 --: Thing = OneOf(Page, things.Game, Mail, Message, things.File)
 --: NewMark = { thing = Thing, properties = List(property_watched.Property) }
---: Mark = { properties = List(property_watched.Property), open = Function({ results.Told(things.Thing) }, { results.Running }), change = Function({ List(property.Property), results.Told(things.Mark) }, { results.Running }), take_out = Function({ results.Told(results.Nothing) }, { results.Running }) }
+--: Mark = { properties = List(property_watched.Property), open = Function({ results.ResultCallback(things.Thing) }, { results.Operation }), change = Function({ List(property.Property), results.ResultCallback(things.Mark) }, { results.Operation }), take_out = Function({ results.ResultCallback(results.NoValue) }, { results.Operation }) }
 --: Mark_open = { does = "things.Mark.open", on = Mark, result = Optional(results.Result(Thing)) }
 --: Mark_change = { does = "things.Mark.change", on = Mark, given = List(property_watched.Property), result = Optional(results.Result(Mark)) }
---: Mark_take_out = { does = "things.Mark.take_out", on = Mark, result = Optional(results.Result(results.Nothing)) }
+--: Mark_take_out = { does = "things.Mark.take_out", on = Mark, result = Optional(results.Result(results.NoValue)) }
 --: Shelf_put_on = { does = "things.Shelf.put_on", on = things.Shelf, given = NewMark, result = Optional(results.Result(Mark)) }
---: Shelf_list_marks_of = { does = "things.Shelf.list_marks_of", on = things.Shelf, given = Thing, result = Optional(results.Result(watching.SeenWithLosses(List(Mark)))) }
---: Shelf_find = { does = "things.Shelf.find", on = things.Shelf, given = List(property_watched.Condition), part = Number, result = Optional(results.Result(watching.SomeOf(Mark))) }
+--: Shelf_list_marks_of = { does = "things.Shelf.list_marks_of", on = things.Shelf, given = Thing, result = Optional(results.Result(watching.ObservedWithDataLosses(List(Mark)))) }
+--: Shelf_find = { does = "things.Shelf.find", on = things.Shelf, given = List(property_watched.Condition), part = Number, result = Optional(results.Result(watching.ObservedListPage(Mark))) }
 --: Call = OneOf(Mark_open, Mark_change, Mark_take_out, Shelf_put_on, Shelf_list_marks_of, Shelf_find, chat_watched.SentFile_read, chat_watched.Reaction_take_back, chat_watched.Message_reply, chat_watched.Message_edit, chat_watched.Message_remove, chat_watched.Message_react, chat_watched.Chat_send_text, chat_watched.Chat_send_file, chat_watched.Chat_list_people, chat_watched.Chat_follow_messages, chat_watched.Chat_list_messages, chat_watched.Chat_find_one, property_watched.Call, file_watched.Writing_write, file_watched.Writing_finish, file_watched.Writing_give_up, file_watched.File_read, file_watched.File_read_part, file_watched.File_replace, file_watched.File_replace_in_pieces, file_watched.File_set_is_program, file_watched.File_set_changed_at, file_watched.File_delete_everywhere, file_watched.File_list_properties, file_watched.File_set_property, file_watched.File_add_another_property, file_watched.File_remove_property, folder_watched.NewFileWriting_write, folder_watched.NewFileWriting_finish, folder_watched.NewFileWriting_give_up, folder_watched.PlacedFile_remove, folder_watched.PlacedFile_rename, folder_watched.PlacedFile_move_to, folder_watched.PlacedFile_make_separate, folder_watched.Folder_list, folder_watched.Folder_find_one, folder_watched.Folder_add_file, folder_watched.Folder_add_file_in_pieces, folder_watched.Folder_add_same_file, folder_watched.Folder_add_folder, folder_watched.Folder_add_link, folder_watched.Folder_follow_changes, folder_watched.Subfolder_remove_if_empty, folder_watched.Subfolder_rename, folder_watched.Subfolder_move_to, folder_watched.Subfolder_list, folder_watched.Subfolder_find_one, folder_watched.Subfolder_add_file, folder_watched.Subfolder_add_file_in_pieces, folder_watched.Subfolder_add_same_file, folder_watched.Subfolder_add_folder, folder_watched.Subfolder_add_link, folder_watched.Subfolder_follow_changes, folder_watched.Link_remove, folder_watched.Other_remove, folder_watched.InAnother_remove_if_empty, folder_watched.InAnother_rename, folder_watched.InAnother_move_to, people_watched.Person_read_picture, people_watched.Person_change, people_watched.Person_remove, people_watched.AddressBook_list_people, people_watched.AddressBook_find_one, people_watched.AddressBook_add_person, people_watched.AddressBook_follow_changes, people_watched.AddressBook_remove_with_all_people, people_watched.AddressBookAccount_list_address_books, people_watched.AddressBookAccount_add_address_book, game_watched.Play_wait_for_end, game_watched.Play_quit, game_watched.Game_launch, game_watched.Game_list_plays, game_watched.About_read_cover, game_watched.Mod_turn_on, game_watched.Mod_turn_off, game_watched.Language_choose, game_watched.Way_choose, game_watched.Entry_install, game_watched.Entry_uninstall, game_watched.Entry_list_mods, game_watched.Library_list_games, game_watched.Library_find_one, mail_watched.Attachment_read, mail_watched.Mail_read, mail_watched.Mail_mark_as_read, mail_watched.Mail_mark_as_unread, mail_watched.Mail_mark_as_flagged, mail_watched.Mail_mark_as_unflagged, mail_watched.Mail_set_labels, mail_watched.Mail_move_to, mail_watched.Mail_move_to_trash, mail_watched.Mail_remove_for_good, mail_watched.Draft_read, mail_watched.Draft_replace, mail_watched.Mailbox_list_mails, mail_watched.Mailbox_find_one, mail_watched.Mailbox_find_one_by_message_id, mail_watched.Mailbox_follow_new_mails, mail_watched.Mailbox_find, mail_watched.Mailbox_add_draft, mail_watched.Mailbox_add_sent_mail, mail_watched.Mailbox_rename, mail_watched.Mailbox_remove_with_all_mails, mail_watched.MailAccount_list_mailboxes, mail_watched.MailAccount_add_mailbox, mail_watched.MailSender_send_mail, page_watched.Link_open, page_watched.Form_send, page_watched.Web_open)
---: Watcher = { began = watching.Began(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
---: Visitor = { Mark = Optional(Function({ Mark }, {})), Shelf = Optional(Function({ things.Shelf }, {})), SentFile = Optional(Function({ chat.SentFile }, {})), Reaction = Optional(Function({ chat.Reaction }, {})), Message = Optional(Function({ chat_watched.Message }, {})), Chat = Optional(Function({ chat.Chat }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), Writing = Optional(Function({ file.Writing }, {})), File = Optional(Function({ file.File }, {})), NewFileWriting = Optional(Function({ folder.NewFileWriting }, {})), PlacedFile = Optional(Function({ folder.PlacedFile }, {})), Folder = Optional(Function({ folder.Folder }, {})), Subfolder = Optional(Function({ folder.Subfolder }, {})), folder_Link = Optional(Function({ folder.Link }, {})), Other = Optional(Function({ folder.Other }, {})), InAnother = Optional(Function({ folder.InAnother }, {})), Person = Optional(Function({ people_watched.Person }, {})), AddressBook = Optional(Function({ people.AddressBook }, {})), AddressBookAccount = Optional(Function({ people.AddressBookAccount }, {})), Play = Optional(Function({ game.Play }, {})), Game = Optional(Function({ game.Game }, {})), About = Optional(Function({ game.About }, {})), Mod = Optional(Function({ game.Mod }, {})), Language = Optional(Function({ game.Language }, {})), Way = Optional(Function({ game.Way }, {})), Entry = Optional(Function({ game.Entry }, {})), Library = Optional(Function({ game.Library }, {})), Attachment = Optional(Function({ mail.Attachment }, {})), Mail = Optional(Function({ mail_watched.Mail }, {})), Draft = Optional(Function({ mail.Draft }, {})), Mailbox = Optional(Function({ mail.Mailbox }, {})), MailAccount = Optional(Function({ mail.MailAccount }, {})), MailSender = Optional(Function({ mail.MailSender }, {})), page_Link = Optional(Function({ page.Link }, {})), Form = Optional(Function({ page.Form }, {})), Web = Optional(Function({ page.Web }, {})) }
+--: Watcher = { began = watching.CallStartedCallback(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
+--: Visitor = { Mark = Optional(Function({ Mark }, {})), Shelf = Optional(Function({ things.Shelf }, {})), SentFile = Optional(Function({ chat.SentFile }, {})), Reaction = Optional(Function({ chat.Reaction }, {})), Message = Optional(Function({ chat_watched.Message }, {})), Chat = Optional(Function({ chat.Chat }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), Writing = Optional(Function({ file.Writing }, {})), File = Optional(Function({ file.File }, {})), NewFileWriting = Optional(Function({ folder.NewFileWriting }, {})), PlacedFile = Optional(Function({ folder.PlacedFile }, {})), Folder = Optional(Function({ folder.Folder }, {})), Subfolder = Optional(Function({ folder.Subfolder }, {})), folder_Link = Optional(Function({ folder.Link }, {})), Other = Optional(Function({ folder.OtherEntry }, {})), InAnother = Optional(Function({ folder.SubfolderOnlyFields }, {})), Person = Optional(Function({ people_watched.Person }, {})), AddressBook = Optional(Function({ people.AddressBook }, {})), AddressBookAccount = Optional(Function({ people.AddressBookAccount }, {})), Play = Optional(Function({ game.Play }, {})), Game = Optional(Function({ game.Game }, {})), About = Optional(Function({ game.GameMetadata }, {})), Mod = Optional(Function({ game.Mod }, {})), Language = Optional(Function({ game.Language }, {})), Way = Optional(Function({ game.LaunchOption }, {})), Entry = Optional(Function({ game.Entry }, {})), Library = Optional(Function({ game.Library }, {})), Attachment = Optional(Function({ mail.Attachment }, {})), Mail = Optional(Function({ mail_watched.Mail }, {})), Draft = Optional(Function({ mail.Draft }, {})), Mailbox = Optional(Function({ mail.Mailbox }, {})), MailAccount = Optional(Function({ mail.MailAccount }, {})), MailSender = Optional(Function({ mail.MailSender }, {})), page_Link = Optional(Function({ page.Link }, {})), Form = Optional(Function({ page.Form }, {})), Web = Optional(Function({ page.Web }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
 -- What each wrapped one was, for when it's given back.
@@ -70,7 +70,7 @@ local function walk_chat_Message(value, visitor)
 end
 local function kind_chat_Message(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(chat.Message, chat_watched.Message))
+	--: returns(watching.ValueWrapper(chat.Message, chat_watched.Message))
 	return chat_watched.kinds.Message(chat_watcher(watcher))
 end
 
@@ -86,12 +86,12 @@ local function property_visitor(visitor)
 end
 local function kind_property_Property(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(property.Property, property_watched.Property))
+	--: returns(watching.ValueWrapper(property.Property, property_watched.Property))
 	return property_watched.kinds.Property(property_watcher(watcher))
 end
 local function kind_property_Condition(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(property.Condition, property_watched.Condition))
+	--: returns(watching.ValueWrapper(property.Condition, property_watched.Condition))
 	return property_watched.kinds.Condition(property_watcher(watcher))
 end
 
@@ -124,7 +124,7 @@ local function walk_folder_PlacedFile(value, visitor)
 end
 local function kind_folder_PlacedFile(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(folder.PlacedFile, folder.PlacedFile))
+	--: returns(watching.ValueWrapper(folder.PlacedFile, folder.PlacedFile))
 	return folder_watched.kinds.PlacedFile(folder_watcher(watcher))
 end
 
@@ -157,7 +157,7 @@ local function walk_game_Entry(value, visitor)
 end
 local function kind_game_Entry(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(game.Entry, game.Entry))
+	--: returns(watching.ValueWrapper(game.Entry, game.Entry))
 	return game_watched.kinds.Entry(game_watcher(watcher))
 end
 
@@ -179,7 +179,7 @@ local function walk_mail_Mail(value, visitor)
 end
 local function kind_mail_Mail(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(mail.Mail, mail_watched.Mail))
+	--: returns(watching.ValueWrapper(mail.Mail, mail_watched.Mail))
 	return mail_watched.kinds.Mail(mail_watcher(watcher))
 end
 
@@ -207,17 +207,17 @@ local function walk_page_Page(value, visitor)
 end
 local function kind_page_Page(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(page.Page, page_watched.Page))
+	--: returns(watching.ValueWrapper(page.Page, page_watched.Page))
 	return page_watched.kinds.Page(page_watcher(watcher))
 end
 
 function kinds.Page(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(things.Page, Page))
+	--: returns(watching.ValueWrapper(things.Page, Page))
 	local function note(value)
 		--: is(value, things.Page)
 		--: returns(Page)
-		local own = { is = "page", page = kind_page_Page(watcher).note(value.page) } --: is(own, Page)
+		local own = { is = "page", page = kind_page_Page(watcher).create_observed_value(value.page) } --: is(own, Page)
 		return own
 	end
 	local function unwrap(value)
@@ -233,7 +233,7 @@ function kinds.Page(watcher)
 			page = kind_page_Page(watcher).wrap(value.page),
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, note = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
 end
 function texts.Page(value)
 	--: is(value, Page)
@@ -249,7 +249,7 @@ end
 
 function kinds.Game(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(things.Game, things.Game))
+	--: returns(watching.ValueWrapper(things.Game, things.Game))
 	local function unwrap(value)
 		--: is(value, things.Game)
 		--: returns(things.Game)
@@ -264,7 +264,7 @@ function kinds.Game(watcher)
 			game = kind_game_Entry(watcher).wrap(value.game),
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Game(value)
 	--: is(value, things.Game)
@@ -280,11 +280,11 @@ end
 
 function kinds.Mail(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(things.Mail, Mail))
+	--: returns(watching.ValueWrapper(things.Mail, Mail))
 	local function note(value)
 		--: is(value, things.Mail)
 		--: returns(Mail)
-		local own = { is = "mail", mail = kind_mail_Mail(watcher).note(value.mail) } --: is(own, Mail)
+		local own = { is = "mail", mail = kind_mail_Mail(watcher).create_observed_value(value.mail) } --: is(own, Mail)
 		return own
 	end
 	local function unwrap(value)
@@ -300,7 +300,7 @@ function kinds.Mail(watcher)
 			mail = kind_mail_Mail(watcher).wrap(value.mail),
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, note = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
 end
 function texts.Mail(value)
 	--: is(value, Mail)
@@ -316,11 +316,11 @@ end
 
 function kinds.Message(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(things.Message, Message))
+	--: returns(watching.ValueWrapper(things.Message, Message))
 	local function note(value)
 		--: is(value, things.Message)
 		--: returns(Message)
-		local own = { is = "message", chat_name = value.chat_name, message = kind_chat_Message(watcher).note(value.message) } --: is(own, Message)
+		local own = { is = "message", chat_name = value.chat_name, message = kind_chat_Message(watcher).create_observed_value(value.message) } --: is(own, Message)
 		return own
 	end
 	local function unwrap(value)
@@ -337,7 +337,7 @@ function kinds.Message(watcher)
 			message = kind_chat_Message(watcher).wrap(value.message),
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, note = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
 end
 function texts.Message(value)
 	--: is(value, Message)
@@ -353,7 +353,7 @@ end
 
 function kinds.File(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(things.File, things.File))
+	--: returns(watching.ValueWrapper(things.File, things.File))
 	local function unwrap(value)
 		--: is(value, things.File)
 		--: returns(things.File)
@@ -368,7 +368,7 @@ function kinds.File(watcher)
 			file = kind_folder_PlacedFile(watcher).wrap(value.file),
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.File(value)
 	--: is(value, things.File)
@@ -384,15 +384,15 @@ end
 
 function kinds.Thing(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(things.Thing, Thing))
+	--: returns(watching.ValueWrapper(things.Thing, Thing))
 	local function note(value)
 		--: is(value, things.Thing)
 		--: returns(Thing)
-		if value.is == "page" then return kinds.Page(watcher).note(value)
-		elseif value.is == "game" then return kinds.Game(watcher).note(value)
-		elseif value.is == "mail" then return kinds.Mail(watcher).note(value)
-		elseif value.is == "message" then return kinds.Message(watcher).note(value)
-		else return kinds.File(watcher).note(value) end
+		if value.is == "page" then return kinds.Page(watcher).create_observed_value(value)
+		elseif value.is == "game" then return kinds.Game(watcher).create_observed_value(value)
+		elseif value.is == "mail" then return kinds.Mail(watcher).create_observed_value(value)
+		elseif value.is == "message" then return kinds.Message(watcher).create_observed_value(value)
+		else return kinds.File(watcher).create_observed_value(value) end
 	end
 	local function unwrap(value)
 		--: is(value, things.Thing)
@@ -412,7 +412,7 @@ function kinds.Thing(watcher)
 		elseif value.is == "message" then return kinds.Message(watcher).wrap(value)
 		else return kinds.File(watcher).wrap(value) end
 	end
-	return { wrap = wrap, unwrap = unwrap, note = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
 end
 function texts.Thing(value)
 	--: is(value, Thing)
@@ -436,11 +436,11 @@ end
 
 function kinds.NewMark(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(things.NewMark, NewMark))
+	--: returns(watching.ValueWrapper(things.NewMark, NewMark))
 	local function note(value)
 		--: is(value, things.NewMark)
 		--: returns(NewMark)
-		local own = { thing = kinds.Thing(watcher).note(value.thing), properties = watching.list(kind_property_Property(watcher)).note(value.properties) } --: is(own, NewMark)
+		local own = { thing = kinds.Thing(watcher).create_observed_value(value.thing), properties = watching.list(kind_property_Property(watcher)).create_observed_value(value.properties) } --: is(own, NewMark)
 		return own
 	end
 	local function unwrap(value)
@@ -456,7 +456,7 @@ function kinds.NewMark(watcher)
 			properties = value.properties,
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, note = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
 end
 function texts.NewMark(value)
 	--: is(value, NewMark)
@@ -472,11 +472,11 @@ end
 
 function kinds.Mark(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(things.Mark, Mark))
+	--: returns(watching.ValueWrapper(things.Mark, Mark))
 	local function note(value)
 		--: is(value, things.Mark)
 		--: returns(Mark)
-		local own = { properties = watching.list(kind_property_Property(watcher)).note(value.properties), open = value.open, change = value.change, take_out = value.take_out } --: is(own, Mark)
+		local own = { properties = watching.list(kind_property_Property(watcher)).create_observed_value(value.properties), open = value.open, change = value.change, take_out = value.take_out } --: is(own, Mark)
 		if keeps(watcher, "Text.text") then Mark_whole[own] = value end
 		return own
 	end
@@ -495,18 +495,18 @@ function kinds.Mark(watcher)
 		local function on() return note(kept[1] or value) end
 		local wrapped = {
 			properties = value.properties,
-			open = watching.called(own_open, kinds.Thing(watcher), watcher.began, function(result)
+			open = watching.wrap_async_function(own_open, kinds.Thing(watcher), watcher.began, function(result)
 				local call = { does = "things.Mark.open", on = on(), result = result } --: is(call, Mark_open)
 				return call
 			end),
 			change = function(given, told)
-			local given_noted = watching.list(kind_property_Property(watcher)).note(given)
-			return watching.called(function(own_told) return own_change(watching.list(kind_property_Property(watcher)).unwrap(given), own_told) end, kinds.Mark(watcher), watcher.began, function(result)
+			local given_noted = watching.list(kind_property_Property(watcher)).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_change(watching.list(kind_property_Property(watcher)).unwrap(given), own_told) end, kinds.Mark(watcher), watcher.began, function(result)
 				local call = { does = "things.Mark.change", on = on(), given = given_noted, result = result } --: is(call, Mark_change)
 				return call
 			end)(told)
 		end,
-			take_out = watching.called(own_take_out, watching.nothing, watcher.began, function(result)
+			take_out = watching.wrap_async_function(own_take_out, watching.no_value, watcher.began, function(result)
 				local call = { does = "things.Mark.take_out", on = on(), result = result } --: is(call, Mark_take_out)
 				return call
 			end),
@@ -515,7 +515,7 @@ function kinds.Mark(watcher)
 		Mark_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
 end
 function texts.Mark(value)
 	--: is(value, Mark)
@@ -532,7 +532,7 @@ end
 
 function kinds.Shelf(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(things.Shelf, things.Shelf))
+	--: returns(watching.ValueWrapper(things.Shelf, things.Shelf))
 	local function unwrap(value)
 		--: is(value, things.Shelf)
 		--: returns(things.Shelf)
@@ -543,28 +543,28 @@ function kinds.Shelf(watcher)
 		--: returns(things.Shelf)
 		local own_put_on = value.put_on
 		local own_list_marks_of = value.list_marks_of
-		local own_find = value.find
+		local own_find = value.find_items
 		local kept = {} --: is(kept, List(things.Shelf))
 		local function on() return kept[1] or value end
 		local wrapped = {
 			name = value.name,
 			put_on = function(given, told)
-			local given_noted = kinds.NewMark(watcher).note(given)
-			return watching.called(function(own_told) return own_put_on(kinds.NewMark(watcher).unwrap(given), own_told) end, kinds.Mark(watcher), watcher.began, function(result)
+			local given_noted = kinds.NewMark(watcher).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_put_on(kinds.NewMark(watcher).unwrap(given), own_told) end, kinds.Mark(watcher), watcher.began, function(result)
 				local call = { does = "things.Shelf.put_on", on = on(), given = given_noted, result = result } --: is(call, Shelf_put_on)
 				return call
 			end)(told)
 		end,
 			list_marks_of = function(given, told)
-			local given_noted = kinds.Thing(watcher).note(given)
-			return watching.called(function(own_told) return own_list_marks_of(kinds.Thing(watcher).unwrap(given), own_told) end, watching.with_losses(watching.list(kinds.Mark(watcher))), watcher.began, function(result)
+			local given_noted = kinds.Thing(watcher).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_list_marks_of(kinds.Thing(watcher).unwrap(given), own_told) end, watching.with_losses(watching.list(kinds.Mark(watcher))), watcher.began, function(result)
 				local call = { does = "things.Shelf.list_marks_of", on = on(), given = given_noted, result = result } --: is(call, Shelf_list_marks_of)
 				return call
 			end)(told)
 		end,
-			find = function(given, told)
-			local given_noted = watching.list(kind_property_Condition(watcher)).note(given)
-			return watching.listed(function(own_told) return own_find(watching.list(kind_property_Condition(watcher)).unwrap(given), own_told) end, kinds.Mark(watcher), watcher.began, function(part, result)
+			find_items = function(given, told)
+			local given_noted = watching.list(kind_property_Condition(watcher)).create_observed_value(given)
+			return watching.wrap_list_function(function(own_told) return own_find(watching.list(kind_property_Condition(watcher)).unwrap(given), own_told) end, kinds.Mark(watcher), watcher.began, function(part, result)
 				local call = { does = "things.Shelf.find", on = on(), given = given_noted, part = part, result = result } --: is(call, Shelf_find)
 				return call
 			end, 1)(told)
@@ -574,7 +574,7 @@ function kinds.Shelf(watcher)
 		Shelf_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Shelf(value)
 	--: is(value, things.Shelf)

@@ -11,8 +11,8 @@ local memories = require("bind.memory")
 local on_disk = require("files.on_disk")
 local streams = require("net.streams")
 
---: Start = Function({ String, List(String) }, { Optional(streams.Stream), Optional(String) })
---: DiskFolders = { at = Function({ String }, { folders.Folder }), close = Function({}, {}) }
---: Inside = { disk_folders = Function({ Boolean }, { DiskFolders }), take_low_priority = Function({}, {}), memory = memories.Memory, files = on_disk.Files, random = Function({ Number }, { String }), now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), wait = Function({ Number }, { Boolean }), wake = Function({ Function({}, {}), Optional(Number) }, {}), parent = streams.Stream }
+--: StartWorkerProcess = Function({ String, List(String) }, { Optional(streams.Stream), Optional(String) })
+--: DiskFolders = { get_folder = Function({ String }, { folders.Folder }), close = Function({}, {}) }
+--: WorkerContext = { disk_folders = Function({ Boolean }, { DiskFolders }), lower_priority = Function({}, {}), memory = memories.Memory, files = on_disk.Files, random = Function({ Number }, { String }), now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), wait = Function({ Number }, { Boolean }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), parent = streams.Stream }
 
 return {}

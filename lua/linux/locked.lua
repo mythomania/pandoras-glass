@@ -19,7 +19,7 @@ return function(opts)
 	local program = programs({ c = c, memory = opts.memory, architecture = opts.architecture, root = opts.root, socket = opts.socket, now_ms = opts.now_ms })
 
 	local function start(work)
-		--: is(work, processes.Work)
+		--: is(work, processes.SandboxedProcessOptions)
 		local ours, theirs, reason = c.socketpair(c.AF_UNIX, c.SOCK_STREAM + c.SOCK_CLOEXEC, 0)
 		if not ours or not theirs then return nil, "cannot make sockets: " .. (reason and c.strerror(reason) or "") end
 		local own = ours
@@ -41,12 +41,12 @@ return function(opts)
 			came = {}
 		end
 
-		local other = { hear = function(handler) opts.socket.watch(own, handler) end, read = function(max)
+		local other = { set_readable_handler = function(handler) opts.socket.watch(own, handler) end, read = function(max)
 			local got = conn:recv(max, 0)
 			if not got then return nil end
 			for _, fd in ipairs(got.fds) do came[#came + 1] = fd end
 			return got.data
-		end, write = function(bytes) conn:send(bytes) end, settle = function(kind)
+		end, write = function(bytes) conn:send(bytes) end, accept_message_attachments = function(kind)
 			if kind == "p" and not place and #came == 1 then
 				place = table.remove(came)
 				return true
@@ -62,15 +62,15 @@ return function(opts)
 			local io = opts.read_file("/proc/" .. id .. "/io")
 			local calculated = user and system and (tonumber(user) or 0) + (tonumber(system) or 0)
 			return calculated and calculated * TICK_MS or nil, tonumber((io or ""):match("rchar: (%d+)") or 0) or 0
-		end, look = function(at, into)
+		end, read_shared_memory = function(at, into)
 			local got, there = 0, place
 			while there and got < into:size() do
-				local n, trouble = c.pread(there, into:part(got, into:size() - got), at + got)
+				local n, trouble = c.pread(there, into:subarray(got, into:size() - got), at + got)
 				if n == 0 or not n and trouble ~= c.EINTR then return false end
 				got = got + (n or 0)
 			end
 			return there ~= nil
-		end, leave = function(most_ms, told)
+		end, terminate_after = function(most_ms, told)
 			if not most_ms then c.kill(id, c.SIGKILL) end
 			program.reap(id, most_ms and opts.now_ms() + most_ms or nil, told)
 		end, close = function()
@@ -78,9 +78,9 @@ return function(opts)
 			drop()
 			if place then c.close(place) end
 			place = nil
-		end } --: is(other, processes.Other)
+		end } --: is(other, processes.ProcessHandle)
 		return other, nil
 	end
-	--: is(start, processes.StartOther)
+	--: is(start, processes.StartProcess)
 	return start
 end

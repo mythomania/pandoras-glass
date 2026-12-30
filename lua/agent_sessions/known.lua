@@ -13,14 +13,14 @@ local sessions = require("agent_sessions.session")
 local M = {}
 
 --: Id = { session = String, id = String, point = Optional(String), at_unix_seconds = Optional(Number) }
---: Known = { session = Function({ String, sessions.Session }, {}), session_id = Function({ sessions.Session }, { Optional(String) }), list_of = Function({ String }, { Optional(Function({ results.Told(results.Part(sessions.Entry)) }, { results.Running })) }), entry_id = Function({ sessions.Entry }, { Optional(Id) }), with_point = Function({ sessions.Entry, String }, { sessions.Entry }), text = Function({ Id, sessions.Speaker, String }, { sessions.Entry }), thought = Function({ Id, String }, { sessions.Entry }), action = Function({ Id, sessions.Doing, sessions.How, Optional(String) }, { sessions.Entry }), notice = Function({ Id, String, Boolean }, { sessions.Entry }), unknown = Function({ Id, String, String }, { sessions.Entry }) }
+--: Known = { session = Function({ String, sessions.Session }, {}), session_id = Function({ sessions.Session }, { Optional(String) }), list_of = Function({ String }, { Optional(Function({ results.ResultCallback(results.ListPage(sessions.Entry)) }, { results.Operation })) }), entry_id = Function({ sessions.Entry }, { Optional(Id) }), with_point = Function({ sessions.Entry, String }, { sessions.Entry }), text = Function({ Id, sessions.Speaker, String }, { sessions.Entry }), thought = Function({ Id, String }, { sessions.Entry }), action = Function({ Id, sessions.Doing, sessions.How, Optional(String) }, { sessions.Entry }), notice = Function({ Id, String, Boolean }, { sessions.Entry }), unknown = Function({ Id, String, String }, { sessions.Entry }) }
 
 function M.new()
 	--: returns(Known)
 	local session_ids, entry_ids = weak_map(), weak_map()
 	--: is(session_ids, Map(sessions.Session, String)); is(entry_ids, Map(sessions.Entry, Id))
 	local lists = {}
-	--: is(lists, Map(String, Function({ results.Told(results.Part(sessions.Entry)) }, { results.Running })))
+	--: is(lists, Map(String, Function({ results.ResultCallback(results.ListPage(sessions.Entry)) }, { results.Operation })))
 	local function same(id)
 		--: is(id, Id)
 		--: returns(Function({ sessions.Entry }, { Boolean }))

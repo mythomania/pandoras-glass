@@ -11,7 +11,7 @@ local ui_windows = require("ui.window")
 
 local M = {}
 
---: Options = { seen = Function({}, { seens.Seen }), bindings = bindings.Bound, windows = ui_windows.Windows, person = elements.Person, now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Number }, {}), log = Function({ String }, {}) }
+--: Options = { seen = Function({}, { seens.Theme }), bindings = bindings.Bound, windows = ui_windows.Windows, person = elements.Person, now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Number }, {}), log = Function({ String }, {}) }
 
 -- The assumed maximum average width of a letter, the padding, and the height with one line and of each further line, in logical pixels.
 local LETTER, AROUND, MOST_WIDE, HIGH, LINE = 10, 64, 720, 72, 26
@@ -22,7 +22,7 @@ local STAYS_MS = 10000
 function M.open(o, text, clicked)
 	--: is(o, Options); is(text, String); is(clicked, Optional(Function({}, {})))
 	--: returns(Optional(Function({}, {})), Optional(String))
-	local opened, is_over = nil, false --: is(opened, Optional(ui_windows.Opened))
+	local opened, is_over = nil, false --: is(opened, Optional(ui_windows.WindowContentHandle))
 	local function finish()
 		--: returns()
 		if opened and not is_over then opened.close() end
@@ -36,23 +36,23 @@ function M.open(o, text, clicked)
 	end
 	if lines > 1 then lines = lines + 1 end
 	local kept = keeping.new(nil)
-	local window, why = o.windows:open({ title = "Pandora's Glass", person = o.person, kept = kept, bare = true, floats = true, size = function() return math.min(MOST_WIDE, wide + AROUND), HIGH + (lines - 1) * LINE end, min_w = 120, min_h = 32,
-		edge = edged(function()
+	local window, why = o.windows:open({ title = "Pandora's Glass", person = o.person, ui_state = kept, bare = true, floats = true, size = function() return math.min(MOST_WIDE, wide + AROUND), HIGH + (lines - 1) * LINE end, min_w = 120, min_h = 32,
+		wrap_in_border = edged(function()
 			local seen = o.seen()
-			return seen.line, seen.round.window
-		end), frame = function(root) return root end, paused = function() end, log = o.log, root = shown.new({ person = o.person, kept = kept, page = function()
-			return { title = "Pandora's Glass", look = o.seen().unknown, top = {}, main = { kind = "button", key = "go", text = text, press = function()
+			return seen.line, seen.corner_radii_px.window
+		end), frame = function(root) return root end, paused = function() end, log = o.log, root = shown.new({ person = o.person, ui_state = kept, page = function()
+			return { title = "Pandora's Glass", style_sheet = o.seen().unknown, top = {}, main = { kind = "button", key = "go", text = text, press = function()
 				if clicked then clicked() end
 				finish()
 			end } }
 		end, pictures = function() return nil end }),
-		with = function()
+		create_extension = function()
 			return { event = function(e)
 				if e.type ~= "key" then return false end
-				local name = bindings.of_key({ key = e.key, text = e.text, shift = e.shift, ctrl = e.ctrl, alt = e.alt, super = e.super, again = e["repeat"] or false, time = e.time })
-				return name ~= nil and bindings.run(o.bindings, { ["palette close"] = bindings.does(finish) }, "palette", name, true, { x = nil, y = nil, is_held = false, on = nil })
-			end, after = function() end, show = function() end, is_drawn = function() return true end, next_ms = function() return nil end, close = function() end, field = function() return nil, 0, 0, nil end }
-		end, closed = function() is_over = true end })
+				local name = bindings.of_key({ key = e.key, text = e.text, shift = e.shift, ctrl = e.ctrl, alt = e.alt, super = e.is_super_pressed, is_repeat = e["repeat"] or false, time = e.time })
+				return name ~= nil and bindings.run(o.bindings, { ["palette close"] = bindings.command_from_function(finish) }, "palette", name, true, { x = nil, y = nil, is_button_pressed = false, control_id = nil })
+			end, on_unhandled_event = function() end, draw_if_changed = function() end, is_drawn = function() return true end, next_ms = function() return nil end, close = function() end, field = function() return nil, 0, 0, nil end }
+		end, on_closed = function() is_over = true end })
 	if not window then return nil, why or "there is no window" end
 	opened = window
 	if clicked then o.wake(finish, o.now_ms() + STAYS_MS) end

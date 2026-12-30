@@ -28,13 +28,13 @@ local windows = require("executables.window")
 local M = {}
 
 --: local Entry = entries.Entry
---: local Shown = entries.Shown
---: Options = { is_there = Optional(Function({ String }, { Boolean })) }
---: Reading = {
+--: local Shown = entries.JsonDocumentView
+--: Options = { file_exists = Optional(Function({ String }, { Boolean })) }
+--: ExecutableMetadataReader = {
 --:   is_named = Function({ String }, { Boolean }),
 --:   matches = Function({ String }, { Boolean }),
---:   show = Function({ files.File, Optional(String), results.Told(Optional(Shown)) }, { results.Running }),
---:   icon = Function({ files.File, results.Told(Optional(String)) }, { results.Running }),
+--:   read_json_view = Function({ files.File, Optional(String), results.ResultCallback(Optional(Shown)) }, { results.Operation }),
+--:   icon = Function({ files.File, results.ResultCallback(Optional(String)) }, { results.Operation }),
 --:   find_by = Function({ file_finding.ReadProperties }, { file_finding.ReadProperties }),
 --: }
 --: Found = { elf = Optional(elfs.Found), pe = Optional(pes.Found) }
@@ -73,18 +73,18 @@ local function show_elf(found, is_there)
 	--: is(found, elfs.Found); is(is_there, Optional(Function({ String }, { Boolean })))
 	--: returns(Shown)
 	local out = {} --: is(out, List(Entry))
-	entries.add(out, "Format", ("ELF %d-bit, %s-endian"):format(found.class, found.is_big_endian and "big" or "little"))
-	entries.add(out, "Type", found.type)
-	entries.add(out, "Machine", found.machine)
-	entries.add(out, "OS ABI", found.abi)
-	entries.add(out, "Linking", found.type ~= "Relocatable object" and found.type ~= "Core dump" and (found.is_dynamic and "Dynamic" or "Static") or nil)
+	entries.add_text(out, "Format", ("ELF %d-bit, %s-endian"):format(found.class, found.is_big_endian and "big" or "little"))
+	entries.add_text(out, "Type", found.type)
+	entries.add_text(out, "Machine", found.machine)
+	entries.add_text(out, "OS ABI", found.abi)
+	entries.add_text(out, "Linking", found.type ~= "Relocatable object" and found.type ~= "Core dump" and (found.is_dynamic and "Dynamic" or "Static") or nil)
 	local interpreter = found.interpreter
-	if interpreter then entries.add(out, "Interpreter", interpreter .. (is_there and not is_there(interpreter) and " (not found)" or "")) end
-	entries.add(out, "SONAME", found.soname)
+	if interpreter then entries.add_text(out, "Interpreter", interpreter .. (is_there and not is_there(interpreter) and " (not found)" or "")) end
+	entries.add_text(out, "SONAME", found.soname)
 	if #found.needed > 0 then out[#out + 1] = entries.source("Needed libraries", list_texts(found.needed)) end
-	entries.add(out, "RPATH", found.rpath)
-	entries.add(out, "RUNPATH", found.runpath)
-	entries.add(out, "Build ID", found.build_id)
+	entries.add_text(out, "RPATH", found.rpath)
+	entries.add_text(out, "RUNPATH", found.runpath)
+	entries.add_text(out, "Build ID", found.build_id)
 	out[#out + 1] = entries.source("Stripped", found.is_stripped and "true" or "false")
 	if found.has_debug_info then out[#out + 1] = entries.source("Debug info", "true") end
 	local rows = {} --: is(rows, List(String))
@@ -98,7 +98,7 @@ end
 local function write_time(unix_seconds)
 	--: is(unix_seconds, Number)
 	--: returns(String)
-	local day, hour, minute, second = days.parts(unix_seconds)
+	local day, hour, minute, second = days.date_and_time_from_clock(unix_seconds)
 	return ("%s %d, %d %02d:%02d:%02d UTC"):format(MONTHS[day.month] or "", day.day, day.year, hour, minute, second)
 end
 
@@ -115,19 +115,19 @@ local function show_pe(found)
 	--: is(found, pes.Found)
 	--: returns(Shown)
 	local out, open = {}, { "/0/Imported libraries" } --: is(out, List(Entry)); is(open, List(String))
-	entries.add(out, "Format", found.format)
-	entries.add(out, "Type", found.is_library and "DLL" or "Executable")
-	entries.add(out, "Machine", found.machine)
-	entries.add(out, "Subsystem", found.subsystem)
+	entries.add_text(out, "Format", found.format)
+	entries.add_text(out, "Type", found.is_library and "DLL" or "Executable")
+	entries.add_text(out, "Machine", found.machine)
+	entries.add_text(out, "Subsystem", found.subsystem)
 	local built = found.built_at_unix_seconds
-	entries.add(out, "Timestamp", built and write_time(built) or nil)
-	for _, one in ipairs(STRINGS) do entries.add(out, one[2] or "", string_of(found, one[1] or "")) end
-	entries.add(out, "File version", found.file_version)
-	entries.add(out, "Product version", found.product_version)
-	entries.add(out, "Signed by", found.signed_by or found.is_signed and "Unknown signer" or nil)
-	entries.add(out, "Certificate issuer", found.issuer)
-	entries.add(out, ".NET runtime", found.runtime)
-	entries.add(out, "Requested execution level", found.execution_level)
+	entries.add_text(out, "Timestamp", built and write_time(built) or nil)
+	for _, one in ipairs(STRINGS) do entries.add_text(out, one[2] or "", string_of(found, one[1] or "")) end
+	entries.add_text(out, "File version", found.file_version)
+	entries.add_text(out, "Product version", found.product_version)
+	entries.add_text(out, "Signed by", found.signed_by or found.is_signed and "Unknown signer" or nil)
+	entries.add_text(out, "Certificate issuer", found.issuer)
+	entries.add_text(out, ".NET runtime", found.runtime)
+	entries.add_text(out, "Requested execution level", found.execution_level)
 	if #found.versions > 0 then
 		local languages = {} --: is(languages, List(Entry))
 		for i, version in ipairs(found.versions) do
@@ -140,13 +140,13 @@ local function show_pe(found)
 	end
 	if #found.imports > 0 then out[#out + 1] = entries.source("Imported libraries", list_texts(found.imports)) end
 	if #found.delayed_imports > 0 then out[#out + 1] = entries.source("Delay-loaded libraries", list_texts(found.delayed_imports)) end
-	entries.add(out, "Library name", found.library_name)
+	entries.add_text(out, "Library name", found.library_name)
 	local exported = found.export_count
 	if exported then out[#out + 1] = entries.source("Exports", json.number(exported)) end
 	local rows = {} --: is(rows, List(String))
 	for i, one in ipairs(found.sections) do rows[i] = ('    { "Name": %s, "Virtual bytes": %.0f, "Bytes": %.0f }'):format(json.text(one.name), one.virtual_bytes, one.size_bytes) end
 	if #rows > 0 then out[#out + 1] = entries.source("Sections", "[\n" .. table.concat(rows, ",\n") .. "\n  ]") end
-	entries.add(out, "Manifest", found.manifest)
+	entries.add_text(out, "Manifest", found.manifest)
 	local shown = { json = entries.write(out), open = open } --: is(shown, Shown)
 	return shown
 end
@@ -182,23 +182,23 @@ local function list_properties(found)
 end
 
 local function read(file, name, told)
-	--: is(file, files.File); is(name, Optional(String)); is(told, results.Told(Optional(Found)))
-	--: returns(results.Running)
-	local steps, size, is_over = results.steps(), file.size_bytes, false
+	--: is(file, files.File); is(name, Optional(String)); is(told, results.ResultCallback(Optional(Found)))
+	--: returns(results.Operation)
+	local steps, size, is_over = results.create_operation_sequence(), file.size_bytes, false
 	if not size then
-		told(results.done(nil))
-		return steps.running
+		told(results.success(nil))
+		return steps.operation
 	end
 	local function need(at, count, give)
 		--: is(at, Number); is(count, Number); is(give, Function({ String }, {}))
 		if is_over then return end
-		steps.now(file.read_part({ from_byte = at, count_bytes = count }, function(got)
+		steps.set_current_operation(file.read_part({ from_byte = at, count_bytes = count }, function(got)
 			if got.is == "done" then return give(got.value) end
 			is_over = true
 			told(got)
 		end))
 	end
-	--: is(need, tensors.Need)
+	--: is(need, tensors.ByteRangeReader)
 	windows.run(size, need, function(view)
 		local begins = view.part(0, math.min(size, 64))
 		local found = nil --: is(found, Optional(Found))
@@ -207,60 +207,60 @@ local function read(file, name, told)
 		elseif name and is_named(name) then error("not a program", 0) end
 		if not is_over then
 			is_over = true
-			told(results.done(found))
+			told(results.success(found))
 		end
 	end, function(why)
 		if is_over then return end
 		is_over = true
 		told(results.failed(why))
 	end)
-	return steps.running
+	return steps.operation
 end
 
 function M.new(o)
 	--: is(o, Options)
-	--: returns(Reading)
+	--: returns(ExecutableMetadataReader)
 	local function show(file, name, told)
-		--: is(file, files.File); is(name, Optional(String)); is(told, results.Told(Optional(Shown)))
-		--: returns(results.Running)
+		--: is(file, files.File); is(name, Optional(String)); is(told, results.ResultCallback(Optional(Shown)))
+		--: returns(results.Operation)
 		return read(file, name, function(read_)
 			if read_.is ~= "done" then return told(read_) end
 			local found = read_.value
 			local elf, pe = found and found.elf, found and found.pe
-			told(results.done(elf and show_elf(elf, o.is_there) or pe and show_pe(pe) or nil))
+			told(results.success(elf and show_elf(elf, o.file_exists) or pe and show_pe(pe) or nil))
 		end)
 	end
 	local function icon(file, told)
-		--: is(file, files.File); is(told, results.Told(Optional(String)))
-		--: returns(results.Running)
+		--: is(file, files.File); is(told, results.ResultCallback(Optional(String)))
+		--: returns(results.Operation)
 		return read(file, nil, function(read_)
-			if read_.is ~= "done" then return told(results.done(nil)) end
+			if read_.is ~= "done" then return told(results.success(nil)) end
 			local found = read_.value
 			local pe = found and found.pe
-			told(results.done(pe and pe.icon or nil))
+			told(results.success(pe and pe.icon or nil))
 		end)
 	end
 	local function find_by(others)
 		--: is(others, file_finding.ReadProperties)
 		--: returns(file_finding.ReadProperties)
 		local function read_properties(file, name, told)
-			--: is(file, files.File); is(name, Optional(String)); is(told, results.Told(Optional(List(property.Property))))
+			--: is(file, files.File); is(name, Optional(String)); is(told, results.ResultCallback(Optional(List(property.Property))))
 			-- Programs of Linux have no ending.
 			if not name or not is_named(name) and name:find(".", 2, true) then return others.read(file, name, told) end
 			return read(file, name, function(read_)
 				-- Without them, the file can still be found by its name.
-				if read_.is == "failed" then return told(results.done(nil)) end
+				if read_.is == "failed" then return told(results.success(nil)) end
 				if read_.is ~= "done" then return told(read_) end
 				local found = read_.value
 				if not found then return others.read(file, name, told) end
-				told(results.done(list_properties(found)))
+				told(results.success(list_properties(found)))
 			end)
 		end
 		--: is(read_properties, file_finding.ReadPropertiesOf)
 		local own = { version = others.version .. ", " .. VERSION, read = read_properties } --: is(own, file_finding.ReadProperties)
 		return own
 	end
-	local new = { is_named = is_named, matches = matches, show = show, icon = icon, find_by = find_by } --: is(new, Reading)
+	local new = { is_named = is_named, matches = matches, read_json_view = show, icon = icon, find_by = find_by } --: is(new, ExecutableMetadataReader)
 	return new
 end
 

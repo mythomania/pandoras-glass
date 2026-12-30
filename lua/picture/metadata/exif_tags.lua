@@ -198,7 +198,7 @@ function M.value(tiff, list, tag)
 	local is, format = own and own.is, own and own.format
 	if tag.size > MOST_TEXT then return nil end
 	if is == "comment" then return comment(tiff, tiffs.text(tiff, tag)) end
-	if is == "utf16" then return (bytes.utf16(bytes.part(tiff.bytes, tag.at, tag.size), true):gsub("%z+$", "")) end
+	if is == "utf16" then return (bytes.utf16(bytes.read_byte_range(tiff.bytes, tag.at, tag.size), true):gsub("%z+$", "")) end
 	if is == "version" then
 		local major, minor = tiffs.text(tiff, tag):match("^0?(%d+)(%d%d)")
 		return major and minor and major .. "." .. (minor:gsub("0$", "")) or nil

@@ -77,7 +77,7 @@ local function head(status, headers, last)
 	return table.concat(out)
 end
 
-function M.answer(status, headers, body, without_body)
+function M.serialize_response(status, headers, body, without_body)
 	--: is(status, Number)
 	--: is(headers, List(Header))
 	--: is(body, String)
@@ -123,7 +123,7 @@ function M.range(request, size, tag)
 	return first, last and math.min(size, last + 1) or size
 end
 
-function M.takes(request, encoding)
+function M.accepts_encoding(request, encoding)
 	--: is(request, Request)
 	--: is(encoding, String)
 	--: returns(Boolean)

@@ -14,29 +14,29 @@ local carried = require("web.carried")
 
 local M = {}
 
---: Text = { is = "text", holds = carried.Holds }
+--: Text = { is = "text", sensitivity = carried.Sensitivity }
 --: Just = { is = "just", text = String }
 --: Number_ = { is = "number" }
 --: Boolean_ = { is = "yes or no" }
 --: Nothing = { is = "nothing" }
 --: Loss = { is = "loss" }
 --: Login = { is = "login" }
---: Optional_ = { is = "optional", of = Kind }
---: List_ = { is = "list", of = Kind }
---: Part = { is = "part", of = Kind }
---: WithLosses = { is = "with losses", of = Kind }
+--: Optional_ = { is = "optional", value_type = TypeExpression }
+--: List_ = { is = "list", element_type = TypeExpression }
+--: Part = { is = "part", element_type = TypeExpression }
+--: WithLosses = { is = "with losses", value_type = TypeExpression }
 --: Named = { is = "type", name = String }
---: Kind = OneOf(Text, Just, Number_, Boolean_, Nothing, Loss, Login, Optional_, List_, Part, WithLosses, Named)
---: Field = { name = String, kind = Kind }
+--: TypeExpression = OneOf(Text, Just, Number_, Boolean_, Nothing, Loss, Login, Optional_, List_, Part, WithLosses, Named)
+--: Field = { name = String, data_type = TypeExpression }
 --: Way = OneOf("called", "listed", "followed")
---: Can = { name = String, does = carried.Does, destroys = Boolean, way = Way, takes = Optional(Kind), gives = Kind, is_optional = Boolean }
+--: Can = { name = String, side_effects = carried.Does, destroys = Boolean, response_type = Way, parameter_type = Optional(TypeExpression), result_type = TypeExpression, is_optional = Boolean }
 --: Record = { is = "record", fields = List(Field), functions = List(Can), key = Optional(String), counts_as = List(String) }
---: Choice = { is = "choice", of = List(String) }
---: Cases = { is = "cases", field = String, of = List(String) }
+--: Choice = { is = "choice", allowed_values = List(String) }
+--: Cases = { is = "cases", field = String, case_names = List(String) }
 --: Type = OneOf(Record, Choice, Cases)
 --: Types = Map(String, Type)
 
-function M.with(own, others)
+function M.merge(own, others)
 	--: is(own, Types)
 	--: is(others, List(Types))
 	--: returns(Types)
@@ -54,7 +54,7 @@ function M.fits(types, name, wanted)
 	if name == wanted then return true end
 	local wants, own = types[wanted], types[name]
 	if wants and wants.is == "cases" then
-		for _, one in ipairs(wants.of) do if M.fits(types, name, one) then return true end end
+		for _, one in ipairs(wants.case_names) do if M.fits(types, name, one) then return true end end
 		return false
 	elseif own and own.is == "record" then
 		for _, one in ipairs(own.counts_as) do if M.fits(types, one, wanted) then return true end end

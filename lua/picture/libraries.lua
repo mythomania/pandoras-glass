@@ -16,7 +16,7 @@ local M = {}
 
 --: Options = { files = on_disk.Files, root = String, architecture = String, folder = Optional(String) }
 
-function M.find(o)
+function M.create_library_finder(o)
 	--: is(o, Options)
 	--: returns(Function({}, { Optional(String), Optional(String) }))
 	return function()
@@ -27,7 +27,7 @@ function M.find(o)
 		local there = o.files.stat(path)
 		if there and there.size == build.size then return "write=" .. path end
 		local root = o.files.realpath(o.root) or o.root
-		return nil, "WebP, AVIF and GIF need a library that isn't installed. To build it, run " .. o.files.shown(root .. "/bin/luajit") .. " " .. o.files.shown(root .. "/lua/built_from_source/pictures.lua") .. "."
+		return nil, "WebP, AVIF and GIF need a library that isn't installed. To build it, run " .. o.files.native_path_from_path(root .. "/bin/luajit") .. " " .. o.files.native_path_from_path(root .. "/lua/built_from_source/pictures.lua") .. "."
 	end
 end
 

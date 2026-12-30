@@ -11,7 +11,7 @@ local services = require("dbus.service")
 local values = require("dbus.values")
 
 local PATH = "/org/freedesktop/portal/desktop"
-local OPTIONS = { within = bus_outcomes.WITHIN_MS } --: is(OPTIONS, services.Options)
+local OPTIONS = { timeout_ms = bus_outcomes.WITHIN_MS } --: is(OPTIONS, services.CallOptions)
 
 return function(service, told)
 	--: is(service, services.Service)
@@ -19,12 +19,12 @@ return function(service, told)
 	local object = service.object(PATH)
 	screenshot_made.call.PickColor(object, "", {}, OPTIONS, function(answer, problem)
 		--: is(answer, Optional(screenshot_made.PickColorAnswer)); is(problem, Optional(problems.Problem))
-		if not answer then return told(nil, "The desktop can't pick colors: " .. results.why(bus_outcomes.trouble(problem, false))) end
+		if not answer then return told(nil, "The desktop can't pick colors: " .. results.error_message_from_result(bus_outcomes.error_result_from_problem(problem, false))) end
 		local stop = nil --: is(stop, Optional(Function({}, {})))
-		stop = request_made.hear.Response(object.at(answer.handle), function(got)
+		stop = request_made.hear.Response(object.get_object(answer.handle), function(got)
 			if stop then stop() end
 			if not got or got.response > 1 then return told(nil, "The desktop couldn't pick a color") end
-			local found = got.response == 0 and values.get(got.results, "color") or nil
+			local found = got.response == 0 and values.find_value(got.results, "color") or nil
 			local parts = found and values.as_items(found)
 			if not parts then return told(nil, nil) end
 			local color = 255

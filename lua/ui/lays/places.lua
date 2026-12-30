@@ -13,10 +13,10 @@ local huge, max, min = math.huge, math.max, math.min
 --: Places = {
 --:   kind = "places",
 --:   to_end = Optional(Boolean),
---:   gap = Optional(Number),
+--:   gap_rem = Optional(Number),
 --:   columns = List(types.Size),
 --:   lines = List(List(String)),
---:   over = Optional(Map(String, String)),
+--:   area_by_overlay_name = Optional(Map(String, String)),
 --: }
 -- The columns and rows that a name covers.
 --: Span = { from = Number, to = Number, top = Number, bottom = Number }
@@ -167,13 +167,13 @@ end
 
 return function(o)
 	--: is(o, Places)
-	local gap, lines, count, shares = o.gap or 0, o.lines, #o.columns, 0
+	local gap, lines, count, shares = o.gap_rem or 0, o.lines, #o.columns, 0
 	local spans, columns, rows = {}, {}, {}
 	--: is(spans, Map(String, Span))
 	--: is(columns, List(Track))
 	--: is(rows, List(Track))
 	for c, column in ipairs(o.columns) do
-		local share = column.kind == "share" and column.of or 0
+		local share = column.kind == "share" and column.flex_factor or 0
 		columns[c], shares = { fixed = column.kind == "fixed" and column.size or nil, share = share }, shares + share
 	end
 	for l, line in ipairs(lines) do
@@ -185,7 +185,7 @@ return function(o)
 			end
 		end
 	end
-	for name, under in pairs(o.over or {}) do spans[name] = spans[under] or error("the arrangement has no place " .. under .. " for " .. name .. " to lie over", 0) end
+	for name, under in pairs(o.area_by_overlay_name or {}) do spans[name] = spans[under] or error("the arrangement has no place " .. under .. " for " .. name .. " to lie over", 0) end
 
 	local function span_of(kids, i)
 		--: is(kids, types.Kids)
@@ -324,7 +324,7 @@ return function(o)
 			for _, column in ipairs(o.columns) do
 				if column.kind == "fixed" then tracks[#tracks + 1] = types.rem(column.size)
 				elseif column.kind == "fit" then tracks[#tracks + 1] = "minmax(auto, max-content)"
-				else tracks[#tracks + 1] = types.number(column.of) .. "fr" end
+				else tracks[#tracks + 1] = types.number(column.flex_factor) .. "fr" end
 			end
 			local css = { "display: grid", "grid-template: " .. table.concat(names, " ") .. " / " .. table.concat(tracks, " "),
 				"align-items: center" }

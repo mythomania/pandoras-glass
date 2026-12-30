@@ -11,7 +11,7 @@ local M = {}
 -- Reading it this small is enough to know that it can be decoded.
 local SIDE = 16
 
---: Options = { read = Function({ sources.From, pictures.Wanted, pictures.Shown }, { pictures.Request }), home = String, told = Function({ String, String }, {}) }
+--: Options = { read = Function({ sources.MediaSource, pictures.ImageReadOptions, pictures.ImageReadCallback }, { pictures.Request }), home = String, told = Function({ String, String }, {}) }
 --: Checking = { check = Function({ String }, {}), check_all = Function({ List(declared_settings.Layer) }, {}) }
 
 function M.new(o)
@@ -33,7 +33,7 @@ function M.new(o)
 	return { check = check, check_all = function(layers)
 		local named = {} --: is(named, Set(String))
 		for _, one in ipairs(layers) do
-			local file = one.background_picture.path.own
+			local file = one.background_picture.path.explicit_value
 			if file and file ~= "" then named[file] = true end
 		end
 		for file, now in pairs(known) do if not named[file] and now ~= "reading" then known[file] = nil end end

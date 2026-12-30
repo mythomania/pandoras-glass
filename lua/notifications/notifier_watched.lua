@@ -5,11 +5,11 @@ local watching = require("watching")
 
 --: Place = OneOf("Notification.text", "Notification.title")
 --: Notification = { title = watching.Content, text = watching.Content, urgency = notifier.Urgency, answers = List(String), shown_ms = Optional(Number) }
---: HandedOn_take_back = { does = "notifier.HandedOn.take_back", on = notifier.HandedOn, result = Optional(results.Result(results.Nothing)) }
+--: HandedOn_take_back = { does = "notifier.HandedOn.take_back", on = notifier.HandedOn, result = Optional(results.Result(results.NoValue)) }
 --: Notifier_find_abilities = { does = "notifier.Notifier.find_abilities", on = notifier.Notifier, result = Optional(results.Result(notifier.Abilities)) }
 --: Notifier_show = { does = "notifier.Notifier.show", on = notifier.Notifier, given = Notification, result = Optional(results.Result(notifier.Reaction)) }
 --: Call = OneOf(HandedOn_take_back, Notifier_find_abilities, Notifier_show)
---: Watcher = { began = watching.Began(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
+--: Watcher = { began = watching.CallStartedCallback(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
 --: Visitor = { HandedOn = Optional(Function({ notifier.HandedOn }, {})), Notifier = Optional(Function({ notifier.Notifier }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
@@ -27,8 +27,8 @@ end
 
 function kinds.Urgency(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(notifier.Urgency, notifier.Urgency))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(notifier.Urgency, notifier.Urgency))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Urgency(value)
 	--: is(value, notifier.Urgency)
@@ -38,14 +38,14 @@ end
 
 function kinds.Notification(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(notifier.Notification, Notification))
+	--: returns(watching.ValueWrapper(notifier.Notification, Notification))
 	local function note(value)
 		--: is(value, notifier.Notification)
 		--: returns(Notification)
-		local own = { title = watching.content(keeps(watcher, "Notification.title")).note(value.title), text = watching.content(keeps(watcher, "Notification.text")).note(value.text), urgency = value.urgency, answers = value.answers, shown_ms = value.shown_ms } --: is(own, Notification)
+		local own = { title = watching.content(keeps(watcher, "Notification.title")).create_observed_value(value.title), text = watching.content(keeps(watcher, "Notification.text")).create_observed_value(value.text), urgency = value.urgency, answers = value.answers, shown_ms = value.shown_ms } --: is(own, Notification)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.Notification(value)
 	--: is(value, Notification)
@@ -55,19 +55,19 @@ end
 
 function kinds.Chosen(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(notifier.Chosen, notifier.Chosen))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(notifier.Chosen, notifier.Chosen))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Chosen(value)
 	--: is(value, notifier.Chosen)
 	--: returns(String)
-	return watching.fields("Chosen", watching.field("answer", watching.number_text(value.answer)))
+	return watching.fields("Chosen", watching.field("answer", watching.number_text(value.answer_index)))
 end
 
 function kinds.Opened(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(notifier.Opened, notifier.Opened))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(notifier.Opened, notifier.Opened))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Opened(_)
 	--: is(_, notifier.Opened)
@@ -77,8 +77,8 @@ end
 
 function kinds.Dismissed(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(notifier.Dismissed, notifier.Dismissed))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(notifier.Dismissed, notifier.Dismissed))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Dismissed(_)
 	--: is(_, notifier.Dismissed)
@@ -88,8 +88,8 @@ end
 
 function kinds.Expired(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(notifier.Expired, notifier.Expired))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(notifier.Expired, notifier.Expired))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Expired(_)
 	--: is(_, notifier.Expired)
@@ -99,7 +99,7 @@ end
 
 function kinds.HandedOn(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(notifier.HandedOn, notifier.HandedOn))
+	--: returns(watching.ValueWrapper(notifier.HandedOn, notifier.HandedOn))
 	local function unwrap(value)
 		--: is(value, notifier.HandedOn)
 		--: returns(notifier.HandedOn)
@@ -108,12 +108,12 @@ function kinds.HandedOn(watcher)
 	local function wrap(value)
 		--: is(value, notifier.HandedOn)
 		--: returns(notifier.HandedOn)
-		local own_take_back = value.take_back
+		local own_take_back = value.withdraw_notification
 		local kept = {} --: is(kept, List(notifier.HandedOn))
 		local function on() return kept[1] or value end
 		local wrapped = {
 			is = "handed on",
-			take_back = watching.called(own_take_back, watching.nothing, watcher.began, function(result)
+			withdraw_notification = watching.wrap_async_function(own_take_back, watching.no_value, watcher.began, function(result)
 				local call = { does = "notifier.HandedOn.take_back", on = on(), result = result } --: is(call, HandedOn_take_back)
 				return call
 			end),
@@ -122,7 +122,7 @@ function kinds.HandedOn(watcher)
 		HandedOn_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.HandedOn(_)
 	--: is(_, notifier.HandedOn)
@@ -139,7 +139,7 @@ end
 
 function kinds.Reaction(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(notifier.Reaction, notifier.Reaction))
+	--: returns(watching.ValueWrapper(notifier.Reaction, notifier.Reaction))
 	local function unwrap(value)
 		--: is(value, notifier.Reaction)
 		--: returns(notifier.Reaction)
@@ -158,7 +158,7 @@ function kinds.Reaction(watcher)
 		elseif value.is == "expired" then return kinds.Expired(watcher).wrap(value)
 		else return kinds.HandedOn(watcher).wrap(value) end
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Reaction(value)
 	--: is(value, notifier.Reaction)
@@ -182,8 +182,8 @@ end
 
 function kinds.Abilities(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(notifier.Abilities, notifier.Abilities))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(notifier.Abilities, notifier.Abilities))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Abilities(value)
 	--: is(value, notifier.Abilities)
@@ -193,7 +193,7 @@ end
 
 function kinds.Notifier(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(notifier.Notifier, notifier.Notifier))
+	--: returns(watching.ValueWrapper(notifier.Notifier, notifier.Notifier))
 	local function unwrap(value)
 		--: is(value, notifier.Notifier)
 		--: returns(notifier.Notifier)
@@ -203,17 +203,17 @@ function kinds.Notifier(watcher)
 		--: is(value, notifier.Notifier)
 		--: returns(notifier.Notifier)
 		local own_find_abilities = value.find_abilities
-		local own_show = value.show
+		local own_show = value.show_notification
 		local kept = {} --: is(kept, List(notifier.Notifier))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			find_abilities = watching.called(own_find_abilities, kinds.Abilities(watcher), watcher.began, function(result)
+			find_abilities = watching.wrap_async_function(own_find_abilities, kinds.Abilities(watcher), watcher.began, function(result)
 				local call = { does = "notifier.Notifier.find_abilities", on = on(), result = result } --: is(call, Notifier_find_abilities)
 				return call
 			end),
-			show = function(given, told)
-			local given_noted = kinds.Notification(watcher).note(given)
-			return watching.called(function(own_told) return own_show(kinds.Notification(watcher).unwrap(given), own_told) end, kinds.Reaction(watcher), watcher.began, function(result)
+			show_notification = function(given, told)
+			local given_noted = kinds.Notification(watcher).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_show(kinds.Notification(watcher).unwrap(given), own_told) end, kinds.Reaction(watcher), watcher.began, function(result)
 				local call = { does = "notifier.Notifier.show", on = on(), given = given_noted, result = result } --: is(call, Notifier_show)
 				return call
 			end)(told)
@@ -223,7 +223,7 @@ function kinds.Notifier(watcher)
 		Notifier_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Notifier(_)
 	--: is(_, notifier.Notifier)

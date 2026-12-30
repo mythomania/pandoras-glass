@@ -50,7 +50,7 @@ local way = require("pdog.way")
 -- is_elsewhere: it's in no folder, and `thing` is what stands for it, once it was looked for; folder and name are "" then, and origin is its address.
 --: Item = {
 --:   is_elsewhere = Boolean,
---:   thing = Optional(thing.Thing),
+--:   thing = Optional(thing.Resource),
 --:   folder = String,
 --:   name = String,
 --:   origin = String,
@@ -70,10 +70,10 @@ end
 return function(o, of)
 	--: is(o, list_view.Options); is(of, Of)
 	local function open(around, told)
-		--: is(around, way.Around)
+		--: is(around, way.ViewerContext)
 		--: is(told, Function({ Optional(way.View) }, {}))
 		--: returns()
-		local reach, types, at = around.reach, around.types, around.part.at
+		local reach, types, at = around.resource_client, around.types, around.viewed_part.address
 		-- What is shown: the keys of the rows whose items are there, each item, and the trash's folders as they were listed last.
 		local keys, items, by_at, folders = {}, {}, {}, {}
 		--: is(keys, List(String)); is(items, Map(String, Item)); is(by_at, Map(String, String)); is(folders, Map(String, listed.Listed))
@@ -109,7 +109,7 @@ return function(o, of)
 			if not of.origin then origin = path end
 			if not path or not origin or not folder or not name then return end
 			local _, called = split(origin)
-			into[key] = { is_elsewhere = false, thing = nil, folder = folder, name = name, origin = origin, called = called or name, trashed = time, at = disk.at_of(reach, path), mark = type(seen) == "string" and seen or "" }
+			into[key] = { is_elsewhere = false, thing = nil, folder = folder, name = name, origin = origin, called = called or name, trashed = time, at = disk.entry_address_from_path(reach, path), mark = type(seen) == "string" and seen or "" }
 		end
 
 		-- The number that an item has in the list of its folder; 0: it isn't there.
@@ -125,7 +125,7 @@ return function(o, of)
 			local item = items[key]
 			local all, i = number_of(item)
 			if item and item.is_elsewhere then return "other" end
-			return all and all.is_folder(i) and "folder" or kinds.of(item and item.called or key)
+			return all and all.is_folder(i) and "folder" or kinds.category_id_from_file_name(item and item.called or key)
 		end
 		local function value(key, part)
 			--: is(key, String); is(part, String)
@@ -150,7 +150,7 @@ return function(o, of)
 			local item = items[key]
 			local all, i = number_of(item)
 			local own = item and item.thing
-			if item and own then return own.seen .. " " .. own.type .. " " .. item.mark end
+			if item and own then return own.versioned_address .. " " .. own.type_name .. " " .. item.mark end
 			return item and all and all.mark(i) .. " " .. item.mark or nil
 		end, name = function(key)
 			local item = items[key]
@@ -182,7 +182,7 @@ return function(o, of)
 		end
 		local function thing_of(key)
 			--: is(key, String)
-			--: returns(Optional(thing.Thing))
+			--: returns(Optional(thing.Resource))
 			local item = items[key]
 			local all = number_of(item)
 			if item and item.is_elsewhere then return item.thing end
@@ -193,7 +193,7 @@ return function(o, of)
 		local shown = list_view.new(o, around, { kind = of.kind, at_of = function(key)
 			local item = items[key]
 			return item and item.at or at
-		end, key_of = function(one) return by_at[one.at] or one.name end, sample = nil, reload = function(done)
+		end, key_of = function(one) return by_at[one.address] or one.name end, sample = nil, reload = function(done)
 			hearers[#hearers + 1] = done
 			if pace then pace.ask() end
 		end, ask = function() if pace then pace.ask() end end })
@@ -203,7 +203,7 @@ return function(o, of)
 			return list_steps.new({ order = shown.order, at_of = function(key)
 				local item = items[key]
 				return item and item.at or at
-			end, key_of = function(one_at) return by_at[thing.place(one_at)] end, name_of = function(key)
+			end, key_of = function(one_at) return by_at[thing.strip_version(one_at)] end, name_of = function(key)
 				local item = items[key]
 				return item and item.called or key
 			end, is_closed = shown.is_closed })
@@ -281,7 +281,7 @@ return function(o, of)
 					local path = paths[i]
 					if is_old() then return end
 					if not path then return find_others(1) end
-					list_folder(disk.folder_at(reach, path), folders[path], function(all)
+					list_folder(disk.folder_address_from_path(reach, path), folders[path], function(all)
 						-- One that can't be listed, as of a disk that was taken away meanwhile, has nothing to show.
 						if all then lists[path] = all end
 						go_on(i + 1)
@@ -295,7 +295,7 @@ return function(o, of)
 				reach.call(from, name, nil, function(found)
 					if is_old() then return end
 					if found.is ~= "done" then
-						came({}, {}, results.why(found))
+						came({}, {}, results.error_message_from_result(found))
 						return done()
 					end
 					local fields = values.fields(found.value.value)
@@ -307,14 +307,14 @@ return function(o, of)
 			end
 			ask(at, "list")
 		end
-		local pacing = paced.new({ now_ms = around.now_ms, after = function(ms, run) around.timers:after(ms, run) end }, read_all)
+		local pacing = paced.new({ now_ms = around.now_ms, after = function(ms, run) around.timers:schedule_after(ms, run) end }, read_all)
 		pace = pacing
 
 		local following = reach.follow(at, "follow_changes", function(event)
 			if shown.is_closed() then return end
 			if event.is == "heard" then pacing.ask()
 			elseif event.is == "started" then
-				if event.can_have_missed_some then pacing.ask() end
+				if event.can_have_missed_events then pacing.ask() end
 			else return end
 		end)
 		local view = shown.view
@@ -323,12 +323,12 @@ return function(o, of)
 		view.is_place = true
 		view.label = function(id) return of.labels[id] end
 		view.close = function(done)
-			following.stop()
+			following.cancel()
 			pacing.stop()
 			if close then close(done) elseif done then done() end
 		end
 		pacing.ask()
 	end
-	local own = { id = of.id, shows = of.shows, open = open } --: is(own, way.Way)
+	local own = { id = of.id, supported_type_name = of.shows, open = open } --: is(own, way.Viewer)
 	return own
 end

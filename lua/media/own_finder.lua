@@ -29,15 +29,15 @@ local function loudness(power)
 end
 
 return function(tools, memory)
-	--: is(tools, results.Tools)
+	--: is(tools, results.EventLoop)
 	--: is(memory, memories.Memory)
 
 	local function find_silence(wanted, told)
 		--: is(wanted, finding.SilenceSearch)
-		--: is(told, results.Told(List(finding.Silence)))
-		--: returns(results.Running)
+		--: is(told, results.ResultCallback(List(finding.Silence)))
+		--: returns(results.Operation)
 		local source = wanted.source
-		if not source.seconds then return results.later(tools, told, results.failed("its duration is unknown")) end
+		if not source.seconds then return results.deliver_later(tools, told, results.failed("its duration is unknown")) end
 		local found, since, last = {}, 0, 0
 		--: is(found, List(finding.Silence))
 		local rate = source.samples_per_second
@@ -60,16 +60,16 @@ return function(tools, memory)
 		end, function(result)
 			if result.is ~= "done" then return told(result) end
 			finish(last)
-			told(results.done(found))
+			told(results.success(found))
 		end)
 	end
 
 	local function measure_loudness(source, told)
 		--: is(source, sounds.SoundSource)
-		--: is(told, results.Told(finding.Loudness))
-		--: returns(results.Running)
+		--: is(told, results.ResultCallback(finding.Loudness))
+		--: returns(results.Operation)
 		local problem = finding.problem_of_loudness(source)
-		if problem then return results.later(tools, told, results.failed(problem)) end
+		if problem then return results.deliver_later(tools, told, results.failed(problem)) end
 		-- For each channel, what two filters one after the other remember, and the power of each 100 ms, of all channels together.
 		local states, powers, sum, largest = {}, {}, 0, 0
 		--: is(states, List({ x1 = Number, x2 = Number, y1 = Number, y2 = Number, z1 = Number, z2 = Number }))
@@ -108,14 +108,14 @@ return function(tools, memory)
 			local first = mean_above(QUIET)
 			local second = first and mean_above(max(QUIET, loudness(first) - BELOW)) or nil
 			local measured = { integrated_lufs = second and loudness(second) or nil, largest = largest } --: is(measured, finding.Loudness)
-			told(results.done(measured))
+			told(results.success(measured))
 		end)
 	end
 
 	local function find_inside(wanted, told)
 		--: is(wanted, finding.BorderSearch)
-		--: is(told, results.Told(finding.Inside))
-		--: returns(results.Running)
+		--: is(told, results.ResultCallback(finding.Inside))
+		--: returns(results.Operation)
 		local image = wanted.image
 		return slices.run(tools, function(pause)
 			local width, height, all = image.frame.width_px, image.frame.height_px, image.values
@@ -142,8 +142,8 @@ return function(tools, memory)
 
 	local function measure_similarity(pair, told)
 		--: is(pair, finding.Pair)
-		--: is(told, results.Told(Number))
-		--: returns(results.Running)
+		--: is(told, results.ResultCallback(Number))
+		--: returns(results.Operation)
 		local one, other = pair.one, pair.other
 		return slices.run(tools, function(pause)
 			if one.frame.width_px ~= other.frame.width_px or one.frame.height_px ~= other.frame.height_px then error("these images have different sizes", 0) end
@@ -211,21 +211,21 @@ return function(tools, memory)
 
 	local function find_scene_changes(wanted, told)
 		--: is(wanted, finding.SceneSearch)
-		--: is(told, results.Told(List(finding.SceneChange)))
-		--: returns(results.Running)
+		--: is(told, results.ResultCallback(List(finding.SceneChange)))
+		--: returns(results.Operation)
 		local source = wanted.source
 		local seconds, found, steps, number, before, difference = source.seconds, {}, results.steps_with_progress(), 0, nil, nil
 		--: is(found, List(finding.SceneChange))
 		--: is(before, Optional(memories.Floats))
 		--: is(difference, Optional(Number))
-		if not seconds then return results.later(tools, told, results.failed("its duration is unknown")) end
+		if not seconds then return results.deliver_later(tools, told, results.failed("its duration is unknown")) end
 		local total, count = math.ceil(seconds * wanted.pictures_per_second - 1e-6), source.width_px * source.height_px
 		local function go_on()
 			--: returns()
 			if steps.is_stopped() then return told({ is = "stopped" }) end
-			if number >= total then return told(results.done(found)) end
+			if number >= total then return told(results.success(found)) end
 			local at = number / wanted.pictures_per_second
-			steps.now(source.read(at, function(result)
+			steps.set_current_operation(source.read(at, function(result)
 				if result.is ~= "done" then return told(result) end
 				local now, old = images.brightness(memory, result.value), before
 				if old then
@@ -237,13 +237,13 @@ return function(tools, memory)
 					difference = own
 				end
 				before, number = now, number + 1
-				steps.tell_progress({ done = number, total = total, unit = "pictures" })
+				steps.report_progress({ completed_count = number, total = total, unit = "pictures" })
 				go_on()
 			end))
 		end
-		if total == 0 then return results.later(tools, told, results.done(found)) end
+		if total == 0 then return results.deliver_later(tools, told, results.success(found)) end
 		go_on()
-		return steps.running
+		return steps.operation
 	end
 
 	return { sounds = { name = "our own", most_off_seconds = 1e-6, most_off_decibels = 1e-3, find_silence = find_silence, measure_loudness = measure_loudness }, pictures = { name = "our own", most_off = 1e-6, find_inside = find_inside, measure_similarity = measure_similarity },

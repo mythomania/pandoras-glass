@@ -51,7 +51,7 @@ local function run_in(folder, typed, stored, windows, records)
 	local state = journal:load()
 	local written = writtens.new({ journal = journal, saved = state and values.fields(state).written, unix_time = function() return 0 end, now_ms = function() return 0 end, wake = function() end, changed = function() end, trouble = error })
 	for key, text in pairs(typed) do
-		written.adopt(key, "text", { content = pieces.of(text), anchor = 0, caret = 0, affinity = "before", done = {}, undone = {} })
+		written.adopt(key, "text", { content = pieces.from_text(text), anchor = 0, caret = 0, affinity = "before", done = {}, undone = {} })
 		written.closed(key, json_of('{"done":[],"undone":[],"view":{"caret":0}}'), true, true)
 	end
 	written.settle()
@@ -76,7 +76,7 @@ local function seen_in(folder)
 	for _, item in ipairs(values.items(values.fields(json_of(disk.read_file(folder .. "/kept.json"))).records)) do out.paths["kept/" .. values.fields(item).id] = values.fields(item).path end
 	for _, key in ipairs(written.unsaved()) do
 		assert(next(written.texts(key)), "unsaved changes of " .. key .. " without a text")
-		for _, one in pairs(written.texts(key)) do out.typed[pieces.whole(one.content)] = out.paths[key] or key end
+		for _, one in pairs(written.texts(key)) do out.typed[pieces.get_text(one.content)] = out.paths[key] or key end
 	end
 	for i, one in ipairs(values.items(state.windows)) do out.windows[i] = values.fields(one).at end
 	table.sort(out.windows)
@@ -157,10 +157,10 @@ end
 function T.what_was_only_in_memory_comes_after_what_nobody_changed()
 	local own, folder, stand_in = begun(here)
 	local places = { { moved_from = stand_in, moved_to = folder } }
-	local tells = assert(taking_over.take(computer(disk), folder, stand_in, places))
+	local tells = assert(taking_over.migrate_fallback_folder(computer(disk), folder, stand_in, places))
 	eq(#tells, 0) eq(disk.kind(stand_in), nil)
 	after_one(folder)
-	local place = own_places.here(disk, folder)
+	local place = own_places.app_folder_from_path(disk, folder)
 	place.possible_paths = function() return { folder, stand_in } end
 	taking_over.lead_on(disk, stand_ins.new(disk, support.memory.view), folder, { place }, {})
 	eq(seen_in(folder).paths[KEY.d], folder .. "/drafts/new.txt")
@@ -182,7 +182,7 @@ end
 
 function T.what_was_only_read_in_memory_leaves_the_folder_alone()
 	local own, folder, stand_in = begun(function() end, there)
-	eq(#assert(taking_over.take(computer(disk), folder, stand_in, {})), 0)
+	eq(#assert(taking_over.migrate_fallback_folder(computer(disk), folder, stand_in, {})), 0)
 	local seen = seen_in(folder)
 	eq(seen.typed["typed on the disk"], "/one.txt") eq(seen.stores.pdog, "first third") eq(disk.kind(stand_in), nil)
 	eq(#disk.list(folder .. "/drafts"), 2)
@@ -191,7 +191,7 @@ end
 
 function T.of_two_versions_both_stay_and_the_person_is_told()
 	local own, folder, stand_in = begun(here, there)
-	local tells = assert(taking_over.take(computer(disk), folder, stand_in, { { moved_from = stand_in, moved_to = folder } }))
+	local tells = assert(taking_over.migrate_fallback_folder(computer(disk), folder, stand_in, { { moved_from = stand_in, moved_to = folder } }))
 	after_both(folder, stand_in)
 	local all = table.concat(tells, "\n")
 	for _, what in ipairs({ "devices.json", "clipboard history", "“both.txt”", "“one.txt”" }) do assert(all:find(what, 1, true), what .. ": " .. all) end
@@ -220,14 +220,14 @@ local function stopped_anywhere(change_there, check)
 			local own, folder, stand_in = begun(here, change_there)
 			local places = { { moved_from = stand_in, moved_to = folder } }
 			local files, is_stopped = stopped_at(count, is_killed, folder)
-			local tells = taking_over.take(computer(files), folder, stand_in, places)
+			local tells = taking_over.migrate_fallback_folder(computer(files), folder, stand_in, places)
 			is_over = not is_stopped()
 			if not tells then
 				-- The program goes on there.
 				local seen = seen_in(stand_in)
 				assert(seen.typed["typed in memory"] and seen.typed["another one"] and seen.stores.pdog == "first second", "the stand-in is whole")
 			end
-			if disk.kind(stand_in) then assert(taking_over.take(computer(disk), folder, stand_in, places)) end
+			if disk.kind(stand_in) then assert(taking_over.migrate_fallback_folder(computer(disk), folder, stand_in, places)) end
 			local ok, why = pcall(check, folder, stand_in)
 			assert(ok, (is_killed and "killed" or "full") .. " at " .. count .. ": " .. tostring(why))
 			own.remove()

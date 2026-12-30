@@ -11,7 +11,7 @@ local M = {}
 
 --: local Element = browsers.Element
 --: local PointerEvent = browsers.PointerEvent
---: Surface = { is = Function({}, { controls.Is }), put = Function({ Element }, {}), wants = Function({ Number, Number }, {}) }
+--: Surface = { is = Function({}, { controls.ControlProperties }), put = Function({ Element }, {}), wants = Function({ Number, Number }, {}) }
 --: Options = { browser = browsers.Window, matcher = matching.Matcher, root = Element, find = Function({ String }, { Optional(Surface) }), settle = Function({}, {}), signal = browsers.AbortSignal }
 --: One = { node = Element, surface = Surface, is_canvas = Boolean }
 --: Held = { one = One, x = Number, y = Number }
@@ -61,7 +61,7 @@ function M.new(o)
 	local function tell(one, is, button, e)
 		--: is(one, One); is(is, controls.PointingKind); is(button, Optional(String)); is(e, Told)
 		--: returns(Boolean)
-		local box, point = one.node.getBoundingClientRect(), one.surface.is().point
+		local box, point = one.node.getBoundingClientRect(), one.surface.is().on_pointer_input
 		local x, y, before = e.x - box.left, e.y - box.top, held
 		local takes = point ~= nil and point({ is = is, button = button, x = x, y = y, w = box.width, h = box.height, dx = before and x - before.x or 0, dy = before and y - before.y or 0, count = e.count, shift = e.shift, ctrl = e.ctrl, device = e.device })
 		if is == "press" and takes then held = { one = one, x = x, y = y } elseif is == "release" then held = nil elseif before then before.x, before.y = x, y end
@@ -146,7 +146,7 @@ function M.new(o)
 		local one = at(e.target)
 		if not one then return end
 		local box, is, by = one.node.getBoundingClientRect(), one.surface.is(), e.deltaMode == IN_LINES and LINE or 1
-		local x, y, dx, dy, zoom, point = e.clientX - box.left, e.clientY - box.top, e.deltaX * by, e.deltaY * by, is.zoom, is.point
+		local x, y, dx, dy, zoom, point = e.clientX - box.left, e.clientY - box.top, e.deltaX * by, e.deltaY * by, is.zoom, is.on_pointer_input
 		if e.ctrlKey then
 			if zoom then zoom(dy, x, y) end
 		-- Without a use for it, the page scrolls.
@@ -170,7 +170,7 @@ function M.new(o)
 			local from = origin and origin.from
 			local surface = nil --: is(surface, Optional(Surface))
 			if from and from.is == "thing" then
-				local thing = from.thing
+				local thing = from.page_element
 				if thing.kind == "document" then surface = o.find(thing.document) else end
 			else end
 			if node and surface then
@@ -186,7 +186,7 @@ function M.new(o)
 				end
 				local is = surface.is()
 				local focused = is.focused
-				if is.asks then
+				if is.is_focus_requested then
 					node.focus({ preventScroll = true })
 					if focused then focused(true, false) end
 				end

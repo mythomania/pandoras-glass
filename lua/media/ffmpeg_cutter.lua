@@ -30,7 +30,7 @@ return function(options)
 	--: is(options, Options)
 	local workshop, looking = options.workshop, options.looking
 	local tools = workshop.tools
-	local nothing = {} --: is(nothing, List(results.Loss))
+	local nothing = {} --: is(nothing, List(results.DataLoss))
 
 	-- Another program, in the same folder.
 	local function ask(bench, call_arguments, next_)
@@ -40,7 +40,7 @@ return function(options)
 		--: returns()
 		local list = { look.hide_banner(), look.loglevel("error") } --: is(list, List(ffprobe.OfFfprobe))
 		for _, one in ipairs(call_arguments) do list[#list + 1] = one end
-		bench.steps.now(workshops.ask(looking, bench.place, look.call(list), function(result)
+		bench.steps.set_current_operation(workshops.ask(looking, bench.place, look.call(list), function(result)
 			if result.is ~= "done" then return bench.tell(result) end
 			next_(result.value.output)
 		end))
@@ -82,8 +82,8 @@ return function(options)
 	local function with_files(given, start, told)
 		--: is(given, List(files.File))
 		--: is(start, Function({ workshops.Bench(T), List(String) }, {}))
-		--: is(told, results.Told(T))
-		--: returns(results.Running)
+		--: is(told, results.ResultCallback(T))
+		--: returns(results.Operation)
 		local bytes = 0
 		for _, one in ipairs(given) do bytes = bytes + (one.size_bytes or 0) end
 		return workshops.work(workshops.for_longer(workshop, workshops.MOST_SECONDS + 2 * bytes / SLOWEST), {}, function(bench)
@@ -92,12 +92,12 @@ return function(options)
 				--: returns()
 				local file = given[#names + 1]
 				if not file then return start(bench, names) end
-				bench.steps.now(file.read_part({ from_byte = 0, count_bytes = recognizing.MOST_BYTES }, function(begins)
+				bench.steps.set_current_operation(file.read_part({ from_byte = 0, count_bytes = recognizing.MOST_BYTES }, function(begins)
 					if begins.is ~= "done" then return bench.tell(begins) end
 					local kind = recognizing.film(begins.value)
 					if not kind then return bench.tell(results.failed(which(#names + 1, #given) .. " has a format that isn't known here")) end
 					local name = bench.name(kind.ending)
-					bench.steps.now(pieces.copy(file, pieces.in_folder({ folder = bench.folder, name = name }), function(copied)
+					bench.steps.set_current_operation(pieces.copy(file, pieces.in_folder({ folder = bench.folder, name = name }), function(copied)
 						if copied.is ~= "done" then return bench.tell(copied) end
 						names[#names + 1] = name
 						go_on()
@@ -115,7 +115,7 @@ return function(options)
 		--: is(next_, Function({ files.File }, {}))
 		--: returns()
 		bench.find(name, function(file)
-			bench.steps.now(pieces.copy(file, to, function(copied)
+			bench.steps.set_current_operation(pieces.copy(file, to, function(copied)
 				if copied.is ~= "done" then return bench.tell(copied) end
 				next_(copied.value)
 			end))
@@ -125,7 +125,7 @@ return function(options)
 	return { name = "FFmpeg", formats = recognizing.FILMS, cut = function(wanted, told)
 		--: is(wanted, saving.FileToCut)
 		local from_seconds, to_seconds = wanted.from_seconds, wanted.to_seconds
-		if to_seconds <= from_seconds then return results.later(tools, told, results.failed("there's nothing between these times")) end
+		if to_seconds <= from_seconds then return results.deliver_later(tools, told, results.failed("there's nothing between these times")) end
 		return with_files({ wanted.file }, function(bench, names)
 			local name = names[1] or ""
 			facts_of(bench, name, function(facts)
@@ -156,8 +156,8 @@ return function(options)
 					bench.run(command.call(list), nil, function()
 						put(bench, own, wanted.to, function(there)
 							local cut = { file = there, from_seconds = from, to_seconds = ends } --: is(cut, saving.Cut)
-							local losses = {} --: is(losses, List(results.Loss))
-							if from > 0 and not facts.stands_alone then losses[1] = { what = "the first hundredth or so of a second of its sound", why = "it can't be decoded without what was before" } end
+							local losses = {} --: is(losses, List(results.DataLoss))
+							if from > 0 and not facts.stands_alone then losses[1] = { lost_item_description = "the first hundredth or so of a second of its sound", reason = "it can't be decoded without what was before" } end
 							bench.tell(results.with_losses(cut, losses))
 						end)
 					end)
@@ -166,7 +166,7 @@ return function(options)
 		end, told)
 	end, join = function(wanted, told)
 		--: is(wanted, saving.FilesToJoin)
-		if #wanted.files == 0 then return results.later(tools, told, results.failed("there's nothing to join")) end
+		if #wanted.files == 0 then return results.deliver_later(tools, told, results.failed("there's nothing to join")) end
 		return with_files(wanted.files, function(bench, names)
 			local checked, encoded = 0, nil
 			--: is(encoded, Optional(String))

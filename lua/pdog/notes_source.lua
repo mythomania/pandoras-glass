@@ -13,7 +13,7 @@ local results = require("results")
 local sources = require("pdog.sources")
 
 --: local Folder = note_files.Folder
---: Read = Function({ Folder, List(String), results.Told(Map(String, String)) }, { results.Running })
+--: Read = Function({ Folder, List(String), results.ResultCallback(Map(String, String)) }, { results.Operation })
 --: Options = { id = String, label = String, scope = List(String), folders = Function({}, { List(Folder) }), look = looking.Look, has_texts = Function({ String }, { Boolean }), path_of = Function({ String }, { Optional(String) }), read = Read, open = Function({ String, String }, {}) }
 -- from: the path from its notebook's folder
 --: NoteFile = { found = looking.Found, folder = Folder, from = String }
@@ -24,7 +24,7 @@ local M = {}
 local MOST = 20
 
 -- The notebook that a file is in, the innermost if one is in another, and its path from there.
-function M.place(folders, path)
+function M.find_containing_notebook(folders, path)
 	--: is(folders, List(Folder)); is(path, String)
 	--: returns(Optional(Folder), String)
 	local best = nil --: is(best, Optional(Folder))
@@ -42,9 +42,9 @@ function M.notes(folders, path_of, found, most)
 	local out = {} --: is(out, List(NoteFile))
 	for _, one in ipairs(found) do
 		if #out >= most then break end
-		local path = one.thing.type ~= "folders.folder.Subfolder" and path_of(one.thing.at) or nil
+		local path = one.thing.type_name ~= "folders.folder.Subfolder" and path_of(one.thing.address) or nil
 		if path then
-			local folder, from = M.place(folders, path)
+			local folder, from = M.find_containing_notebook(folders, path)
 			if folder and note_files.is_note(folder.kind, from) then out[#out + 1] = { found = one, folder = folder, from = from } end
 		end
 	end
@@ -59,9 +59,9 @@ function M.new(o)
 		--: returns(sources.Entry)
 		local found, inside = note.found, note.from:match("^(.*)/[^/]*$")
 		local title = note_files.title(note.folder, note.from, content)
-		return { item = { key = o.path_of(found.thing.at) or found.thing.at, label = title, note = (inside and inside .. " · " or "") .. note.folder.name, run = function() o.open(found.thing.at, title) end, replaces = true }, fit = found.rank >= 4 and found.rank or nil, opens = found.thing.at }
+		return { item = { key = o.path_of(found.thing.address) or found.thing.address, label = title, secondary_text = (inside and inside .. " · " or "") .. note.folder.name, run = function() o.open(found.thing.address, title) end, replaces = true }, fit = found.rank >= 4 and found.rank or nil, opens = found.thing.address }
 	end
-	return { id = o.id, label = o.label, scope = o.scope, asked = "always", open = function(_)
+	return { id = o.id, label = o.label, scope = o.scope, activation_condition = "always", open = function(_)
 		return { ask = function(words, add, ended)
 			--: is(words, String); is(add, Function({ List(sources.Entry) }, {})); is(ended, Function({ Optional(String) }, {}))
 			local folders = words:find("%S") and o.folders() or {}
@@ -71,7 +71,7 @@ function M.new(o)
 			end
 			-- left: how many searches still go on. counts: the rows of each kind of fit, looking.Found's rank, with 4 for all that don't fit by their names.
 			local left, reading, is_stopped, is_told, stops, taken, counts = 0, 0, false, false, {}, {}, { 0, 0, 0, 0 }
-			--: is(stops, List(results.Running)); is(taken, Set(String)); is(counts, List(Number))
+			--: is(stops, List(results.Operation)); is(taken, Set(String)); is(counts, List(Number))
 			local function maybe_end()
 				--: returns()
 				if left > 0 or reading > 0 or is_stopped or is_told then return end
@@ -85,7 +85,7 @@ function M.new(o)
 				local now, later = {}, {}
 				--: is(now, List(sources.Entry)); is(later, Map(Folder, List(NoteFile)))
 				for _, note in ipairs(M.notes(folders, o.path_of, found, #found)) do
-					local at, fit = note.found.thing.at, math.min(note.found.rank, 4)
+					local at, fit = note.found.thing.address, math.min(note.found.rank, 4)
 					if taken[at] or (counts[fit] or 0) >= MOST then continue end
 					taken[at], counts[fit] = true, (counts[fit] or 0) + 1
 					if note_files.reads_title(note.folder.kind) then
@@ -121,12 +121,12 @@ function M.new(o)
 			local has_texts = false
 			for _, folder in ipairs(folders) do has_texts = has_texts or o.has_texts(folder.path) end
 			if has_texts then
-				local in_texts, is_enough = nil, false --: is(in_texts, Optional(results.Running))
+				local in_texts, is_enough = nil, false --: is(in_texts, Optional(results.Operation))
 				local function enough()
 					--: returns()
 					if is_enough or not in_texts or (counts[4] or 0) < MOST then return end
 					is_enough = true
-					in_texts.stop()
+					in_texts.cancel()
 					over()
 				end
 				left = left + 1
@@ -137,9 +137,9 @@ function M.new(o)
 				stops[#stops + 1] = in_texts
 				enough()
 			end
-			return { stop = function()
+			return { cancel = function()
 				is_stopped = true
-				for _, one in ipairs(stops) do one.stop() end
+				for _, one in ipairs(stops) do one.cancel() end
 			end }
 		end }, nil
 	end }

@@ -136,7 +136,7 @@ function library_file.read(bytes)
 	return file, nil
 end
 
-function library_file.check(file, platform, provided, symbols)
+function library_file.find_incompatibility(file, platform, provided, symbols)
 	--: is(file, File); is(platform, String); is(provided, Map(String, Boolean)); is(symbols, List(String))
 	--: returns(Optional(String))
 	local system, architecture = platform:match("^(%a+)%-(.*)$")

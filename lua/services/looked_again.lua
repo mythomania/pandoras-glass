@@ -9,16 +9,16 @@ local TOGETHER_MS, AGAIN_MS = 30, 1000
 local M = {}
 
 function M.follow(tools, look, listen, key, follower)
-	--: is(tools, results.Tools)
-	--: is(look, Function({ results.Told(T) }, { results.Running }))
+	--: is(tools, results.EventLoop)
+	--: is(look, Function({ results.ResultCallback(T) }, { results.Operation }))
 	--: is(listen, Function({ Function({}, {}) }, { Function({}, {}) }))
 	--: is(key, Function({ T }, { String }))
 	--: is(follower, results.Follower(T))
-	--: returns(results.Running)
+	--: returns(results.Operation)
 	local steady, is_first, is_stopped, is_looking, wants_more, last = results.steady(follower), true, false, false, false, nil
 	--: is(last, Optional(String))
 	local own = { running = nil }
-	--: is(own, { running = Optional(results.Running) })
+	--: is(own, { running = Optional(results.Operation) })
 	local look_now = function() end
 	look_now = function()
 		if is_stopped then return end
@@ -32,27 +32,27 @@ function M.follow(tools, look, listen, key, follower)
 			is_looking = false
 			if is_stopped then return end
 			if result.is ~= "done" then
-				steady.interrupted(results.why(result))
+				steady.interrupted(results.error_message_from_result(result))
 				last = nil
-				return tools.wake(look_now, tools.now_ms() + AGAIN_MS)
+				return tools.schedule(look_now, tools.now_ms() + AGAIN_MS)
 			end
-			steady.started({ can_have_missed_some = not is_first })
+			steady.started({ can_have_missed_events = not is_first })
 			is_first = false
 			local now = key(result.value)
-			if now ~= last then steady.heard(result.value) end
+			if now ~= last then steady.on_event(result.value) end
 			last = now
 			if wants_more then look_now() end
 		end)
 	end
-	local stop = listen(function() if not is_stopped then tools.wake(look_now, tools.now_ms() + TOGETHER_MS) end end)
+	local stop = listen(function() if not is_stopped then tools.schedule(look_now, tools.now_ms() + TOGETHER_MS) end end)
 	look_now()
-	return { stop = function()
+	return { cancel = function()
 		if is_stopped then return end
 		is_stopped = true
 		stop()
-		tools.wake(look_now, nil)
+		tools.schedule(look_now, nil)
 		local running = own.running
-		if is_looking and running then running.stop() end
+		if is_looking and running then running.cancel() end
 	end }
 end
 

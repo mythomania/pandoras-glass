@@ -38,25 +38,25 @@ local staying = require("files.staying")
 
 local M = {}
 
---: local Running = results.Running
---: Tools = { now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}) }
---: extends(Tools, results.Tools)
+--: local Running = results.Operation
+--: EventLoopWithUnixTime = { now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}) }
+--: extends(EventLoopWithUnixTime, results.EventLoop)
 -- Compares the disk of the path with the disk of the directory where the index would be stored. If both are on the same encrypted or removable disk, neither counts as encrypted or removable.
 -- With a Staying, disks that are marked as permanent don't count as removable.
---: PlaceOf = Function({ String, String, Optional(staying.Staying) }, { Place })
---: Place = { is_encrypted = Optional(Boolean), is_removable = Optional(Boolean), needs_password = Optional(Boolean), disk = Optional(String) }
---: State = { is_whole = Boolean, is_known = Boolean, is_heard = Boolean, is_working = Boolean, why = Optional(String) }
---: Kept = { is_whole = Boolean, is_known = Boolean, is_heard = Boolean, is_working = Boolean, why = Optional(String), losses = List(results.Loss) }
---: Apart = { state = Function({}, { Kept }), list_waiting = Function({ Number, results.Told(List(String)) }, { Running }), queue = Function({ List(String) }, {}), look_again = Function({ results.Told(results.Nothing) }, { Running }), hold = Function({ Boolean }, {}), close = Function({}, {}) }
---: function Options(T) return { apart = Optional(Apart), changed = Optional(Function({}, {})), tools = Tools, place = Place, is_wanted = Boolean, filed = filing.Filed, source = sources.Source(T), log = Function({ String }, {}) } end
---: Keys = { keys = List(String), is_all = Boolean }
---: function Indexed(T) return { kept = Function({}, { Kept }), waiting = Function({}, { List(String) }), queue = Function({ List(String) }, {}), list_keys = Function({ String, List(property.Condition), Number, results.Told(Keys) }, { Running }), find_below = Function({ String, List(property.Condition), results.Told(results.Part(T)), Optional(Boolean) }, { Running }), state = Function({}, { State }), list_left = Function({ Number, results.Told(List(String)) }, { Running }),
---:     count = Function({ List(String), results.Told(filing.Counts) }, { Running }), hold = Function({ Boolean }, {}), find_several = sources.FindSeveral(T), findable = finding.Findable(T), look_again = Function({ results.Told(results.Nothing) }, { Running }), take_out = Function({ List(String), results.Told(results.Nothing) }, { Running }),
---:     give_up = Function({ results.Told(results.Nothing) }, { Running }), close = Function({}, {}),
---:     look_up = Function({ List(String), List(String), results.Told(List(filed_things.Known)) }, { Running }) } end
+--: GetStorageProperties = Function({ String, String, Optional(staying.PermanentDrives) }, { StorageProperties })
+--: StorageProperties = { is_encrypted = Optional(Boolean), is_removable = Optional(Boolean), needs_password = Optional(Boolean), disk = Optional(String) }
+--: State = { has_completed_pass = Boolean, is_known = Boolean, is_notified_immediately = Boolean, is_working = Boolean, error_message = Optional(String) }
+--: Kept = { is_whole = Boolean, is_known = Boolean, is_heard = Boolean, is_working = Boolean, why = Optional(String), losses = List(results.DataLoss) }
+--: Apart = { state = Function({}, { Kept }), list_waiting = Function({ Number, results.ResultCallback(List(String)) }, { Running }), queue = Function({ List(String) }, {}), look_again = Function({ results.ResultCallback(results.NoValue) }, { Running }), hold = Function({ Boolean }, {}), close = Function({}, {}) }
+--: function Options(T) return { remote_indexer = Optional(Apart), on_state_changed = Optional(Function({}, {})), event_loop = EventLoopWithUnixTime, storage_properties = StorageProperties, is_allowed_by_user = Boolean, index_file = filing.IndexFileClient, source = sources.Source(T), log = Function({ String }, {}) } end
+--: Keys = { keys = List(String), is_complete = Boolean }
+--: function Indexed(T) return { get_state_with_data_losses = Function({}, { Kept }), list_pending_keys = Function({}, { List(String) }), queue = Function({ List(String) }, {}), list_keys = Function({ String, List(property.Condition), Number, results.ResultCallback(Keys) }, { Running }), find_below = Function({ String, List(property.Condition), results.ResultCallback(results.ListPage(T)), Optional(Boolean) }, { Running }), state = Function({}, { State }), list_left = Function({ Number, results.ResultCallback(List(String)) }, { Running }),
+--:     count = Function({ List(String), results.ResultCallback(filing.Counts) }, { Running }), set_indexing_paused = Function({ Boolean }, {}), find_by_keys = sources.FindSeveral(T), findable = finding.SearchableSource(T), refresh = Function({ results.ResultCallback(results.NoValue) }, { Running }), erase_deleted_items = Function({ List(String), results.ResultCallback(results.NoValue) }, { Running }),
+--:     delete_index = Function({ results.ResultCallback(results.NoValue) }, { Running }), close = Function({}, {}),
+--:     look_up = Function({ List(String), List(String), results.ResultCallback(List(filed_things.IndexedItem)) }, { Running }) } end
 
 local function why_not(place)
-	--: is(place, Place)
+	--: is(place, StorageProperties)
 	--: returns(Optional(String))
 	if place.is_encrypted then return "it's on an encrypted disk" end
 	if place.is_removable then return "it's on a removable disk" end
@@ -75,31 +75,31 @@ local AGAIN_MS = 60 * 1000
 function M.new(options)
 	--: is(options, Options(T))
 	--: returns(Optional(Indexed(T)), Optional(String))
-	local reason = why_not(options.place)
-	if reason and not options.is_wanted then return nil, reason .. ": its content isn't indexed without your permission" end
-	local tools, filed, source, apart = options.tools, options.filed, options.source, options.apart
+	local reason = why_not(options.storage_properties)
+	if reason and not options.is_allowed_by_user then return nil, reason .. ": its content isn't indexed without your permission" end
+	local tools, filed, source, apart = options.event_loop, options.index_file, options.source, options.remote_indexer
 	-- Whether changes are known: false until the first complete pass since the start, and after a gap in change notifications.
 	-- has_begun: whether is_whole is known. current: what was taken from the queue and isn't in the index yet.
 	local is_known, is_whole, is_held, has_begun, current = false, false, false, false, {}
 	--: is(is_whole, Boolean); is(is_held, Boolean); is(has_begun, Boolean); is(current, List(String))
-	local is_closed, is_busy, is_pass_wanted, are_texts_wanted, steps, last_why, following = false, false, true, true, results.steps(), nil, nil
+	local is_closed, is_busy, is_pass_wanted, are_texts_wanted, steps, last_why, following = false, false, true, true, results.create_operation_sequence(), nil, nil
 	--: is(is_closed, Boolean); is(is_busy, Boolean); is(is_pass_wanted, Boolean); is(are_texts_wanted, Boolean); is(last_why, Optional(String)); is(following, Optional(Running))
 	local function say_changed()
-		local changed = options.changed
+		local changed = options.on_state_changed
 		if changed and not is_closed then changed() end
 	end
 	-- The things that may have changed, in order and without duplicates.
 	local queue, is_queued, listing_losses = {}, {}, {}
-	--: is(queue, List(String)); is(is_queued, Set(String)); is(listing_losses, List(results.Loss))
+	--: is(queue, List(String)); is(is_queued, Set(String)); is(listing_losses, List(results.DataLoss))
 	-- waiting: callbacks for the end of the next pass. served: callbacks for the end of the current pass, which were there before it started.
 	local waiting, served = {}, {}
-	--: is(waiting, List(results.Told(results.Nothing))); is(served, List(results.Told(results.Nothing)))
+	--: is(waiting, List(results.ResultCallback(results.NoValue))); is(served, List(results.ResultCallback(results.NoValue)))
 	local work
 
 	local function wake(ms)
 		--: is(ms, Number)
 		--: returns()
-		tools.wake(work, tools.now_ms() + ms)
+		tools.schedule(work, tools.now_ms() + ms)
 	end
 	local function put_in_queue(keys)
 		--: is(keys, List(String))
@@ -133,11 +133,11 @@ function M.new(options)
 		say_changed()
 	end
 	local function fail(trouble)
-		--: is(trouble, results.Trouble)
+		--: is(trouble, results.ErrorResult)
 		--: returns()
 		is_busy = false
 		if is_closed or trouble.is == "stopped" then return end
-		local why = results.why(trouble)
+		local why = results.error_message_from_result(trouble)
 		if why ~= last_why then options.log("the index isn't complete for now: " .. why) end
 		last_why = why
 		-- The index can have been made anew, or another copy of the program can have written to it.
@@ -148,16 +148,16 @@ function M.new(options)
 
 	local function filed_or_fail(next_)
 		--: is(next_, Function({}, {}))
-		--: returns(results.Told(results.Nothing))
+		--: returns(results.ResultCallback(results.NoValue))
 		return function(result)
-			--: is(result, results.Result(results.Nothing))
+			--: is(result, results.Result(results.NoValue))
 			if result.is == "done" then next_() else fail(result) end
 		end
 	end
 
 	-- Indexes the properties of each, without the texts that have to be read.
 	local function file(changed, next_)
-		--: is(changed, List(changes.Changed(T))); is(next_, Function({}, {}))
+		--: is(changed, List(changes.ChangedItem(T))); is(next_, Function({}, {}))
 		--: returns()
 		local at = 0
 		local function go_on()
@@ -179,16 +179,16 @@ function M.new(options)
 				if not one or #some >= PIECE or size > BYTES then
 					at = at - 1
 					if #some == 0 then return next_() end
-					return steps.now(filed.put(some, filed_or_fail(go_on)))
+					return steps.set_current_operation(filed.put(some, filed_or_fail(go_on)))
 				end
-				local thing = one.thing
+				local thing = one.item
 				if thing == nil then
 					put({ key = one.key, stamp = with(one.stamp), properties = nil, unread = {} })
 					return next_thing()
 				end
 				return source.ask_for(steps, thing, function(trouble)
 					if trouble.is ~= "failed" then return fail(trouble) end
-					local loss = { what = "an item's properties", why = trouble.why } --: is(loss, results.Loss)
+					local loss = { lost_item_description = "an item's properties", reason = trouble.error_message } --: is(loss, results.DataLoss)
 					listing_losses[#listing_losses + 1] = loss
 					put({ key = one.key, stamp = "", properties = {}, unread = {} })
 					return next_thing()
@@ -211,7 +211,7 @@ function M.new(options)
 		if not is_busy then work() end
 	end
 	local function tell_served(result)
-		--: is(result, results.Result(results.Nothing))
+		--: is(result, results.Result(results.NoValue))
 		--: returns()
 		local all = served
 		served = {}
@@ -224,20 +224,20 @@ function M.new(options)
 		served, waiting = waiting, {}
 		local looked_at = tools.unix_time()
 		local function again(trouble)
-			--: is(trouble, results.Trouble)
+			--: is(trouble, results.ErrorResult)
 			--: returns()
 			is_pass_wanted, is_known = true, false
 			tell_served(trouble)
 			fail(trouble)
 		end
 		local losses, is_all = {}, true
-		--: is(losses, List(results.Loss)); is(is_all, Boolean)
-		steps.now(filed.begin_pass(function(begun)
+		--: is(losses, List(results.DataLoss)); is(is_all, Boolean)
+		steps.set_current_operation(filed.begin_pass(function(begun)
 			if begun.is ~= "done" then return again(begun) end
 			is_whole = begun.value.is_whole
 			if is_held and not is_whole then
 				is_pass_wanted, is_busy = true, false
-				tell_served({ is = "not now", why = "indexing is paused", again_in_ms = AGAIN_MS })
+				tell_served({ is = "not now", error_message = "indexing is paused", again_in_ms = AGAIN_MS })
 				return say_changed()
 			end
 			say_changed()
@@ -247,56 +247,56 @@ function M.new(options)
 					local all = {}
 					--: is(all, List(String))
 					for i, one in ipairs(stamps.value) do all[i] = without(one) end
-					told(results.done(all))
+					told(results.success(all))
 				end)
-			end } --: is(known, changes.Known)
+			end } --: is(known, changes.PreviousState)
 			local function hear(part)
-				--: is(part, results.Result(changes.Changes(T)))
+				--: is(part, results.Result(changes.ChangeSet(T)))
 				if part.is ~= "done" then return again(part) end
 				local new = part.value
 				for _, one in ipairs(new.losses) do losses[#losses + 1] = one end
-				is_all = is_all and new.is_all
-				file(new.changed, function()
-					local same = new.same
-					for _, one in ipairs(new.changed) do if is_queued[one.key] then same[#same + 1] = one.key end end
-					steps.now(filed.keep(same, filed_or_fail(function()
-						steps.now(filed.keep_below(new.unknown_below, filed_or_fail(function()
-							steps.now(filed.take_out(new.gone, source.is_tree, filed_or_fail(function()
+				is_all = is_all and new.is_complete
+				file(new.changed_items, function()
+					local same = new.unchanged_keys
+					for _, one in ipairs(new.changed_items) do if is_queued[one.key] then same[#same + 1] = one.key end end
+					steps.set_current_operation(filed.keep(same, filed_or_fail(function()
+						steps.set_current_operation(filed.keep_below(new.unknown_below, filed_or_fail(function()
+							steps.set_current_operation(filed.take_out(new.deleted_keys, source.is_tree, filed_or_fail(function()
 								local more = new.list_more
-								if more then return steps.now(more(hear)) end
-								steps.now(filed.end_pass(with(new.token), is_all, looked_at, filed_or_fail(function()
+								if more then return steps.set_current_operation(more(hear)) end
+								steps.set_current_operation(filed.end_pass(with(new.token), is_all, looked_at, filed_or_fail(function()
 									listing_losses, is_known, is_whole = losses, not is_pass_wanted, true
-									if not following then tools.wake(ask_again, tools.now_ms() + source.again_ms) end
+									if not following then tools.schedule(ask_again, tools.now_ms() + source.again_ms) end
 									ended()
-									tell_served(results.nothing)
+									tell_served(results.success_without_value)
 								end)))
 							end)))
 						end)))
 					end)))
 				end)
 			end
-			--: is(hear, results.Told(changes.Changes(T)))
-			steps.now(source.list_changes(known, hear))
+			--: is(hear, results.ResultCallback(changes.ChangeSet(T)))
+			steps.set_current_operation(source.list_changes(known, hear))
 		end))
 	end
 
 	local function look_again(keys)
 		--: is(keys, List(String))
 		--: returns()
-		steps.now(source.find_several(keys, function(found)
+		steps.set_current_operation(source.find_by_keys(keys, function(found)
 			if found.is ~= "done" then
 				put_in_queue(keys)
 				return fail(found)
 			end
 			local gone, there = {}, {}
-			--: is(gone, List(String)); is(there, List(changes.Changed(T)))
+			--: is(gone, List(String)); is(there, List(changes.ChangedItem(T)))
 			for _, key in ipairs(keys) do
-				local one = found.value.there[key]
-				if one then there[#there + 1] = { key = key, stamp = one.stamp, thing = one.thing } elseif not found.value.losses[key] then gone[#gone + 1] = key end
+				local one = found.value.items_by_key[key]
+				if one then there[#there + 1] = { key = key, stamp = one.stamp, item = one.item } elseif not found.value.losses[key] then gone[#gone + 1] = key end
 			end
 			file(there, function()
 				if #gone == 0 then return ended() end
-				steps.now(filed.take_out(gone, source.is_tree, filed_or_fail(ended)))
+				steps.set_current_operation(filed.take_out(gone, source.is_tree, filed_or_fail(ended)))
 			end)
 		end))
 	end
@@ -304,14 +304,14 @@ function M.new(options)
 	-- Some at a time: each put is a transaction, and each question a turn of the process that answers it.
 	local function read_texts()
 		--: returns()
-		steps.now(filed.list_unread(TEXTS, function(listed)
+		steps.set_current_operation(filed.list_unread(TEXTS, function(listed)
 			if listed.is ~= "done" then return fail(listed) end
 			local keys = listed.value
 			if #keys == 0 then
 				are_texts_wanted = false
 				return ended()
 			end
-			steps.now(source.find_several(keys, function(found)
+			steps.set_current_operation(source.find_by_keys(keys, function(found)
 				if found.is ~= "done" then return fail(found) end
 				local some, gone, failed, size, at = {}, {}, {}, 0, 0
 				--: is(some, List(filed_things.Thing)); is(gone, List(String)); is(failed, List(String))
@@ -320,15 +320,15 @@ function M.new(options)
 					--: returns()
 					local key = failed[k]
 					if not key then return ended() end
-					steps.now(filed.give_up(key, filed_or_fail(function() give_up(k + 1) end)))
+					steps.set_current_operation(filed.give_up(key, filed_or_fail(function() give_up(k + 1) end)))
 				end
 				local function take_out()
 					if #gone == 0 then return give_up(1) end
-					steps.now(filed.take_out(gone, source.is_tree, filed_or_fail(function() give_up(1) end)))
+					steps.set_current_operation(filed.take_out(gone, source.is_tree, filed_or_fail(function() give_up(1) end)))
 				end
 				local function finish()
 					if #some == 0 then return take_out() end
-					steps.now(filed.put(some, filed_or_fail(take_out)))
+					steps.set_current_operation(filed.put(some, filed_or_fail(take_out)))
 				end
 				local function next_key()
 					--: returns()
@@ -336,19 +336,19 @@ function M.new(options)
 					local key = keys[at]
 					-- What is left stays unread, and comes with the next ones.
 					if not key or size > BYTES then return finish() end
-					local one = found.value.there[key]
+					local one = found.value.items_by_key[key]
 					if found.value.losses[key] then
 						failed[#failed + 1] = key
 						return next_key()
 					end
-					local thing = one and one.thing
+					local thing = one and one.item
 					if not one or thing == nil then
 						gone[#gone + 1] = key
 						return next_key()
 					end
 					local stamp = one.stamp
 					local function trouble(result)
-						--: is(result, results.Trouble)
+						--: is(result, results.ErrorResult)
 						--: returns()
 						if result.is ~= "failed" then return fail(result) end
 						failed[#failed + 1] = key
@@ -362,13 +362,13 @@ function M.new(options)
 							--: returns()
 							n = n + 1
 							local text = (unread or {})[n]
-							local said = source.said
+							local said = source.list_properties_found_while_reading
 							if not text and said then for _, own in ipairs(said(thing)) do all[#all + 1] = own end end
 							if not text then
 								some[#some + 1] = { key = key, stamp = with(stamp), properties = all, unread = {} }
 								return next_key()
 							end
-							return steps.now(text.read(function(read)
+							return steps.set_current_operation(text.read(function(read)
 								if read.is ~= "done" then return trouble(read) end
 								local own = read.value
 								if own then all[#all + 1], size = { is = "text", name = text.name, text = own }, size + #own end
@@ -407,48 +407,48 @@ function M.new(options)
 	local function kept()
 		--: returns(Kept)
 		if apart then return apart.state() end
-		local own = { is_whole = is_whole, is_known = is_known, is_heard = source.is_heard(), is_working = is_busy, why = last_why, losses = listing_losses } --: is(own, Kept)
+		local own = { is_whole = is_whole, is_known = is_known, is_heard = source.is_notified_immediately(), is_working = is_busy, why = last_why, losses = listing_losses } --: is(own, Kept)
 		return own
 	end
 	local function find_below(below, conditions, told, is_as_filed)
-		--: is(is_as_filed, Optional(Boolean)); is(below, String); is(conditions, List(property.Condition)); is(told, results.Told(results.Part(T)))
+		--: is(is_as_filed, Optional(Boolean)); is(below, String); is(conditions, List(property.Condition)); is(told, results.ResultCallback(results.ListPage(T)))
 		--: returns(Running)
 		local function hear(asking, tell, is_first)
-			--: is(asking, results.Steps); is(tell, results.Told(results.Part(T))); is(is_first, Boolean)
-			--: returns(results.Told(filing.Answer))
+			--: is(asking, results.OperationSequence); is(tell, results.ResultCallback(results.ListPage(T))); is(is_first, Boolean)
+			--: returns(results.ResultCallback(filing.Answer))
 			return function(answer)
 				--: is(answer, results.Result(filing.Answer))
 				if answer.is ~= "done" then return tell(answer) end
 				local own, go_on = answer.value, answer.value.go_on
 				local losses, all, keys = {}, {}, {}
-				--: is(losses, List(results.Loss)); is(all, List(T)); is(keys, List(String))
+				--: is(losses, List(results.DataLoss)); is(all, List(T)); is(keys, List(String))
 				local now = kept()
 				if is_first then for i, one in ipairs(now.losses) do losses[i] = one end end
 				for i, one in ipairs(own.found) do keys[i] = one.key end
 				-- Skips empty parts.
-				if #keys + #losses == 0 and go_on then return asking.now(go_on(hear(asking, tell, false))) end
+				if #keys + #losses == 0 and go_on then return asking.set_current_operation(go_on(hear(asking, tell, false))) end
 				if not go_on then
 					local since = own.looked_at_unix_seconds
-					if not since then losses[#losses + 1] = { what = "items not indexed yet", why = "the index is being created" } end
-					if since and not now.is_known then losses[#losses + 1] = { what = "anything added or changed since the last check", why = now.why or "it's being checked again", since_unix_seconds = since }
-					elseif since and not now.is_heard then losses[#losses + 1] = { what = "anything added or changed since the last check", why = "no change notifications; it's checked periodically", since_unix_seconds = since } end
+					if not since then losses[#losses + 1] = { lost_item_description = "items not indexed yet", reason = "the index is being created" } end
+					if since and not now.is_known then losses[#losses + 1] = { lost_item_description = "anything added or changed since the last check", reason = now.why or "it's being checked again", since_unix_seconds = since }
+					elseif since and not now.is_heard then losses[#losses + 1] = { lost_item_description = "anything added or changed since the last check", reason = "no change notifications; it's checked periodically", since_unix_seconds = since } end
 					for _, one in ipairs(own.unread) do
 						local depends = false
 						for _, wanted in ipairs(conditions) do depends = depends or property.depends_on(wanted, one.name) end
-						if depends and one.count > 0 then losses[#losses + 1] = { what = ('items whose "%s" hasn\'t been read yet: %d'):format(one.name, one.count), why = "the index is still being created" } end
-						if depends and one.count_failed > 0 then losses[#losses + 1] = { what = ('items whose "%s" can\'t be read: %d'):format(one.name, one.count_failed), why = "it's damaged, locked, too large, or you don't have permission to read it" } end
+						if depends and one.count > 0 then losses[#losses + 1] = { lost_item_description = ('items whose "%s" hasn\'t been read yet: %d'):format(one.name, one.count), reason = "the index is still being created" } end
+						if depends and one.count_failed > 0 then losses[#losses + 1] = { lost_item_description = ('items whose "%s" can\'t be read: %d'):format(one.name, one.count_failed), reason = "it's damaged, locked, too large, or you don't have permission to read it" } end
 					end
 				end
 				local at = 0
 				local function finish()
-					tell(results.part(all, go_on and function(told_more)
-						local later = results.steps()
-						later.now(go_on(hear(later, told_more, false)))
-						return later.running
+					tell(results.list_page_result(all, go_on and function(told_more)
+						local later = results.create_operation_sequence()
+						later.set_current_operation(go_on(hear(later, told_more, false)))
+						return later.operation
 					end or nil, losses))
 				end
 				if #keys == 0 then return finish() end
-				asking.now(source.find_several(keys, function(found)
+				asking.set_current_operation(source.find_by_keys(keys, function(found)
 					if found.is ~= "done" then return tell(found) end
 					local others = {}
 					--: is(others, List(String))
@@ -460,9 +460,9 @@ function M.new(options)
 							if #others > 0 then put_in_queue(others) end
 							return finish()
 						end
-						local one, why, known = found.value.there[key], found.value.losses[key], own.found[at]
-						if why then losses[#losses + 1] = { what = "a previous result", why = why } end
-						local thing = one and one.thing
+						local one, why, known = found.value.items_by_key[key], found.value.losses[key], own.found[at]
+						if why then losses[#losses + 1] = { lost_item_description = "a previous result", reason = why } end
+						local thing = one and one.item
 						if not one or thing == nil then
 							if not why then others[#others + 1] = key end
 							return next_one()
@@ -474,10 +474,10 @@ function M.new(options)
 						if one.stamp ~= "" then others[#others + 1] = key end
 						return source.ask_for(asking, thing, function(trouble)
 							if trouble.is ~= "failed" then return tell(trouble) end
-							losses[#losses + 1] = { what = "an item's properties", why = trouble.why }
+							losses[#losses + 1] = { lost_item_description = "an item's properties", reason = trouble.error_message }
 							return next_one()
 						end, function(properties, unread)
-							return finding.look(asking, properties, unread, conditions, tell, function(fits, loss)
+							return finding.check_conditions(asking, properties, unread, conditions, tell, function(fits, loss)
 								if fits then all[#all + 1] = thing end
 								losses[#losses + 1] = loss
 								return next_one()
@@ -488,31 +488,31 @@ function M.new(options)
 				end))
 			end
 		end
-		local asking = results.steps()
-		asking.now(filed.search(conditions, below, hear(asking, told, true)))
-		return asking.running
+		local asking = results.create_operation_sequence()
+		asking.set_current_operation(filed.search(conditions, below, hear(asking, told, true)))
+		return asking.operation
 	end
 	local function find(conditions, told)
-		--: is(conditions, List(property.Condition)); is(told, results.Told(results.Part(T)))
+		--: is(conditions, List(property.Condition)); is(told, results.ResultCallback(results.ListPage(T)))
 		--: returns(Running)
 		return find_below("", conditions, told)
 	end
 	local function list_keys(below, conditions, most, told)
-		--: is(below, String); is(conditions, List(property.Condition)); is(most, Number); is(told, results.Told(Keys))
+		--: is(below, String); is(conditions, List(property.Condition)); is(most, Number); is(told, results.ResultCallback(Keys))
 		--: returns(Running)
-		local asking, keys = results.steps(), {} --: is(keys, List(String))
+		local asking, keys = results.create_operation_sequence(), {} --: is(keys, List(String))
 		local function hear(answer)
 			--: is(answer, results.Result(filing.Answer))
 			if answer.is ~= "done" then return told(answer) end
 			for _, one in ipairs(answer.value.found) do if #keys < most then keys[#keys + 1] = one.key end end
 			local go_on = answer.value.go_on
-			if go_on and #keys < most then return asking.now(go_on(hear)) end
-			local all = { keys = keys, is_all = go_on == nil } --: is(all, Keys)
-			told(results.done(all))
+			if go_on and #keys < most then return asking.set_current_operation(go_on(hear)) end
+			local all = { keys = keys, is_complete = go_on == nil } --: is(all, Keys)
+			told(results.success(all))
 		end
-		--: is(hear, results.Told(filing.Answer))
-		asking.now(filed.search(conditions, below, hear))
-		return asking.running
+		--: is(hear, results.ResultCallback(filing.Answer))
+		asking.set_current_operation(filed.search(conditions, below, hear))
+		return asking.operation
 	end
 
 	local follow = source.follow
@@ -539,35 +539,35 @@ function M.new(options)
 	local function close()
 		is_closed = true
 		if apart then apart.close() end
-		tools.wake(work, nil)
-		tools.wake(ask_again, nil)
-		steps.running.stop()
-		if following then following.stop() end
+		tools.schedule(work, nil)
+		tools.schedule(ask_again, nil)
+		steps.operation.cancel()
+		if following then following.cancel() end
 		local all = waiting
 		waiting = {}
 		for _, told in ipairs(all) do told({ is = "stopped" }) end
 		tell_served({ is = "stopped" })
 	end
-	return { kept = kept, waiting = waiting_now, queue = put_in_queue, list_keys = list_keys, find_several = source.find_several, find_below = find_below, state = function()
+	return { get_state_with_data_losses = kept, list_pending_keys = waiting_now, queue = put_in_queue, list_keys = list_keys, find_by_keys = source.find_by_keys, find_below = find_below, state = function()
 		local now = kept()
-		return { is_whole = now.is_whole, is_known = now.is_known, is_heard = now.is_heard, is_working = now.is_working, why = now.why }
+		return { has_completed_pass = now.is_whole, is_known = now.is_known, is_notified_immediately = now.is_heard, is_working = now.is_working, error_message = now.why }
 	end, count = filed.count, look_up = function(keys, names, told)
 		return filed.look_up(keys, names, function(known)
 			if known.is ~= "done" then return told(known) end
-			local all = {} --: is(all, List(filed_things.Known))
+			local all = {} --: is(all, List(filed_things.IndexedItem))
 			for i, one in ipairs(known.value) do all[i] = { stamp = without(one.stamp), properties = one.properties } end
-			told(results.done(all))
+			told(results.success(all))
 		end)
-	end, hold = function(so)
+	end, set_indexing_paused = function(so)
 		if apart then return apart.hold(so) end
 		is_held = so
 		if not is_busy then wake(0) end
 	end, list_left = function(most, told)
-		local asking = results.steps()
+		local asking = results.create_operation_sequence()
 		local function tell_with(first)
 			--: is(first, List(String))
 			--: returns()
-			asking.now(filed.list_left(most, function(listed)
+			asking.set_current_operation(filed.list_left(most, function(listed)
 				if listed.is ~= "done" then return told(listed) end
 				local all, taken = {}, {}
 				--: is(all, List(String)); is(taken, Set(String))
@@ -576,37 +576,37 @@ function M.new(options)
 						if not taken[key] and #all < most then all[#all + 1], taken[key] = key, true end
 					end
 				end
-				told(results.done(all))
+				told(results.success(all))
 			end))
 		end
 		if apart then
-			asking.now(apart.list_waiting(most, function(listed)
+			asking.set_current_operation(apart.list_waiting(most, function(listed)
 				if listed.is ~= "done" then return told(listed) end
 				tell_with(listed.value)
 			end))
 		else tell_with(waiting_now()) end
-		return asking.running
-	end, findable = { find = find }, look_again = function(told)
+		return asking.operation
+	end, findable = { find_items = find }, refresh = function(told)
 		if apart then return apart.look_again(told) end
 		waiting[#waiting + 1] = told
 		is_pass_wanted = true
 		if not is_busy then wake(0) end
-		return { stop = function()
+		return { cancel = function()
 			for _, all in ipairs({ waiting, served }) do
 				for i, one in ipairs(all) do
 					if one == told then
-						local stopped = { is = "stopped" } --: is(stopped, results.Result(results.Nothing))
+						local stopped = { is = "stopped" } --: is(stopped, results.Result(results.NoValue))
 						table.remove(all, i)
 						return told(stopped)
 					end
 				end
 			end
 		end }
-	end, take_out = function(keys, told)
+	end, erase_deleted_items = function(keys, told)
 		-- They may be in the batch that is being indexed right now, so they are checked again afterwards.
 		put_in_queue(keys)
 		return filed.take_out(keys, source.is_tree, told)
-	end, give_up = function(told)
+	end, delete_index = function(told)
 		close()
 		return filed.delete(told)
 	end, close = function()

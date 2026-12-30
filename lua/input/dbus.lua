@@ -34,8 +34,8 @@ local floor = math.floor
 -- What somebody else calls, and what is answered; error: the name of what
 -- went wrong, which body then explains.
 --: Call = { path = String, interface = Optional(String), member = String, body = List(value.Value), sender = Optional(String) }
---: Answer = { signature = String, body = List(value.Value), error = Optional(String) }
---: Server = Function({ Call }, { Answer })
+--: MethodReply = { signature = String, body = List(value.Value), error = Optional(String) }
+--: Server = Function({ Call }, { MethodReply })
 
 local Conn = {}
 Conn.__index = Conn
@@ -258,7 +258,7 @@ function Reader:value(t)
 		return value.flag(self:integer(4) ~= 0)
 	elseif c == "d" then
 		local double = self.memory.Doubles(1)
-		double:bytes():put(0, self:bytes(8))
+		double:bytes():write_string(0, self:bytes(8))
 		return value.number(double:get(0))
 	elseif c == "s" or c == "o" then
 		return value.text(self:text(4))

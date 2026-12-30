@@ -21,7 +21,7 @@ local METHODS = '<method name="ProvideXdgActivationToken"><arg name="token" type
 	.. '<method name="SecondaryActivate"><arg name="x" type="i" direction="in"/><arg name="y" type="i" direction="in"/></method>'
 	.. '<method name="Scroll"><arg name="delta" type="i" direction="in"/><arg name="orientation" type="s" direction="in"/></method>'
 	.. '<signal name="NewIcon"/><signal name="NewTitle"/><signal name="NewToolTip"/><signal name="NewStatus"><arg name="status" type="s"/></signal>'
-local OPTIONS = { within = 10000 } --: is(OPTIONS, services.Options)
+local OPTIONS = { timeout_ms = 10000 } --: is(OPTIONS, services.CallOptions)
 
 local function text(value)
 	--: is(value, String)
@@ -57,7 +57,7 @@ return function(open_bus, id, process_number, soon)
 			soon(function() if not is_over then f(given) end end)
 		end
 		local menu, menu_changed = dbus_menu.new(bus, MENU_PATH, what.menu_items, function(item_id) later(function(given) what.item_chosen(item_id, given) end) end)
-		local function done(call) call.answer("", function() end) end
+		local function done(call) call.reply("", function() end) end
 		--: is(done, connections.Serve)
 		local methods = {
 			ProvideXdgActivationToken = function(call)
@@ -88,7 +88,7 @@ return function(open_bus, id, process_number, soon)
 		end, function() end)
 		local watcher = bus.service(WATCHER)
 		-- Each time there is another one: it has forgotten what it was told before.
-		local stop = watcher.there(function(is_there)
+		local stop = watcher.subscribe_to_availability(function(is_there)
 			if is_there and not is_over then watcher_made.call.RegisterStatusNotifierItem(watcher.object(WATCHER_PATH), name, OPTIONS, function() end) end
 		end)
 		return { items_changed = function() if not is_over then menu_changed() end end, remove_icon = function()

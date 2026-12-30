@@ -16,7 +16,7 @@ local way = require("pdog.way")
 --:   settings = settings.Settings,
 --:   log = Function({ String }, {}),
 --:   path_of = Function({ String }, { Optional(String) }),
---:   ways = List(way.Way),
+--:   ways = List(way.Viewer),
 --: }
 
 -- What picture.looks keeps are PNG files.
@@ -30,10 +30,10 @@ return function(o)
 		o.log("Thumbnails can't be kept: " .. (why or "unknown error"))
 		return nil
 	end
-	local kept, of_picture = found, nil --: is(of_picture, Optional(way.Way))
+	local kept, of_picture = found, nil --: is(of_picture, Optional(way.Viewer))
 	for _, one in ipairs(o.ways) do if one.id == "picture" then of_picture = one end end
 	local function image_of(small)
-		--: is(small, way.Small)
+		--: is(small, way.Thumbnail)
 		--: returns(Optional(raster.Image))
 		local picture = small.picture
 		if not picture then return nil end
@@ -43,18 +43,18 @@ return function(o)
 		return { px = own, w = picture.w, h = picture.h }
 	end
 	local function around(at, small)
-		--: is(at, String); is(small, Function({ String, Function({ results.Told(String) }, {}), Number, Function({ Optional(way.Small) }, {}), way.SmallOf }, {}))
-		--: returns(Function({ String, Function({ results.Told(String) }, {}), Number, Function({ Optional(way.Small) }, {}), way.SmallOf }, {}))
+		--: is(at, String); is(small, Function({ String, Function({ results.ResultCallback(String) }, {}), Number, Function({ Optional(way.Thumbnail) }, {}), way.ThumbnailRequest }, {}))
+		--: returns(Function({ String, Function({ results.ResultCallback(String) }, {}), Number, Function({ Optional(way.Thumbnail) }, {}), way.ThumbnailRequest }, {}))
 		local path = most_bytes() > 0 and o.path_of(at) or nil
 		if not path then return small end
 		return function(begins, read, side, told, of)
-			local last = nil --: is(last, Optional(way.Small))
-			looks.around(kept, path, function(first, read_it, wanted, hear)
+			local last = nil --: is(last, Optional(way.Thumbnail))
+			looks.wrap_with_cache(kept, path, function(first, read_it, wanted, hear)
 				-- What was kept is a picture, whatever the file is.
-				local make = first:sub(1, #PNG) == PNG and of_picture and of_picture.small or small
+				local make = first:sub(1, #PNG) == PNG and of_picture and of_picture.create_thumbnail or small
 				make(first, read_it, wanted, function(new)
 					last = new
-					hear(new and { picture = image_of(new), text = new.text, known = nil })
+					hear(new and { picture = image_of(new), text = new.text, image_info = nil })
 				end, of)
 			end)(begins, read, side, function(look) told(look and last) end)
 		end

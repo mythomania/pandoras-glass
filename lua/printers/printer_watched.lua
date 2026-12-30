@@ -4,13 +4,13 @@ local results = require("results")
 local watching = require("watching")
 
 --: Pdf = { title = String, content = watching.Content, copies = Optional(Number), sides = Optional(printer.Side), paper = Optional(printer.Paper), tray = Optional(printer.Tray), pages = Optional(List(printer.PageRange)) }
---: Job_cancel = { does = "printer.Job.cancel", on = printer.Job, result = Optional(results.Result(results.Nothing)) }
+--: Job_cancel = { does = "printer.Job.cancel", on = printer.Job, result = Optional(results.Result(results.NoValue)) }
 --: Printer_find_choices = { does = "printer.Printer.find_choices", on = printer.Printer, result = Optional(results.Result(printer.Choices)) }
---: Printer_print_pdf = { does = "printer.Printer.print_pdf", on = printer.Printer, given = Pdf, result = Optional(results.Result(results.Nothing)) }
+--: Printer_print_pdf = { does = "printer.Printer.print_pdf", on = printer.Printer, given = Pdf, result = Optional(results.Result(results.NoValue)) }
 --: Printer_list_problems = { does = "printer.Printer.list_problems", on = printer.Printer, result = Optional(results.Result(List(String))) }
 --: Printer_list_jobs = { does = "printer.Printer.list_jobs", on = printer.Printer, result = Optional(results.Result(List(printer.Job))) }
 --: Call = OneOf(Job_cancel, Printer_find_choices, Printer_print_pdf, Printer_list_problems, Printer_list_jobs)
---: Watcher = { began = watching.Began(Call), keeps_content = Optional(Function({ "Pdf.content" }, { Boolean })) }
+--: Watcher = { began = watching.CallStartedCallback(Call), keeps_content = Optional(Function({ "Pdf.content" }, { Boolean })) }
 --: Visitor = { Job = Optional(Function({ printer.Job }, {})), Printer = Optional(Function({ printer.Printer }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
@@ -28,8 +28,8 @@ end
 
 function kinds.Side(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(printer.Side, printer.Side))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(printer.Side, printer.Side))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Side(value)
 	--: is(value, printer.Side)
@@ -39,8 +39,8 @@ end
 
 function kinds.State(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(printer.State, printer.State))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(printer.State, printer.State))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.State(value)
 	--: is(value, printer.State)
@@ -50,8 +50,8 @@ end
 
 function kinds.Paper(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(printer.Paper, printer.Paper))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(printer.Paper, printer.Paper))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Paper(value)
 	--: is(value, printer.Paper)
@@ -61,8 +61,8 @@ end
 
 function kinds.Tray(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(printer.Tray, printer.Tray))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(printer.Tray, printer.Tray))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Tray(value)
 	--: is(value, printer.Tray)
@@ -72,8 +72,8 @@ end
 
 function kinds.PageRange(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(printer.PageRange, printer.PageRange))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(printer.PageRange, printer.PageRange))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.PageRange(value)
 	--: is(value, printer.PageRange)
@@ -83,8 +83,8 @@ end
 
 function kinds.Choices(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(printer.Choices, printer.Choices))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(printer.Choices, printer.Choices))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Choices(value)
 	--: is(value, printer.Choices)
@@ -94,14 +94,14 @@ end
 
 function kinds.Pdf(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(printer.Pdf, Pdf))
+	--: returns(watching.ValueWrapper(printer.Pdf, Pdf))
 	local function note(value)
 		--: is(value, printer.Pdf)
 		--: returns(Pdf)
-		local own = { title = value.title, content = watching.content(keeps(watcher, "Pdf.content")).note(value.content), copies = value.copies, sides = value.sides, paper = value.paper, tray = value.tray, pages = value.pages } --: is(own, Pdf)
+		local own = { title = value.title, content = watching.content(keeps(watcher, "Pdf.content")).create_observed_value(value.content), copies = value.copies, sides = value.sides, paper = value.paper, tray = value.tray, pages = value.pages } --: is(own, Pdf)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.Pdf(value)
 	--: is(value, Pdf)
@@ -111,7 +111,7 @@ end
 
 function kinds.Job(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(printer.Job, printer.Job))
+	--: returns(watching.ValueWrapper(printer.Job, printer.Job))
 	local function unwrap(value)
 		--: is(value, printer.Job)
 		--: returns(printer.Job)
@@ -127,7 +127,7 @@ function kinds.Job(watcher)
 			title = value.title,
 			owner_name = value.owner_name,
 			state = value.state,
-			cancel = watching.called(own_cancel, watching.nothing, watcher.began, function(result)
+			cancel = watching.wrap_async_function(own_cancel, watching.no_value, watcher.began, function(result)
 				local call = { does = "printer.Job.cancel", on = on(), result = result } --: is(call, Job_cancel)
 				return call
 			end),
@@ -136,7 +136,7 @@ function kinds.Job(watcher)
 		Job_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Job(value)
 	--: is(value, printer.Job)
@@ -153,7 +153,7 @@ end
 
 function kinds.Printer(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(printer.Printer, printer.Printer))
+	--: returns(watching.ValueWrapper(printer.Printer, printer.Printer))
 	local function unwrap(value)
 		--: is(value, printer.Printer)
 		--: returns(printer.Printer)
@@ -169,22 +169,22 @@ function kinds.Printer(watcher)
 		local kept = {} --: is(kept, List(printer.Printer))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			find_choices = watching.called(own_find_choices, kinds.Choices(watcher), watcher.began, function(result)
+			find_choices = watching.wrap_async_function(own_find_choices, kinds.Choices(watcher), watcher.began, function(result)
 				local call = { does = "printer.Printer.find_choices", on = on(), result = result } --: is(call, Printer_find_choices)
 				return call
 			end),
 			print_pdf = function(given, told)
-			local given_noted = kinds.Pdf(watcher).note(given)
-			return watching.called(function(own_told) return own_print_pdf(kinds.Pdf(watcher).unwrap(given), own_told) end, watching.nothing, watcher.began, function(result)
+			local given_noted = kinds.Pdf(watcher).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_print_pdf(kinds.Pdf(watcher).unwrap(given), own_told) end, watching.no_value, watcher.began, function(result)
 				local call = { does = "printer.Printer.print_pdf", on = on(), given = given_noted, result = result } --: is(call, Printer_print_pdf)
 				return call
 			end)(told)
 		end,
-			list_problems = watching.called(own_list_problems, watching.list(watching.text), watcher.began, function(result)
+			list_problems = watching.wrap_async_function(own_list_problems, watching.list(watching.text), watcher.began, function(result)
 				local call = { does = "printer.Printer.list_problems", on = on(), result = result } --: is(call, Printer_list_problems)
 				return call
 			end),
-			list_jobs = own_list_jobs and watching.called(own_list_jobs, watching.list(kinds.Job(watcher)), watcher.began, function(result)
+			list_jobs = own_list_jobs and watching.wrap_async_function(own_list_jobs, watching.list(kinds.Job(watcher)), watcher.began, function(result)
 				local call = { does = "printer.Printer.list_jobs", on = on(), result = result } --: is(call, Printer_list_jobs)
 				return call
 			end) or nil,
@@ -193,7 +193,7 @@ function kinds.Printer(watcher)
 		Printer_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Printer(_)
 	--: is(_, printer.Printer)

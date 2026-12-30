@@ -20,10 +20,10 @@ local sessions = require("agent_sessions.session")
 
 local M = {}
 
---: local Running = results.Running
---: local Told = results.Told(results.Nothing)
---: ListEntries = Function({ results.Told(results.Part(sessions.Entry)) }, { results.Running })
---: Options = { tools = results.Tools, known = known_ones.Known, id = String, about = sessions.About, earlier = Optional(Function({ results.Told(results.Part(sessions.Entry)) }, { results.Running })), find_usage = Optional(Function({ results.Told(sessions.Usage) }, { Running })), talk = sessions.Talk }
+--: local Running = results.Operation
+--: local Told = results.ResultCallback(results.NoValue)
+--: ListEntries = Function({ results.ResultCallback(results.ListPage(sessions.Entry)) }, { results.Operation })
+--: Options = { tools = results.EventLoop, known = known_ones.Known, id = String, about = sessions.About, earlier = Optional(Function({ results.ResultCallback(results.ListPage(sessions.Entry)) }, { results.Operation })), find_usage = Optional(Function({ results.ResultCallback(sessions.Usage) }, { Running })), talk = sessions.Talk }
 --: SayIt = Function({ Told }, {})
 --: WaySaid = { way_allows = String, way_is_once = Boolean, say_way = SayIt }
 --: AskedPermission = { asks_to = sessions.Doing, asks_because = Optional(String), asked_by = Optional(String), reason_is_heard = Boolean, said_ways = List(WaySaid), say_refusal = Function({ String, Told }, {}) }
@@ -35,14 +35,14 @@ local AT_ONCE = 50
 local NOT_OPEN = "it isn't open any more"
 
 function M.up_to(list, is_it)
-	--: is(list, Function({ results.Told(results.Part(sessions.Entry)) }, { results.Running }))
+	--: is(list, Function({ results.ResultCallback(results.ListPage(sessions.Entry)) }, { results.Operation }))
 	--: is(is_it, Function({ sessions.Entry }, { Boolean }))
 	--: returns(ListEntries)
 	return function(told)
-		--: is(told, results.Told(results.Part(sessions.Entry)))
-		local steps = results.steps()
+		--: is(told, results.ResultCallback(results.ListPage(sessions.Entry)))
+		local steps = results.create_operation_sequence()
 		local function look(result)
-			--: is(result, results.Result(results.Part(sessions.Entry)))
+			--: is(result, results.Result(results.ListPage(sessions.Entry)))
 			if result.is ~= "done" then return told(result) end
 			local left, is_there = {}, false
 			--: is(left, List(sessions.Entry))
@@ -51,14 +51,14 @@ function M.up_to(list, is_it)
 				if is_there then left[#left + 1] = one end
 			end
 			local more = result.value.list_more
-			local missing = { what = "what was said before the session was gone on with", why = "the entry that it was gone on from isn't there any more" } --: is(missing, results.Loss)
-			if is_there then return told(results.part(left, more, result.value.losses)) end
-			if not more then return told(results.part(left, nil, { missing })) end
-			steps.now(more(look))
+			local missing = { lost_item_description = "what was said before the session was gone on with", reason = "the entry that it was gone on from isn't there any more" } --: is(missing, results.DataLoss)
+			if is_there then return told(results.list_page_result(left, more, result.value.losses)) end
+			if not more then return told(results.list_page_result(left, nil, { missing })) end
+			steps.set_current_operation(more(look))
 		end
-		--: is(look, results.Told(results.Part(sessions.Entry)))
-		steps.now(list(look))
-		return steps.running
+		--: is(look, results.ResultCallback(results.ListPage(sessions.Entry)))
+		steps.set_current_operation(list(look))
+		return steps.operation
 	end
 end
 
@@ -69,7 +69,7 @@ function M.new(options)
 	local entries, places, followers, watchers, open, idle = {}, {}, {}, {}, {}, {}
 	--: is(entries, List(sessions.Entry)); is(places, Map(String, Number)); is(open, List(Open))
 	--: is(followers, List(results.Follower(sessions.Happening))); is(watchers, List(results.Follower(sessions.Asking))); is(idle, List(Told))
-	local losses = {} --: is(losses, List(results.Loss))
+	local losses = {} --: is(losses, List(results.DataLoss))
 	local is_working, ended = false, nil
 	--: is(ended, Optional(String))
 
@@ -78,13 +78,13 @@ function M.new(options)
 		--: returns()
 		-- Whoever hears can stop to follow, or begin.
 		local all = { unpack(followers) }
-		for _, one in ipairs(all) do one.heard(happening) end
+		for _, one in ipairs(all) do one.on_event(happening) end
 	end
 	local function tell_watchers(asking)
 		--: is(asking, sessions.Asking)
 		--: returns()
 		local all = { unpack(watchers) }
-		for _, one in ipairs(all) do one.heard(asking) end
+		for _, one in ipairs(all) do one.on_event(asking) end
 	end
 	local function state()
 		--: returns(sessions.State)
@@ -105,7 +105,7 @@ function M.new(options)
 		if now.is ~= "idle" and now.is ~= "ended" then return end
 		local all = idle
 		idle = {}
-		for _, one in ipairs(all) do one(results.nothing) end
+		for _, one in ipairs(all) do one(results.success_without_value) end
 	end
 
 	-- Added to the end of `list`, and told at first what `begin` says.
@@ -115,13 +115,13 @@ function M.new(options)
 		--: is(begin, Function({ results.Follower(T) }, {}))
 		--: returns(Running)
 		local is_over = false
-		tools.wake(function()
+		tools.schedule(function()
 			if is_over then return end
 			list[#list + 1] = follower
-			follower.started({ can_have_missed_some = false })
+			follower.started({ can_have_missed_events = false })
 			begin(follower)
 		end, tools.now_ms())
-		return { stop = function()
+		return { cancel = function()
 			is_over = true
 			for i, one in ipairs(list) do if one == follower then return table.remove(list, i) end end
 		end }
@@ -130,14 +130,14 @@ function M.new(options)
 	-- from: how many are left, the newest first. New ones only come after them.
 	local function list(from, told)
 		--: is(from, Number)
-		--: is(told, results.Told(results.Part(sessions.Entry)))
+		--: is(told, results.ResultCallback(results.ListPage(sessions.Entry)))
 		--: returns(Running)
 		local part, last = {}, math.max(0, from - AT_ONCE)
 		--: is(part, List(sessions.Entry))
 		for i = from, last + 1, -1 do part[#part + 1] = entries[i] end
 		local more = options.earlier
 		if last > 0 then more = function(hear) return list(last, hear) end end
-		return results.later(tools, told, results.part(part, more, last == 0 and { unpack(losses) } or nil))
+		return results.deliver_later(tools, told, results.list_page_result(part, more, last == 0 and { unpack(losses) } or nil))
 	end
 
 	local function settle(key)
@@ -163,13 +163,13 @@ function M.new(options)
 		--: is(told, Told)
 		--: is(say, SayIt)
 		--: returns(Running)
-		if not is_open(key) then return results.later(tools, told, results.failed(NOT_OPEN)) end
+		if not is_open(key) then return results.deliver_later(tools, told, results.failed(NOT_OPEN)) end
 		say(told)
 		-- It can be said already, so it can't be stopped.
-		return { stop = function() end }
+		return { cancel = function() end }
 	end
 
-	local session = { key = options.id, about = options.about, list_entries = function(told) return list(#entries, told) end, find_usage = options.find_usage, follow = function(follower) return follow(followers, follower, function(own) own.heard({ is = "state", state = state() }) end) end, talk = options.talk } --: is(session, sessions.Session)
+	local session = { key = options.id, about = options.about, list_entries = function(told) return list(#entries, told) end, find_usage = options.find_usage, follow = function(follower) return follow(followers, follower, function(own) own.on_event({ is = "state", state = state() }) end) end, talk = options.talk } --: is(session, sessions.Session)
 	known.session(options.id, session)
 
 	local requests = weak_map() --: is(requests, Map(sessions.Request, String))
@@ -177,7 +177,7 @@ function M.new(options)
 		return follow(watchers, follower, function(own)
 			for _, one in ipairs({ unpack(open) }) do
 				local request = one.request
-				if request then own.heard({ is = "asked", request = request }) end
+				if request then own.on_event({ is = "asked", request = request }) end
 			end
 		end)
 	end }, add = function(entry)
@@ -209,11 +209,11 @@ function M.new(options)
 		tell_state()
 	end, ask_question = function(key, questions, answer, decline)
 		open[#open + 1] = { key = key, wait = { is = "question", questions = questions, answer = function(answers, told)
-			if #answers ~= #questions then return results.later(tools, told, results.failed("there are " .. #questions .. " questions, and " .. #answers .. " answers")) end
+			if #answers ~= #questions then return results.deliver_later(tools, told, results.failed("there are " .. #questions .. " questions, and " .. #answers .. " answers")) end
 			return answered(key, told, function(said) answer(answers, said) end)
 		end, decline_to_answer = decline and function(told) return answered(key, told, decline) end } }
 		tell_state()
-	end, is_waiting_for = is_open, lose = function(what, why) losses[#losses + 1] = { what = what, why = why } end, settle = settle, end_it = function(why)
+	end, is_waiting_for = is_open, lose = function(what, why) losses[#losses + 1] = { lost_item_description = what, reason = why } end, settle = settle, end_it = function(why)
 		if ended then return end
 		ended, is_working = why, false
 		local all = open
@@ -225,9 +225,9 @@ function M.new(options)
 		tell_state()
 	end, is_ended = function() return ended ~= nil end, wait_until_idle = function(told)
 		local now = state().is
-		if now == "idle" or now == "ended" then return results.later(tools, told, results.nothing) end
+		if now == "idle" or now == "ended" then return results.deliver_later(tools, told, results.success_without_value) end
 		idle[#idle + 1] = told
-		return { stop = function() end }
+		return { cancel = function() end }
 	end }
 end
 

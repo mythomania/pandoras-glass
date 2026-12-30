@@ -6,7 +6,7 @@ local sessions = require("agent_sessions.session")
 
 local M = {}
 
-function M.parts(lines)
+function M.replacements_from_diff_lines(lines)
 	--: is(lines, List(String))
 	--: returns(List(sessions.Part))
 	local all, old, new = {}, {}, {}
@@ -36,7 +36,7 @@ function M.parts_of_text(text)
 		if line:find("^@@") then is_inside = true end
 		if is_inside then lines[#lines + 1] = line end
 	end
-	return M.parts(lines)
+	return M.replacements_from_diff_lines(lines)
 end
 
 return M

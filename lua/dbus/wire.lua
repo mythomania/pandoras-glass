@@ -21,7 +21,7 @@ local M = {}
 
 -- A number of 64 bits. Where a Number can't hold it exactly, its decimal digits: many services write "no limit" as
 -- 18446744073709551615, and what is rounded would be written back as something else.
---: Whole = OneOf(Number, String)
+--: Integer64 = OneOf(Number, String)
 
 -- "Marshaling": bytes in an array, and in a message.
 M.LONGEST_ARRAY, M.LONGEST = 2 ^ 26, 2 ^ 27
@@ -96,7 +96,7 @@ end
 local function whole(high, low, is_signed)
 	--: is(is_signed, Boolean)
 	--: is(high, Number); is(low, Number)
-	--: returns(Whole)
+	--: returns(Integer64)
 	local is_negative = is_signed and high >= 2 ^ 31
 	if is_negative then
 		high, low = 2 ^ 32 - 1 - high, 2 ^ 32 - low
@@ -111,7 +111,7 @@ end
 
 -- The two halves of a number that is written, or an error.
 local function halves(value, is_signed)
-	--: is(value, Whole)
+	--: is(value, Integer64)
 	--: is(is_signed, Boolean)
 	--: returns(Number, Number)
 	local high, low, is_negative = 0, 0, false
@@ -224,12 +224,12 @@ function Reader:i()
 	return value >= 2 ^ 31 and value - 2 ^ 32 or value
 end
 function Reader:t()
-	--: returns(Whole)
+	--: returns(Integer64)
 	local high, low = eight(self)
 	return whole(high, low, false)
 end
 function Reader:x()
-	--: returns(Whole)
+	--: returns(Integer64)
 	local high, low = eight(self)
 	return whole(high, low, true)
 end
@@ -246,7 +246,7 @@ function Reader:d()
 	if #bytes < 8 then short() end
 	self.at = self.at + 8
 	local room = self.memory.Doubles(1)
-	room:bytes():put(0, self.is_little and bytes or bytes:reverse())
+	room:bytes():write_string(0, self.is_little and bytes or bytes:reverse())
 	return room:get(0)
 end
 
@@ -390,14 +390,14 @@ function Writer:i(value)
 	self:u(value % 2 ^ 32)
 end
 function Writer:t(value)
-	--: is(value, Whole)
+	--: is(value, Integer64)
 	--: returns()
 	local high, low = halves(value, false)
 	self:align(8)
 	self:raw(four_bytes(low) .. four_bytes(high))
 end
 function Writer:x(value)
-	--: is(value, Whole)
+	--: is(value, Integer64)
 	--: returns()
 	local high, low = halves(value, true)
 	self:align(8)

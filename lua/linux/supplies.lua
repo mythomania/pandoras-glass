@@ -5,16 +5,16 @@ local kernel_supply = require("power.kernel_supply")
 local machines = require("linux.machine")
 local results = require("results")
 
---: local Supply = kernel_supply.Supply
+--: local Supply = kernel_supply.KernelPowerSupply
 --: Machine = { devices = Function({ String }, { List(String) }), look = Function({ String }, { Map(String, machines.Reading) }) }
 
 return function(tools, machine, events)
-	--: is(tools, results.Tools)
+	--: is(tools, results.EventLoop)
 	--: is(machine, Machine)
 	--: is(events, Function({ Function({ String, String, Map(String, String) }, {}) }, { Optional(Function({}, {})), Optional(String) }))
 	local function look(told)
-		--: is(told, results.Told(List(Supply)))
-		--: returns(results.Running)
+		--: is(told, results.ResultCallback(List(Supply)))
+		--: returns(results.Operation)
 		local all = {} --: is(all, List(Supply))
 		for _, name in ipairs(machine.devices("power_supply")) do
 			local texts, numbers = {}, {}
@@ -24,7 +24,7 @@ return function(tools, machine, events)
 			end
 			all[#all + 1] = { name = name, texts = texts, numbers = numbers }
 		end
-		return results.later(tools, told, results.done(all))
+		return results.deliver_later(tools, told, results.success(all))
 	end
 	return { look = look, listen = function(changed)
 		-- Without it, nothing is heard, as for a program that may not.

@@ -25,12 +25,12 @@ local M = {}
 --: local KeptMessage = kept_programs.KeptMessage
 --: SaidRequest = { request_id = Number, request_name = String, request_params = Fields, request_message = KeptMessage }
 -- question_key: its id as JSON, as it can be a text or a number.
---: HeardQuestion = { question_key = String, question_name = String, question_params = Fields, question_message = KeptMessage }
---: RpcUses = { said_request = Function({ SaidRequest }, {}), said_note = Function({ String, Fields, KeptMessage }, {}), heard_answer = Function({ SaidRequest, Optional(Json), Optional(rpc.Failure), KeptMessage }, {}), heard_note = Function({ String, Fields, KeptMessage }, {}), heard_question = Function({ HeardQuestion }, {}), question_answered = Function({ String, KeptMessage }, {}), heard_broken = Function({ KeptMessage }, {}), next_due = Function({ Number }, { Optional(String) }), heard_those_before = Function({ Number, Boolean }, {}), waits_in_vain = Function({}, {}), has_ended = Function({ Optional(kept_programs.ProgramEnded) }, {}) }
+--: ReceivedRequest = { question_key = String, question_name = String, question_params = Fields, question_message = KeptMessage }
+--: RpcUses = { on_request_sent = Function({ SaidRequest }, {}), on_notification_sent = Function({ String, Fields, KeptMessage }, {}), on_response_received = Function({ SaidRequest, Optional(Json), Optional(rpc.ErrorObject), KeptMessage }, {}), on_notification_received = Function({ String, Fields, KeptMessage }, {}), on_request_received = Function({ ReceivedRequest }, {}), question_answered = Function({ String, KeptMessage }, {}), on_invalid_message = Function({ KeptMessage }, {}), next_due = Function({ Number }, { Optional(String) }), on_history_replayed = Function({ Number, Boolean }, {}), on_program_blocked = Function({}, {}), has_ended = Function({ Optional(kept_programs.ProgramEnded) }, {}) }
 --: extends(RpcUses, talking.TalkBasics)
---: HeardAnswer = Function({ Optional(Json), Optional(rpc.Failure) }, {})
---: RpcTalk = { ask_program = Function({ Function({}, { Optional(String), Fields, String }), results.Told(results.Nothing), HeardAnswer }, {}), answer_question = Function({ String, Function({}, { Optional(Json), String }), results.Told(results.Nothing) }, {}), is_question_open = Function({ String }, { Boolean }), program_talk = talking.ProgramTalk }
---: AskedHere = { asked_text = String, answer_to = HeardAnswer }
+--: ResponseCallback = Function({ Optional(Json), Optional(rpc.ErrorObject) }, {})
+--: RpcTalk = { ask_program = Function({ Function({}, { Optional(String), Fields, String }), results.ResultCallback(results.NoValue), ResponseCallback }, {}), answer_question = Function({ String, Function({}, { Optional(Json), String }), results.ResultCallback(results.NoValue) }, {}), is_question_open = Function({ String }, { Boolean }), program_talk = talking.MessageClient }
+--: AskedHere = { asked_text = String, answer_to = ResponseCallback }
 
 local DEEPEST = 256
 local NULL = { is = "null" } --: is(NULL, Json)
@@ -49,7 +49,7 @@ function M.request(number, name, params)
 	--: returns(String)
 	return written({ id = number, method = name, params = { is = "object", fields = params } })
 end
-function M.note(name, params)
+function M.serialize_notification(name, params)
 	--: is(params, Fields)
 	--: is(name, String)
 	--: returns(String)
@@ -69,7 +69,7 @@ function M.refusal(key, code, why)
 end
 
 function M.new(tools, random, program, uses)
-	--: is(tools, results.Tools); is(random, Function({ Number }, { String })); is(program, kept_programs.KeptProgram); is(uses, RpcUses)
+	--: is(tools, results.EventLoop); is(random, Function({ Number }, { String })); is(program, kept_programs.KeptProgram); is(uses, RpcUses)
 	--: returns(RpcTalk)
 	local said, questions, here = {}, {}, {}
 	--: is(said, Map(Number, SaidRequest)); is(questions, Set(String)); is(here, Map(Number, AskedHere))
@@ -78,10 +78,10 @@ function M.new(tools, random, program, uses)
 		--: is(message, KeptMessage)
 		--: returns()
 		local fields = fields_of((json.read(message.message_text, DEEPEST)))
-		if not fields then return uses.heard_broken(message) end
+		if not fields then return uses.on_invalid_message(message) end
 		local name, id, params = text_of(fields.method), fields.id, fields_of(fields.params) or {}
 		local is_ours = message.written_by == "us"
-		if name and id == nil then return (is_ours and uses.said_note or uses.heard_note)(name, params, message) end
+		if name and id == nil then return (is_ours and uses.on_notification_sent or uses.on_notification_received)(name, params, message) end
 		if name and is_ours then
 			local number = number_of(id) or 0
 			local request = { request_id = number, request_name = name, request_params = params, request_message = message } --: is(request, SaidRequest)
@@ -89,13 +89,13 @@ function M.new(tools, random, program, uses)
 			-- Another client got the number that this one had made its request for.
 			local own = here[number]
 			if own and own.asked_text ~= message.message_text then here[number] = nil end
-			return uses.said_request(request)
+			return uses.on_request_sent(request)
 		end
-		if id == nil then return uses.heard_broken(message) end
+		if id == nil then return uses.on_invalid_message(message) end
 		local key = json.write(id)
 		if name then
 			questions[key] = true
-			return uses.heard_question({ question_key = key, question_name = name, question_params = params, question_message = message })
+			return uses.on_request_received({ question_key = key, question_name = name, question_params = params, question_message = message })
 		end
 		if is_ours then
 			questions[key] = nil
@@ -105,14 +105,14 @@ function M.new(tools, random, program, uses)
 		local request, own = said[number], here[number]
 		said[number], here[number] = nil, nil
 		if not request then return end
-		local value, trouble, failure = fields.result, fields_of(fields.error), nil --: is(failure, Optional(rpc.Failure))
+		local value, trouble, failure = fields.result, fields_of(fields.error), nil --: is(failure, Optional(rpc.ErrorObject))
 		if trouble then failure = { code = number_of(trouble.code) or 0, message = text_of(trouble.message) or "", data = trouble.data or NULL } end
 		if value == nil and not trouble then value = NULL end
-		uses.heard_answer(request, value, failure, message)
+		uses.on_response_received(request, value, failure, message)
 		if own then own.answer_to(value, failure) end
 	end
 
-	local talk = talking.new(tools, random, program, { heard_message = heard_message, next_due = uses.next_due, heard_those_before = uses.heard_those_before, waits_in_vain = uses.waits_in_vain, has_ended = uses.has_ended })
+	local talk = talking.new(tools, random, program, { on_kept_message = heard_message, next_due = uses.next_due, on_history_replayed = uses.on_history_replayed, on_program_blocked = uses.on_program_blocked, has_ended = uses.has_ended })
 	local own = { program_talk = talk, is_question_open = function(key) return questions[key] == true end, ask_program = function(make, told, answered)
 		talk.say_message(function(number)
 			local name, params, why = make()

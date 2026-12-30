@@ -11,16 +11,16 @@ return function(text)
 	--: is(text, String)
 	local read = reader.read(text)
 	local top, trouble = read.root.items[1], read.mistakes[1]
-	if trouble or not top then return nil, trouble and trouble.why or "nothing is in it" end
+	if trouble or not top then return nil, trouble and trouble.error_message or "nothing is in it" end
 	local function told(one)
 		--: is(one, tree.Node)
 		--: returns(Node)
-		local same = one.same
+		local same = one.alias_target
 		if same then return told(same) end
 		local node = { text = one.value, items = {}, fields = {}, order = {} } --: is(node, Node)
 		for i, inner in ipairs(one.items) do
 			local name = inner.entry.name
-			if one.kind == "record" and name then node.order[#node.order + 1], node.fields[name] = name, told(inner)
+			if one.node_type == "record" and name then node.order[#node.order + 1], node.fields[name] = name, told(inner)
 			else node.items[i] = told(inner) end
 		end
 		return node

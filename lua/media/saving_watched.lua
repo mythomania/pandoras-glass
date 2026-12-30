@@ -22,13 +22,13 @@ local films_watched = require("media.films_watched")
 --: Place = OneOf("About", "File.read", "File.read_part", "File.replace", "Font.content", "Image.values", "Line.text", "PictureSaver.save", "PictureToSave.exif", "PictureToSave.icc_profile", "Samples.values", "Svg.content", "Text.text", "TextHas.text", "TextIs.text", "UnreadText.read", "Writing.write")
 --: PictureToSave = { image = images_watched.Image, format = saving.PictureFormat, quality = saving.Quality, about = films_watched.About, exif = Optional(watching.Content), icc_profile = Optional(watching.Content) }
 --: FilmToSave = { film = films_watched.Film, to = saving.NewFile, format = saving.FilmFormat, quality = saving.FilmQuality, pictures_per_second = Optional(Number), samples_per_second = Optional(Number), channels = Optional(Number) }
---: PictureSaver_save = { does = "saving.PictureSaver.save", on = saving.PictureSaver, given = PictureToSave, result = Optional(results.Result(watching.SeenWithLosses(watching.Content))) }
---: NewFile_begin_writing = { does = "saving.NewFile.begin_writing", on = saving.NewFile, given = file.Coming, result = Optional(results.Result(file.Writing)) }
---: FilmSaver_save = { does = "saving.FilmSaver.save", on = saving.FilmSaver, given = FilmToSave, result = Optional(results.Result(watching.SeenWithLosses(file.File))) }
---: FilmCutter_cut = { does = "saving.FilmCutter.cut", on = saving.FilmCutter, given = saving.FileToCut, result = Optional(results.Result(watching.SeenWithLosses(saving.Cut))) }
---: FilmCutter_join = { does = "saving.FilmCutter.join", on = saving.FilmCutter, given = saving.FilesToJoin, result = Optional(results.Result(watching.SeenWithLosses(file.File))) }
+--: PictureSaver_save = { does = "saving.PictureSaver.save", on = saving.PictureSaver, given = PictureToSave, result = Optional(results.Result(watching.ObservedWithDataLosses(watching.Content))) }
+--: NewFile_begin_writing = { does = "saving.NewFile.begin_writing", on = saving.NewFile, given = file.ExpectedContentSize, result = Optional(results.Result(file.Writing)) }
+--: FilmSaver_save = { does = "saving.FilmSaver.save", on = saving.FilmSaver, given = FilmToSave, result = Optional(results.Result(watching.ObservedWithDataLosses(file.File))) }
+--: FilmCutter_cut = { does = "saving.FilmCutter.cut", on = saving.FilmCutter, given = saving.FileToCut, result = Optional(results.Result(watching.ObservedWithDataLosses(saving.Cut))) }
+--: FilmCutter_join = { does = "saving.FilmCutter.join", on = saving.FilmCutter, given = saving.FilesToJoin, result = Optional(results.Result(watching.ObservedWithDataLosses(file.File))) }
 --: Call = OneOf(PictureSaver_save, NewFile_begin_writing, FilmSaver_save, FilmCutter_cut, FilmCutter_join, property_watched.Call, file_watched.Writing_write, file_watched.Writing_finish, file_watched.Writing_give_up, file_watched.File_read, file_watched.File_read_part, file_watched.File_replace, file_watched.File_replace_in_pieces, file_watched.File_set_is_program, file_watched.File_set_changed_at, file_watched.File_delete_everywhere, file_watched.File_list_properties, file_watched.File_set_property, file_watched.File_add_another_property, file_watched.File_remove_property, pictures_watched.Call, sounds_watched.Call, films_watched.GivenTexts_read)
---: Watcher = { began = watching.Began(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
+--: Watcher = { began = watching.CallStartedCallback(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
 --: Visitor = { PictureSaver = Optional(Function({ saving.PictureSaver }, {})), NewFile = Optional(Function({ saving.NewFile }, {})), FilmSaver = Optional(Function({ saving.FilmSaver }, {})), FilmCutter = Optional(Function({ saving.FilmCutter }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), Writing = Optional(Function({ file.Writing }, {})), File = Optional(Function({ file.File }, {})), PictureSource = Optional(Function({ pictures.PictureSource }, {})), SoundSource = Optional(Function({ sounds.SoundSource }, {})), GivenTexts = Optional(Function({ films.GivenTexts }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
@@ -69,7 +69,7 @@ local function file_visitor(visitor)
 end
 local function kind_file_Coming(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(file.Coming, file.Coming))
+	--: returns(watching.ValueWrapper(file.ExpectedContentSize, file.ExpectedContentSize))
 	return file_watched.kinds.Coming(file_watcher(watcher))
 end
 local function walk_file_Writing(value, visitor)
@@ -80,7 +80,7 @@ local function walk_file_Writing(value, visitor)
 end
 local function kind_file_Writing(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(file.Writing, file.Writing))
+	--: returns(watching.ValueWrapper(file.Writing, file.Writing))
 	return file_watched.kinds.Writing(file_watcher(watcher))
 end
 local function walk_file_File(value, visitor)
@@ -91,7 +91,7 @@ local function walk_file_File(value, visitor)
 end
 local function kind_file_File(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(file.File, file.File))
+	--: returns(watching.ValueWrapper(file.File, file.File))
 	return file_watched.kinds.File(file_watcher(watcher))
 end
 
@@ -114,7 +114,7 @@ local function images_watcher(watcher)
 end
 local function kind_images_Image(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(images.Image, images_watched.Image))
+	--: returns(watching.ValueWrapper(images.Image, images_watched.Image))
 	return images_watched.kinds.Image(images_watcher(watcher))
 end
 
@@ -152,7 +152,7 @@ local function films_visitor(visitor)
 end
 local function kind_films_About(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(films.About, films_watched.About))
+	--: returns(watching.ValueWrapper(films.About, films_watched.About))
 	return films_watched.kinds.About(films_watcher(watcher))
 end
 local function walk_films_Film(value, visitor)
@@ -163,14 +163,14 @@ local function walk_films_Film(value, visitor)
 end
 local function kind_films_Film(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(films.Film, films_watched.Film))
+	--: returns(watching.ValueWrapper(films.Film, films_watched.Film))
 	return films_watched.kinds.Film(films_watcher(watcher))
 end
 
 function kinds.PictureFormat(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(saving.PictureFormat, saving.PictureFormat))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(saving.PictureFormat, saving.PictureFormat))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.PictureFormat(value)
 	--: is(value, saving.PictureFormat)
@@ -180,8 +180,8 @@ end
 
 function kinds.Exact(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(saving.Exact, saving.Exact))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(saving.Exact, saving.Exact))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Exact(_)
 	--: is(_, saving.Exact)
@@ -191,8 +191,8 @@ end
 
 function kinds.AtMost(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(saving.AtMost, saving.AtMost))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(saving.AtMost, saving.AtMost))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.AtMost(value)
 	--: is(value, saving.AtMost)
@@ -202,8 +202,8 @@ end
 
 function kinds.Alike(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(saving.Alike, saving.Alike))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(saving.Alike, saving.Alike))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Alike(value)
 	--: is(value, saving.Alike)
@@ -213,8 +213,8 @@ end
 
 function kinds.Quality(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(saving.Quality, saving.Quality))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(saving.Quality, saving.Quality))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Quality(value)
 	--: is(value, saving.Quality)
@@ -226,14 +226,14 @@ end
 
 function kinds.PictureToSave(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(saving.PictureToSave, PictureToSave))
+	--: returns(watching.ValueWrapper(saving.PictureToSave, PictureToSave))
 	local function note(value)
 		--: is(value, saving.PictureToSave)
 		--: returns(PictureToSave)
-		local own = { image = kind_images_Image(watcher).note(value.image), format = value.format, quality = value.quality, about = kind_films_About(watcher).note(value.about), exif = watching.optional(watching.content(keeps(watcher, "PictureToSave.exif"))).note(value.exif), icc_profile = watching.optional(watching.content(keeps(watcher, "PictureToSave.icc_profile"))).note(value.icc_profile) } --: is(own, PictureToSave)
+		local own = { image = kind_images_Image(watcher).create_observed_value(value.image), format = value.format, quality = value.quality, about = kind_films_About(watcher).create_observed_value(value.about), exif = watching.optional(watching.content(keeps(watcher, "PictureToSave.exif"))).create_observed_value(value.exif), icc_profile = watching.optional(watching.content(keeps(watcher, "PictureToSave.icc_profile"))).create_observed_value(value.icc_profile) } --: is(own, PictureToSave)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.PictureToSave(value)
 	--: is(value, PictureToSave)
@@ -243,7 +243,7 @@ end
 
 function kinds.PictureSaver(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(saving.PictureSaver, saving.PictureSaver))
+	--: returns(watching.ValueWrapper(saving.PictureSaver, saving.PictureSaver))
 	local function unwrap(value)
 		--: is(value, saving.PictureSaver)
 		--: returns(saving.PictureSaver)
@@ -259,8 +259,8 @@ function kinds.PictureSaver(watcher)
 			name = value.name,
 			formats = value.formats,
 			save = function(given, told)
-			local given_noted = kinds.PictureToSave(watcher).note(given)
-			return watching.called(function(own_told) return own_save(kinds.PictureToSave(watcher).unwrap(given), own_told) end, watching.with_losses(watching.content(keeps(watcher, "PictureSaver.save"))), watcher.began, function(result)
+			local given_noted = kinds.PictureToSave(watcher).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_save(kinds.PictureToSave(watcher).unwrap(given), own_told) end, watching.with_losses(watching.content(keeps(watcher, "PictureSaver.save"))), watcher.began, function(result)
 				local call = { does = "saving.PictureSaver.save", on = on(), given = given_noted, result = result } --: is(call, PictureSaver_save)
 				return call
 			end)(told)
@@ -270,7 +270,7 @@ function kinds.PictureSaver(watcher)
 		PictureSaver_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.PictureSaver(value)
 	--: is(value, saving.PictureSaver)
@@ -287,7 +287,7 @@ end
 
 function kinds.NewFile(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(saving.NewFile, saving.NewFile))
+	--: returns(watching.ValueWrapper(saving.NewFile, saving.NewFile))
 	local function unwrap(value)
 		--: is(value, saving.NewFile)
 		--: returns(saving.NewFile)
@@ -301,8 +301,8 @@ function kinds.NewFile(watcher)
 		local function on() return kept[1] or value end
 		local wrapped = {
 			begin_writing = function(given, told)
-			local given_noted = kind_file_Coming(watcher).note(given)
-			return watching.called(function(own_told) return own_begin_writing(kind_file_Coming(watcher).unwrap(given), own_told) end, kind_file_Writing(watcher), watcher.began, function(result)
+			local given_noted = kind_file_Coming(watcher).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_begin_writing(kind_file_Coming(watcher).unwrap(given), own_told) end, kind_file_Writing(watcher), watcher.began, function(result)
 				local call = { does = "saving.NewFile.begin_writing", on = on(), given = given_noted, result = result } --: is(call, NewFile_begin_writing)
 				return call
 			end)(told)
@@ -312,7 +312,7 @@ function kinds.NewFile(watcher)
 		NewFile_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.NewFile(_)
 	--: is(_, saving.NewFile)
@@ -329,8 +329,8 @@ end
 
 function kinds.FilmFormat(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(saving.FilmFormat, saving.FilmFormat))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(saving.FilmFormat, saving.FilmFormat))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.FilmFormat(value)
 	--: is(value, saving.FilmFormat)
@@ -340,8 +340,8 @@ end
 
 function kinds.BitsPerSecond(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(saving.BitsPerSecond, saving.BitsPerSecond))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(saving.BitsPerSecond, saving.BitsPerSecond))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.BitsPerSecond(value)
 	--: is(value, saving.BitsPerSecond)
@@ -351,8 +351,8 @@ end
 
 function kinds.FilmQuality(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(saving.FilmQuality, saving.FilmQuality))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(saving.FilmQuality, saving.FilmQuality))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.FilmQuality(value)
 	--: is(value, saving.FilmQuality)
@@ -365,11 +365,11 @@ end
 
 function kinds.FilmToSave(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(saving.FilmToSave, FilmToSave))
+	--: returns(watching.ValueWrapper(saving.FilmToSave, FilmToSave))
 	local function note(value)
 		--: is(value, saving.FilmToSave)
 		--: returns(FilmToSave)
-		local own = { film = kind_films_Film(watcher).note(value.film), to = value.to, format = value.format, quality = value.quality, pictures_per_second = value.pictures_per_second, samples_per_second = value.samples_per_second, channels = value.channels } --: is(own, FilmToSave)
+		local own = { film = kind_films_Film(watcher).create_observed_value(value.film), to = value.to, format = value.format, quality = value.quality, pictures_per_second = value.pictures_per_second, samples_per_second = value.samples_per_second, channels = value.channels } --: is(own, FilmToSave)
 		return own
 	end
 	local function unwrap(value)
@@ -390,7 +390,7 @@ function kinds.FilmToSave(watcher)
 			channels = value.channels,
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, note = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
 end
 function texts.FilmToSave(value)
 	--: is(value, FilmToSave)
@@ -407,7 +407,7 @@ end
 
 function kinds.FilmSaver(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(saving.FilmSaver, saving.FilmSaver))
+	--: returns(watching.ValueWrapper(saving.FilmSaver, saving.FilmSaver))
 	local function unwrap(value)
 		--: is(value, saving.FilmSaver)
 		--: returns(saving.FilmSaver)
@@ -423,8 +423,8 @@ function kinds.FilmSaver(watcher)
 			name = value.name,
 			formats = value.formats,
 			save = function(given, told)
-			local given_noted = kinds.FilmToSave(watcher).note(given)
-			return watching.called(function(own_told) return own_save(kinds.FilmToSave(watcher).unwrap(given), own_told) end, watching.with_losses(kind_file_File(watcher)), watcher.began, function(result)
+			local given_noted = kinds.FilmToSave(watcher).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_save(kinds.FilmToSave(watcher).unwrap(given), own_told) end, watching.with_losses(kind_file_File(watcher)), watcher.began, function(result)
 				local call = { does = "saving.FilmSaver.save", on = on(), given = given_noted, result = result } --: is(call, FilmSaver_save)
 				return call
 			end)(told)
@@ -434,7 +434,7 @@ function kinds.FilmSaver(watcher)
 		FilmSaver_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.FilmSaver(value)
 	--: is(value, saving.FilmSaver)
@@ -451,7 +451,7 @@ end
 
 function kinds.FileToCut(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(saving.FileToCut, saving.FileToCut))
+	--: returns(watching.ValueWrapper(saving.FileToCut, saving.FileToCut))
 	local function unwrap(value)
 		--: is(value, saving.FileToCut)
 		--: returns(saving.FileToCut)
@@ -467,7 +467,7 @@ function kinds.FileToCut(watcher)
 			to_seconds = value.to_seconds,
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.FileToCut(value)
 	--: is(value, saving.FileToCut)
@@ -484,7 +484,7 @@ end
 
 function kinds.Cut(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(saving.Cut, saving.Cut))
+	--: returns(watching.ValueWrapper(saving.Cut, saving.Cut))
 	local function unwrap(value)
 		--: is(value, saving.Cut)
 		--: returns(saving.Cut)
@@ -499,7 +499,7 @@ function kinds.Cut(watcher)
 			to_seconds = value.to_seconds,
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Cut(value)
 	--: is(value, saving.Cut)
@@ -515,7 +515,7 @@ end
 
 function kinds.FilesToJoin(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(saving.FilesToJoin, saving.FilesToJoin))
+	--: returns(watching.ValueWrapper(saving.FilesToJoin, saving.FilesToJoin))
 	local function unwrap(value)
 		--: is(value, saving.FilesToJoin)
 		--: returns(saving.FilesToJoin)
@@ -529,7 +529,7 @@ function kinds.FilesToJoin(watcher)
 			to = kinds.NewFile(watcher).wrap(value.to),
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.FilesToJoin(value)
 	--: is(value, saving.FilesToJoin)
@@ -546,7 +546,7 @@ end
 
 function kinds.FilmCutter(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(saving.FilmCutter, saving.FilmCutter))
+	--: returns(watching.ValueWrapper(saving.FilmCutter, saving.FilmCutter))
 	local function unwrap(value)
 		--: is(value, saving.FilmCutter)
 		--: returns(saving.FilmCutter)
@@ -563,15 +563,15 @@ function kinds.FilmCutter(watcher)
 			name = value.name,
 			formats = value.formats,
 			cut = function(given, told)
-			local given_noted = kinds.FileToCut(watcher).note(given)
-			return watching.called(function(own_told) return own_cut(kinds.FileToCut(watcher).unwrap(given), own_told) end, watching.with_losses(kinds.Cut(watcher)), watcher.began, function(result)
+			local given_noted = kinds.FileToCut(watcher).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_cut(kinds.FileToCut(watcher).unwrap(given), own_told) end, watching.with_losses(kinds.Cut(watcher)), watcher.began, function(result)
 				local call = { does = "saving.FilmCutter.cut", on = on(), given = given_noted, result = result } --: is(call, FilmCutter_cut)
 				return call
 			end)(told)
 		end,
 			join = function(given, told)
-			local given_noted = kinds.FilesToJoin(watcher).note(given)
-			return watching.called(function(own_told) return own_join(kinds.FilesToJoin(watcher).unwrap(given), own_told) end, watching.with_losses(kind_file_File(watcher)), watcher.began, function(result)
+			local given_noted = kinds.FilesToJoin(watcher).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_join(kinds.FilesToJoin(watcher).unwrap(given), own_told) end, watching.with_losses(kind_file_File(watcher)), watcher.began, function(result)
 				local call = { does = "saving.FilmCutter.join", on = on(), given = given_noted, result = result } --: is(call, FilmCutter_join)
 				return call
 			end)(told)
@@ -581,7 +581,7 @@ function kinds.FilmCutter(watcher)
 		FilmCutter_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.FilmCutter(value)
 	--: is(value, saving.FilmCutter)

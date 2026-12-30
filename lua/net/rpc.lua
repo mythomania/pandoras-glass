@@ -18,10 +18,10 @@ local M = {}
 
 --: local Json = json.Json
 --: local Fields = schema.Fields
---: Failure = { code = Number, message = String, data = Json }
---: Done = Function({ Optional(Json), Optional(Failure) }, {})
---: SlowQuestion = { id = Json, method = String, params = Fields, answer = Function({ Optional(Json) }, {}), fail_with = Function({ Number, String }, {}) }
---: Peer = { ask = Function({ String, Fields, Done }, { Number }), note = Function({ String, Fields }, {}), got = Function({ String }, {}), fail = Function({}, {}), forget = Function({ Number }, {}) }
+--: ErrorObject = { code = Number, message = String, data = Json }
+--: Done = Function({ Optional(Json), Optional(ErrorObject) }, {})
+--: SlowQuestion = { id = Json, method = String, params = Fields, respond = Function({ Optional(Json) }, {}), fail_with = Function({ Number, String }, {}) }
+--: Peer = { ask = Function({ String, Fields, Done }, { Number }), send_notification = Function({ String, Fields }, {}), handle_message = Function({ String }, {}), fail = Function({}, {}), forget = Function({ Number }, {}) }
 
 local DEEPEST = 256
 local NONE = { is = "null" }
@@ -64,7 +64,7 @@ function M.peer(send, on_note, on_question, on_slow_question)
 				-- Section 5.1.
 				refuse(-32601, "there is no " .. method)
 			end
-			if on_slow_question and on_slow_question({ id = id, method = method, params = params, answer = reply, fail_with = refuse }) then return end
+			if on_slow_question and on_slow_question({ id = id, method = method, params = params, respond = reply, fail_with = refuse }) then return end
 			return reply(on_question(method, params))
 		end
 		local number = type(id) == "number" and id or 0
@@ -87,12 +87,12 @@ function M.peer(send, on_note, on_question, on_slow_question)
 			write({ id = id, method = method, params = { is = "object", fields = params } })
 			return id
 		end,
-		note = function(method, params)
+		send_notification = function(method, params)
 			--: is(method, String)
 			--: is(params, Fields)
 			write({ method = method, params = { is = "object", fields = params } })
 		end,
-		got = function(text)
+		handle_message = function(text)
 			--: is(text, String)
 			local message, why = json.read(text, DEEPEST)
 			if message == nil then error(why or "not JSON", 0) end

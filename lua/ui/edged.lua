@@ -6,13 +6,13 @@ local elements = require("ui.elements")
 
 --: Of = Function({}, { Optional(Number), Number })
 
-local OVER = { widths = function(children) return children.at(1):widths() end, place = function(children, room)
+local OVER = { measure_intrinsic_widths = function(children) return children.get_child(1):measure_intrinsic_widths() end, place_children = function(children, room)
 	for i = 1, children.count do
-		children.at(i):measure(room.w, room.h)
-		children.at(i):put(0, 0)
+		children.get_child(i):measure(room.w, room.h)
+		children.get_child(i):set_position(0, 0)
 	end
 	return room.w, room.h or 0
-end } --: is(OVER, elements.Arrange)
+end } --: is(OVER, elements.LayoutManager)
 
 local function line(list, w, h, args) list:round_rect(0, 0, w, h, args[2] or 0, 0, 1, args[1] or 0) end
 --: is(line, elements.Draw)
@@ -27,7 +27,7 @@ return function(of)
 		if not is_free then round = 0 end
 		local children = { root } --: is(children, List(elements.Element))
 		if color and has_none then children[2] = { kind = "drawing", w = 0, h = 0, draw = line, args = { color, round } } end
-		return { kind = "group", arrange = OVER, children = children, clip = round > 0 and { border = 0, round = round } or nil }
+		return { kind = "group", arrange = OVER, children = children, clip = round > 0 and { border = 0, corner_radius = round } or nil }
 	end
 	return frame
 end

@@ -15,14 +15,14 @@ local way = require("pdog.way")
 
 local M = {}
 
---: local Own = thing_windows.Own
+--: local Own = thing_windows.ResourceWindow
 --: local ImageToConvert = converting.ImageToConvert
 --: ConvertingPicturesOptions = { image_converting = converting.ManyConverting, note_written = Function({ String, List(way.Brought), doing.Done }, {}), path_address = Function({ String }, { String }), shown_cancel_key = Function({}, { Optional(String) }), note_busy = Function({ Number }, {}),
---:   now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}) }
---: extends(ConvertingPicturesOptions, results.Tools)
+--:   now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}) }
+--: extends(ConvertingPicturesOptions, results.EventLoop)
 --: RunningConversion = { for_window = Own, stop_running = Function({}, {}) }
 --: ConvertedMany = Function({ Optional(way.Change), String, List(converting.ConvertOutcome) }, {})
---: ConvertingPictures = { start_converting = Function({ List(ImageToConvert), picture_formats.How, Own, ConvertedMany }, {}), stop_converting = Function({ Own }, { Boolean }) }
+--: ConvertingPictures = { start_converting = Function({ List(ImageToConvert), picture_formats.ImageFormatOptions, Own, ConvertedMany }, {}), stop_converting = Function({ Own }, { Boolean }) }
 
 local PROGRESS_MS = 500
 -- So many kinds of loss are said at the end.
@@ -45,7 +45,7 @@ function M.new(o)
 	local all_working = {} --: is(all_working, List(RunningConversion))
 
 	local function convert(all, how, from, told)
-		--: is(all, List(ImageToConvert)); is(how, picture_formats.How); is(from, Own); is(told, ConvertedMany)
+		--: is(all, List(ImageToConvert)); is(how, picture_formats.ImageFormatOptions); is(from, Own); is(told, ConvertedMany)
 		--: returns()
 		local copies, failed, losses, lost_counts = {}, {}, {}, {} --: is(copies, List(way.Brought)); is(failed, List(converting.ConvertOutcome)); is(losses, List(String)); is(lost_counts, Map(String, Number))
 		local is_over, is_stopped, done_count = false, false, 0
@@ -60,10 +60,10 @@ function M.new(o)
 			--: returns()
 			if is_over then return end
 			local key = o.shown_cancel_key()
-			from.say(is_stopped and "Stopping…" or ("Converting: %d of %d…"):format(done_count, #all) .. (key and " To stop, press " .. key .. "." or ""))
-			o.wake(show, o.now_ms() + PROGRESS_MS)
+			from.show_message(is_stopped and "Stopping…" or ("Converting: %d of %d…"):format(done_count, #all) .. (key and " To stop, press " .. key .. "." or ""))
+			o.schedule(show, o.now_ms() + PROGRESS_MS)
 		end
-		o.wake(show, o.now_ms() + PROGRESS_MS)
+		o.schedule(show, o.now_ms() + PROGRESS_MS)
 		stop = o.image_converting.convert_images(all, how, function(outcome)
 			done_count = done_count + 1
 			local original, copy = outcome.converted_image, outcome.converted_copy

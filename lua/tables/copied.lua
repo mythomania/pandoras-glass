@@ -44,7 +44,7 @@ local function from_json(value)
 	elseif type(bytes) == "string" then return { is = "bytes", bytes = bytes:gsub("%x%x", function(two) return string.char(tonumber(two, 16) or 0) end), size = type(size) == "number" and size or nil }
 	elseif type(integer) == "string" then return { is = "integer", digits = integer }
 	elseif type(moment) == "string" then return { is = "moment", text = moment }
-	elseif type(formula) == "string" then return { is = "formula", source = formula, result = nil } end
+	elseif type(formula) == "string" then return { is = "formula", source = formula, cached_value = nil } end
 	return tables.NOTHING
 end
 
@@ -93,7 +93,7 @@ function M.html(rows)
 	for _, row in ipairs(rows) do
 		out[#out + 1] = "<tr>"
 		for _, value in ipairs(row) do
-			local kind, text = tables.kind(value), tables.text(value)
+			local kind, text = tables.get_value_type(value), tables.text(value)
 			local mark = kind == "text" and text ~= "" and TEXT or kind == "number" and (NUMBER:gsub("%%s", text)) or ""
 			out[#out + 1] = "<td" .. mark .. ">" .. text:gsub("[&<>]", ESCAPED):gsub("\r\n?", "\n"):gsub("\n", "<br>") .. "</td>"
 		end

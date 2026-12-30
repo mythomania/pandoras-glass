@@ -140,7 +140,7 @@ function plan.param(how, label)
 		is_on_stack = false, slot = { of = 0, name = "", index = 0 } }
 end
 
-function plan.result(how, from)
+function plan.create_result(how, from)
 	--: is(how, String); is(from, Number)
 	--: returns(Result)
 	return { how = how, from = from, type = "", memory = "", kind = "", nullable = false, length = 0, times = 1,

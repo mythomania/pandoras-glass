@@ -8,7 +8,7 @@ local wire = require("dbus.wire")
 
 local NAME = "org.freedesktop.GeoClue2.Location"
 
---: Struct_tt = { item1 = wire.Whole, item2 = wire.Whole }
+--: Struct_tt = { item1 = wire.Integer64, item2 = wire.Integer64 }
 -- Each may be missing: many programs leave out what they don't have, and what isn't of the type that was described is left out here.
 --: Properties = { Latitude = Optional(Number),
 --:     Longitude = Optional(Number),
@@ -33,64 +33,64 @@ function reading.SttE(from)
 end
 
 function read.Latitude(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Latitude", "d", calls.reading.d, options, done)
+	return calls.read(object, NAME, "Latitude", "d", calls.readers.d, options, done)
 end
 
 function read.Longitude(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Longitude", "d", calls.reading.d, options, done)
+	return calls.read(object, NAME, "Longitude", "d", calls.readers.d, options, done)
 end
 
 function read.Accuracy(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Accuracy", "d", calls.reading.d, options, done)
+	return calls.read(object, NAME, "Accuracy", "d", calls.readers.d, options, done)
 end
 
 function read.Altitude(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Altitude", "d", calls.reading.d, options, done)
+	return calls.read(object, NAME, "Altitude", "d", calls.readers.d, options, done)
 end
 
 function read.Speed(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Speed", "d", calls.reading.d, options, done)
+	return calls.read(object, NAME, "Speed", "d", calls.readers.d, options, done)
 end
 
 function read.Heading(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Heading", "d", calls.reading.d, options, done)
+	return calls.read(object, NAME, "Heading", "d", calls.readers.d, options, done)
 end
 
 function read.Description(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Description", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "Description", "s", calls.readers.s, options, done)
 end
 
 function read.Timestamp(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Struct_tt), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Timestamp", "(tt)", reading.SttE, options, done)
@@ -166,13 +166,13 @@ end
 
 -- All of its properties, now and whenever some change (dbus.live).
 local function follow(object, options, tell)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
-	--: returns(live.Live)
+	--: returns(live.MirrorSubscription)
 	local none = {}
 	--: is(none, Properties)
-	return live.kept(object, NAME, options, none, read_onto, tell)
+	return live.mirror_typed_properties(object, NAME, options, none, read_onto, tell)
 end
 
 return { read = read, NAME = NAME, follow = follow }

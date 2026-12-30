@@ -49,8 +49,8 @@
 --     it returns if it isn't the program that has ended, and why: terminals.places
 local results = require("results")
 
---: local Running = results.Running
---: local Nothing = results.Nothing
+--: local Running = results.Operation
+--: local Nothing = results.NoValue
 --: Numbered = { is = "numbered", number = Number }
 --: Exact = { is = "exact", red = Number, green = Number, blue = Number }
 --: Color = OneOf(Numbered, Exact)
@@ -78,14 +78,14 @@ local results = require("results")
 --: Cursor = { column = Number, row = Number, shape = CursorShape, blinks = Boolean }
 --: Returned = { is = "returned", exit_code = Number }
 --: WasEnded = { is = "was ended", signal = Number }
---: EndUnclear = { is = "unclear", why = String }
---: Ending = OneOf(Returned, WasEnded, EndUnclear)
+--: EndUnclear = { is = "unclear", error_message = String }
+--: ExitStatus = OneOf(Returned, WasEnded, EndUnclear)
 --: PaletteColor = { number = Number, red_green_blue = Number }
 --: ChangedColors = { text = Optional(Number), back = Optional(Number), cursor = Optional(Number), palette = List(PaletteColor) }
 --: Awaited = OneOf("a command", "a password")
 --: WayState = OneOf("going", "failed", "paused")
 --: Progress = { state = WayState, percent = Optional(Number) }
---: Screen = { columns = Number, rows = List(Row), cursor = Optional(Cursor), title = results.Content(String), directory = results.Content(String), is_whole_page = Boolean, takes_pointer = Boolean, takes_wheel = Boolean, knows_pasting = Boolean, colors = ChangedColors, waits_for = Optional(Awaited), progress = Optional(Progress), ending = Optional(Ending) }
+--: Screen = { columns = Number, rows = List(Row), cursor = Optional(Cursor), title = results.Content(String), directory = results.Content(String), is_whole_page = Boolean, takes_pointer = Boolean, takes_wheel = Boolean, knows_pasting = Boolean, colors = ChangedColors, waits_for = Optional(Awaited), progress = Optional(Progress), ending = Optional(ExitStatus) }
 --: Seen = { is = "seen", screen = Screen }
 --: Rang = { is = "rang" }
 --: Notified = { is = "notified", title = results.Content(String), text = results.Content(String) }
@@ -95,11 +95,11 @@ local results = require("results")
 --: Happening = OneOf(Seen, Rang, Notified, CommandEnded, WantsToCopy)
 --: Typed = { text = results.Password(String) }
 --: Paste = { text = results.Content(String), may_run_lines = Boolean }
---: History = { list_lines = results.ReadOnly(Function({ results.Told(results.Part(Line)) }, { Running })), forget = Optional(results.Idempotent(results.Destructive(Function({ results.Told(Nothing) }, { Running })))) }
---: Terminal = { name = String, is_same_as = Function({ Terminal }, { Boolean }), follow = results.ReadOnly(Function({ results.Follower(Happening) }, { Running })), read_screen = results.ReadOnly(Function({ results.Told(Screen) }, { Running })), type_text = Function({ Typed, results.Told(Nothing) }, { Running }), press = Function({ Press, results.Told(Nothing) }, { Running }), paste = Function({ Paste, results.Told(Nothing) }, { Running }), tell_focus = Optional(results.Idempotent(Function({ Focus, results.Told(Nothing) }, { Running }))), point = Optional(Function({ Point, results.Told(Nothing) }, { Running })), resize = Optional(results.Idempotent(Function({ Size, results.Told(Nothing) }, { Running }))), rename = Optional(results.Idempotent(Function({ String, results.Told(Nothing) }, { Running }))), ask_to_end = results.Idempotent(Function({ results.Told(Nothing) }, { Running })), end_now = results.Idempotent(results.Destructive(Function({ results.Told(Nothing) }, { Running }))), remove = results.Idempotent(results.Destructive(Function({ results.Told(Nothing) }, { Running }))), history = Optional(History) }
+--: History = { list_lines = results.ReadOnly(Function({ results.ResultCallback(results.ListPage(Line)) }, { Running })), forget = Optional(results.Idempotent(results.Destructive(Function({ results.ResultCallback(Nothing) }, { Running })))) }
+--: Terminal = { name = String, is_same_as = Function({ Terminal }, { Boolean }), follow = results.ReadOnly(Function({ results.Follower(Happening) }, { Running })), read_screen = results.ReadOnly(Function({ results.ResultCallback(Screen) }, { Running })), type_text = Function({ Typed, results.ResultCallback(Nothing) }, { Running }), press = Function({ Press, results.ResultCallback(Nothing) }, { Running }), paste = Function({ Paste, results.ResultCallback(Nothing) }, { Running }), tell_focus = Optional(results.Idempotent(Function({ Focus, results.ResultCallback(Nothing) }, { Running }))), point = Optional(Function({ Point, results.ResultCallback(Nothing) }, { Running })), resize = Optional(results.Idempotent(Function({ Size, results.ResultCallback(Nothing) }, { Running }))), rename = Optional(results.Idempotent(Function({ String, results.ResultCallback(Nothing) }, { Running }))), ask_to_end = results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running })), kill_process = results.Idempotent(results.Destructive(Function({ results.ResultCallback(Nothing) }, { Running }))), remove = results.Idempotent(results.Destructive(Function({ results.ResultCallback(Nothing) }, { Running }))), history = Optional(History) }
 --: Variable = { name = String, value = results.Password(String) }
 --: UnclearCode = { exit_code = Number, why = String }
---: NewTerminal = { name = String, words = List(String), directory = String, environment = List(Variable), size = Size, unclear_codes = List(UnclearCode) }
---: Terminals = { list = results.ReadOnly(Function({ results.Told(List(Terminal)) }, { Running })), start = Function({ NewTerminal, results.Told(Terminal) }, { Running }), follow_list = results.ReadOnly(Function({ results.Follower(List(Terminal)) }, { Running })) }
+--: NewTerminal = { name = String, program_and_arguments = List(String), directory = String, environment = List(Variable), size = Size, unclear_codes = List(UnclearCode) }
+--: Terminals = { list = results.ReadOnly(Function({ results.ResultCallback(List(Terminal)) }, { Running })), start = Function({ NewTerminal, results.ResultCallback(Terminal) }, { Running }), follow_list = results.ReadOnly(Function({ results.Follower(List(Terminal)) }, { Running })) }
 
 return {}

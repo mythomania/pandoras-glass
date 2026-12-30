@@ -42,8 +42,8 @@ local HIDDEN_MS = 5000
 -- The nearest that is drawn, as a part of the farthest.
 local NEAREST = 1e-3
 
---: Options = { browser = browsers.Window, models = Function({ Function({ model_views.ModelViews }, {}) }, {}), buffers = asking.Buffers, file_of = Function({ thing.Thing }, { files.File }),
---:     canvas_shown = Function({ Function({}, { controls.Is }), Function({ Number, Number }, {}), Function({ browsers.HTMLCanvasElement }, {}) }, { shown.Shown }),
+--: Options = { browser = browsers.Window, models = Function({ Function({ model_views.ModelViews }, {}) }, {}), buffers = asking.Buffers, file_of = Function({ thing.Resource }, { files.File }),
+--:     canvas_shown = Function({ Function({}, { controls.ControlProperties }), Function({ Number, Number }, {}), Function({ browsers.HTMLCanvasElement }, {}) }, { shown.DocumentView }),
 --:     picture_at = Function({ String, Number, Number }, { paints.Image }) }
 -- What the program's uniforms are called there.
 --: Uniforms = Map(String, browsers.WebGLUniformLocation)
@@ -268,18 +268,18 @@ return function(o)
 	end
 
 	local function open(around, told)
-		--: is(around, way.Around); is(told, Function({ Optional(model_way.Opened), Optional(String) }, {}))
+		--: is(around, way.ViewerContext); is(told, Function({ Optional(model_way.OpenedModel), Optional(String) }, {}))
 		--: returns()
-		local file = o.file_of(around.part)
+		local file = o.file_of(around.viewed_part)
 		o.models(function(own)
 			own.limits(function(limited)
 				local limits = limited.is == "done" and limited.value or USUAL
 				own.describe(file, function(read)
-					if read.is ~= "done" then return told(nil, results.why(read)) end
+					if read.is ~= "done" then return told(nil, results.error_message_from_result(read)) end
 					local d = read.value
 					local fold = { scale = d.scale, center = d.center } --: is(fold, folds.Fold)
-					local lacks = {} --: is(lacks, List(model_way.Lack))
-					for i, lack in ipairs(d.lacks) do lacks[i] = { text = lack.text, is_minor = lack.is_minor } end
+					local lacks = {} --: is(lacks, List(model_way.ModelWarning))
+					for i, lack in ipairs(d.warnings) do lacks[i] = { text = lack.text, is_minor = lack.is_minor } end
 					local canvas, card, trouble = nil, nil, nil
 					--: is(canvas, Optional(browsers.HTMLCanvasElement)); is(card, Optional(Card)); is(trouble, Optional(String))
 					local is_closed, is_lost, round, is_started = false, false, 0, false
@@ -417,7 +417,7 @@ return function(o)
 						if run == 0 then return end
 						local at = asked[run] or 0
 						asked[run] = at + model_views.PIECE
-						own.geometry({ file = file, is_indices = run == 2, at = at }, function(there)
+						own.geometry({ file = file, is_indices = run == 2, start_byte = at }, function(there)
 							local now = card
 							if mine ~= round or is_closed or not now then return end
 							local buffer = there.is == "done" and o.buffers.take(there.value) or nil
@@ -444,7 +444,7 @@ return function(o)
 					local function ask_still(mine)
 						--: is(mine, Number)
 						--: returns()
-						own.small({ file = file, side = STILL }, function(there)
+						own.render_thumbnail({ file = file, max_size_px = STILL }, function(there)
 							local buffer = there.is == "done" and o.buffers.take(there.value) or nil
 							if not buffer or mine ~= round or is_closed then return end
 							browser.createImageBitmap(browser.Blob.new({ browser.Uint8Array.new(buffer) }, { type = "image/png" }))["then"](function(bitmap)
@@ -540,7 +540,7 @@ return function(o)
 					end
 	
 					local function attribute(gl, at, run, parts)
-						--: is(gl, browsers.WebGL2RenderingContext); is(at, Number); is(run, Optional(model_views.Run)); is(parts, Number)
+						--: is(gl, browsers.WebGL2RenderingContext); is(at, Number); is(run, Optional(model_views.BufferAccessor)); is(parts, Number)
 						--: returns()
 						if not run then
 							gl.disableVertexAttribArray(at)
@@ -549,7 +549,7 @@ return function(o)
 							return gl.vertexAttrib4f(at, value, value, value, 1)
 						end
 						gl.enableVertexAttribArray(at)
-						gl.vertexAttribPointer(at, min(parts, run.parts), type_of(gl, run.kind), run.is_normalized, run.stride, run.at)
+						gl.vertexAttribPointer(at, min(parts, run.component_count), type_of(gl, run.component_type), run.is_normalized, run.stride, run.byte_offset)
 					end
 					local function wrap_of(gl, how)
 						--: is(gl, browsers.WebGL2RenderingContext); is(how, String)
@@ -557,7 +557,7 @@ return function(o)
 						return how == "clamp" and gl.CLAMP_TO_EDGE or how == "mirror" and gl.MIRRORED_REPEAT or gl.REPEAT
 					end
 					local function set_part(now, part)
-						--: is(now, Card); is(part, model_views.Part)
+						--: is(now, Card); is(part, model_views.MeshPrimitive)
 						--: returns()
 						local gl, uniforms = now.gl, now.uniforms
 						attribute(gl, 0, part.position, 3)
@@ -629,8 +629,8 @@ return function(o)
 						gl.depthFunc(clip and gl.GREATER or gl.LESS)
 						gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
 						gl.useProgram(now.program)
-						local to_screen, eye = folds.folded(fold, projection.to_screen, projection.eye)
-						gl.uniformMatrix4fv(uniforms.to_screen, false, clip and for_reversed(to_screen) or for_gl(to_screen, projection.eye, d.least, d.most))
+						local to_screen, eye = folds.folded(fold, projection.to_screen, projection.eye_position)
+						gl.uniformMatrix4fv(uniforms.to_screen, false, clip and for_reversed(to_screen) or for_gl(to_screen, projection.eye_position, d.bounds_min, d.bounds_max))
 						gl.uniform3f(uniforms.eye, eye[1] or 0, eye[2] or 0, eye[3] or 0)
 						local light = projection.light or shading.LIGHT
 						gl.uniform3f(uniforms.light, light[1] or 0, light[2] or 0, light[3] or 0)
@@ -640,12 +640,12 @@ return function(o)
 						gl.bindBuffer(gl.ARRAY_BUFFER, now.vertices)
 						gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, now.indices)
 						local last = 0
-						for _, one in ipairs(d.draws) do
-							local part = d.parts[one.part]
+						for _, one in ipairs(d.draw_calls) do
+							local part = d.mesh_primitives[one.primitive_index]
 							if part and part.vertex_end <= (have[1] or 0) and part.index_end <= (have[2] or 0) then
-								if one.part ~= last then
+								if one.primitive_index ~= last then
 									set_part(now, part)
-									last = one.part
+									last = one.primitive_index
 									if part.alpha_mode == "blend" then
 										gl.enable(gl.BLEND)
 										gl.depthMask(false)
@@ -658,17 +658,17 @@ return function(o)
 								gl.uniform1f(uniforms.turned, one.is_mirrored and 1 or 0)
 								local mode = part.mode == "triangle_strip" and gl.TRIANGLE_STRIP or part.mode == "triangle_fan" and gl.TRIANGLE_FAN or gl.TRIANGLES
 								local indices = part.indices
-								if indices then gl.drawElements(mode, part.count, type_of(gl, indices.kind), indices.at) else gl.drawArrays(mode, 0, part.count) end
+								if indices then gl.drawElements(mode, part.count, type_of(gl, indices.component_type), indices.byte_offset) else gl.drawArrays(mode, 0, part.count) end
 							end
 						end
 						present(now, frame)
 						done(true, nil)
 					end
 	
-					local all = {} --: is(all, List(cameras.Standing))
-					for i, camera in ipairs(d.cameras) do all[i] = { name = camera.name, field = camera.field, pose = camera.pose, half = camera.half } end
-					local opened = { cameras = all, front = d.front, lacks = lacks, show = function(done)
-						local out = { least = d.least, most = d.most, lacks = lacks, draw = draw, changed = function(hear) hears[#hears + 1] = hear end, load = nil } --: is(out, model_way.Shown)
+					local all = {} --: is(all, List(cameras.FileCamera))
+					for i, camera in ipairs(d.cameras) do all[i] = { name = camera.name, field = camera.field, pose = camera.pose, orthographic_half_height = camera.orthographic_half_height } end
+					local opened = { cameras = all, front = d.front, warnings = lacks, create_renderer = function(done)
+						local out = { bounds_min = d.bounds_min, bounds_max = d.bounds_max, warnings = lacks, draw = draw, subscribe_to_changes = function(hear) hears[#hears + 1] = hear end, load = nil } --: is(out, model_way.ModelRenderer)
 						if is_heavy then
 							out.load = function()
 								if not is_heavy then return end
@@ -699,7 +699,7 @@ return function(o)
 						now.gl.deleteBuffer(now.vertices)
 						now.gl.deleteBuffer(now.indices)
 						for _, texture in pairs(now.textures) do now.gl.deleteTexture(texture) end
-					end } --: is(opened, model_way.Opened)
+					end } --: is(opened, model_way.OpenedModel)
 					told(opened, nil)
 				end)
 			end)
@@ -707,10 +707,10 @@ return function(o)
 	end
 
 	local function small(side, told, of)
-		--: is(side, Number); is(told, Function({ Optional(way.Small) }, {})); is(of, way.SmallOf)
+		--: is(side, Number); is(told, Function({ Optional(way.Thumbnail) }, {})); is(of, way.ThumbnailRequest)
 		--: returns()
 		o.models(function(own)
-			own.small({ file = o.file_of(of.part), side = max(1, floor(side)) }, function(there)
+			own.render_thumbnail({ file = o.file_of(of.viewed_part), max_size_px = max(1, floor(side)) }, function(there)
 				local buffer = there.is == "done" and o.buffers.take(there.value) or nil
 				if not buffer then return told(nil) end
 				local blob = browser.Blob.new({ browser.Uint8Array.new(buffer) }, { type = "image/png" })
@@ -722,6 +722,6 @@ return function(o)
 			end)
 		end)
 	end
-	local opener = { open = open, small = small } --: is(opener, model_way.Opener)
+	local opener = { open = open, create_thumbnail = small } --: is(opener, model_way.Opener)
 	return opener
 end

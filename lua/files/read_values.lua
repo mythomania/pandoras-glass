@@ -26,25 +26,25 @@ local M = {}
 --: local Property = property.Property
 --: Tools = {
 --:   now_ms = Function({}, { Number }),
---:   wake = Function({ Function({}, {}), Optional(Number) }, {}),
+--:   schedule = Function({ Function({}, {}), Optional(Number) }, {}),
 --: }
 --: Asked = {
 --:   name = String,
---:   mark = String,
+--:   version_tag = String,
 --: }
 --: Saved = {
 --:   read = Function({}, { Optional(String) }),
 --:   write = Function({ String }, {}),
 --: }
 --: Options = {
---:   tools = Tools,
+--:   event_loop = Tools,
 --:   reader = file_finding.ReadProperties,
 --:   names = List(String),
---:   file_of = Function({ String, String, Function({ Optional(files.File) }, {}) }, {}),
---:   at_once = Number,
+--:   find_file = Function({ String, String, Function({ Optional(files.File) }, {}) }, {}),
+--:   max_concurrent_reads = Number,
 --:   most_kept = Number,
 --:   indexed = Optional(Function({ String, List(Asked), Function({ Optional(Map(Number, List(Property))) }, {}) }, {})),
---:   saved = Optional(Saved),
+--:   cache_storage = Optional(Saved),
 --:   most_saved = Number,
 --: }
 -- from: "index": an index has it. "read": it was read here. "saved": it was read before a restart, and no index was asked about it since. "failed": it couldn't be read
@@ -70,10 +70,10 @@ local M = {}
 --:   is_check = Boolean,
 --:   is_begun = Boolean,
 --: }
---: Named = {
---:   known = Function({ String, String, String }, { Optional(List(Property)) }),
---:   want = Function({ String, String, String, Function({}, {}), Boolean }, {}),
---:   stop = Function({}, {}),
+--: FilePropertyCache = {
+--:   find_cached_properties = Function({ String, String, String }, { Optional(List(Property)) }),
+--:   request_properties = Function({ String, String, String, Function({}, {}), Boolean }, {}),
+--:   cancel_queued_reads = Function({}, {}),
 --: }
 
 local NONE = {} --: is(NONE, List(Property))
@@ -84,8 +84,8 @@ local ASKED_AT_ONCE, SAVE_MS = 256, 5000
 
 function M.new(o)
 	--: is(o, Options)
-	--: returns(Named)
-	local tools, reader, indexed, saved = o.tools, o.reader, o.indexed, o.saved
+	--: returns(FilePropertyCache)
+	local tools, reader, indexed, saved = o.event_loop, o.reader, o.indexed, o.cache_storage
 	local wanted_names = {} --: is(wanted_names, Set(String))
 	for _, name in ipairs(o.names) do wanted_names[name] = true end
 	local version = reader.version .. "\0" .. table.concat(o.names, " ")
@@ -173,7 +173,7 @@ function M.new(o)
 		--: returns()
 		if is_saving or not saved then return end
 		is_saving = true
-		tools.wake(save, tools.now_ms() + SAVE_MS)
+		tools.schedule(save, tools.now_ms() + SAVE_MS)
 	end
 
 	local function keep(where, name, mark, all, how)
@@ -219,14 +219,14 @@ function M.new(o)
 			go_on()
 		end
 		running = running + 1
-		o.file_of(one.where, one.name, function(file)
+		o.find_file(one.where, one.name, function(file)
 			if not file then return done(NONE, "failed") end
 			reader.read(file, one.name, function(got) if got.is == "done" then done(only_wanted(got.value or NONE), "read") else done(NONE, "failed") end end)
 		end)
 	end
 	go_on = function()
 		--: returns()
-		while running < o.at_once do
+		while running < o.max_concurrent_reads do
 			local one = table.remove(first)
 			if not one then
 				one = rest[from]
@@ -255,7 +255,7 @@ function M.new(o)
 				local some, names, since = {}, {}, stops --: is(some, List(Wanted)); is(names, List(Asked))
 				for i = at, math.min(#list, at + ASKED_AT_ONCE - 1) do
 					local one = list[i]
-					if one then some[#some + 1], names[#names + 1] = one, { name = one.name, mark = one.mark } end
+					if one then some[#some + 1], names[#names + 1] = one, { name = one.name, version_tag = one.mark } end
 				end
 				ask(where, names, function(found)
 					for i, one in ipairs(some) do
@@ -288,13 +288,13 @@ function M.new(o)
 		asking[one.where] = list
 		if is_asking then return end
 		is_asking = true
-		tools.wake(ask_index, tools.now_ms())
+		tools.schedule(ask_index, tools.now_ms())
 	end
 
-	local own = { known = function(where, name, mark)
+	local own = { find_cached_properties = function(where, name, mark)
 		local entry = entry_of(where, name, mark)
 		return entry and entry.properties
-	end, want = function(where, name, mark, told, is_first)
+	end, request_properties = function(where, name, mark, told, is_first)
 		local entry = entry_of(where, name, mark)
 		if entry then
 			if entry.from == "saved" then
@@ -323,7 +323,7 @@ function M.new(o)
 		if indexed then return ask_index_soon(one) end
 		if is_first then first[#first + 1] = one else rest[#rest + 1] = one end
 		go_on()
-	end, stop = function()
+	end, cancel_queued_reads = function()
 		stops = stops + 1
 		for _, one in ipairs(first) do if asked[one.id] == one then asked[one.id] = nil end end
 		for i = from, #rest do
@@ -340,7 +340,7 @@ function M.new(o)
 			end
 		end
 		first, rest, from = {}, {}, 1
-	end } --: is(own, Named)
+	end } --: is(own, FilePropertyCache)
 	return own
 end
 

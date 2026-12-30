@@ -7,7 +7,7 @@ local services = require("dbus.service")
 local values = require("dbus.values")
 
 local PATH = "/org/freedesktop/portal/desktop"
-local OPTIONS = { within = bus_outcomes.WITHIN_MS } --: is(OPTIONS, services.Options)
+local OPTIONS = { timeout_ms = bus_outcomes.WITHIN_MS } --: is(OPTIONS, services.CallOptions)
 
 --: Source = { namespace = String, key = String, is_still = Function({ values.Value }, { Boolean }) }
 -- The cross-desktop setting is newer than the other ones, which are specific to a desktop and passed on unchanged. One of them is enough.

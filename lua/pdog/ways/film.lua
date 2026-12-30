@@ -42,9 +42,9 @@ local kinds = require("files.kinds")
 
 --: local Json = json.Json
 --: Options = {
---:   open = Function({ films.From, films.Opened }, {}),
---:   play = Function({ films.Film, Optional(players.Wanted) }, { players.Player }),
---:   small = Function({ films.From, Number, Function({ Optional(raster.Image) }, {}) }, {}),
+--:   open = Function({ films.VideoSource, films.VideoOpenedCallback }, {}),
+--:   play = Function({ films.Film, Optional(players.PlayerOptions) }, { players.Player }),
+--:   small = Function({ films.VideoSource, Number, Function({ Optional(raster.Image) }, {}) }, {}),
 --:   path_of = Function({ String }, { Optional(String) }),
 --:   beside = Function({ String }, { List(Beside) }),
 --:   facts = Optional(Function({ String, Function({ Optional(film_facts.Facts) }, {}) }, {})),
@@ -57,7 +57,7 @@ local kinds = require("files.kinds")
 --:   peaks_of = Optional(Function({ String, Optional(Function({}, {})) }, { Optional(films.Peaks), Boolean })),
 --:   wave_color = Optional(Function({}, { Number })),
 --:   peaks = Optional(Function({ String, Number, Optional(Function({}, {})) }, { Optional(toolbars.Wave) })),
---:   shared = Optional(Function({ way.Around, spectrograms.Playing }, {})),
+--:   shared = Optional(Function({ way.ViewerContext, spectrograms.Playing }, {})),
 --: }
 --: Volumes = { first = Function({}, { Number }), master = Function({}, { Number }), set_master = Function({ Number }, {}), set_first = Function({ Number }, {}) }
 --: Named = { title = String, language = String }
@@ -149,28 +149,28 @@ function Large:draw(list, w, h, seen, scale)
 	--: returns()
 	self.paint(list, w, h, seen, scale)
 end
---: extends(Large, shown.Large)
+--: extends(Large, shown.LargeImage)
 
 return function(o)
 	--: is(o, Options)
 	local function open(around, told)
-		--: is(around, way.Around); is(told, Function({ Optional(way.View) }, {}))
+		--: is(around, way.ViewerContext); is(told, Function({ Optional(way.View) }, {}))
 		--: returns()
 		around.begins(function(begins)
 			-- Some picture formats use the containers of films.
 			if begins.is ~= "done" or not recognized.is(begins.value, "film") or recognized.is(begins.value, "picture") then return told(nil) end
-			local noted, all, now_ms, last_kept = changes.new(), around.kept:timers(), around.now_ms, kept_of(around.saved)
+			local noted, all, now_ms, last_kept = changes.new(), around.kept:timers(), around.now_ms, kept_of(around.saved_state)
 			-- Without it, the user has just opened the film, and it plays.
 			local volumes = o.volumes
 			local state = last_kept or { at = 0, volume = volumes and volumes.first() or 1, is_muted = false, speed = 1, sound = 0, text = nil } --: is(state, Kept)
 			local plays = last_kept == nil and not around.starts_still
 			-- It played in the window that it was moved here from.
 			if around.goes_on then
-				local worked, was_playing = pcall(function() return values.fields(around.saved).is_playing == true end)
+				local worked, was_playing = pcall(function() return values.fields(around.saved_state).is_playing == true end)
 				if worked and was_playing then plays = true end
 			end
 			local stage = o.stage
-			local handed = stage and not around.starts_still and stage.hand(around.at()) or nil
+			local handed = stage and not around.starts_still and stage.hand(around.get_address()) or nil
 			if handed then
 				state, plays = { at = handed.position, volume = handed.volume, is_muted = handed.is_muted, speed = handed.speed, sound = state.sound, text = state.text }, handed.is_playing
 			end
@@ -180,17 +180,17 @@ return function(o)
 			local placed = on_plane.new(around, "film", nil)
 
 			local function from()
-				--: returns(films.From)
-				return { path = o.path_of(around.at()), bytes = nil }
+				--: returns(films.VideoSource)
+				return { path = o.path_of(around.get_address()), bytes = nil }
 			end
 			-- A file that isn't on the disk is read as a whole.
 			local function open_film(done)
-				--: is(done, films.Opened)
+				--: is(done, films.VideoOpenedCallback)
 				--: returns()
-				local given = from() --: is(given, films.From)
+				local given = from() --: is(given, films.VideoSource)
 				if given.path then return o.open(given, done) end
 				around.read(function(content)
-					if content.is ~= "done" then return done(nil, results.why(content)) end
+					if content.is ~= "done" then return done(nil, results.error_message_from_result(content)) end
 					o.open({ path = nil, bytes = content.value }, done)
 				end)
 			end
@@ -204,47 +204,47 @@ return function(o)
 			local drawn = {} --: is(drawn, List(memories.UInt32s))
 			local seen_changes, state_text, kept_at, scale_now = changes.new(), "", 0, 1
 			-- What moves with the sound of a file without video: alone in the window (shows_levels), or over the lower part of its cover.
-			local look, shows_levels, display = nil, false, o.display --: is(look, Optional(Function({}, { Optional(moving_levels.Look) })))
+			local look, shows_levels, display = nil, false, o.display --: is(look, Optional(Function({}, { Optional(moving_levels.AudioAnalysis) })))
 			-- Whether it played when hear() last looked: what moves is only made when it's drawn, so it's drawn when playing begins.
 			local was_playing = false
 			-- The same file may play elsewhere, as in the folder beside its side preview: then what moves here is of that sound. There it has another address.
 			local function is_this(at)
 				--: is(at, String)
 				--: returns(Boolean)
-				local here = around.at()
+				local here = around.get_address()
 				if at == here then return true end
 				local path = o.path_of(at)
 				return path ~= nil and path == o.path_of(here)
 			end
-			local moving = display and moving_levels.new({ timers = all, now_ms = now_ms, display = display, look = function()
+			local moving = display and moving_levels.new({ timers = all, now_ms = now_ms, display = display, read_audio_analysis = function()
 				local own = look
 				return own and own() or stage and stage.look(is_this) or nil
-			end, sounds = function() return player ~= nil and player.is_playing or stage ~= nil and stage.sounds(is_this) end, changed = function() seen_changes:wrote("") end }) or nil
+			end, sounds = function() return player ~= nil and player.is_playing or stage ~= nil and stage.sounds(is_this) end, on_values_changed = function() seen_changes:record_change("") end }) or nil
 			-- Drawn when it begins or ends there, as nothing here says so.
 			local sounds_elsewhere = false
 			local stop_watching = stage and moving and stage.watch(function()
 				local sounds = stage.sounds(is_this)
 				if sounds == sounds_elsewhere then return end
 				sounds_elsewhere = sounds
-				seen_changes:wrote("")
+				seen_changes:record_change("")
 			end) or nil
 			-- As it's seen: the film's own size, turned.
 			local wide, high = 1, 1
 			-- Whether an audio file without a cover shows what moves, by the setting as it is now: the window is the small one with the name while the kind is none.
 			local function settle_levels()
 				local own = film
-				local shows = own ~= nil and not own.pictures and not own.has_cover and own.sounds[1] ~= nil and display ~= nil and display().kind ~= "none"
+				local shows = own ~= nil and not own.pictures and not own.has_cover and own.sounds[1] ~= nil and display ~= nil and display().visualization_type ~= "none"
 				if shows == shows_levels then return end
 				shows_levels = shows
 				if shows then wide, high = LEVELS_W, LEVELS_H end
-				noted:wrote("")
-				seen_changes:wrote("")
+				noted:record_change("")
+				seen_changes:record_change("")
 			end
 			local function position()
 				--: returns(Number)
 				local now = player
 				if not now then return state.at end
-				local _, at = now:now(SEEN)
+				local _, at = now:get_current_frame(SEEN)
 				return at
 			end
 			-- What the container says: the length where the library knows none, as of a WebM that was recorded, and what is said about the film.
@@ -267,38 +267,38 @@ return function(o)
 				local now, own = player, film
 				if not now or not own then return end
 				settle_levels()
-				local new, at = now:now(SEEN)
+				local new, at = now:get_current_frame(SEEN)
 				local new_lines, time = now:lines(SEEN), now_ms()
 				if new and new ~= picture or new_lines ~= lines then
 					if new and new ~= picture then
 						picture, image = new, new
-						local degrees = own.pictures and own.pictures.turned or 0
+						local degrees = own.pictures and own.pictures.rotation_degrees_clockwise or 0
 						if degrees ~= 0 and not new.planes then image = turned(function(count) return own:room(count) end, new, degrees) own:give(new.px) end
 					end
 					lines = new_lines
-					seen_changes:wrote("")
+					seen_changes:record_change("")
 					waits_since = waits_since or time
 				end
 				if waits_since and time - waits_since > HIDDEN then now:see(false) end
 				if not now.is_playing then drawn = { drawn[#drawn] } end
 				if now.is_playing ~= was_playing then
 					was_playing = now.is_playing
-					if shows_levels or own.has_cover then seen_changes:wrote("") end
+					if shows_levels or own.has_cover then seen_changes:record_change("") end
 				end
-				local text = ("%s %s %d %s"):format(tostring(now.is_playing), tostring(now.is_over), floor(at * 4), now.problem or "")
+				local text = ("%s %s %d %s"):format(tostring(now.is_playing), tostring(now.has_playback_ended), floor(at * 4), now.problem or "")
 				if text ~= state_text then
 					state_text = text
-					noted:wrote("now")
+					noted:record_change("now")
 					tell_remote(false)
 				end
 				if now.is_playing and time - kept_at > KEEP then
 					kept_at = time
-					around.keep()
+					around.on_state_changed()
 				end
 			end
 
 			-- A file without video plays on the stage; a video goes on beside whatever plays there.
-			local holder = { at = around.at(), state = function()
+			local holder = { at = around.get_address(), state = function()
 				local now = player
 				return { position = position(), volume = state.volume, is_muted = state.is_muted, speed = state.speed, is_playing = now ~= nil and now.is_playing }
 			end, stop = function()
@@ -306,8 +306,8 @@ return function(o)
 				if not now or not now.is_playing then return end
 				now:pause()
 				hear()
-				noted:wrote("now")
-				around.keep()
+				noted:record_change("now")
+				around.on_state_changed()
 			end, look = function()
 				local own = look
 				return own and own() or nil
@@ -316,7 +316,7 @@ return function(o)
 				--: is(now, players.Player)
 				--: returns()
 				if stage and film and not film.pictures then
-					holder.at = around.at()
+					holder.at = around.get_address()
 					stage.begin(holder)
 				end
 				now:play()
@@ -338,22 +338,22 @@ return function(o)
 						if state.text == id and other.texts[1] then now:read(1, other) end
 						return
 					end
-					around.say("Can't read “" .. (path:match("[^/]*$") or path) .. "”: " .. (why or ""))
+					around.show_message("Can't read “" .. (path:match("[^/]*$") or path) .. "”: " .. (why or ""))
 				end)
 			end
 			local function begin()
 				local own = film
 				if not own or player then return end
 				if not own.pictures and not own.sounds[1] then return end
-				local wanted = { at = state.at, volume = state.is_muted and 0 or state.volume, speed = state.speed, sound = own.sounds[state.sound + 1] and state.sound + 1 or nil, size = own.pictures and size or nil, text = nil, takes_planes = o.takes_planes } --: is(wanted, players.Wanted)
+				local wanted = { start_seconds = state.at, volume = state.is_muted and 0 or state.volume, speed = state.speed, sound = own.sounds[state.sound + 1] and state.sound + 1 or nil, size = own.pictures and size or nil, text = nil, can_accept_planes = o.takes_planes } --: is(wanted, players.PlayerOptions)
 				local new = o.play(own, wanted)
-				player, new.changed = new, hear
+				player, new.on_display_changed = new, hear
 				look = player_look(new)
 				local text = state.text
 				if text and text ~= "" then read_text(text) end
 				if plays then play(new) end
 				plays = false
-				noted:wrote("now")
+				noted:record_change("now")
 				local announce = announce_remote
 				if announce then announce() end
 			end
@@ -364,7 +364,7 @@ return function(o)
 				if not own or own.pictures or not own.has_cover then return end
 				own:cover(function(cover)
 					image = cover or image
-					seen_changes:wrote("")
+					seen_changes:record_change("")
 				end, new)
 			end
 			-- Has FFmpeg make the pictures as large as they are shown.
@@ -375,7 +375,7 @@ return function(o)
 				local is_part = seen.w < w - 1 or seen.h < h - 1
 				if to_w * to_h > (is_part and wide * high or MOST) then to_w, to_h = wide, high end
 				local own = film and film.pictures
-				if own and own.turned % 180 ~= 0 then to_w, to_h = to_h, to_w end
+				if own and own.rotation_degrees_clockwise % 180 ~= 0 then to_w, to_h = to_h, to_w end
 				local before = size
 				if before and before.width == to_w and before.height == to_h then return end
 				local new = { width = to_w, height = to_h } --: is(new, films.Size)
@@ -385,8 +385,8 @@ return function(o)
 					return begin()
 				end
 				local waiting = size_timer
-				if waiting then all:stop(waiting) end
-				size_timer = all:after(SETTLED, function()
+				if waiting then all:cancel_timer(waiting) end
+				size_timer = all:schedule_after(SETTLED, function()
 					size_timer = nil
 					if player and film and film.pictures then player:resize(size) end
 					cover_at(new)
@@ -400,9 +400,9 @@ return function(o)
 				if player then player:see(true) end
 				local one = image
 				local planes = picture and one == picture and picture.planes or nil
-				local coming = planes and player and player:coming() or nil
+				local coming = planes and player and player:find_likely_next_frame() or nil
 				if planes then
-					list:shape({ x = 0, y = 0, w = w, h = h }, { kind = "planes", of = planes, next_planes = coming and coming.planes, x = 0, y = 0, w = w, h = h })
+					list:shape({ x = 0, y = 0, w = w, h = h }, { kind = "planes", planes = planes, next_planes = coming and coming.planes, x = 0, y = 0, w = w, h = h })
 				elseif one then
 					if one.w == floor(w * scale + 0.5) and one.h == floor(h * scale + 0.5) then list:image(one, 0, 0, w, h, picture ~= nil and not picture.has_alpha)
 					else list:shape({ x = 0, y = 0, w = w, h = h }, { kind = "picture", image = one, x = 0, y = 0, w = w, h = h }) end
@@ -411,11 +411,11 @@ return function(o)
 				local oldest = #drawn > DRAWN and table.remove(drawn, 1)
 				if oldest and film then film:give(oldest) end
 				local own = film
-				if moving and display and own and not own.pictures and display().kind ~= "none" then
-					local colors, top = around.seen("film", around.thing).opaque, one and h * (1 - OVER_COVER) or 0
+				if moving and display and own and not own.pictures and display().visualization_type ~= "none" then
+					local colors, top = around.get_theme("film", around.resource).opaque, one and h * (1 - OVER_COVER) or 0
 					-- Also without a cover: alone in its window it would be the ink on whatever is behind the window, which can't be seen on something as dark.
 					list:fill(0, top, w, h - top, colors.fill)
-					toolbars.draw_levels(list, 8, top + 8, w - 16, h - top - 16, display().kind, colors.ink, colors.line, moving.values(), 0)
+					toolbars.draw_levels(list, 8, top + 8, w - 16, h - top - 16, display().visualization_type, colors.ink, colors.line, moving.values(), 0)
 				end
 				if #lines > 0 then lines_drawn.draw(list, lines, { x = max(0, seen.x), y = max(0, seen.y), w = min(w, seen.w), h = min(h, seen.h), style = function(letters) return around.person.style(letters) end }) end
 			end
@@ -426,9 +426,9 @@ return function(o)
 
 			local function changed()
 				hear()
-				noted:wrote("now")
-				noted:wrote("settings")
-				around.keep()
+				noted:record_change("now")
+				noted:record_change("settings")
+				around.on_state_changed()
 				tell_remote(false)
 			end
 			local function close_film()
@@ -447,18 +447,18 @@ return function(o)
 				if not now then return end
 				at = max(0, min(length() > 0 and length() or at, at))
 				local time, waiting = now_ms(), held
-				if waiting then all:stop(waiting) end
+				if waiting then all:cancel_timer(waiting) end
 				held = nil
 				if time - was_sought < HELD then
-					now:go(at, true)
-					held = all:after(HELD, function()
+					now:seek(at, true)
+					held = all:schedule_after(HELD, function()
 						held = nil
 						if player == now then
-							now:go(position())
+							now:seek(position())
 							changed()
 						end
 					end)
-				else now:go(at) end
+				else now:seek(at) end
 				was_sought = time
 				changed()
 				tell_remote(true)
@@ -468,9 +468,9 @@ return function(o)
 				--: returns()
 				state.volume, state.is_muted = max(0, min(1, to)), false
 				if player then player:set_volume(state.volume) end
-				noted:wrote("now")
+				noted:record_change("now")
 				tell_remote(false)
-				if is_final then around.keep() end
+				if is_final then around.on_state_changed() end
 			end
 			announce_remote = function()
 				if remote_told or not stage then return end
@@ -482,12 +482,12 @@ return function(o)
 					if is_on then play(now) else now:pause() end
 					changed()
 				end
-				local remote = { at = around.at(), name = around.thing.name, state = function()
+				local remote = { at = around.get_address(), name = around.resource.name, state = function()
 					local now = player
 					return { position = position(), volume = state.volume, is_muted = state.is_muted, speed = state.speed, is_playing = now ~= nil and now.is_playing }
 				end, length = length, about = function()
 					local own = film
-					return own and own.about or {}
+					return own and own.metadata_tags or {}
 				end, play = function() set_playing(true) end, pause = function() set_playing(false) end, go = go_to, set_volume = function(volume) set_volume(volume, true) end,
 					stop = function()
 						set_playing(false)
@@ -562,12 +562,12 @@ return function(o)
 				tip_asked = at
 				local w, h = about.width, about.height
 				local most_w, most_h = TIP_W, TIP_H
-				if about.turned % 180 ~= 0 then most_w, most_h = most_h, most_w end
+				if about.rotation_degrees_clockwise % 180 ~= 0 then most_w, most_h = most_h, most_w end
 				local by = min(most_w / w, most_h / h) * scale_now
 				own:key_picture(at, function(new)
 					tip_asked = nil
-					if new then tip_image = about.turned ~= 0 and turned(o.memory.UInt32s, new, about.turned) or new end
-					noted:wrote("tip")
+					if new then tip_image = about.rotation_degrees_clockwise ~= 0 and turned(o.memory.UInt32s, new, about.rotation_degrees_clockwise) or new end
+					noted:record_change("tip")
 					if tip_at and tip_at ~= at then ask_tip() end
 				end, { width = max(1, floor(w * by + 0.5)), height = max(1, floor(h * by + 0.5)) })
 			end
@@ -578,7 +578,7 @@ return function(o)
 				local at = value * length()
 				if is_dragging or not film or not film.pictures then return { text = clock(at), picture = nil } end
 				local waiting = tip_timer
-				if waiting then all:stop(waiting) end
+				if waiting then all:cancel_timer(waiting) end
 				tip_timer = nil
 				if tip_at ~= at then
 					tip_at = at
@@ -589,10 +589,10 @@ return function(o)
 			local function leave_tip()
 				tip_at, tip_image = nil, nil
 				local waiting = tip_timer
-				if waiting then all:stop(waiting) end
-				tip_timer = all:after(TIP_STAYS, function()
+				if waiting then all:cancel_timer(waiting) end
+				tip_timer = all:schedule_after(TIP_STAYS, function()
 					tip_timer = nil
-					if tip_film then tip_film:rest() end
+					if tip_film then tip_film:stop_idle_processes() end
 				end)
 			end
 
@@ -607,18 +607,18 @@ return function(o)
 			local function label(id)
 				--: is(id, String)
 				--: returns(Optional(String))
-				if id == "play_pause" and player then return player.is_playing and "Pause" or player.is_over and "Play again" or "Play" end
+				if id == "play_pause" and player then return player.is_playing and "Pause" or player.has_playback_ended and "Play again" or "Play" end
 				if id == "mute" and state.is_muted then return "Unmute" end
 				return nil
 			end
 			local function button(id, sign, least)
 				--: is(id, String); is(sign, String); is(least, Optional(Number))
 				--: returns(toolbars.Button)
-				local new = { is = "button", id = id, sign = sign, label = sign_label(id, label(id) or around.label(id)), least = least } --: is(new, toolbars.Button)
+				local new = { is = "button", id = id, sign = sign, label = sign_label(id, label(id) or around.label(id)), min_toolbar_width_px = least } --: is(new, toolbars.Button)
 				return new
 			end
 			-- As pdog.playing_here's share_now.
-			local next_frame = each_frame.new(all, function() noted:wrote("position") end)
+			local next_frame = each_frame.new(all, function() noted:record_change("position") end)
 			local function share_now()
 				--: returns(Number)
 				noted:read("now")
@@ -633,21 +633,21 @@ return function(o)
 					local now = player
 					if not now or length() <= 0 then return end
 					is_dragging = is_dragged
-					now:go(value * length(), is_dragged)
-					noted:wrote("position")
+					now:seek(value * length(), is_dragged)
+					noted:record_change("position")
 					if is_dragged then hear() else changed() end
-				end, tip = tip, left = leave_tip, peaks = function()
+				end, tip = tip, on_pointer_leave = leave_tip, peaks = function()
 					-- Of an audio file: a video's timeline shows its frames.
-					local path = o.peaks and film and not film.pictures and o.path_of(around.at())
+					local path = o.peaks and film and not film.pictures and o.path_of(around.get_address())
 					return path and o.peaks and o.peaks(path, length(), nil) or nil
 				end } --: is(timeline, toolbars.Slider)
-			local volume = { is = "slider", id = "volume", label = "Volume", wide = 72, value = function() return state.is_muted and 0 or state.volume end, text = function() return percent(state.is_muted and 0 or state.volume) end,
-				set = function(value, is_dragged) set_volume(value, not is_dragged) end, tip = function(value) return { text = percent(value), picture = nil } end, least = 330 } --: is(volume, toolbars.Slider)
-			local bar = { id = "player", label = "Player", is_idle_hidden = function() return player ~= nil and player.is_playing and film ~= nil and film.pictures ~= nil end, parts = function()
+			local volume = { is = "slider", id = "volume", label = "Volume", width_px = 72, value = function() return state.is_muted and 0 or state.volume end, text = function() return percent(state.is_muted and 0 or state.volume) end,
+				set = function(value, is_dragged) set_volume(value, not is_dragged) end, tip = function(value) return { text = percent(value), picture = nil } end, min_toolbar_width_px = 330 } --: is(volume, toolbars.Slider)
+			local bar = { id = "player", label = "Player", is_idle_hidden = function() return player ~= nil and player.is_playing and film ~= nil and film.pictures ~= nil end, list_items = function()
 				noted:read("now")
 				local now, own = player, film
 				if not now or not own then return {} end
-				local out = { button("play_pause", now.is_playing and "pause" or now.is_over and "again" or "play") } --: is(out, List(toolbars.Part))
+				local out = { button("play_pause", now.is_playing and "pause" or now.has_playback_ended and "again" or "play") } --: is(out, List(toolbars.ToolbarItem))
 				if own.pictures then out[2], out[3] = button("previous_picture", "step_back", 440), button("next_picture", "step_forward", 440) end
 				out[#out + 1] = timeline
 				local whole = clock(length())
@@ -663,7 +663,7 @@ return function(o)
 			local function chooser(id, says, choices, pick)
 				--: is(id, String); is(says, Optional(String)); is(choices, List(choosers.Choice)); is(pick, Function({ String }, {}))
 				--: returns(choosers.Chooser)
-				local new = { id = id, label = around.label(id), says = function() return says end, is_kept = function() return false end, clear = nil, field = nil, groups = function() return { { label = "", is = "one", choices = choices } } end, pick = pick } --: is(new, choosers.Chooser)
+				local new = { id = id, label = around.label(id), get_value_text = function() return says end, is_kept = function() return false end, clear = nil, field = nil, groups = function() return { { label = "", is = "one", choices = choices } } end, pick = pick } --: is(new, choosers.Chooser)
 				return new
 			end
 			local function settings()
@@ -673,17 +673,17 @@ return function(o)
 				local own, out = film, {} --: is(out, List(choosers.Chooser))
 				if not own or not player then return out end
 				local speeds = {} --: is(speeds, List(choosers.Choice))
-				for _, one in ipairs(SPEEDS) do speeds[#speeds + 1] = { id = tostring(one), label = speed_text(one), is_on = one == state.speed } end
+				for _, one in ipairs(SPEEDS) do speeds[#speeds + 1] = { id = tostring(one), label = speed_text(one), is_checked = one == state.speed } end
 				out[1] = chooser("speed", state.speed ~= 1 and speed_text(state.speed) or nil, speeds, function(id) set_speed(tonumber(id) or 1) end)
 				if #own.sounds > 1 then
 					local tracks = {} --: is(tracks, List(choosers.Choice))
-					for i in ipairs(own.sounds) do tracks[i] = { id = tostring(i - 1), label = sound_label(i - 1), is_on = i - 1 == state.sound } end
+					for i in ipairs(own.sounds) do tracks[i] = { id = tostring(i - 1), label = sound_label(i - 1), is_checked = i - 1 == state.sound } end
 					out[#out + 1] = chooser("sound_track", sound_label(state.sound), tracks, function(id) set_sound(tonumber(id) or 0) end)
 				end
 				if texts[1] then
 					local current = state.text or ""
-					local offered = { { id = "", label = "Off", is_on = current == "" } } --: is(offered, List(choosers.Choice))
-					for _, one in ipairs(texts) do offered[#offered + 1] = { id = one.id, label = one.label, is_on = one.id == current } end
+					local offered = { { id = "", label = "Off", is_checked = current == "" } } --: is(offered, List(choosers.Choice))
+					for _, one in ipairs(texts) do offered[#offered + 1] = { id = one.id, label = one.label, is_checked = one.id == current } end
 					out[#out + 1] = chooser("subtitles", current ~= "" and text_label(current) or nil, offered, set_text)
 				end
 				return out
@@ -697,9 +697,9 @@ return function(o)
 				local function add(id, run, says)
 					--: is(id, String); is(run, Function({}, {})); is(says, Optional(Function({}, { String })))
 					--: returns()
-					out[#out + 1] = { id = id, needs = {}, run = function(_, context)
+					out[#out + 1] = { id = id, required_parameters = {}, run = function(_, context)
 						run()
-						if says and context.trigger.via ~= "control" then around.say(says()) end
+						if says and context.trigger.via ~= "control" then around.show_message(says()) end
 						context.finish()
 					end }
 				end
@@ -724,7 +724,7 @@ return function(o)
 						--: is(id, String); is(by, Number)
 						--: returns()
 						add(id, function()
-							now:step(by)
+							now:step_frames(by)
 							changed()
 						end)
 					end
@@ -761,9 +761,9 @@ return function(o)
 				add("faster", function() next_speed(true) end, speed_says)
 				local show = o.show
 				if display and show and not own.pictures then add("next_visualization", function()
-					show(moving_levels.next_kind(display().kind))
+					show(moving_levels.next_kind(display().visualization_type))
 					settle_levels()
-				end, function() return "Visualization: " .. (moving_levels.NAMES[display().kind] or display().kind) end) end
+				end, function() return "Visualization: " .. (moving_levels.NAMES[display().visualization_type] or display().visualization_type) end) end
 				add("slower", function() next_speed(false) end, speed_says)
 				if state.speed ~= 1 then add("usual_speed", function() set_speed(1) end, speed_says) end
 				if #own.sounds > 1 then add("next_sound_track", function() set_sound((state.sound + 1) % #own.sounds) end, function() return "Audio track: " .. sound_label(state.sound) end) end
@@ -795,7 +795,7 @@ return function(o)
 							local text = { id = "own " .. i, label = name_of(one) or "Track " .. i, n = i, path = nil } --: is(text, Text)
 							texts[i] = text
 						end
-						local path = o.path_of(around.at())
+						local path = o.path_of(around.get_address())
 						for _, one in ipairs(path and o.beside(path) or {}) do
 							local language = languages.name(one.tag)
 							local text = { id = "file " .. one.name, label = language and language .. " (separate file)" or one.name, n = 1, path = one.path } --: is(text, Text)
@@ -805,13 +805,13 @@ return function(o)
 						local about = new.pictures
 						if about then
 							wide, high = about.width, about.height
-							if about.turned % 180 ~= 0 then wide, high = high, wide end
+							if about.rotation_degrees_clockwise % 180 ~= 0 then wide, high = high, wide end
 						elseif new.has_cover then
 							-- Its size isn't known before it's read.
 							return new:cover(function(cover)
 								if cover then image, wide, high = cover, cover.w, cover.h end
 								begin()
-								noted:wrote("")
+								noted:record_change("")
 								done(nil)
 							end)
 						else
@@ -819,9 +819,9 @@ return function(o)
 							begin()
 						end
 					end
-					noted:wrote("")
-					noted:wrote("settings")
-					seen_changes:wrote("")
+					noted:record_change("")
+					noted:record_change("settings")
+					seen_changes:record_change("")
 					done(trouble)
 				end)
 			end
@@ -837,24 +837,24 @@ return function(o)
 			local offered = nil --: is(offered, Optional(way.View))
 			load(function()
 				if is_closed then return end
-				local path = o.peaks and film and not film.pictures and o.path_of(around.at())
+				local path = o.peaks and film and not film.pictures and o.path_of(around.get_address())
 				if path and o.peaks then
 					o.peaks(path, 0, function()
-						if not is_closed then noted:wrote("now") end
+						if not is_closed then noted:record_change("now") end
 					end)
 				end
 				if o.facts then
-					o.facts(around.at(), function(found)
+					o.facts(around.get_address(), function(found)
 						if is_closed then return end
 						facts = found
-						noted:wrote("")
+						noted:record_change("")
 					end)
 				end
 				local is_plain = not has_picture()
 				local view = { page = function()
 					noted:read("")
 					if has_picture() then return placed.page(wide, high, "nothing", nil) end
-					return { title = around.thing.name, look = around.seen("unknown", around.thing).unknown, top = {}, main = { kind = "text", key = "name", text = around.thing.name } }
+					return { title = around.resource.name, style_sheet = around.get_theme("unknown", around.resource).unknown, top = {}, main = { kind = "text", key = "name", text = around.resource.name } }
 				end, size = function(w, h)
 					noted:read("")
 					if not has_picture() then return PLAIN_W, PLAIN_H end
@@ -862,7 +862,7 @@ return function(o)
 				end, shape = function()
 					noted:read("")
 					return has_picture() and placed.shape(wide, high) or nil
-				end, zoom = (not is_plain or film ~= nil and film.sounds[1] ~= nil and display ~= nil) and placed.zoom or nil, large = function()
+				end, zoom = (not is_plain or film ~= nil and film.sounds[1] ~= nil and display ~= nil) and placed.zoom or nil, find_large_image = function()
 					noted:read("")
 					return has_picture() and large or nil
 				end, about = function()
@@ -875,24 +875,24 @@ return function(o)
 					if w and h then out[#out + 1] = w .. " × " .. h end
 					if codec then out[#out + 1] = codec end
 					return out[1] and table.concat(out, " · ") or nil
-				end, toolbars = function() return player and { bar } or {} end, choosers = settings, actions = actions, label = label, says = function()
+				end, toolbars = function() return player and { bar } or {} end, choosers = settings, actions = actions, label = label, get_status_message = function()
 					noted:read("")
 					noted:read("now")
 					return gone or trouble and "Can't play the file: " .. trouble .. (trouble:find("%.%s*$") and "" or ".") or player and player.problem and "Some of it can't be played: " .. player.problem .. (player.problem:find("%.%s*$") and "" or ".") or nil
-				end, out = function()
+				end, serialize_state = function()
 					state.at = position()
 					-- Near the end, there's nothing left to go on with.
-					local fields = { at = player and player.is_over and 0 or state.at, volume = state.volume, is_muted = state.is_muted, speed = state.speed, sound = state.sound } --: is(fields, Map(String, Json))
+					local fields = { at = player and player.has_playback_ended and 0 or state.at, volume = state.volume, is_muted = state.is_muted, speed = state.speed, sound = state.sound } --: is(fields, Map(String, Json))
 					if state.text then fields.text = state.text end
 					-- Only for a view that goes on elsewhere (way.Around's goes_on): after a restart nothing plays by itself.
 					if player and player.is_playing then fields.is_playing = true end
 					return { is = "object", fields = fields }
-				end, is_shaped = has_alpha, takes = function() return has_alpha() and {} or nil end, looked = function()
-					around.reach.find(around.at(), function(found)
-						local now = found.is ~= "done" and results.why(found) or nil
+				end, is_shaped = has_alpha, takes = function() return has_alpha() and {} or nil end, check_for_changes = function()
+					around.resource_client.find_resource(around.get_address(), function(found)
+						local now = found.is ~= "done" and results.error_message_from_result(found) or nil
 						if now == gone or is_closed then return end
 						gone = now
-						noted:wrote("")
+						noted:record_change("")
 					end)
 				end, reload = function(done)
 					state.at = position()
@@ -927,7 +927,7 @@ return function(o)
 		end)
 	end
 	local function small(begins, read, side, told, of)
-		--: is(begins, String); is(read, Function({ results.Told(String) }, {})); is(side, Number); is(told, Function({ Optional(way.Small) }, {})); is(of, way.SmallOf)
+		--: is(begins, String); is(read, Function({ results.ResultCallback(String) }, {})); is(side, Number); is(told, Function({ Optional(way.Thumbnail) }, {})); is(of, way.ThumbnailRequest)
 		--: returns()
 		if not recognized.is(begins, "film") then return told(nil) end
 		local function got(image)
@@ -939,13 +939,13 @@ return function(o)
 		-- An audio file without a cover is seen as its waveform, once it covers the whole file: of a long file coarsely at first, and then again each time more of it is known.
 		local function wave()
 			local peaks_of = o.peaks_of
-			if not path or not peaks_of or kinds.of(of.name) ~= "audio" then return told(nil) end
+			if not path or not peaks_of or kinds.category_id_from_file_name(of.name) ~= "audio" then return told(nil) end
 			local shown, is_told = nil, false --: is(shown, Optional(films.Peaks))
 			local function look(hear)
 				--: is(hear, Optional(Function({}, {})))
 				--: returns()
 				local peaks, is_settled = peaks_of(path, hear)
-				if peaks and peaks.is_whole and peaks ~= shown then
+				if peaks and peaks.covers_full_track and peaks ~= shown then
 					shown, is_told = peaks, true
 					told({ picture = sound_peaks.picture(o.memory, peaks, side, side, o.wave_color and o.wave_color() or WAVE), is_shaped = true })
 				elseif is_settled and not is_told then
@@ -965,6 +965,6 @@ return function(o)
 			o.small({ path = nil, bytes = content.value }, side, got)
 		end)
 	end
-	local own = { id = "film", shows = "files.file.File", open = open, small = small, keeps_small = function(begins, name) return recognized.is(begins, "film") and kinds.of(name) ~= "audio" end } --: is(own, way.Way)
+	local own = { id = "film", supported_type_name = "files.file.File", open = open, create_thumbnail = small, keeps_small = function(begins, name) return recognized.is(begins, "film") and kinds.category_id_from_file_name(name) ~= "audio" end } --: is(own, way.Viewer)
 	return own
 end

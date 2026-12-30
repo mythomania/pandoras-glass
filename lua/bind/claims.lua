@@ -250,7 +250,7 @@ function claims.read(path, text)
 end
 
 -- Formats a claim as it's written.
-function claims.show(claim)
+function claims.serialize(claim)
 	--: is(claim, Claim)
 	--: returns(String)
 	local texts = {}

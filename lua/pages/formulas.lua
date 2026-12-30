@@ -29,6 +29,6 @@ function M.read(source, notation, is_display)
 end
 
 M.laid = laying.laid
-M.outside = mathml.outside
+M.find_unsupported_features = mathml.find_unsupported_features
 
 return M

@@ -23,7 +23,7 @@ local sessions = require("agent_sessions.session")
 
 local M = {}
 
---: local Running = results.Running
+--: local Running = results.Operation
 --: local Started = sessions.Started
 --: local KeptProgram = kept_programs.KeptProgram
 --: local ListEntries = running.ListEntries
@@ -35,10 +35,10 @@ local M = {}
 -- "lost": its program can go on, but this client has to hear it anew.
 --: HowItIs = OneOf("runs", "ended", "lost")
 --: RunningSession = { started_session = Started, how_is_it = Function({}, { HowItIs }), its_program = KeptProgram }
---: Attach = Function({ KeptProgram, results.Told(RunningSession) }, {})
---: Attached = { attached_as = Optional(RunningSession), waiting_for_it = List(results.Told(RunningSession)) }
---: SessionBeginning = { has_now_begun = Function({ Started, Function({}, { HowItIs }) }, {}), fail_to_begin = Function({ results.Trouble }, {}), ends_early = Function({ Optional(kept_programs.ProgramEnded) }, {}), wait_for_it = Function({}, {}), was_told = Function({}, { Boolean }) }
---: KeptSessions = { start_session_program = Function({ kept_programs.NewProgram, results.Told(Started) }, { Running }), list_kept = Function({ results.Told(results.Part(Started)) }, { Running }), end_or_find = Function({ String, results.Told(Optional(Started)) }, { Running }) }
+--: Attach = Function({ KeptProgram, results.ResultCallback(RunningSession) }, {})
+--: Attached = { attached_as = Optional(RunningSession), waiting_for_it = List(results.ResultCallback(RunningSession)) }
+--: SessionBeginning = { has_now_begun = Function({ Started, Function({}, { HowItIs }) }, {}), fail_to_begin = Function({ results.ErrorResult }, {}), ends_early = Function({ Optional(kept_programs.ProgramEnded) }, {}), wait_for_it = Function({}, {}), was_told = Function({}, { Boolean }) }
+--: KeptSessions = { start_session_program = Function({ kept_programs.NewProgram, results.ResultCallback(Started) }, { Running }), list_kept = Function({ results.ResultCallback(results.ListPage(Started)) }, { Running }), end_or_find = Function({ String, results.ResultCallback(Optional(Started)) }, { Running }) }
 -- What the program's note says to all agents alike: which session it began with, if any, up to which of its entries, and what that one had taken by then.
 --: FromBefore = { began_with_session = String, last_entry_id = String, taken_before = Optional(sessions.Usage) }
 
@@ -46,7 +46,7 @@ local STARTING_MS, ENDING_MS = 60000, 5000
 local fields_of, text_of, number_of = schema.fields, schema.text, schema.number
 
 function M.end_program(program, told)
-	--: is(program, KeptProgram); is(told, results.Told(results.Nothing))
+	--: is(program, KeptProgram); is(told, results.ResultCallback(results.NoValue))
 	--: returns()
 	program.end_program(ENDING_MS, function(result)
 		if result.is ~= "done" then return told(result) end
@@ -59,7 +59,7 @@ function M.why_ended(ending)
 	--: returns(String)
 	if not ending then return "much was said while nobody was connected, so it has to be read anew: it's still among those that run" end
 	if ending.was_asked then return "it was ended" end
-	local said = ending.last_said:match("%S.*%S")
+	local said = ending.stderr_tail:match("%S.*%S")
 	local all = {}
 	--: is(all, List(String))
 	local status, signal = ending.exit_status, ending.ended_by_signal
@@ -69,11 +69,11 @@ function M.why_ended(ending)
 end
 
 function M.beginning(tools, program, told)
-	--: is(tools, results.Tools); is(program, KeptProgram); is(told, results.Told(RunningSession))
+	--: is(tools, results.EventLoop); is(program, KeptProgram); is(told, results.ResultCallback(RunningSession))
 	--: returns(SessionBeginning)
 	local is_told = false
 	local function fail(trouble)
-		--: is(trouble, results.Trouble)
+		--: is(trouble, results.ErrorResult)
 		--: returns()
 		if is_told then return end
 		is_told = true
@@ -83,50 +83,50 @@ function M.beginning(tools, program, told)
 		if is_told then return end
 		is_told = true
 		local one = { started_session = session, how_is_it = how_is_it, its_program = program } --: is(one, RunningSession)
-		told(results.done(one))
+		told(results.success(one))
 	end, fail_to_begin = fail, ends_early = function(ending)
 		if ending then return fail(results.failed(M.why_ended(ending))) end
 		if is_told then return end
 		is_told = true
-		told({ is = "not now", why = M.why_ended(nil) })
+		told({ is = "not now", error_message = M.why_ended(nil) })
 	end, wait_for_it = function()
-		if not is_told then tools.wake(function() fail({ is = "not now", why = "it didn't answer in time" }) end, tools.now_ms() + STARTING_MS) end
+		if not is_told then tools.schedule(function() fail({ is = "not now", error_message = "it didn't answer in time" }) end, tools.now_ms() + STARTING_MS) end
 	end, was_told = function() return is_told end }
 end
 
 function M.earlier(tools, known, saved, key, entry_id)
-	--: is(tools, results.Tools); is(known, known_ones.Known); is(saved, Optional(sessions.SavedSessions)); is(key, String); is(entry_id, String)
+	--: is(tools, results.EventLoop); is(known, known_ones.Known); is(saved, Optional(sessions.SavedSessions)); is(key, String); is(entry_id, String)
 	--: returns(ListEntries)
 	return function(told)
-		--: is(told, results.Told(results.Part(sessions.Entry)))
+		--: is(told, results.ResultCallback(results.ListPage(sessions.Entry)))
 		local function missing(why)
 			--: is(why, String)
-			--: returns(results.Done(results.Part(sessions.Entry)))
-			local none, loss = {}, { what = "what was said before the session was gone on with", why = why } --: is(none, List(sessions.Entry)); is(loss, results.Loss)
-			return results.part(none, nil, { loss })
+			--: returns(results.Success(results.ListPage(sessions.Entry)))
+			local none, loss = {}, { lost_item_description = "what was said before the session was gone on with", reason = why } --: is(none, List(sessions.Entry)); is(loss, results.DataLoss)
+			return results.list_page_result(none, nil, { loss })
 		end
-		if not saved then return results.later(tools, told, missing("nobody reads the saved sessions of this program")) end
-		local steps = results.steps()
-		steps.now(saved.find_one(key, function(found)
+		if not saved then return results.deliver_later(tools, told, missing("nobody reads the saved sessions of this program")) end
+		local steps = results.create_operation_sequence()
+		steps.set_current_operation(saved.find_one(key, function(found)
 			if found.is ~= "done" then return told(found) end
 			local session = found.value
 			if not session then return told(missing("the saved session isn't there")) end
-			steps.now(running.up_to(session.list_entries, function(entry)
+			steps.set_current_operation(running.up_to(session.list_entries, function(entry)
 				local id = known.entry_id(entry)
 				return id ~= nil and id.id == entry_id
 			end)(told))
 		end))
-		return steps.running
+		return steps.operation
 	end
 end
 
 -- What a session has said and taken until now, for one that goes on with it. told(before, list): list: its entries as they are now, also once there are more. nil if `before` isn't "done"
 function M.until_now(tools, known, session, key, told)
-	--: is(tools, results.Tools); is(known, known_ones.Known); is(session, sessions.Session); is(key, String)
+	--: is(tools, results.EventLoop); is(known, known_ones.Known); is(session, sessions.Session); is(key, String)
 	--: is(told, Function({ results.Result(FromBefore), Optional(ListEntries) }, {}))
 	--: returns(Running)
-	local steps = results.steps()
-	steps.now(session.list_entries(function(listed)
+	local steps = results.create_operation_sequence()
+	steps.set_current_operation(session.list_entries(function(listed)
 		if listed.is ~= "done" then return told(listed, nil) end
 		local function tell(usage)
 			--: is(usage, Optional(sessions.Usage))
@@ -134,13 +134,13 @@ function M.until_now(tools, known, session, key, told)
 			local last = listed.value.items[1]
 			local id = last and known.entry_id(last)
 			local before = { began_with_session = key, last_entry_id = id and id.id or "", taken_before = usage } --: is(before, FromBefore)
-			told(results.done(before), function(hear) return results.later(tools, hear, listed) end)
+			told(results.success(before), function(hear) return results.deliver_later(tools, hear, listed) end)
 		end
 		local find_usage = session.find_usage
 		if not find_usage then return tell(nil) end
-		steps.now(find_usage(function(used) if used.is == "done" then tell(used.value) else told(used, nil) end end))
+		steps.set_current_operation(find_usage(function(used) if used.is == "done" then tell(used.value) else told(used, nil) end end))
 	end))
-	return steps.running
+	return steps.operation
 end
 
 -- Into the fields of a note, and out of them.
@@ -163,18 +163,18 @@ function M.earlier_in(fields)
 end
 
 function M.new(tools, programs, kind, directory, attach)
-	--: is(tools, results.Tools); is(programs, kept_programs.KeptPrograms); is(kind, String); is(directory, String); is(attach, Attach)
+	--: is(tools, results.EventLoop); is(programs, kept_programs.KeptPrograms); is(kind, String); is(directory, String); is(attach, Attach)
 	--: returns(KeptSessions)
 	local attached = {}
 	--: is(attached, Map(String, Attached))
 
 	local function attach_once(program, told)
-		--: is(program, KeptProgram); is(told, results.Told(RunningSession))
+		--: is(program, KeptProgram); is(told, results.ResultCallback(RunningSession))
 		--: returns()
 		local id = program.kept_id
 		local one = attached[id]
 		local there = one and one.attached_as
-		if there then return told(results.done(there)) end
+		if there then return told(results.success(there)) end
 		if one then
 			one.waiting_for_it[#one.waiting_for_it + 1] = told
 			return
@@ -191,18 +191,18 @@ function M.new(tools, programs, kind, directory, attach)
 
 	-- Those of this kind and directory that are there now.
 	local function find_programs(told)
-		--: is(told, results.Told(List(KeptProgram)))
+		--: is(told, results.ResultCallback(List(KeptProgram)))
 		--: returns(Running)
-		local steps, is_over = results.steps(), false
+		local steps, is_over = results.create_operation_sequence(), false
 		local function finish(result)
 			--: is(result, results.Result(List(KeptProgram)))
 			--: returns()
 			if is_over then return end
 			is_over = true
-			steps.running.stop()
+			steps.operation.cancel()
 			told(result)
 		end
-		steps.now(programs.follow_programs({ started = function() end, interrupted = function(why) finish({ is = "not now", why = why }) end, heard = function(all)
+		steps.set_current_operation(programs.follow_programs({ started = function() end, interrupted = function(why) finish({ is = "not now", error_message = why }) end, on_event = function(all)
 			local ours, there = {}, {}
 			--: is(ours, List(KeptProgram)); is(there, Set(String))
 			for _, one in ipairs(all) do
@@ -212,25 +212,25 @@ function M.new(tools, programs, kind, directory, attach)
 				local own = one.attached_as
 				if own and (not there[id] or own.how_is_it() == "lost") then attached[id] = nil end
 			end
-			finish(results.done(ours))
+			finish(results.success(ours))
 		end }))
-		return { stop = function() finish({ is = "stopped" }) end }
+		return { cancel = function() finish({ is = "stopped" }) end }
 	end
 
 	-- Each program with what became of attaching to it.
 	local function attach_all(told)
-		--: is(told, results.Told(List(results.Result(RunningSession))))
+		--: is(told, results.ResultCallback(List(results.Result(RunningSession))))
 		--: returns(Running)
 		return find_programs(function(found)
 			if found.is ~= "done" then return told(found) end
 			local all, left = {}, #found.value
 			--: is(all, List(results.Result(RunningSession)))
-			if left == 0 then return told(results.done(all)) end
+			if left == 0 then return told(results.success(all)) end
 			for i, program in ipairs(found.value) do
 				all[i] = { is = "stopped" }
 				attach_once(program, function(result)
 					all[i], left = result, left - 1
-					if left == 0 then told(results.done(all)) end
+					if left == 0 then told(results.success(all)) end
 				end)
 			end
 		end)
@@ -240,11 +240,11 @@ function M.new(tools, programs, kind, directory, attach)
 		return attach_all(function(found)
 			if found.is ~= "done" then return told(found) end
 			local all, losses = {}, {}
-			--: is(all, List(Started)); is(losses, List(results.Loss))
+			--: is(all, List(Started)); is(losses, List(results.DataLoss))
 			for _, one in ipairs(found.value) do
-				if one.is == "done" then all[#all + 1] = one.value.started_session else losses[#losses + 1] = { what = "a session that was running", why = results.why(one) } end
+				if one.is == "done" then all[#all + 1] = one.value.started_session else losses[#losses + 1] = { lost_item_description = "a session that was running", reason = results.error_message_from_result(one) } end
 			end
-			told(results.part(all, nil, losses))
+			told(results.list_page_result(all, nil, losses))
 		end)
 	end, end_or_find = function(key, told)
 		return attach_all(function(found)
@@ -255,16 +255,16 @@ function M.new(tools, programs, kind, directory, attach)
 				if one.is == "done" then
 					local own = one.value
 					if own.started_session.session.key == key then
-						if own.how_is_it() ~= "ended" then return told(results.done(own.started_session)) end
+						if own.how_is_it() ~= "ended" then return told(results.success(own.started_session)) end
 						ended = own
 					end
-				else unknown = results.why(one) end
+				else unknown = results.error_message_from_result(one) end
 			end
 			-- Two that write into the same session would break it.
-			if unknown then return told({ is = "not now", why = "it isn't known whether it runs already: " .. unknown }) end
-			if not ended then return told(results.done(nil)) end
+			if unknown then return told({ is = "not now", error_message = "it isn't known whether it runs already: " .. unknown }) end
+			if not ended then return told(results.success(nil)) end
 			attached[ended.its_program.kept_id] = nil
-			M.end_program(ended.its_program, function(result) if result.is == "done" then told(results.done(nil)) else told(result) end end)
+			M.end_program(ended.its_program, function(result) if result.is == "done" then told(results.success(nil)) else told(result) end end)
 		end)
 	end, start_session_program = function(new, told)
 		local is_over, program = false, nil --: is(program, Optional(KeptProgram))
@@ -281,10 +281,10 @@ function M.new(tools, programs, kind, directory, attach)
 			program = own
 			if is_over then return M.end_program(own, function() end) end
 			attach_once(own, function(one)
-				if one.is == "done" then finish(results.done(one.value.started_session)) else finish(one) end
+				if one.is == "done" then finish(results.success(one.value.started_session)) else finish(one) end
 			end)
 		end)
-		return { stop = function()
+		return { cancel = function()
 			if is_over then return end
 			finish({ is = "stopped" })
 			local own = program

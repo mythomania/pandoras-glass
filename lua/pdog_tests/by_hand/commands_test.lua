@@ -34,14 +34,14 @@ function T.a_repository_of_git()
 	local format = output.format({ { name = "%s", text = "" }, { name = "%an", text = "" }, { name = "%b", text = "" } }, "%x00")
 	local text = done(program, git.log.call({ git.log.z(), git.log.format(format.text) }), how)
 	local records = {}
-	local reader = output.pieces("\0", function(piece) records[#records + 1] = piece end)
+	local reader = output.create_delimited_reader("\0", function(piece) records[#records + 1] = piece end)
 	reader.push(text)
 	reader.finish()
 	eq(records[1], "First; $(rm) 'it'")
 	eq(records[2], "A")
 	_, said, ending = done(program, git.log.call({ git.log.text("no-such-branch") }), how)
 	eq(ending.code, 128)
-	eq(output.said(said, false).level, "error")
+	eq(output.parse_output_line(said, false).level, "error")
 end
 
 function T.shut_in_it_sees_only_what_it_was_given()
@@ -100,7 +100,7 @@ function T.the_pages_that_are_installed()
 	eq(#commands > 100, true)
 	for _, command in ipairs(commands) do
 		if table.concat(command.words, " ") == "git log" then
-			local _, found = description.find(command, "--max-count")
+			local _, found = description.find_option(command, "--max-count")
 			eq(found.how .. " " .. found.values[1].name .. ":" .. found.values[1].kind, "equals number:number")
 		end
 	end

@@ -33,11 +33,11 @@ local COME_MS, GO_MS, SLOP = 180, 500, 4
 local THAW_MS = 400
 
 --: Box = { x = Number, y = Number, w = Number, h = Number }
---: Control = { key = String, side = String, at = Optional(Box), make = Function({ String }, { elements.Element }), raw = Boolean, is_kept = Boolean }
+--: Control = { key = String, placement = String, anchor_box = Optional(Box), create_content = Function({ String }, { elements.Element }), raw = Boolean, is_kept = Boolean }
 --: Told = Function({ String, String, Number, Number }, {})
---: PlaceOf = Function({ Control, Optional(popups.Rect), Optional(popups.Rect), Boolean, Optional(popups.Rect), Boolean }, { nears.Place })
---: Open = Function({ Control, nears.Place, nears.Pointer }, { Optional(nears.Near) })
---: Options = { gap = Number, controls = Function({}, { List(Control) }), place = PlaceOf, inside = Function({ Control }, { Optional(String) }), open = Open, told = Told, now_ms = Function({}, { Number }), is_open = Function({}, { Boolean }) }
+--: PlaceOf = Function({ Control, Optional(popups.Rect), Optional(popups.Rect), Boolean, Optional(popups.Rect), Boolean }, { nears.AttachedPopupPlacement })
+--: Open = Function({ Control, nears.AttachedPopupPlacement, nears.Pointer }, { Optional(nears.Near) })
+--: Options = { gap_px = Number, controls = Function({}, { List(Control) }), compute_popup_placement = PlaceOf, find_inner_row = Function({ Control }, { Optional(String) }), open = Open, on_pointer_event = Told, now_ms = Function({}, { Number }), has_open_popup = Function({}, { Boolean }) }
 -- no_room: those that it stands below leave no room for it; above_y, above_h: where they were then. line: it begins a line: "after" those before it, or "back" on their other side.
 -- is_fit: it's where it can stay, so it's drawn. is_seen: it has been drawn.
 --: One = { above_y = Optional(Number), above_h = Optional(Number), no_room = Boolean, line = Optional(String), is_fit = Boolean, is_seen = Boolean, near = nears.Near, side = String, dx = Number, dy = Number, gravity = String }
@@ -76,14 +76,14 @@ end
 -- how: as One's line. span: the box around those before it on its side.
 local function place_of(self, control, before, above, span, how, no_room)
 	--: is(self, Beside); is(control, Control); is(before, Optional(popups.Rect)); is(above, Optional(popups.Rect)); is(span, Optional(popups.Rect)); is(how, Optional(String)); is(no_room, Boolean)
-	--: returns(nears.Place)
-	if not how or not span then return self.o.place(control, before, above, no_room, nil, false) end
+	--: returns(nears.AttachedPopupPlacement)
+	if not how or not span then return self.o.compute_popup_placement(control, before, above, no_room, nil, false) end
 	-- Back from all that is on that side of the window.
-	return self.o.place(control, nil, above, no_room, how == "back" and above and joined(above, span) or span, how == "back")
+	return self.o.compute_popup_placement(control, nil, above, no_room, how == "back" and above and joined(above, span) or span, how == "back")
 end
 
 local function differs(one, place)
-	--: is(one, One); is(place, nears.Place)
+	--: is(one, One); is(place, nears.AttachedPopupPlacement)
 	--: returns(Boolean)
 	return one.dx ~= (place.dx or 0) or one.dy ~= (place.dy or 0) or one.gravity ~= place.gravity
 end
@@ -91,11 +91,11 @@ end
 function M.new(o)
 	--: is(o, Options)
 	--: returns(Beside)
-	local self = setmetatable({ o = o, all = {}, is_over = false, on = nil, since = 0, is_called = false, is_hidden = false, pressed = nil, are_shown = false, is_resting = false, was_open = false, controls = {}, placed = {}, spans = {}, waited = {}, frozen = nil, fresh_until = 0, is_due = false }, Beside)
+	local self = setmetatable({ o = o, all = {}, is_pointer_over_content = false, hovered_control_key = nil, since = 0, is_called = false, is_hidden = false, pressed_control = nil, are_shown = false, is_resting = false, was_open = false, controls = {}, placed = {}, spans = {}, waited = {}, frozen = nil, fresh_until = 0, is_due = false }, Beside)
 	-- spans, waited: as run() left its `spans` and `waits`.
 	--: is(self.spans, Map(String, popups.Rect)); is(self.waited, Set(String))
 	--: is(self.controls, List(Control)); is(self.placed, List(Control)); is(self.frozen, Optional(Frozen)); is(self.fresh_until, Number)
-	--: is(self.all, Map(String, One)); is(self.on, Optional(String)); is(self.since, Number); is(self.pressed, Optional(Pressed))
+	--: is(self.all, Map(String, One)); is(self.hovered_control_key, Optional(String)); is(self.since, Number); is(self.pressed_control, Optional(Pressed))
 	return self
 end
 
@@ -103,8 +103,8 @@ end
 local function row_of(control)
 	--: is(control, Control)
 	--: returns(String)
-	local at = control.at
-	return at and ("%s %d %d"):format(control.side, at.x, at.y) or control.side
+	local at = control.anchor_box
+	return at and ("%s %d %d"):format(control.placement, at.x, at.y) or control.placement
 end
 
 local function thaw(self)
@@ -168,21 +168,21 @@ end
 local function wants(self)
 	--: is(self, Beside)
 	--: returns(Boolean)
-	return self.are_shown and self.o.is_open() or not self.is_hidden and (self.is_over or self.on ~= nil or self.is_called or self.pressed ~= nil)
+	return self.are_shown and self.o.has_open_popup() or not self.is_hidden and (self.is_pointer_over_content or self.hovered_control_key ~= nil or self.is_called or self.pressed_control ~= nil)
 end
 
-function Beside:over(is_over)
+function Beside:set_pointer_over_content(is_over)
 	--: is(is_over, Boolean)
 	--: returns()
 	if self.is_resting then self.is_resting, self.is_hidden = false, false end
-	if self.is_over == is_over then return end
-	self.is_over, self.since = is_over, self.o.now_ms()
+	if self.is_pointer_over_content == is_over then return end
+	self.is_pointer_over_content, self.since = is_over, self.o.now_ms()
 	if is_over then self.is_hidden = false end
 end
 
 function Beside:hide() self.is_hidden, self.is_called, self.are_shown = true, false, false end
 
-function Beside:rest()
+function Beside:hide_until_pointer_moves()
 	if self.is_hidden then return end
 	self:hide()
 	self.is_resting = true
@@ -190,7 +190,7 @@ end
 
 function Beside:call() self.is_hidden, self.is_called, self.are_shown = false, true, true end
 
-function Beside:near(key)
+function Beside:find_attached_popup(key)
 	--: is(key, String)
 	--: returns(Optional(nears.Near))
 	local one = self.all[key]
@@ -203,36 +203,36 @@ local function pointer_of(self, key)
 	--: returns(nears.Pointer)
 	return function(what, x, y, e)
 		--: is(e, windows.Event)
-		local pressed = self.pressed
+		local pressed = self.pressed_control
 		if what == "enter" or what == "leave" then
-			if what == "enter" then self.on, self.since = key, self.o.now_ms()
-			elseif self.on == key then self.on, self.since = nil, self.o.now_ms() end
-			self.o.told(what, key, x, y)
+			if what == "enter" then self.hovered_control_key, self.since = key, self.o.now_ms()
+			elseif self.hovered_control_key == key then self.hovered_control_key, self.since = nil, self.o.now_ms() end
+			self.o.on_pointer_event(what, key, x, y)
 		end
 		local is_raw = false
 		for _, one in ipairs(self.o.controls()) do if one.key == key then is_raw = one.raw end end
 		if not is_raw then
-			if what == "move" then self.o.told("over", key, x, y) end
+			if what == "move" then self.o.on_pointer_event("over", key, x, y) end
 			return false
 		end
 		if what == "press" and e.type == "pointer_button" and e.button == 1 then
 			local new = { key = key, x = x, y = y, is_dragged = false } --: is(new, Pressed)
-			self.pressed = new
-			self.o.told("press", key, x, y)
+			self.pressed_control = new
+			self.o.on_pointer_event("press", key, x, y)
 			return true
 		elseif what == "press" then return true
 		elseif what == "move" and pressed then
 			if not pressed.is_dragged then
 				if max(abs(x - pressed.x), abs(y - pressed.y)) < SLOP then return true end
 				pressed.is_dragged = true
-				self.o.told("drag", pressed.key, pressed.x, pressed.y)
+				self.o.on_pointer_event("drag", pressed.key, pressed.x, pressed.y)
 			end
 			-- The callback may have called let_go.
-			if self.pressed then self.o.told("move", pressed.key, x, y) end
+			if self.pressed_control then self.o.on_pointer_event("move", pressed.key, x, y) end
 			return true
 		elseif what == "release" and pressed then
-			self.pressed = nil
-			self.o.told(pressed.is_dragged and "drop" or "click", pressed.key, x, y)
+			self.pressed_control = nil
+			self.o.on_pointer_event(pressed.is_dragged and "drop" or "click", pressed.key, x, y)
 			return true
 		end
 		return false
@@ -240,13 +240,13 @@ local function pointer_of(self, key)
 end
 
 -- Has to be called when the system takes over the drag.
-function Beside:let_go()
-	self.pressed, self.on = nil, nil
+function Beside:cancel_press()
+	self.pressed_control, self.hovered_control_key = nil, nil
 	thaw(self)
 end
 
 function Beside:backs(out)
-	--: is(out, List(behinds.Back))
+	--: is(out, List(behinds.BackdropArea))
 	--: returns()
 	local keys = {} --: is(keys, List(String))
 	for key in pairs(self.all) do keys[#keys + 1] = key end
@@ -266,14 +266,14 @@ function Beside:event(e)
 	return false
 end
 
-function Beside:moved()
+function Beside:close_all_popups()
 	for _, one in pairs(self.all) do one.near:close() end
 	self.all, self.frozen, self.spans, self.waited = {}, nil, {}, {}
 end
 
 function Beside:run()
 	-- What was opened has just been closed: from now on it counts whether the pointer is over the window or the controls.
-	local is_open = self.o.is_open()
+	local is_open = self.o.has_open_popup()
 	if self.was_open and not is_open then self.since = self.o.now_ms() end
 	self.was_open = is_open
 	local wanted, waited = wants(self), self.o.now_ms() - self.since
@@ -289,7 +289,7 @@ function Beside:run()
 	if now >= self.fresh_until then
 		self.controls, self.fresh_until, self.is_due = self.o.controls(), now + FRESH_MS, false
 	else self.is_due = true end
-	local frozen, on = self.frozen, self.on
+	local frozen, on = self.frozen, self.hovered_control_key
 	if frozen and (is_open or self.is_hidden or frozen.away_ms and now - frozen.away_ms >= THAW_MS) then thaw(self) end
 	if on and not is_open and not self.is_hidden then freeze(self, on) end
 	frozen = self.frozen
@@ -299,18 +299,18 @@ function Beside:run()
 		if self.are_shown or control.is_kept or frozen and frozen.row == row_of(control) then
 			still[control.key] = true
 			local there = self.all[control.key]
-			if there and (there.side ~= control.side or there.near.gone) then
+			if there and (there.side ~= control.placement or there.near.is_closed) then
 				there.near:close()
 				there = nil
 			end
-			local at, row = control.at, row_of(control)
+			local at, row = control.anchor_box, row_of(control)
 			-- A control's popup reaches over those that follow it in its row (near's lead), and Hyprland gives the pointer to the popup that was opened last wherever its box is,
 			-- whatever its input region says. So one that follows a new one is opened anew, after it: otherwise a control that was there first, as one that is kept while the
 			-- window loads, lies under its neighbors and takes no clicks.
 			if there and is_new[row] and not at then
 				there.near:close()
 				self.all[control.key], there = nil, nil
-				if self.on == control.key then self.on = nil end
+				if self.hovered_control_key == control.key then self.hovered_control_key = nil end
 			end
 			local before, box = last[row], nil --: is(box, Optional(popups.Rect))
 			if before then
@@ -322,7 +322,7 @@ function Beside:run()
 				end
 			end
 			local above = nil --: is(above, Optional(popups.Rect))
-			if control.side ~= "bottom" and control.side:find("^bottom") and not at then
+			if control.placement ~= "bottom" and control.placement:find("^bottom") and not at then
 				-- As the run before this one left them if this one hasn't come to them: the row that the pointer is in comes first.
 				local is_reached = last.bottom ~= nil or waits.bottom
 				if waits.bottom or not is_reached and was_waited.bottom then
@@ -332,7 +332,7 @@ function Beside:run()
 				above = is_reached and spans.bottom or was_spans.bottom
 			elseif not at then
 				-- A row that is between its own and the window, as the tab strip: as the run before this one left it, since it may come later in the order.
-				local inner = self.o.inside(control)
+				local inner = self.o.find_inner_row(control)
 				if inner and was_waited[inner] then
 					waits[row] = true
 					continue
@@ -368,19 +368,19 @@ function Beside:run()
 				moves[row] = true
 				if there.is_seen then
 					there.dx, there.dy, there.gravity = place.dx or 0, place.dy or 0, place.gravity
-					there.near:put(place)
+					there.near:set_placement(place)
 				else
 					-- A popup that wasn't drawn yet can't be moved (xdg_popup.reposition), and needn't be: it's opened where it belongs.
 					there.near:close()
 					self.all[control.key], there = nil, nil
-					if self.on == control.key then self.on = nil end
+					if self.hovered_control_key == control.key then self.hovered_control_key = nil end
 				end
 			end
 			if not there then
 				local near = self.o.open(control, place, pointer_of(self, control.key))
 				if near then
 					is_new[row] = true
-					local new = { above_y = above and above.y, above_h = above and above.h, no_room = no_room, line = how, is_fit = false, is_seen = false, near = near, side = control.side, dx = place.dx or 0, dy = place.dy or 0, gravity = place.gravity } --: is(new, One)
+					local new = { above_y = above and above.y, above_h = above and above.h, no_room = no_room, line = how, is_fit = false, is_seen = false, near = near, side = control.placement, dx = place.dx or 0, dy = place.dy or 0, gravity = place.gravity } --: is(new, One)
 					there = new
 					self.all[control.key] = there
 				end
@@ -410,7 +410,7 @@ function Beside:run()
 		if not still[key] then
 			one.near:close()
 			self.all[key] = nil
-			if self.on == key then self.on = nil end
+			if self.hovered_control_key == key then self.hovered_control_key = nil end
 		end
 	end
 	self.spans, self.waited = spans, waits
@@ -419,20 +419,20 @@ function Beside:run()
 	for i = #self.placed, 1, -1 do
 		local control = self.placed[i]
 		local one = control and self.all[control.key]
-		if control and one and FROM_LEFT[control.side] and not control.at then
-			local by = taken[control.side] or 0
+		if control and one and FROM_LEFT[control.placement] and not control.anchor_box then
+			local by = taken[control.placement] or 0
 			if one.is_seen then one.near:lead(by) end
 			-- What begins a line has its own room, and leaves the line before it alone.
-			taken[control.side] = one.line and 0 or by + one.near.w + self.o.gap
+			taken[control.placement] = one.line and 0 or by + one.near.w + self.o.gap_px
 		end
 	end
 end
 
-function Beside:show()
+function Beside:show_popups()
 	self:run()
 	for _, one in pairs(self.all) do
 		if one.is_fit then
-			one.near:show()
+			one.near:draw_if_changed()
 			if not one.is_seen and one.near:box() then one.is_seen = true end
 		end
 	end
@@ -460,7 +460,7 @@ function Beside:next_ms()
 	return least
 end
 
-function Beside:close() self:moved() end
+function Beside:close() self:close_all_popups() end
 
 M.Beside = Beside
 

@@ -64,7 +64,7 @@ end
 -- Which part of a text of one look each run is. x, y, dx, dy, rotate: those of its characters that have some, by their number in the run.
 --: Run = { text = String, style = Style, x = Map(Number, Number), y = Map(Number, Number), dx = Map(Number, Number), dy = Map(Number, Number), rotate = Map(Number, Number), along = Optional(Path), from = Optional(Number), length = Optional(Number), is_stretched = Boolean }
 
-function M.placed(element, own, place)
+function M.layout_text(element, own, place)
 	--: is(element, Element); is(own, Style); is(place, Place)
 	--: returns(List(Piece))
 	local runs, count = {}, 0 --: is(runs, List(Run))
@@ -179,7 +179,7 @@ function M.placed(element, own, place)
 							if not by and size > 0 and far <= gone + size + 1e-9 then
 								local t, dx, dy = (far - gone) / size, (bx - ax) / size, (by_ - ay) / size
 								local base = { a = dx, b = dy, c = -dy, d = dx, e = ax + (bx - ax) * t, f = ay + (by_ - ay) * t } --: is(base, harfbuzz.Affine)
-								by = affine.times(base, { a = one.size * scale, b = 0, c = 0, d = one.size, e = -one.advance * scale / 2, f = one.y })
+								by = affine.multiply(base, { a = one.size * scale, b = 0, c = 0, d = one.size, e = -one.advance * scale / 2, f = one.y })
 							end
 							gone = gone + size
 						end
@@ -189,7 +189,7 @@ function M.placed(element, own, place)
 				local co, si = cos(turn) * one.size, sin(turn) * one.size
 				by = { a = co * scale, b = si * scale, c = -si, d = co, e = left, f = one.y }
 			end
-			if by then append(one.piece.path, paths.moved(one.path, by)) end
+			if by then append(one.piece.path, paths.transform_path(one.path, by)) end
 		end
 		chunk = {}
 	end
@@ -248,7 +248,7 @@ function M.placed(element, own, place)
 				end
 				local advance = glyph.advance * px
 				local path = glyph.path
-				if down ~= 0 or glyph.x ~= 0 or glyph.y ~= 0 then path = paths.moved(path, { a = 1, b = 0, c = 0, d = 1, e = glyph.x, f = glyph.y + down }) end
+				if down ~= 0 or glyph.x ~= 0 or glyph.y ~= 0 then path = paths.transform_path(path, { a = 1, b = 0, c = 0, d = 1, e = glyph.x, f = glyph.y + down }) end
 				chunk[#chunk + 1] = { path = path, piece = piece, x = x, y = y, turn = run.rotate[number] or 0, advance = advance, size = px }
 				x = x + advance + spacing
 				if words ~= 0 and run.text:sub(glyph.at, glyph.at) == " " then x = x + words end
@@ -339,7 +339,7 @@ function M.boxed(element, own, left, top, w, h, place)
 				for i = first, stop do
 					local glyph = glyphs[i]
 					if glyph then
-						append(path, paths.moved(glyph.path, { a = px, b = 0, c = 0, d = px, e = x + glyph.x * px, f = base + glyph.y * px }))
+						append(path, paths.transform_path(glyph.path, { a = px, b = 0, c = 0, d = px, e = x + glyph.x * px, f = base + glyph.y * px }))
 						x = x + glyph.advance * px
 					end
 				end
@@ -350,7 +350,7 @@ function M.boxed(element, own, left, top, w, h, place)
 	end
 	local down = top + (is_middle and (h - y) / 2 or 0)
 	for _, piece in ipairs(pieces) do
-		piece.path = paths.moved(piece.path, { a = 1, b = 0, c = 0, d = 1, e = 0, f = down })
+		piece.path = paths.transform_path(piece.path, { a = 1, b = 0, c = 0, d = 1, e = 0, f = down })
 		piece.box = box_of(piece.path)
 	end
 	return pieces

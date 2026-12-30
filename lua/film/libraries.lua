@@ -13,10 +13,10 @@ local on_disk = require("files.on_disk")
 local savings = require("files.saving")
 local results = require("results")
 
---: Libraries = { small = Optional(String), full = Function({}, { Optional(String), Optional(String) }), broken = Function({ String, String }, { Optional(String) }) }
+--: Libraries = { minimal_library = Optional(String), find_full_library = Function({}, { Optional(String), Optional(String) }), broken = Function({ String, String }, { Optional(String) }) }
 --: Options = { files = on_disk.Files, root = String, architecture = String, folder = Optional(String) }
---: Visitor = { fetch = Function({ addresses.Address, Number, results.Told({ address = addresses.Address, content_type = String, content = String }) }, { results.Running }) }
---: Fetching = { visitor = Visitor, saving = savings.Saving, tools = results.Tools, folder = String, architecture = String, address = addresses.Address }
+--: Visitor = { fetch = Function({ addresses.Address, Number, results.ResultCallback({ address = addresses.Address, content_type = String, content = String }) }, { results.Operation }) }
+--: Fetching = { visitor = Visitor, saving = savings.Saving, tools = results.EventLoop, folder = String, architecture = String, address = addresses.Address }
 
 -- The full one as lua/built_from_source/films.lua builds it: its SHA-256, which is its file's name, too, and its size in bytes. lua/built_from_source/films.lua reads this line.
 --: Build = { sha256 = String, size = Number }
@@ -36,14 +36,14 @@ local function path_in(folder, build)
 	return folder .. "/" .. build.sha256 .. ".so"
 end
 
-function M.find(o)
+function M.find_libraries(o)
 	--: is(o, Options)
 	--: returns(Libraries)
 	local native = o.root .. "/native/linux-" .. o.architecture .. "/lib"
 	local function script()
 		--: returns(String)
 		local root = o.files.realpath(o.root) or o.root
-		return o.files.shown(root .. "/bin/luajit") .. " " .. o.files.shown(root .. "/lua/built_from_source/films.lua")
+		return o.files.native_path_from_path(root .. "/bin/luajit") .. " " .. o.files.native_path_from_path(root .. "/lua/built_from_source/films.lua")
 	end
 	local function full()
 		--: returns(Optional(String), Optional(String))
@@ -54,7 +54,7 @@ function M.find(o)
 			local there = o.files.stat(path)
 			if there and there.size == build.size then return "ffmpeg=" .. path end
 		end
-		if o.files.kind(native .. "ffmpeg.so") then return "ffmpeg=" .. native .. "ffmpeg.so" end
+		if o.files.find_file_type(native .. "ffmpeg.so") then return "ffmpeg=" .. native .. "ffmpeg.so" end
 		return nil, "FFmpeg isn't installed. To build it, run " .. script() .. "."
 	end
 	local function broken(library, why)
@@ -68,17 +68,17 @@ function M.find(o)
 	end
 	local small = native .. "ffmpeg_small.so"
 	-- There is none for ARM yet.
-	return { small = o.files.kind(small) and "ffmpeg=" .. small or nil, full = full, broken = broken }
+	return { minimal_library = o.files.find_file_type(small) and "ffmpeg=" .. small or nil, find_full_library = full, broken = broken }
 end
 
 function M.fetch(o, told)
 	--: is(o, Fetching)
-	--: is(told, results.Told(String))
-	--: returns(results.Running)
+	--: is(told, results.ResultCallback(String))
+	--: returns(results.Operation)
 	local build = BUILDS[o.architecture]
 	if not build then error("there is no build for " .. o.architecture) end
-	local steps = results.steps()
-	steps.now(o.visitor.fetch(o.address, build.size, function(got)
+	local steps = results.create_operation_sequence()
+	steps.set_current_operation(o.visitor.fetch(o.address, build.size, function(got)
 		if got.is ~= "done" then return told(got) end
 		local content, path = got.value.content, path_in(o.folder, build)
 		local sum, at = hash.sha256_in_pieces(), 1
@@ -90,15 +90,15 @@ function M.fetch(o, told)
 				sum.add(content:sub(at, at + PIECE - 1))
 				at = at + PIECE
 			end
-			if at <= #content then return o.tools.wake(go_on, 0) end
+			if at <= #content then return o.tools.schedule(go_on, 0) end
 			if hash.hex(sum.finish()) ~= build.sha256 then return told(results.failed("The FFmpeg download has the wrong checksum.")) end
 			o.saving.replace(path, content, function(ok, why)
-				told(ok and results.done(path) or results.failed("Can't save FFmpeg: " .. (why or "")))
+				told(ok and results.success(path) or results.failed("Can't save FFmpeg: " .. (why or "")))
 			end)
 		end
 		go_on()
 	end))
-	return steps.running
+	return steps.operation
 end
 
 return M

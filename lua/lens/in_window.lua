@@ -12,13 +12,13 @@ local floor, ceil, max, min = math.floor, math.ceil, math.max, math.min
 -- Its radius, and at most so much of the window's smaller side.
 local RADIUS, MOST = 110, 0.35
 
---: Tool = { id = String, run = Function({ shows.Inside }, {}) }
+--: Tool = { id = String, run = Function({ shows.WindowContext }, {}) }
 -- Which lens a window has.
 local open_in = weak_map()
---: is(open_in, Map(shows.Inside, lenses.Kind))
+--: is(open_in, Map(shows.WindowContext, lenses.LensType))
 
 local function open(inside, kind, own)
-	--: is(inside, shows.Inside); is(kind, lenses.Kind); is(own, lenses.Own)
+	--: is(inside, shows.WindowContext); is(kind, lenses.LensType); is(own, lenses.LensOptions)
 	--: returns()
 	local win = inside.win
 	-- Asked each time, since a window can be resized while it's open.
@@ -64,7 +64,7 @@ local function open(inside, kind, own)
 	end
 	local function close()
 		open_in[inside] = nil
-		inside.over(nil)
+		inside.set_overlay(nil)
 	end
 
 	local function move(e)
@@ -92,13 +92,13 @@ local function open(inside, kind, own)
 		--: returns(Optional(windows.Event))
 		local x, y = e.x / win.scale, e.y / win.scale
 		if from_x then
-			if e.button == 1 and not e.down then
+			if e.button == 1 and not e.is_pressed then
 				from_x, cursor = nil, "grab"
 				lens:hold(false)
 			end
 			return nil
 		end
-		if e.down then
+		if e.is_pressed then
 			local part = lens:part_at(x, y)
 			if held == 0 and is_own(part) then
 				if e.button ~= 1 then return nil end
@@ -114,7 +114,7 @@ local function open(inside, kind, own)
 			held = held + 1
 		elseif held == 0 then return nil end
 		if is_mapped then e.x, e.y = content_at(e.x, e.y) end
-		if not e.down then held = held - 1 end
+		if not e.is_pressed then held = held - 1 end
 		return e
 	end
 	local function scroll(e)
@@ -129,7 +129,7 @@ local function open(inside, kind, own)
 		return e
 	end
 
-	local overlay = { uses_pointer = true, after = function() return false end, cursor = function(wanted) return cursor or wanted end, event = function(e)
+	local overlay = { uses_pointer = true, on_unhandled_key = function() return false end, cursor = function(wanted) return cursor or wanted end, event = function(e)
 		--: is(e, windows.Event)
 		if e.type == "key" then
 			if not lenses.is_closed_by(e, win) then return e end
@@ -145,7 +145,7 @@ local function open(inside, kind, own)
 			if e.popup then return e end
 			return scroll(e)
 		elseif e.type == "drag" then
-			if not e.popup and e.what ~= "leave" and kind.clicks == "shown" and lens:part_at(e.x / win.scale, e.y / win.scale) == "inside" then e.x, e.y = content_at(e.x, e.y) end
+			if not e.popup and e.drag_phase ~= "leave" and kind.clicks == "shown" and lens:part_at(e.x / win.scale, e.y / win.scale) == "inside" then e.x, e.y = content_at(e.x, e.y) end
 			return e
 		elseif e.type == "pointer_leave" then
 			if e.popup then return e end
@@ -180,15 +180,15 @@ local function open(inside, kind, own)
 	end, is_stale = function() return count ~= lens.count end }
 	--: is(overlay, shows.Overlay)
 	open_in[inside] = kind
-	inside.over(overlay)
+	inside.set_overlay(overlay)
 end
 
 return function(kind, own)
-	--: is(kind, lenses.Kind); is(own, Function({}, { lenses.Own }))
+	--: is(kind, lenses.LensType); is(own, Function({}, { lenses.LensOptions }))
 	local tool = { id = kind.id, run = function(inside)
 		if open_in[inside] ~= kind then return open(inside, kind, own()) end
 		open_in[inside] = nil
-		inside.over(nil)
+		inside.set_overlay(nil)
 	end }
 	--: is(tool, Tool)
 	return tool

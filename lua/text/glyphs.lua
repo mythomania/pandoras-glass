@@ -78,7 +78,7 @@ return function(outline, paint, budget, memory)
 	-- the whole pixel its left and top are relative to. The image has w, h,
 	-- left, top and either alpha (a coverage mask, drawn in the text color)
 	-- or px (premultiplied 0xAARRGGBB pixels, drawn as they are).
-	function M.get(face, gid, px, x, color)
+	function M.get_glyph_image(face, gid, px, x, color)
 		local whole = floor(x)
 		local sub = floor((x - whole) * SUBPIXELS + 0.5)
 		if sub == SUBPIXELS then
@@ -112,7 +112,7 @@ return function(outline, paint, budget, memory)
 	local edges = weak_map() --: is(edges, Map(Image, Map(Number, Image)))
 
 	-- A coverage mask that goes about `far` device pixels beyond the image, softly, and covers the image itself.
-	function M.around(image, far)
+	function M.get_halo_mask(image, far)
 		--: is(image, Image); is(far, Number)
 		--: returns(Image)
 		far = max(0.75, min(FARTHEST, floor(far * 4 + 0.5) / 4))

@@ -15,10 +15,10 @@ local parts = require("files.formats.zip_parts")
 local results = require("results")
 local unpacked = require("files.unpacked")
 
---: Tools = { now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), unix_time = Function({}, { Number }), memory = memories.Memory }
---: extends(Tools, unpacked.Tools)
---: extends(Tools, results.Tools)
---: local Running = results.Running
+--: ZipFormatDependencies = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), unix_time = Function({}, { Number }), memory = memories.Memory }
+--: extends(ZipFormatDependencies, unpacked.Tools)
+--: extends(ZipFormatDependencies, results.EventLoop)
+--: local Running = results.Operation
 --: local Entry = parts.Entry
 -- first_at: where the first entry begins, as something can be before it, such as the program that unpacks it. comment: with its length
 --: Directory = { entries = List(Entry), first_at = Number, comment = String }
@@ -49,7 +49,7 @@ end
 local function mode_of(entry)
 	--: is(entry, Entry)
 	--: returns(Number)
-	return math.floor(entry.made_by / 256) == 3 and math.floor(entry.outer / 65536) or 0
+	return math.floor(entry.version_made_by / 256) == 3 and math.floor(entry.outer / 65536) or 0
 end
 local function kind_of(entry)
 	--: is(entry, Entry)
@@ -114,43 +114,43 @@ local function read_entries(list, count, shift, listed_at)
 			packed_bytes = take(packed_bytes)
 			at = take(at)
 		end
-		entries[i] = { path = list:sub(own + LISTED_BYTES, extra_at - 1), made_by = number(list, own + 4, 2), needs = number(list, own + 6, 2), flags = number(list, own + 8, 2), method = number(list, own + 10, 2),
-			when = list:sub(own + 12, own + 15), crc = number(list, own + 16, 4), packed_bytes = packed_bytes, size = size, extra = extra, comment = list:sub(extra_at + extras, after - 1), inner = number(list, own + 36, 2),
-			outer = number(list, own + 38, 4), at = shift + at, next_at = listed_at }
+		entries[i] = { path = list:sub(own + LISTED_BYTES, extra_at - 1), version_made_by = number(list, own + 4, 2), version_needed_to_extract = number(list, own + 6, 2), flags = number(list, own + 8, 2), method = number(list, own + 10, 2),
+			last_mod_time_and_date = list:sub(own + 12, own + 15), crc = number(list, own + 16, 4), packed_bytes = packed_bytes, size = size, extra_field = extra, comment = list:sub(extra_at + extras, after - 1), internal_file_attributes = number(list, own + 36, 2),
+			outer = number(list, own + 38, 4), local_header_offset = shift + at, next_at = listed_at }
 		own = after
 	end
 	local by_place = {}
 	--: is(by_place, List(Entry))
 	for i, one in ipairs(entries) do by_place[i] = one end
-	table.sort(by_place, function(a, b) return a.at < b.at end)
+	table.sort(by_place, function(a, b) return a.local_header_offset < b.local_header_offset end)
 	for i, one in ipairs(by_place) do
 		local following = by_place[i + 1]
-		if following then one.next_at = following.at end
-		if one.at < 0 or one.at + ENTRY_BYTES + #one.path + one.packed_bytes > one.next_at then return nil, "entries overlap or are missing" end
+		if following then one.next_at = following.local_header_offset end
+		if one.local_header_offset < 0 or one.local_header_offset + ENTRY_BYTES + #one.path + one.packed_bytes > one.next_at then return nil, "entries overlap or are missing" end
 	end
 	local first = by_place[1]
-	return { entries = entries, first_at = first and first.at or listed_at, comment = "" }, nil
+	return { entries = entries, first_at = first and first.local_header_offset or listed_at, comment = "" }, nil
 end
 
 return function(tools)
-	--: is(tools, Tools)
+	--: is(tools, ZipFormatDependencies)
 	local deflate, inflate = deflates(tools.memory), inflates(tools.memory)
 	local directories = weak_map() --: is(directories, Map(archives.Listing, Directory))
 	local known = weak_map() --: is(known, Map(archives.Item, Entry))
 
 	-- next_ gets how many entries there are, the bytes of the directory, where it begins and by how much all is behind where it says, and the comment.
 	local function find_end(steps, file, fail, next_)
-		--: is(steps, results.Steps)
+		--: is(steps, results.OperationSequence)
 		--: is(file, files.File)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ Number, Number, Number, Number, String }, {}))
 		--: returns()
-		steps.now(files.find_size(file, function(sized)
+		steps.set_current_operation(files.find_size(file, function(sized)
 			if sized.is ~= "done" then return fail(sized) end
 			local size = sized.value
 			if size == 0 then return next_(0, 0, 0, 0, "\0\0") end
 			local tail = math.min(size, END_BYTES + LONGEST_COMMENT + PLACE_64_BYTES)
-			steps.now(file.read_part({ from_byte = size - tail, count_bytes = tail }, function(got)
+			steps.set_current_operation(file.read_part({ from_byte = size - tail, count_bytes = tail }, function(got)
 				if got.is ~= "done" then return fail(got) end
 				local text, found = got.value, nil
 				--: is(found, Optional(Number))
@@ -177,7 +177,7 @@ return function(tools)
 					--: is(or_else, Function({}, {}))
 					--: returns()
 					if place < 0 or place + END_64_BYTES > ends_at then return or_else() end
-					steps.now(file.read_part({ from_byte = place, count_bytes = END_64_BYTES }, function(long)
+					steps.set_current_operation(file.read_part({ from_byte = place, count_bytes = END_64_BYTES }, function(long)
 						if long.is ~= "done" then return fail(long) end
 						local own = long.value
 						if own:sub(1, 4) ~= END_64 then return or_else() end
@@ -196,15 +196,15 @@ return function(tools)
 
 	-- Where the content of an entry begins: behind a head that has a name and an extra field of its own.
 	local function find_content(steps, file, entry, fail, next_)
-		--: is(steps, results.Steps)
+		--: is(steps, results.OperationSequence)
 		--: is(file, files.File)
 		--: is(entry, Entry)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ Number }, {}))
 		--: returns()
-		steps.now(file.read_part({ from_byte = entry.at, count_bytes = ENTRY_BYTES }, function(head)
+		steps.set_current_operation(file.read_part({ from_byte = entry.local_header_offset, count_bytes = ENTRY_BYTES }, function(head)
 			if head.is ~= "done" then return fail(head) end
-			local from = entry.at + ENTRY_BYTES + number(head.value, 27, 2) + number(head.value, 29, 2)
+			local from = entry.local_header_offset + ENTRY_BYTES + number(head.value, 27, 2) + number(head.value, 29, 2)
 			if head.value:sub(1, 4) ~= ENTRY or from + entry.packed_bytes > entry.next_at then return fail(results.failed("it's damaged: its local file header doesn't match the central directory")) end
 			next_(from)
 		end))
@@ -216,20 +216,20 @@ return function(tools)
 		--: returns(archives.Content)
 		local entry = assert(known[item])
 		local why = entry.flags % 2 == IS_ENCRYPTED and "it's encrypted" or entry.method ~= STORED and entry.method ~= DEFLATED and "its compression method isn't supported" or nil
-		if why then return { unpacks_before_bytes = nil, read_part = function(_, told) return results.later(tools, told, results.failed(why)) end } end
+		if why then return { unpacks_before_bytes = nil, read_part = function(_, told) return results.deliver_later(tools, told, results.failed(why)) end } end
 		if entry.method == STORED then
 			local from, crc, checked = nil, 0, 0
 			--: is(from, Optional(Number))
 			local function read_part(range, told)
 				--: is(range, files.Range)
-				--: is(told, results.Told(String))
+				--: is(told, results.ResultCallback(String))
 				--: returns(Running)
-				local steps, count = results.steps(), math.max(0, math.min(range.count_bytes, entry.size - range.from_byte))
+				local steps, count = results.create_operation_sequence(), math.max(0, math.min(range.count_bytes, entry.size - range.from_byte))
 				local function go_on(begins_at)
 					--: is(begins_at, Number)
 					--: returns()
 					from = begins_at
-					steps.now(file.read_part({ from_byte = begins_at + range.from_byte, count_bytes = count }, function(got)
+					steps.set_current_operation(file.read_part({ from_byte = begins_at + range.from_byte, count_bytes = count }, function(got)
 						if got.is ~= "done" then return told(got) end
 						if #got.value ~= count then return told(results.failed("the archive is incomplete")) end
 						if checked ~= range.from_byte or entry.packed_bytes ~= entry.size then return told(got) end
@@ -247,20 +247,20 @@ return function(tools)
 					end))
 				end
 				if from then go_on(from) else find_content(steps, file, entry, told, go_on) end
-				return steps.running
+				return steps.operation
 			end
-			return { read_part = read_part, unpacks_before_bytes = file.unpacks_before_bytes and file.unpacks_before_bytes + entry.at }
+			return { read_part = read_part, unpacks_before_bytes = file.unpacks_before_bytes and file.unpacks_before_bytes + entry.local_header_offset }
 		end
 		local function start()
 			--: returns(unpacked.Stream)
 			local stream = nil
 			--: is(stream, Optional(unpacked.Stream))
 			return { read = function(told)
-				local steps = results.steps()
+				local steps = results.create_operation_sequence()
 				local function go_on(own)
 					--: is(own, unpacked.Stream)
 					--: returns()
-					steps.now(own.read(told))
+					steps.set_current_operation(own.read(told))
 				end
 				if stream then go_on(stream) else
 					find_content(steps, file, entry, told, function(from)
@@ -270,30 +270,30 @@ return function(tools)
 						go_on(own)
 					end)
 				end
-				return steps.running
+				return steps.operation
 			end, close = function() if stream then stream.close() end end }
 		end
-		return { read_part = unpacked.reader(tools, start, entry.size), unpacks_before_bytes = (file.unpacks_before_bytes or 0) + (file.unpacks_before_bytes and entry.at or 0) }
+		return { read_part = unpacked.reader(tools, start, entry.size), unpacks_before_bytes = (file.unpacks_before_bytes or 0) + (file.unpacks_before_bytes and entry.local_header_offset or 0) }
 	end
 
 	local function list(steps, file, fail, next_)
-		--: is(steps, results.Steps)
+		--: is(steps, results.OperationSequence)
 		--: is(file, files.File)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ archives.Listing }, {}))
 		--: returns()
 		find_end(steps, file, fail, function(count, bytes, listed_at, shift, comment)
 			if count > archives.MOST_ITEMS or files.problem_of_size(bytes) then return fail(results.failed("it contains too many files to list")) end
-			steps.now(file.read_part({ from_byte = listed_at, count_bytes = math.max(1, bytes) }, function(listed)
+			steps.set_current_operation(file.read_part({ from_byte = listed_at, count_bytes = math.max(1, bytes) }, function(listed)
 				if listed.is ~= "done" then return fail(listed) end
 				local directory, why = read_entries(listed.value, count, shift, listed_at)
 				if not directory then return fail(results.failed("this ZIP archive is damaged: " .. (why or ""))) end
 				directory.comment = comment
 				local items, links, loses, is_signed = {}, {}, {}, false
-				--: is(items, List(archives.Item)); is(links, List(archives.Item)); is(loses, List(results.Loss))
+				--: is(items, List(archives.Item)); is(links, List(archives.Item)); is(loses, List(results.DataLoss))
 				for i, entry in ipairs(directory.entries) do
 					local kind = kind_of(entry)
-					local item = { path = entry.path, is = "file", size_bytes = entry.size, changed_at_unix_seconds = changed_at(entry.extra), is_program = math.floor(mode_of(entry) / 64) % 2 == 1, leads_to = nil, file_id = nil } --: is(item, archives.Item)
+					local item = { path = entry.path, is = "file", size_bytes = entry.size, changed_at_unix_seconds = changed_at(entry.extra_field), is_program = math.floor(mode_of(entry) / 64) % 2 == 1, leads_to = nil, file_id = nil } --: is(item, archives.Item)
 					if entry.path:sub(-1) == "/" or kind == FOLDER then item.is = "folder" elseif kind == LINK then item.is = "link" end
 					known[item], items[i] = entry, item
 					if item.is == "link" then links[#links + 1] = item end
@@ -304,7 +304,7 @@ return function(tools)
 				local listing = { items = items, problems = {}, loses_if_changed = loses } --: is(listing, archives.Listing)
 				directories[listing] = directory
 				local function finish()
-					if is_signed then loses[1] = { what = "its signature", why = "it only applies to the current content" } end
+					if is_signed then loses[1] = { lost_item_description = "its signature", reason = "it only applies to the current content" } end
 					next_(listing)
 				end
 				-- An APK can have its signature right before the directory.
@@ -318,13 +318,13 @@ return function(tools)
 							link.is = "other"
 							return next_link()
 						end
-						return steps.now(content(file, link).read_part({ from_byte = 0, count_bytes = LONGEST_LINK }, function(got)
+						return steps.set_current_operation(content(file, link).read_part({ from_byte = 0, count_bytes = LONGEST_LINK }, function(got)
 							if got.is == "done" then link.leads_to = got.value else link.is = "other" end
 							next_link()
 						end))
 					end
 					if is_signed or listed_at < 16 or #directory.entries == 0 then return finish() end
-					steps.now(file.read_part({ from_byte = listed_at - 16, count_bytes = 16 }, function(got)
+					steps.set_current_operation(file.read_part({ from_byte = listed_at - 16, count_bytes = 16 }, function(got)
 						if got.is ~= "done" then return fail(got) end
 						is_signed = got.value == "APK Sig Block 42"
 						finish()
@@ -337,9 +337,9 @@ return function(tools)
 
 	-- next_ gets a new entry with this content, and its bytes.
 	local function pack(steps, new, fail, next_)
-		--: is(steps, results.Steps)
+		--: is(steps, results.OperationSequence)
 		--: is(new, archives.New)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ Entry, List(String) }, {}))
 		--: returns()
 		local whole = new.is == "link" and new.leads_to or new.content or ""
@@ -359,18 +359,18 @@ return function(tools)
 			if steps.is_stopped() then return fail({ is = "stopped" }) end
 			local method = DEFLATED
 			if packed_bytes >= #whole then packed, packed_bytes, method = { whole }, #whole, STORED end
-			next_({ path = new.path, made_by = UNIX, needs = PLAIN, flags = 0, method = method, when = "", crc = crc, packed_bytes = packed_bytes, size = #whole, extra = "", comment = "", inner = 0, outer = 0, at = 0, next_at = 0 }, packed)
+			next_({ path = new.path, version_made_by = UNIX, version_needed_to_extract = PLAIN, flags = 0, method = method, last_mod_time_and_date = "", crc = crc, packed_bytes = packed_bytes, size = #whole, extra_field = "", comment = "", internal_file_attributes = 0, outer = 0, local_header_offset = 0, next_at = 0 }, packed)
 		end)
 	end
 
 	local function write(steps, job, fail, next_)
-		--: is(steps, results.ProgressingSteps)
+		--: is(steps, results.OperationSequenceWithProgress)
 		--: is(job, archives.Job)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ archives.Writer }, {}))
 		--: returns()
 		local directory = assert(directories[job.listing])
-		local before, listed, at, new = { archives.part(0, directory.first_at) }, {}, directory.first_at, job.new
+		local before, listed, at, new = { archives.create_range_segment(0, directory.first_at) }, {}, directory.first_at, job.new
 		--: is(before, List(archives.Segment)); is(listed, List(String))
 		local count = 0
 		local function put(segment)
@@ -385,12 +385,12 @@ return function(tools)
 			--: is(from, Number)
 			--: returns()
 			count = count + 1
-			listed[#listed + 1] = parts.listed(entry, path, from)
+			listed[#listed + 1] = parts.encode_central_directory_header(entry, path, from)
 		end
 		local function ending(from)
 			--: is(from, Number)
 			--: returns(List(archives.Segment))
-			return { archives.text(parts.ending(count, table.concat(listed), from, directory.comment)) }
+			return { archives.text(parts.encode_central_directory_end(count, table.concat(listed), from, directory.comment)) }
 		end
 
 		local function add_new()
@@ -405,7 +405,7 @@ return function(tools)
 			local outer = mode * 65536 + (is_folder and 16 or 0)
 			if own.is ~= "file" or own.content then
 				return pack(steps, own, fail, function(entry, packed)
-					entry.when, entry.extra, entry.outer, entry.flags = when, extra, outer, utf8_flag(path)
+					entry.last_mod_time_and_date, entry.extra_field, entry.outer, entry.flags = when, extra, outer, utf8_flag(path)
 					local from = at
 					put(archives.text(ENTRY .. two(PLAIN) .. two(entry.flags) .. two(entry.method) .. when .. four(entry.crc) .. four(entry.packed_bytes) .. four(entry.size) .. two(#path) .. two(#extra) .. path .. extra))
 					for _, text in ipairs(packed) do put(archives.text(text)) end
@@ -416,9 +416,9 @@ return function(tools)
 			-- Its sizes are only known at the end, and are behind it (4.3.9). They have 8 bytes if the head has the field for them.
 			local is_long = (own.size_bytes or ALL_ONES) > ROOM_64
 			local long = is_long and "\1\0" .. two(16) .. ("\0"):rep(16) or ""
-			local entry = { path = path, made_by = UNIX, needs = is_long and NEEDS_64 or PLAIN, flags = HAS_SIZES_AFTER + utf8_flag(path), method = DEFLATED, when = when, crc = 0, packed_bytes = 0, size = 0, extra = extra, comment = "", inner = 0, outer = outer, at = 0, next_at = 0 } --: is(entry, Entry)
+			local entry = { path = path, version_made_by = UNIX, version_needed_to_extract = is_long and NEEDS_64 or PLAIN, flags = HAS_SIZES_AFTER + utf8_flag(path), method = DEFLATED, last_mod_time_and_date = when, crc = 0, packed_bytes = 0, size = 0, extra_field = extra, comment = "", internal_file_attributes = 0, outer = outer, local_header_offset = 0, next_at = 0 } --: is(entry, Entry)
 			local from, ones = at, is_long and four(ALL_ONES) or four(0)
-			put(archives.text(ENTRY .. two(entry.needs) .. two(entry.flags) .. two(DEFLATED) .. when .. four(0) .. ones .. ones .. two(#path) .. two(#long + #extra) .. path .. long .. extra))
+			put(archives.text(ENTRY .. two(entry.version_needed_to_extract) .. two(entry.flags) .. two(DEFLATED) .. when .. four(0) .. ones .. ones .. two(#path) .. two(#long + #extra) .. path .. long .. extra))
 			next_({ before = before, size_bytes = nil, piece = function(text)
 				local packed = deflate.pack(text, false)
 				entry.crc, entry.size, entry.packed_bytes = inflate.crc32(entry.crc, text) % 2 ^ 32, entry.size + #text, entry.packed_bytes + #packed
@@ -453,27 +453,27 @@ return function(tools)
 					end
 					local own = {} --: is(own, Map(String, Number))
 					own.outer = all * 65536 + entry.outer % 65536
-					entry = { path = entry.path, made_by = UNIX, needs = entry.needs, flags = entry.flags, method = entry.method, when = entry.when, crc = entry.crc, packed_bytes = entry.packed_bytes, size = entry.size, extra = entry.extra,
-						comment = entry.comment, inner = entry.inner, outer = own.outer, at = entry.at, next_at = entry.next_at }
+					entry = { path = entry.path, version_made_by = UNIX, version_needed_to_extract = entry.version_needed_to_extract, flags = entry.flags, method = entry.method, last_mod_time_and_date = entry.last_mod_time_and_date, crc = entry.crc, packed_bytes = entry.packed_bytes, size = entry.size, extra_field = entry.extra_field,
+						comment = entry.comment, internal_file_attributes = entry.internal_file_attributes, outer = own.outer, local_header_offset = entry.local_header_offset, next_at = entry.next_at }
 				end
 				if not path then
 					list_entry(entry, entry.path, at)
-					put(archives.part(entry.at, entry.next_at - entry.at))
+					put(archives.create_range_segment(entry.local_header_offset, entry.next_at - entry.local_header_offset))
 				else
 					local written = entry.path:sub(-1) == "/" and path .. "/" or path
 					-- The name is also before the content (section 4.3.7).
-					return steps.now(job.file.read_part({ from_byte = entry.at, count_bytes = ENTRY_BYTES }, function(got)
+					return steps.set_current_operation(job.file.read_part({ from_byte = entry.local_header_offset, count_bytes = ENTRY_BYTES }, function(got)
 						if got.is ~= "done" then return fail(got) end
 						local head = got.value
-						local rest = entry.at + ENTRY_BYTES + number(head, 27, 2)
+						local rest = entry.local_header_offset + ENTRY_BYTES + number(head, 27, 2)
 						if head:sub(1, 4) ~= ENTRY or rest > entry.next_at then return fail(results.failed("the archive is damaged")) end
 						-- 4.4.4: the name says itself how it's written. The rest stays, even if this flag is for the comment, too.
 						local flags = entry.flags
 						if utf8_flag(written) > 0 and math.floor(flags / IS_UTF8) % 2 == 0 then flags = flags + IS_UTF8 end
-						list_entry({ path = written, made_by = entry.made_by, needs = entry.needs, flags = flags, method = entry.method, when = entry.when, crc = entry.crc, packed_bytes = entry.packed_bytes, size = entry.size, extra = entry.extra,
-							comment = entry.comment, inner = entry.inner, outer = entry.outer, at = 0, next_at = 0 }, written, at)
+						list_entry({ path = written, version_made_by = entry.version_made_by, version_needed_to_extract = entry.version_needed_to_extract, flags = flags, method = entry.method, last_mod_time_and_date = entry.last_mod_time_and_date, crc = entry.crc, packed_bytes = entry.packed_bytes, size = entry.size, extra_field = entry.extra_field,
+							comment = entry.comment, internal_file_attributes = entry.internal_file_attributes, outer = entry.outer, local_header_offset = 0, next_at = 0 }, written, at)
 						put(archives.text(head:sub(1, 6) .. two(flags) .. head:sub(9, 26) .. two(#written) .. head:sub(29, 30) .. written))
-						put(archives.part(rest, entry.next_at - rest))
+						put(archives.create_range_segment(rest, entry.next_at - rest))
 						go_on(i + 1)
 					end))
 				end
@@ -485,18 +485,18 @@ return function(tools)
 
 	local function recognize(file, told)
 		--: is(file, files.File)
-		--: is(told, results.Told(Boolean))
+		--: is(told, results.ResultCallback(Boolean))
 		--: returns(Running)
-		if file.size_bytes == 0 then return results.later(tools, told, results.done(false)) end
+		if file.size_bytes == 0 then return results.deliver_later(tools, told, results.success(false)) end
 		if not file.size_bytes then
 			-- Its end can only be found by unpacking all of it.
 			return file.read_part({ from_byte = 0, count_bytes = 4 }, function(got)
-				if got.is == "done" then told(results.done(got.value == ENTRY or got.value == END)) else told(got) end
+				if got.is == "done" then told(results.success(got.value == ENTRY or got.value == END)) else told(got) end
 			end)
 		end
-		local steps = results.steps()
-		find_end(steps, file, function(trouble) if trouble.is == "failed" then told(results.done(false)) else told(trouble) end end, function() told(results.done(true)) end)
-		return steps.running
+		local steps = results.create_operation_sequence()
+		find_end(steps, file, function(trouble) if trouble.is == "failed" then told(results.success(false)) else told(trouble) end end, function() told(results.success(true)) end)
+		return steps.operation
 	end
 
 	return archives.format({ tools = tools, codec = { name = "ZIP", needs_size = false, takes_pieces = true, has_links = true, has_programs = true, has_same_files = false, recognize = recognize, list = list, content = content, write = write } })

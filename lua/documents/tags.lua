@@ -14,8 +14,8 @@ local utf8 = require("unicode.utf8")
 
 local M = {}
 
---: Text = { is = "text", from = Number, to = Number }
---: Element = { is = "element", name = String, prefix = String, attributes = Map(String, String), nodes = List(Node), from = Number, inner_from = Number, inner_to = Number, to = Number, is_single = Boolean }
+--: Text = { is = "text", start_byte = Number, end_byte = Number }
+--: Element = { is = "element", name = String, prefix = String, attributes = Map(String, String), nodes = List(Node), start_byte = Number, inner_from = Number, inner_to = Number, end_byte = Number, is_single = Boolean }
 --: Node = OneOf(Text, Element)
 
 local DEEPEST = 200
@@ -133,14 +133,14 @@ end
 local function new_element(name, prefix, attributes, from, inner_from)
 	--: is(name, String); is(prefix, String); is(attributes, Map(String, String)); is(from, Number); is(inner_from, Number)
 	--: returns(Element)
-	return { is = "element", name = name, prefix = prefix, attributes = attributes, nodes = {}, from = from, inner_from = inner_from, inner_to = inner_from, to = inner_from, is_single = false }
+	return { is = "element", name = name, prefix = prefix, attributes = attributes, nodes = {}, start_byte = from, inner_from = inner_from, inner_to = inner_from, end_byte = inner_from, is_single = false }
 end
 
 function M.read(text, is_html, is_xhtml)
 	--: is(text, String); is(is_html, Boolean); is(is_xhtml, Boolean)
 	--: returns(Optional(Element), Optional(String))
 	local top = new_element("", "", {}, 0, 0)
-	top.to, top.inner_to = #text, #text
+	top.end_byte, top.inner_to = #text, #text
 	local open = { top }
 	--: is(open, List(Element))
 	local at = 1
@@ -153,7 +153,7 @@ function M.read(text, is_html, is_xhtml)
 	local function say(from, to)
 		--: is(from, Number); is(to, Number)
 		--: returns()
-		if to > from then add({ is = "text", from = from, to = to }) end
+		if to > from then add({ is = "text", start_byte = from, end_byte = to }) end
 	end
 	-- Ends all that is open down to this one, whose end tag reaches from `from` to `to`.
 	local function close(depth, from, to)
@@ -161,7 +161,7 @@ function M.read(text, is_html, is_xhtml)
 		--: returns()
 		while #open >= depth do
 			local own = table.remove(open)
-			if own then own.inner_to, own.to = from, #open + 1 == depth and to or from end
+			if own then own.inner_to, own.end_byte = from, #open + 1 == depth and to or from end
 		end
 	end
 	local begun = 0
@@ -231,8 +231,8 @@ function M.read(text, is_html, is_xhtml)
 				elseif is_html and RAW[name] then
 					local ends = text:find("</" .. name:gsub("%a", function(one) return "[" .. one .. one:upper() .. "]" end), own.after) or #text + 1
 					local after = text:match("^[^>]*>()", ends) or #text + 1
-					if ends - 1 > own.after - 1 then element.nodes[1] = { is = "text", from = own.after - 1, to = ends - 1 } end
-					element.inner_to, element.to = ends - 1, after - 1
+					if ends - 1 > own.after - 1 then element.nodes[1] = { is = "text", start_byte = own.after - 1, end_byte = ends - 1 } end
+					element.inner_to, element.end_byte = ends - 1, after - 1
 					own.after = after
 				else open[#open + 1] = element end
 				stop = own.after - 1
@@ -256,7 +256,7 @@ function M.plain(text, element, is_html)
 	local parts = {}
 	--: is(parts, List(String))
 	for _, node in ipairs(element.nodes) do
-		if node.is == "text" then parts[#parts + 1] = said(text:sub(node.from + 1, node.to), is_html) else parts[#parts + 1] = M.plain(text, node, is_html) end
+		if node.is == "text" then parts[#parts + 1] = said(text:sub(node.start_byte + 1, node.end_byte), is_html) else parts[#parts + 1] = M.plain(text, node, is_html) end
 	end
 	return table.concat(parts)
 end
@@ -296,6 +296,6 @@ function M.escaped(text)
 	--: returns(String)
 	return (text:gsub('[<>&"]', ESCAPES))
 end
-M.said = said
+M.decode_entities = said
 
 return M

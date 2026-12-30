@@ -10,21 +10,21 @@ local file_carried = require("files.file_carried")
 local VERSION = "a220a79a"
 local M = {}
 -- What each thing is that was given out, by its Entry; and in the page, where each came from.
-local Spectrograms_of = weak.create() --: is(Spectrograms_of, weak.Weak(carried.Entry, spectrograms.Spectrograms))
-local Spectrograms_at = weak.create() --: is(Spectrograms_at, weak.Weak(spectrograms.Spectrograms, String))
+local Spectrograms_of = weak.create() --: is(Spectrograms_of, weak.WeakTable(carried.Entry, spectrograms.Spectrograms))
+local Spectrograms_at = weak.create() --: is(Spectrograms_at, weak.WeakTable(spectrograms.Spectrograms, String))
 
 function M.Look(_)
-	--: is(_, carried.Side)
-	--: returns(carried.Carried(spectrograms.Look))
+	--: is(_, carried.Endpoint)
+	--: returns(carried.JsonCodec(spectrograms.SpectrogramInfo))
 	local function write(value, way)
-		--: is(value, spectrograms.Look)
+		--: is(value, spectrograms.SpectrogramInfo)
 		--: is(way, String)
 		--: returns(String)
 		return "{" .. carried.join({ carried.field("width", carried.number.write(value.width, way .. "/width")), carried.field("height", carried.number.write(value.height, way .. "/height")), carried.field("seconds", carried.number.write(value.seconds, way .. "/seconds")), carried.field("rate", carried.number.write(value.rate, way .. "/rate")), carried.field("scale", carried.text.write(value.scale, way .. "/scale")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
-		--: returns(spectrograms.Look)
+		--: returns(spectrograms.SpectrogramInfo)
 		local f = values.fields(value)
 		return { width = carried.number.read(f.width), height = carried.number.read(f.height), seconds = carried.number.read(f.seconds), rate = carried.number.read(f.rate), scale = carried.text.read(f.scale) }
 	end
@@ -36,26 +36,26 @@ function M.Look(_)
 end
 
 function M.Spectrograms(side)
-	--: is(side, carried.Side)
-	--: returns(carried.Carried(spectrograms.Spectrograms))
+	--: is(side, carried.Endpoint)
+	--: returns(carried.JsonCodec(spectrograms.Spectrograms))
 	local function write(value, way)
 		--: is(value, spectrograms.Spectrograms)
 		--: is(way, String)
 		--: returns(String)
 		local at = Spectrograms_at.get(value)
 		if at then return carried.reference(at, {  }) end
-		local calls = {} --: is(calls, Map(String, carried.Callable))
-		local own_look = value.look
-		calls["look"] = { does = "reads", lasts = true, call = function(given, own_way, hear)
+		local calls = {} --: is(calls, Map(String, carried.RemoteMethod))
+		local own_look = value.read_info
+		calls["look"] = { side_effects = "reads", is_immutable = true, call = function(given, own_way, hear)
 			local own_given = file_carried.File(side).read(given)
 			return carried.give(function(told) return own_look(own_given, told) end, M.Look(side), own_way, hear)
 		end }
 		local own_read = value.read
-		calls["read"] = { does = "reads", lasts = true, call = function(given, own_way, hear)
+		calls["read"] = { side_effects = "reads", is_immutable = true, call = function(given, own_way, hear)
 			local own_given = file_carried.File(side).read(given)
 			return carried.give(function(told) return own_read(own_given, told) end, carried.content, own_way, hear)
 		end }
-		local entry = side.add(way, "sound.spectrograms.Spectrograms", carried.join({  }), calls)
+		local entry = side.register_object(way, "sound.spectrograms.Spectrograms", carried.join({  }), calls)
 		Spectrograms_of.set(entry, value)
 		return entry.text
 	end
@@ -65,11 +65,11 @@ function M.Spectrograms(side)
 		local f = values.fields(value)
 		local at = values.text(f.at)
 		if values.is_nil(f.can) then
-			local entry = side.find(at)
+			local entry = side.find_object(at)
 			return entry and Spectrograms_of.get(entry) or values.wrong("Spectrograms")
 		end
 		local own = {
-			look = function(given, told) return carried.ask(side, at, "look", "reads", file_carried.File(side).write(given, ""), M.Look(side), told) end,
+			read_info = function(given, told) return carried.ask(side, at, "look", "reads", file_carried.File(side).write(given, ""), M.Look(side), told) end,
 			read = function(given, told) return carried.ask(side, at, "read", "reads", file_carried.File(side).write(given, ""), carried.content, told) end,
 		} --: is(own, spectrograms.Spectrograms)
 		Spectrograms_at.set(own, at)

@@ -22,7 +22,7 @@
 -- libraries that most programs answer with. What the errors of one program mean is said in its notes (dbus.notes).
 local M = {}
 
---: Problem = { kind = String, name = Optional(String), text = String, is_done = String }
+--: Problem = { discriminator = String, name = Optional(String), text = String, execution_status = String }
 
 local BUS = "org.freedesktop.DBus.Error."
 
@@ -40,14 +40,14 @@ local KINDS = {
 }
 --: is(KINDS, Map(String, String))
 
-function M.of(name, text, known)
+function M.call_error_from_dbus_error(name, text, known)
 	--: is(name, String)
 	--: is(text, String)
 	--: is(known, Map(String, String))
 	--: returns(Problem)
 	-- Spawn.ServiceNotFound, Spawn.ChildExited and others.
 	local kind = known[name] or KINDS[name] or name:find(BUS .. "Spawn.", 1, true) == 1 and "absent" or "failed"
-	return { kind = kind, name = name, text = text, is_done = (kind == "failed" or kind == "gone") and "unknown" or "no" }
+	return { discriminator = kind, name = name, text = text, execution_status = (kind == "failed" or kind == "gone") and "unknown" or "no" }
 end
 
 function M.new(kind, text)
@@ -55,7 +55,7 @@ function M.new(kind, text)
 	--: is(text, String)
 	--: returns(Problem)
 	local is_open = kind == "late" or kind == "lost" or kind == "gone" or kind == "unfit"
-	return { kind = kind, text = text, is_done = is_open and "unknown" or "no", name = nil }
+	return { discriminator = kind, text = text, execution_status = is_open and "unknown" or "no", name = nil }
 end
 
 return M

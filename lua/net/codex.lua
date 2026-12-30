@@ -21,13 +21,13 @@ function M.read(document)
 	for _, one in ipairs(schema.items(all.requests) or {}) do
 		local own = schema.fields(one)
 		local name, takes, gives = own and schema.text(own.method), own and schema.text(own.takes), own and schema.text(own.gives)
-		local record = takes and reader.type(definitions[takes] or false, takes)
+		local record = takes and reader.read_type(definitions[takes] or false, takes)
 		if name and gives and record and record.is == "record" then
-			operations[#operations + 1] = { name = name, about = "", takes = record, gives = reader.type(definitions[gives] or false, gives), effect = "each", is_in_parts = false, is_old = false }
+			operations[#operations + 1] = { name = name, about = "", takes = record, gives = reader.read_type(definitions[gives] or false, gives), effect = "each", is_in_parts = false, is_old = false }
 		else error("a request of Codex that can't be read", 0) end
 	end
 	reader.finish()
-	return { name = "codex", about = "", operations = operations, names = reader.names, gaps = gaps }
+	return { name = "codex", description = "", operations = operations, names = reader.names, gaps = gaps }
 end
 
 return M

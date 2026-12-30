@@ -65,52 +65,54 @@ local M = {}
 -- offer_ends: of a field that is only offered: it doesn't have the keyboard until ui.bindings' "begin rename" was run. Called for whatever else the user does.
 --: Tab = {
 --:   label = String,
---:   is_shown = Boolean,
+--:   is_active = Boolean,
 --:   is_unsaved = Boolean,
---:   show = Function({}, {}),
+--:   activate = Function({}, {}),
 --:   close = Function({}, {}),
 --:   drag = Function({}, {}),
 --: }
 -- What is dropped on the tab strip or on the other controls beside the window. takes(given) -> the type it's taken as, nil: it isn't. take(given, index): it was dropped, on the tab at that place of the strip; nil: elsewhere.
 -- joins(given): it's something that can only go to the controls, a tab: they are shown while it's over the window
 --: DropBeside = {
---:   takes = Function({ selections.Given }, { Optional(String) }),
---:   joins = Function({ selections.Given }, { Boolean }),
---:   take = Function({ selections.Given, Optional(Number) }, {}),
+--:   takes = Function({ selections.DataOffer }, { Optional(String) }),
+--:   joins = Function({ selections.DataOffer }, { Boolean }),
+--:   take = Function({ selections.DataOffer, Optional(Number) }, {}),
 --: }
---: Control = { sign = Optional(String), tabs = Optional(List(Tab)), offer_ends = Optional(Function({}, {})), is_cut = Optional(Boolean), buttons = Optional(Function({}, { List(rows.Button) })), toolbar = Optional(toolbars.Toolbar), run = Optional(Function({ String }, {})), chooser = Optional(choosers.Chooser), is_done = Optional(Boolean), id = String, label = String, lines = List(String), more = Optional(String), about = Optional(String), is_kept = Boolean, at = Optional(Box), is_wide = Optional(Boolean), field = Optional(fields.Field), done = Optional(Function({ Optional(String) }, {})) }
+--: Control = { sign = Optional(String), tabs = Optional(List(Tab)), offer_ends = Optional(Function({}, {})), is_cut = Optional(Boolean), buttons = Optional(Function({}, { List(rows.Button) })), toolbar = Optional(toolbars.Toolbar), run = Optional(Function({ String }, {})), chooser = Optional(choosers.Chooser), is_done = Optional(Boolean), id = String, label = String, lines = List(String), more = Optional(String), about = Optional(String), is_kept = Boolean, at = Optional(Box), is_wide = Optional(Boolean), field = Optional(fields.Field), on_editing_finished = Optional(Function({ Optional(String) }, {})) }
 -- at: where it was asked for; nil: where the pointer is
 --: Tool = { id = String, run = Function({ Optional(Point) }, {}) }
 --: Point = { x = Number, y = Number }
 -- What is dragged and dropped, as ui.window's Passing.
 -- A point on a screen, as window.placed's: screen: the name of its connector. x, y: relative to it, in logical pixels.
 --: Spot = { screen = String, x = Number, y = Number }
---: Passing = { under = Optional(Function({ List(String), Number, Number }, {})), lifted = Function({ List(String) }, { Optional(selections.Offered), Optional(String) }), copied = Function({}, { Optional(selections.Offered) }), takes = Function({ selections.Given, Boolean }, { Optional(String) }), over = Function({ Boolean }, {}), take = Function({ selections.Given, Optional(Spot) }, {}) }
+--: Passing = { on_drag_moved = Optional(Function({ List(String), Number, Number }, {})), find_draggable_content = Function({ List(String) }, { Optional(selections.DataSource), Optional(String) }), copied = Function({}, { Optional(selections.DataSource) }), find_accepted_media_type = Function({ selections.DataOffer, Boolean }, { Optional(String) }), on_drag_over_changed = Function({ Boolean }, {}), on_drop_or_paste = Function({ selections.DataOffer, Optional(Spot) }, {}) }
 -- spot: where a new window should be.
 --: Around = { root = Function({ Function({ String }, { elements.Element }) }, { Function({ String }, { elements.Element }) }), is_part = Function({ String }, { Boolean }) }
---: Options = { drop_beside = Optional(DropBeside), around = Optional(Around), spot = Optional(Spot), person = Optional(elements.Person), title = String, kept = keeping.Kept, view = way.View, first = Optional(Size), page = Function({}, { things.Page }), seen = Function({}, { seens.Seen }), controls = Function({}, { List(Control) }), press = Function({ String, Boolean, bindings.Event }, { Boolean }), picks = Function({ List(String) }, { Boolean }), hover = Optional(Function({ List(String) }, { Optional(way.Hovered) })),
---:   remembered = Map(String, Json), remember = Function({ String, Json }, {}), restored = Function({ String }, {}), came_forward = Function({}, {}), move_refused = Function({}, {}), used = Function({}, {}), passing = Passing, closed = Function({ Boolean }, {}) }
+--: WindowOptions = { drop_beside = Optional(DropBeside), around = Optional(Around), spot = Optional(Spot), person = Optional(elements.Person), title = String, ui_state = keeping.Kept, view = way.View, initial_size = Optional(Size), page = Function({}, { things.Page }), get_theme = Function({}, { seens.Theme }), controls = Function({}, { List(Control) }), press = Function({ String, Boolean, bindings.Event }, { Boolean }), handle_pick_click = Function({ List(String) }, { Boolean }), hover = Optional(Function({ List(String) }, { Optional(way.Hovered) })),
+--:   saved_presentation_state = Map(String, Json), remember = Function({ String, Json }, {}), restored = Function({ String }, {}), on_focused = Function({}, {}), move_refused = Function({}, {}), on_user_interaction = Function({}, {}), passing = Passing, on_closed = Function({ Boolean }, {}) }
 --     replace(options): shows something else in the same window, which closes what was in it (options.closed); nil: not here
 -- state(): pdog.window_states' State of the window, where windows have states.
---: Window = { state = Optional(Function({}, { window_states.State })), add = Optional(Function({ Options }, { Optional(Window), Optional(String) })), come = Optional(Function({}, {})), is_front = Optional(Function({}, { Boolean })), replace = Optional(Function({ Options }, { Optional(Window), Optional(String) })), open_chooser = Function({ String }, {}), close = Function({}, {}), forget = Function({}, {}), go_to = Function({}, {}), come_forward = Function({}, {}), set_title = Function({ String }, {}), size = Function({}, { Number, Number }), reshape = Function({ planes.Within, Function({}, {}) }, {}), copy = Function({ selections.Offered }, {}), copied = Function({ selections.Hear }, {}), clipboard = Function({}, { Optional(selections.Given) }),
---:   at = Function({ Number, Number }, { List(String) }), box = Function({ Function({ String }, { Boolean }) }, { Optional(Box) }), open_menu = Function({ Number, Number, Boolean, Map(Number, markings.Item), List(markings.Item), markings.Chosen }, {}), hide_controls = Function({}, { Boolean }), pan = Optional(Function({ Boolean }, { Boolean })), move = Function({}, { Boolean }), maximize = Optional(Function({}, {})), drag = Function({ selections.Offered, Optional(String) }, { Boolean }), tools = List(Tool) }
---: PaletteOptions = { title = String, kept = keeping.Kept, page = Function({}, { things.Page }), pictures = Function({ String }, { Optional(paints.Image) }), commands = bindings.Commands, hear = Optional(Function({ controls.Key }, { Boolean })), seen = Function({}, { seens.Seen }), takes = Function({ selections.Given }, { Optional(String) }), take = Function({ selections.Given }, {}), closed = Function({ Optional(String) }, {}) }
---: PaletteWindow = { close = Function({}, {}), copy = Function({ selections.Offered }, {}), pass_on = Function({}, {}) }
+--: Window = { state = Optional(Function({}, { window_states.State })), open_tab = Optional(Function({ WindowOptions }, { Optional(Window), Optional(String) })), come = Optional(Function({}, {})), is_active_tab = Optional(Function({}, { Boolean })), replace = Optional(Function({ WindowOptions }, { Optional(Window), Optional(String) })), open_chooser = Function({ String }, {}), close = Function({}, {}), forget = Function({}, {}), switch_to_window = Function({}, {}), request_activation = Function({}, {}), set_title = Function({ String }, {}), size = Function({}, { Number, Number }), move_and_resize = Function({ planes.WindowRectCallback, Function({}, {}) }, {}), copy = Function({ selections.DataSource }, {}), read_clipboard = Function({ selections.DataOfferCallback }, {}), clipboard = Function({}, { Optional(selections.DataOffer) }),
+--:   list_element_paths_at = Function({ Number, Number }, { List(String) }), box = Function({ Function({ String }, { Boolean }) }, { Optional(Box) }), open_menu = Function({ Number, Number, Boolean, Map(Number, markings.Item), List(markings.Item), markings.ItemActionCallback }, {}), hide_controls = Function({}, { Boolean }), pan = Optional(Function({ Boolean }, { Boolean })), move = Function({}, { Boolean }), maximize = Optional(Function({}, {})), drag = Function({ selections.DataSource, Optional(String) }, { Boolean }), presentation_actions = List(Tool) }
+--: PaletteOptions = { title = String, ui_state = keeping.Kept, page = Function({}, { things.Page }), pictures = Function({ String }, { Optional(paints.Image) }), commands = bindings.Commands, hear = Optional(Function({ controls.Key }, { Boolean })), get_theme = Function({}, { seens.Theme }), takes = Function({ selections.DataOffer }, { Optional(String) }), take = Function({ selections.DataOffer }, {}), on_closed = Function({ Optional(String) }, {}) }
+--: PaletteWindow = { close = Function({}, {}), copy = Function({ selections.DataSource }, {}), allow_next_window_activation = Function({}, {}) }
 -- An action that is offered for something: is_destructive: as shipped's Person says it.
 --: Offer = {
 --:   id = String,
 --:   label = String,
 --:   is_destructive = Boolean,
 --: }
---: Beside = { actions = Function({}, { List(Offer) }), run = Function({ String }, {}), options = Options, side = way.SidePreview, things = way.Things, window = Function({}, { Optional(Window) }), person = elements.Person, close = Function({}, {}), open = Function({ thing.Thing, Presentation, Function({ Boolean, String }, {}) }, {}) }
+--: SidePreviewContext = { actions = Function({}, { List(Offer) }), run = Function({ String }, {}), main_window_options = WindowOptions, preview_panel = way.SidePreview, contained_items = way.Things, window = Function({}, { Optional(Window) }), person = elements.Person, close = Function({}, {}), open = Function({ thing.Resource, Presentation, Function({ Boolean, String }, {}) }, {}) }
 --: NestIn = {
---:   options = Options,
+--:   options = WindowOptions,
 --:   person = elements.Person,
 --:   window = Function({}, { Optional(Window) }),
 --:   close = Function({}, {}),
---:   open = Function({ thing.Thing, Presentation, Function({ Boolean, String, Optional(Function({}, {})) }, {}) }, {}),
+--:   open = Function({ thing.Resource, Presentation, Function({ Boolean, String, Optional(Function({}, {})) }, {}) }, {}),
 --: }
---: Nester = Function({ thing.Thing, Function({ Boolean, String }, {}) }, { Optional(way.Nest) })
---: Presentation = { nest_in = Optional(Function({ NestIn }, { Options, Nester })), preview_beside = Optional(Function({ Beside }, { Options })), REMEMBERED = List(String), open_palette = Function({ PaletteOptions }, { Optional(PaletteWindow), Optional(String) }), open = Function({ Options }, { Optional(Window), Optional(String) }) }
+--: Nester = Function({ thing.Resource, Function({ Boolean, String }, {}) }, { Optional(way.Nest) })
+--: PaletteOpener = { open_palette = Function({ PaletteOptions }, { Optional(PaletteWindow), Optional(String) }) }
+--: Presentation = { nest_in = Optional(Function({ NestIn }, { WindowOptions, Nester })), preview_beside = Optional(Function({ SidePreviewContext }, { WindowOptions })), REMEMBERED = List(String), open_palette = Function({ PaletteOptions }, { Optional(PaletteWindow), Optional(String) }), open = Function({ WindowOptions }, { Optional(Window), Optional(String) }) }
+--: extends(Presentation, PaletteOpener)
 
 return M

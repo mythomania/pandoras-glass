@@ -12,12 +12,12 @@ local one_content = require("files.one_content")
 local results = require("results")
 local values = require("apart.values")
 
---: local Running = results.Running
+--: local Running = results.Operation
 -- seconds: the modification time, in Unix time. mode: Unix permissions. same_as: the path of the entry that this is a hard link to
 --: Entry = { path = String, is = OneOf("file", "folder", "link", "other"), size_bytes = Optional(Number), seconds = Optional(Number), mode = Number, leads_to = Optional(String), same_as = Optional(String), is_encrypted = Boolean }
 --: Got = List(values.Value)
 --: Next = { entry = Optional(Entry) }
---: Archive = { next_entry = Function({ results.Told(Next) }, { Running }), read = Function({ results.Told(String) }, { Running }), close = Function({}, {}), is_closed = Function({}, { Boolean }) }
+--: Archive = { next_entry = Function({ results.ResultCallback(Next) }, { Running }), read = Function({ results.ResultCallback(String) }, { Running }), close = Function({}, {}), is_closed = Function({}, { Boolean }) }
 --: Start = Function({}, { Optional(libraries.Library), Optional(String) })
 --: Libarchive = { read = Function({ files.File, Optional(Number), List(String), List(String) }, { Archive }), packer = Function({ String }, { one_content.Packer }) }
 
@@ -44,7 +44,7 @@ local function entry_of(value)
 end
 
 return function(tools, start)
-	--: is(tools, results.Tools)
+	--: is(tools, results.EventLoop)
 	--: is(start, Start)
 
 	-- Ends when it hasn't been used for IDLE_MS.
@@ -58,24 +58,24 @@ return function(tools, start)
 		local function call(name, given, told)
 			--: is(name, String)
 			--: is(given, List(values.Value))
-			--: is(told, results.Told(Got))
+			--: is(told, results.ResultCallback(Got))
 			--: returns(Running)
 			uses = uses + 1
 			local own, is_stopped = uses, false
-			if not library or is_closed then return results.later(tools, told, results.failed(trouble and "libarchive can't be used: " .. trouble or "the archive was closed")) end
+			if not library or is_closed then return results.deliver_later(tools, told, results.failed(trouble and "libarchive can't be used: " .. trouble or "the archive was closed")) end
 			library:call(name, given, function(got, why)
 				if why then
 					close()
 					if is_stopped then return told({ is = "stopped" }) end
 					-- The process can have been killed for other reasons, so the file isn't necessarily broken.
-					if why.kind == "gone" then return told({ is = "not now", why = "the process that unpacks it ended unexpectedly: " .. why.text }) end
-					return told(results.failed(why.kind == "missing" and "libarchive wasn't found: " .. why.text or "it's damaged or in an unsupported format: " .. why.text))
+					if why.discriminator == "gone" then return told({ is = "not now", error_message = "the process that unpacks it ended unexpectedly: " .. why.text }) end
+					return told(results.failed(why.discriminator == "missing" and "libarchive wasn't found: " .. why.text or "it's damaged or in an unsupported format: " .. why.text))
 				end
-				tools.wake(function() if uses == own then close() end end, tools.now_ms() + IDLE_MS)
-				told(results.done(got or {}))
+				tools.schedule(function() if uses == own then close() end end, tools.now_ms() + IDLE_MS)
+				told(results.success(got or {}))
 			end)
 			-- The process may be waiting for data for any length of time, so it can only be stopped by ending it.
-			return { stop = function()
+			return { cancel = function()
 				is_stopped = true
 				close()
 			end }
@@ -85,13 +85,13 @@ return function(tools, start)
 
 	-- Converts the result with take. trouble(): an error of the surrounding file, which is more specific.
 	local function made(told, take, trouble)
-		--: is(told, results.Told(T))
+		--: is(told, results.ResultCallback(T))
 		--: is(take, Function({ Got }, { T }))
-		--: is(trouble, Function({}, { Optional(results.Trouble) }))
-		--: returns(results.Told(Got))
+		--: is(trouble, Function({}, { Optional(results.ErrorResult) }))
+		--: returns(results.ResultCallback(Got))
 		return function(result)
 			--: is(result, results.Result(Got))
-			if result.is == "done" then return told(results.done(take(result.value))) end
+			if result.is == "done" then return told(results.success(take(result.value))) end
 			told(result.is == "failed" and trouble() or result)
 		end
 	end
@@ -107,7 +107,7 @@ return function(tools, start)
 		return { entry = entry_of(got[1]) }
 	end
 	local function none()
-		--: returns(Optional(results.Trouble))
+		--: returns(Optional(results.ErrorResult))
 		return nil
 	end
 
@@ -117,24 +117,24 @@ return function(tools, start)
 		--: is(formats, List(String)); is(filters, List(String))
 		--: returns(Archive)
 		local own, trouble, is_open = process(), nil, false
-		--: is(trouble, Optional(results.Trouble))
+		--: is(trouble, Optional(results.ErrorResult))
 		local library = own.library
 		local function around()
-			--: returns(Optional(results.Trouble))
+			--: returns(Optional(results.ErrorResult))
 			return trouble
 		end
 		local function first(told, go_on)
-			--: is(told, Function({ results.Trouble }, {}))
+			--: is(told, Function({ results.ErrorResult }, {}))
 			--: is(go_on, Function({}, { Running }))
 			--: returns(Running)
-			local steps = results.steps()
+			local steps = results.create_operation_sequence()
 			local function heard(result)
 				--: is(result, results.Result(Got))
 				if result.is ~= "done" then return told(trouble or result) end
 				is_open = true
-				steps.now(go_on())
+				steps.set_current_operation(go_on())
 			end
-			--: is(heard, results.Told(Got))
+			--: is(heard, results.ResultCallback(Got))
 			if is_open or not library then return go_on() end
 			local hearer = library:later_hearer(function(given, answer)
 				local from, count = given[1], given[2]
@@ -144,8 +144,8 @@ return function(tools, start)
 					answer(values.NONE)
 				end)
 			end)
-			steps.now(own.call("read", { hearer, size or values.NONE, names(formats), names(filters) }, heard))
-			return steps.running
+			steps.set_current_operation(own.call("read", { hearer, size or values.NONE, names(formats), names(filters) }, heard))
+			return steps.operation
 		end
 		return { next_entry = function(told)
 			return first(told, function()
@@ -161,16 +161,16 @@ return function(tools, start)
 		--: returns(one_content.Packer)
 		local own, is_open = process(), false
 		local function call(name, given, told)
-			--: is(name, String); is(given, List(values.Value)); is(told, results.Told(String))
+			--: is(name, String); is(given, List(values.Value)); is(told, results.ResultCallback(String))
 			--: returns(Running)
 			if is_open then return own.call(name, given, made(told, text, none)) end
-			local steps = results.steps()
-			steps.now(own.call("write", { filter }, function(result)
+			local steps = results.create_operation_sequence()
+			steps.set_current_operation(own.call("write", { filter }, function(result)
 				if result.is ~= "done" then return told(result) end
 				is_open = true
-				steps.now(own.call(name, given, made(told, text, none)))
+				steps.set_current_operation(own.call(name, given, made(told, text, none)))
 			end))
-			return steps.running
+			return steps.operation
 		end
 		return { piece = function(some, told) return call("pack", { some }, told) end, finish = function(told)
 			return call("finish", {}, function(result)

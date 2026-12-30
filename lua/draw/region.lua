@@ -54,7 +54,7 @@ end
 
 -- Adds rectangle r (nothing if nil or empty) to the region, merging it with
 -- rectangles it overlaps or touches.
-function M.add(region, r)
+function M.add_rect(region, r)
 	--: is(region, List(Rect))
 	--: is(r, Optional(Rect))
 	--: returns()
@@ -72,7 +72,7 @@ function M.add(region, r)
 		local first, second, merged = closest(region)
 		table.remove(region, second)
 		table.remove(region, first)
-		M.add(region, merged)
+		M.add_rect(region, merged)
 	end
 end
 
@@ -80,11 +80,11 @@ function M.add_all(region, other)
 	--: is(region, List(Rect))
 	--: is(other, List(Rect))
 	--: returns()
-	for _, r in ipairs(other) do M.add(region, r) end
+	for _, r in ipairs(other) do M.add_rect(region, r) end
 end
 
 -- Clips the rectangles to w x h pixels and rounds them outward to whole pixels.
-function M.within(rects, w, h)
+function M.clip_to_size(rects, w, h)
 	--: is(rects, List(Rect))
 	--: is(w, Number)
 	--: is(h, Number)
@@ -92,7 +92,7 @@ function M.within(rects, w, h)
 	local out = {}
 	--: is(out, List(Rect))
 	for _, r in ipairs(rects) do
-		M.add(out, { max(0, math.floor(r[1])), max(0, math.floor(r[2])), min(w, math.ceil(r[3])), min(h, math.ceil(r[4])) })
+		M.add_rect(out, { max(0, math.floor(r[1])), max(0, math.floor(r[2])), min(w, math.ceil(r[3])), min(h, math.ceil(r[4])) })
 	end
 	return out
 end

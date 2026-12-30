@@ -198,21 +198,21 @@ function M.read(text)
 		local fields = {}
 		--: is(fields, List(types.Field))
 		-- A text beside a record is what is in the element.
-		local text_ = { { name = "", type = { is = "text" }, is_required = false, xml = { name = "", is_attribute = false, is_flat = false } } }
+		local text_ = { { name = "", data_type = { is = "text" }, is_required = false, xml = { name = "", is_attribute = false, is_flat = false } } }
 		--: is(text_, List(types.Field))
 		local ours, theirs = one and one.fields or text_, other and other.fields or text_
 		for _, field in ipairs(ours) do
 			local its = nil
 			--: is(its, Optional(types.Field))
 			for _, each in ipairs(theirs) do if each.name == field.name then its = each end end
-			fields[#fields + 1] = { name = field.name, type = its and joined(field.type, its.type, depth + 1) or field.type, is_required = field.is_required and its ~= nil and its.is_required, xml = field.xml }
+			fields[#fields + 1] = { name = field.name, data_type = its and joined(field.data_type, its.data_type, depth + 1) or field.data_type, is_required = field.is_required and its ~= nil and its.is_required, xml = field.xml }
 		end
 		for _, each in ipairs(theirs) do
 			local is_known = false
 			for _, field in ipairs(ours) do is_known = is_known or field.name == each.name end
-			if not is_known then fields[#fields + 1] = { name = each.name, type = each.type, is_required = false, xml = each.xml } end
+			if not is_known then fields[#fields + 1] = { name = each.name, data_type = each.data_type, is_required = false, xml = each.xml } end
 		end
-		return { is = "record", fields = fields, others = one and one.others or other and other.others or nil }
+		return { is = "record", fields = fields, additional_fields_type = one and one.additional_fields_type or other and other.additional_fields_type or nil }
 	end
 
 	local type_of
@@ -229,9 +229,9 @@ function M.read(text)
 			--: returns()
 			for i, before in ipairs(found.fields) do
 				if before.name == field.name then
-					local listed = types.as_list(before.type)
+					local listed = types.as_list(before.data_type)
 					if not listed and field.xml and not field.xml.is_attribute then
-						field.type, field.is_required = { is = "list", of = field.type }, before.is_required or field.is_required
+						field.data_type, field.is_required = { is = "list", element_type = field.data_type }, before.is_required or field.is_required
 						field.xml = { name = field.xml.name, space = field.xml.space, is_attribute = false, is_flat = true }
 						found.fields[i] = field
 					end
@@ -267,7 +267,7 @@ function M.read(text)
 							if its.name == field.name then
 								if j < i then is_seen = true end
 								if its.is_required then count = count + 1 end
-								if j > i then field.type = joined(field.type, its.type, 0) end
+								if j > i then field.data_type = joined(field.data_type, its.data_type, 0) end
 							end
 						end
 					end
@@ -287,18 +287,18 @@ function M.read(text)
 				if not node.text:find(":", 1, true) then space = "" end
 				-- As net.xml names them.
 				local called = space ~= "" and "{" .. space .. "}" .. name or name
-				add({ name = node.text, type = own, is_required = is_required, xml = { name = called, is_attribute = true, is_flat = false } })
+				add({ name = node.text, data_type = own, is_required = is_required, xml = { name = called, is_attribute = true, is_flat = false } })
 			else
-				local listed = { is = "list", of = own }
+				local listed = { is = "list", element_type = own }
 				--: is(listed, Type)
-				add({ name = name, type = is_many and listed or own, is_required = is_required, xml = { name = name, space = space, is_attribute = false, is_flat = is_many } })
+				add({ name = name, data_type = is_many and listed or own, is_required = is_required, xml = { name = name, space = space, is_attribute = false, is_flat = is_many } })
 			end
 		elseif node.is == "words" then found.texts[#found.texts + 1] = { is = "text", choices = { node.text } }
 		elseif node.is == "text" then found.texts[#found.texts + 1] = { is = "text" }
 		elseif node.is == "data" then
 			local name = node.text
-			if name:lower():find("integer$") or name == "int" or name == "long" or name == "short" then found.texts[#found.texts + 1] = { is = "number", is_whole = true }
-			elseif name == "decimal" or name == "double" or name == "float" then found.texts[#found.texts + 1] = { is = "number", is_whole = false }
+			if name:lower():find("integer$") or name == "int" or name == "long" or name == "short" then found.texts[#found.texts + 1] = { is = "number", is_integer = true }
+			elseif name == "decimal" or name == "double" or name == "float" then found.texts[#found.texts + 1] = { is = "number", is_integer = false }
 			elseif name == "boolean" then found.texts[#found.texts + 1] = { is = "boolean" }
 			else found.texts[#found.texts + 1] = { is = "text", format = name == "dateTime" and "date-time" or name ~= "string" and name or nil } end
 		end
@@ -314,8 +314,8 @@ function M.read(text)
 		--: is(one_, Type)
 		if #found.texts == 1 and text_ then one_ = text_ end
 		if #found.fields == 0 and text_ then return one_ end
-		if text_ then found.fields[#found.fields + 1] = { name = "", type = one_, is_required = false, xml = { name = "", is_attribute = false, is_flat = false } } end
-		return { is = "record", fields = found.fields, others = found.is_open and types.anything("others can have more in it") or nil }
+		if text_ then found.fields[#found.fields + 1] = { name = "", data_type = one_, is_required = false, xml = { name = "", is_attribute = false, is_flat = false } } end
+		return { is = "record", fields = found.fields, additional_fields_type = found.is_open and types.anything("others can have more in it") or nil }
 	end
 
 	local starts = {}

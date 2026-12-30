@@ -21,17 +21,17 @@ local LEAST, USUAL_W, USUAL_H = 24, 1200, 800
 
 local M = {}
 
---: FillBehind = Function({ seens.Background }, { fillings.Filled })
---: Filled = { of = fillings.Filled, mode = String, insets = Optional(List(Number)) }
---: OnPlane = { pictures = Function({ String }, { Optional(paints.Image) }), close = Function({}, {}), hug = Function({ Number, Number }, {}), plane = planes.Plane, zoom = Function({ Optional(Number) }, {}), shape = Function({ Number, Number }, { Optional(Number) }), size = Function({ Number, Number, Number, Number, Optional(Number), Optional(Number) }, { Number, Number }), page = Function({ Number, Number, String, Optional(List(planes.Mark)), Optional(planes.Over), Optional(Filled) }, { things.Page }) }
+--: FillBehind = Function({ seens.Background }, { fillings.BackgroundImage })
+--: Filled = { of = fillings.BackgroundImage, mode = String, insets = Optional(List(Number)) }
+--: OnPlane = { pictures = Function({ String }, { Optional(paints.Image) }), close = Function({}, {}), hug = Function({ Number, Number }, {}), plane = planes.Plane, zoom = Function({ Optional(Number) }, {}), shape = Function({ Number, Number }, { Optional(Number) }), size = Function({ Number, Number, Number, Number, Optional(Number), Optional(Number) }, { Number, Number }), page = Function({ Number, Number, String, Optional(List(planes.PlaneMark)), Optional(planes.PlaneOverlay), Optional(Filled) }, { things.Page }) }
 
 function M.new(around, id, fill_behind)
-	--: is(around, way.Around); is(id, String); is(fill_behind, Optional(FillBehind))
+	--: is(around, way.ViewerContext); is(id, String); is(fill_behind, Optional(FillBehind))
 	--: returns(OnPlane)
 	local plane = around.kept:plane("picture")
 	if plane.fits == "whole" then plane:fit("all") end
 	plane:grows_with(around.frame)
-	local background, wanted = nil, nil --: is(background, Optional(fillings.Filled)); is(wanted, Optional(seens.Background))
+	local background, wanted = nil, nil --: is(background, Optional(fillings.BackgroundImage)); is(wanted, Optional(seens.Background))
 	-- The picture behind it, if the settings name one.
 	local function look_behind(so)
 		--: is(so, Optional(seens.Background))
@@ -42,7 +42,7 @@ function M.new(around, id, fill_behind)
 			return
 		end
 		wanted, background = so, so and fill_behind and fill_behind(so) or nil
-		if before then before.stop() end
+		if before then before.release() end
 	end
 	local images, fills, says = {}, {}, "" --: is(images, Map(String, paints.Image)); is(fills, List(looks.Picture)); is(says, String)
 	-- The same list as long as nothing has changed, since it's drawn again for another one.
@@ -51,7 +51,7 @@ function M.new(around, id, fill_behind)
 		--: returns(Optional(List(looks.Picture)))
 		local new, now, text = {}, {}, "" --: is(new, List(looks.Picture)); is(now, Map(String, paints.Image))
 		local function add(name, of, mode, scale, insets)
-			--: is(name, String); is(of, fillings.Filled); is(mode, String); is(scale, Number); is(insets, Optional(List(Number)))
+			--: is(name, String); is(of, fillings.BackgroundImage); is(mode, String); is(scale, Number); is(insets, Optional(List(Number)))
 			--: returns()
 			local image, times = of.image(), mode == "mirrored_tile" and 2 or 1
 			if not image then return end
@@ -63,11 +63,11 @@ function M.new(around, id, fill_behind)
 			text = text .. "\n"
 		end
 		if background and wanted then add("background", background, wanted.mode, wanted.scale, wanted.insets) end
-		if filled then add("filled", filled.of, filled.mode, plane:shows(), filled.insets) end
+		if filled then add("filled", filled.of, filled.mode, plane:get_scale(), filled.insets) end
 		if text ~= says or now.background ~= images.background or now.filled ~= images.filled then images, fills, says = now, new, text end
 		return #fills > 0 and fills or nil
 	end
-	return { plane = plane, zoom = function(by) if by then plane:by(by) else plane:be_original() end end, shape = function(w, h)
+	return { plane = plane, zoom = function(by) if by then plane:zoom_by(by) else plane:be_original() end end, shape = function(w, h)
 		-- If only a part of it is visible, the window can have any aspect ratio.
 		if plane:is_part() then return nil end
 		return w / h
@@ -78,8 +78,8 @@ function M.new(around, id, fill_behind)
 	end, hug = function(w, h)
 		local frame = around.frame
 		if not frame then return end
-		frame.after(0, function()
-			frame.reshape(function(room)
+		frame.schedule_after(0, function()
+			frame.move_and_resize(function(room)
 				local own = plane.room
 				local by = math.min(own.w / w, own.h / h, room.w / w, room.h / h)
 				local wide, high = math.max(LEAST, math.floor(w * by + 0.5)), math.max(LEAST, math.floor(h * by + 0.5))
@@ -88,12 +88,12 @@ function M.new(around, id, fill_behind)
 			end, function() end)
 		end)
 	end, pictures = function(name) return images[name] end, close = function() look_behind(nil) end, page = function(w, h, behind, marks, over, filled)
-		--: is(marks, Optional(List(planes.Mark))); is(over, Optional(planes.Over)); is(filled, Optional(Filled))
-		local name = around.thing.name
-		look_behind(behind == "picture" and around.seen(id, around.thing).background or nil)
+		--: is(marks, Optional(List(planes.PlaneMark))); is(over, Optional(planes.PlaneOverlay)); is(filled, Optional(Filled))
+		local name = around.resource.name
+		look_behind(behind == "picture" and around.get_theme(id, around.resource).background or nil)
 		-- One unit, so that there's never anything to scroll.
 		if filled then w, h = 1, 1 end
-		return { title = name, look = around.seen(id, around.thing).picture(behind, around.tried_background()), top = {}, main = { kind = "plane", key = "picture", label = name, w = w, h = h, picture = not filled and "picture" or nil, fills = fills_of(filled), plane = plane, over = over, marks = marks, press = around.click } }
+		return { title = name, style_sheet = around.get_theme(id, around.resource).picture(behind, around.tried_background()), top = {}, main = { kind = "plane", key = "picture", label = name, w = w, h = h, picture = not filled and "picture" or nil, background_images = fills_of(filled), plane = plane, overlay = over, marks = marks, press = around.click } }
 	end }
 end
 

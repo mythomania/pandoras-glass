@@ -19,9 +19,9 @@ local M = {}
 
 --: Source = { fill = Function({ Number, memories.Bytes, Function({ Optional(String) }, {}) }, {}),
 --:     picture = Function({ Number, Function({ Optional(raster.Image), Optional(Number), Optional(Number) }, {}) }, {}) }
---: Shown = { least = List(Number), most = List(Number), lacks = List(scenes.Lack),
+--: Shown = { bounds_min = List(Number), bounds_max = List(Number), warnings = List(scenes.SceneWarning),
 --:     draw = Function({ cameras.Projection, Number, Number, Function({ Optional(raster.Image), Optional(String) }, {}) }, {}),
---:     changed = Function({ Function({}, {}) }, {}), is_whole = Function({}, { Boolean }), close = Function({}, {}) }
+--:     subscribe_to_changes = Function({ Function({}, {}) }, {}), is_whole = Function({}, { Boolean }), close = Function({}, {}) }
 --: Drawer = { show = Function({ scenes.Scene, Source, Function({ Optional(Shown), Optional(String) }, {}) }, {}) }
 
 return M

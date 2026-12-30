@@ -13,7 +13,7 @@ local M = {}
 
 --: Reader = { push = Function({ String }, {}), finish = Function({}, {}) }
 
-function M.pieces(mark, on)
+function M.create_delimited_reader(mark, on)
 	--: is(mark, String)
 	--: is(on, Function({ String }, {}))
 	--: returns(Reader)
@@ -59,7 +59,7 @@ end
 local LEVELS = { fatal = "error", error = "error", critical = "error", abort = "error", warning = "warning", warn = "warning", hint = "hint", note = "note", info = "note" }
 --: is(LEVELS, Map(String, String))
 
-function M.said(text, is_passing)
+function M.parse_output_line(text, is_passing)
 	--: is(text, String)
 	--: is(is_passing, Boolean)
 	--: returns(Said)
@@ -88,11 +88,11 @@ function M.progress(on)
 			local text, mark = kept:sub(1, at - 1), kept:sub(at, at + 1)
 			local ends = mark == "\r\n" and 2 or 1
 			kept = kept:sub(at + ends)
-			if text:find("%S") then on(M.said(text, ends == 1 and mark:sub(1, 1) == "\r")) end
+			if text:find("%S") then on(M.parse_output_line(text, ends == 1 and mark:sub(1, 1) == "\r")) end
 		end
 	end
 	local function finish()
-		if kept:find("%S") then on(M.said((kept:gsub("\r$", "")), false)) end
+		if kept:find("%S") then on(M.parse_output_line((kept:gsub("\r$", "")), false)) end
 		kept = ""
 	end
 	return { push = push, finish = finish }
@@ -113,10 +113,10 @@ function M.ways(command, added)
 	--: is(added, Optional(List(Added)))
 	--: returns(List(Way))
 	local found = {} --: is(found, List(Way))
-	local below = table.concat(command.words, " ", 2)
+	local below = table.concat(command.command_path, " ", 2)
 	for _, one in ipairs(added or {}) do
 		-- Only where it has that option.
-		if (one.command == "" or one.command == below) and description.find(command, one.from) then found[#found + 1] = { form = one.form, words = one.words, needs = nil, from = one.from } end
+		if (one.command == "" or one.command == below) and description.find_option(command, one.from) then found[#found + 1] = { form = one.form, words = one.words, needs = nil, from = one.from } end
 	end
 	local function add(form, words, needs, from)
 		--: is(form, String)

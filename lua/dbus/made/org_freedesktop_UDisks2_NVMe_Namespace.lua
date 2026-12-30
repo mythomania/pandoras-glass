@@ -18,9 +18,9 @@ local NAME = "org.freedesktop.UDisks2.NVMe.Namespace"
 --:     WWN = Optional(String),
 --:     LBAFormats = Optional(List(Struct_qqy)),
 --:     FormattedLBASize = Optional(Struct_qqy),
---:     NamespaceSize = Optional(wire.Whole),
---:     NamespaceCapacity = Optional(wire.Whole),
---:     NamespaceUtilization = Optional(wire.Whole),
+--:     NamespaceSize = Optional(wire.Integer64),
+--:     NamespaceCapacity = Optional(wire.Integer64),
+--:     NamespaceUtilization = Optional(wire.Integer64),
 --:     FormatPercentRemaining = Optional(Number) }
 --: Row = { signature = String, read = Function({ wire.Reader, Properties }, {}) }
 
@@ -54,104 +54,104 @@ function writing.aDsvE(to, value)
 end
 
 function call.FormatNamespace(object, options_, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(options_, Map(String, values.Variant))
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "FormatNamespace", signature = "a{sv}", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "FormatNamespace", signature = "a{sv}", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		writing.aDsvE(to, options_)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function read.NSID(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "NSID", "u", calls.reading.u, options, done)
+	return calls.read(object, NAME, "NSID", "u", calls.readers.u, options, done)
 end
 
 function read.NGUID(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "NGUID", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "NGUID", "s", calls.readers.s, options, done)
 end
 
 function read.EUI64(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "EUI64", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "EUI64", "s", calls.readers.s, options, done)
 end
 
 function read.UUID(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "UUID", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "UUID", "s", calls.readers.s, options, done)
 end
 
 function read.WWN(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "WWN", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "WWN", "s", calls.readers.s, options, done)
 end
 
 function read.LBAFormats(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(Struct_qqy)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "LBAFormats", "a(qqy)", reading.aSqqyE, options, done)
 end
 
 function read.FormattedLBASize(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Struct_qqy), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "FormattedLBASize", "(qqy)", reading.SqqyE, options, done)
 end
 
 function read.NamespaceSize(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "NamespaceSize", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "NamespaceSize", "t", calls.readers.t, options, done)
 end
 
 function read.NamespaceCapacity(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "NamespaceCapacity", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "NamespaceCapacity", "t", calls.readers.t, options, done)
 end
 
 function read.NamespaceUtilization(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "NamespaceUtilization", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "NamespaceUtilization", "t", calls.readers.t, options, done)
 end
 
 function read.FormatPercentRemaining(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "FormatPercentRemaining", "i", calls.reading.i, options, done)
+	return calls.read(object, NAME, "FormatPercentRemaining", "i", calls.readers.i, options, done)
 end
 
 local ROWS = {
@@ -242,13 +242,13 @@ end
 
 -- All of its properties, now and whenever some change (dbus.live).
 local function follow(object, options, tell)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
-	--: returns(live.Live)
+	--: returns(live.MirrorSubscription)
 	local none = {}
 	--: is(none, Properties)
-	return live.kept(object, NAME, options, none, read_onto, tell)
+	return live.mirror_typed_properties(object, NAME, options, none, read_onto, tell)
 end
 
 return { call = call, read = read, NAME = NAME, follow = follow }

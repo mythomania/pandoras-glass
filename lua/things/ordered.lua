@@ -13,11 +13,11 @@
 --   It keeps seven values for each key, in lists by a number that each key has while it's in here.
 local M = {}
 
---: Before = Function({ String, String }, { Boolean })
+--: IsBefore = Function({ String, String }, { Boolean })
 --: Ordered = {
 --:   fill = Function({ List(String) }, {}),
---:   put = Function({ String }, {}),
---:   take = Function({ String }, {}),
+--:   insert = Function({ String }, {}),
+--:   remove = Function({ String }, {}),
 --:   count = Function({}, { Number }),
 --:   key_at = Function({ Number }, { Optional(String) }),
 --:   index_of = Function({ String }, { Optional(Number) }),
@@ -26,7 +26,7 @@ local M = {}
 --: }
 
 function M.new(before)
-	--: is(before, Before)
+	--: is(before, IsBefore)
 	--: returns(Ordered)
 	-- A node is a number from 1; 0 is none. most: the largest that was given out. free: the numbers up to it that no key has now.
 	local keys, weights, counts, lefts, rights, numbers, free, most, root = {}, {}, {}, {}, {}, {}, {}, 0, 0
@@ -135,11 +135,11 @@ function M.new(before)
 		end
 		for i = #spine, 1, -1 do counted(spine[i] or 0) end
 		root = spine[1] or 0
-	end, put = function(key)
+	end, insert = function(key)
 		if numbers[key] then return end
 		local less, rest = split(root, key)
 		root = join(join(less, make(key)), rest)
-	end, take = function(key)
+	end, remove = function(key)
 		local node = numbers[key]
 		if not node then return end
 		root, numbers[key], keys[node] = without(root, node, key), nil, nil

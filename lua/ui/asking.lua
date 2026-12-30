@@ -131,7 +131,7 @@ local function become(self, busy)
 	--: returns()
 	if self.busy == busy then return end
 	self.busy = busy
-	self.changes:wrote("busy")
+	self.changes:record_change("busy")
 end
 
 local function ask(self, question)
@@ -164,7 +164,7 @@ local function go_on(self, work)
 	if not ok then error(why, 0) end
 end
 
-function Asking:answer()
+function Asking:process_queries()
 	--: returns()
 	if self.is_answering then return end
 	self.is_answering = true
@@ -179,7 +179,7 @@ function Asking:answer()
 				if not is_open or round ~= self.round then return end
 				is_open = false
 				go_on(self, work)
-				if not self.is_answering then self:answer() end
+				if not self.is_answering then self:process_queries() end
 			end)
 		end
 	end)
@@ -243,7 +243,7 @@ function Asking:asked(answers)
 			ask(self, function(answer)
 				f(function() answer(function() end) end)
 			end)
-			if is_now then self:answer() end
+			if is_now then self:process_queries() end
 			if not is_idle(self) then become(self, true) end
 		end,
 	}
@@ -251,7 +251,7 @@ function Asking:asked(answers)
 	return asked
 end
 
-function Asking:of(source)
+function Asking:create_queries_for_source(source)
 	--: is(source, controls.Source)
 	--: returns(Asked)
 	local now = answers_of(source)

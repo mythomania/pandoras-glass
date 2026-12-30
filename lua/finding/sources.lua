@@ -23,15 +23,15 @@ local telling = require("finding.telling")
 
 local M = {}
 
---: local Running = results.Running
---: function Found(T) return { there = Map(String, changes.Changed(T)), losses = Map(String, String) } end
---: Tell = Function({ Optional(List(String)), Boolean }, {})
---: Follow = Function({ Tell, Function({ results.Trouble }, {}) }, { Running })
---: function FindSeveral(T) return Function({ List(String), results.Told(Found(T)) }, { Running }) end
---: function AskFor(T) return Function({ results.Steps, T, Function({ results.Trouble }, {}), Function({ List(property.Property), Optional(List(property.UnreadText)) }, {}) }, {}) end
---: function Source(T) return { list_changes = Function({ changes.Known, results.Told(changes.Changes(T)) }, { Running }), find_several = FindSeveral(T), ask_for = AskFor(T), said = Optional(Function({ T }, { List(property.Property) })), list_waiting = Optional(Function({}, { List(String) })), follow = Optional(Follow), is_heard = Function({}, { Boolean }), again_ms = Number, is_tree = Boolean, version = String } end
---: function Listed(T) return { tools = results.Tools, list = Function({ results.Told(results.Part(T)) }, { Running }), key_of = Function({ T }, { String }), find_one = Optional(Function({ String, results.Told(Optional(T)) }, { Running })),
---:     properties_of = Function({ T }, { List(property.Property) }), follow = Optional(Follow), is_heard = Optional(Function({}, { Boolean })), again_ms = Number } end
+--: local Running = results.Operation
+--: function FetchedItems(T) return { items_by_key = Map(String, changes.ChangedItem(T)), losses = Map(String, String) } end
+--: ChangeCallback = Function({ Optional(List(String)), Boolean }, {})
+--: SubscribeToChanges = Function({ ChangeCallback, Function({ results.ErrorResult }, {}) }, { Running })
+--: function FindSeveral(T) return Function({ List(String), results.ResultCallback(FetchedItems(T)) }, { Running }) end
+--: function RequestProperties(T) return Function({ results.OperationSequence, T, Function({ results.ErrorResult }, {}), Function({ List(property.Property), Optional(List(property.UnreadText)) }, {}) }, {}) end
+--: function Source(T) return { list_changes = Function({ changes.PreviousState, results.ResultCallback(changes.ChangeSet(T)) }, { Running }), find_by_keys = FindSeveral(T), ask_for = RequestProperties(T), list_properties_found_while_reading = Optional(Function({ T }, { List(property.Property) })), list_waiting = Optional(Function({}, { List(String) })), follow = Optional(SubscribeToChanges), is_notified_immediately = Function({}, { Boolean }), again_ms = Number, is_tree = Boolean, version = String } end
+--: function Listed(T) return { event_loop = results.EventLoop, list = Function({ results.ResultCallback(results.ListPage(T)) }, { Running }), get_key = Function({ T }, { String }), find_one = Optional(Function({ String, results.ResultCallback(Optional(T)) }, { Running })),
+--:     properties_of = Function({ T }, { List(property.Property) }), follow = Optional(SubscribeToChanges), is_notified_immediately = Optional(Function({}, { Boolean })), again_ms = Number } end
 
 -- For sources without notifications: often enough to find new things the same day, and rarely enough that the load isn't noticeable.
 M.AGAIN_MS = 15 * 60 * 1000
@@ -39,15 +39,15 @@ M.AGAIN_MS = 15 * 60 * 1000
 local AT_ONCE = 8
 
 function M.one_by_one(find_one, at_once)
-	--: is(find_one, Function({ String, results.Told(Optional(changes.Changed(T))) }, { Running })); is(at_once, Optional(Number))
+	--: is(find_one, Function({ String, results.ResultCallback(Optional(changes.ChangedItem(T))) }, { Running })); is(at_once, Optional(Number))
 	--: returns(FindSeveral(T))
 	return function(keys, told)
-		--: is(keys, List(String)); is(told, results.Told(Found(T)))
-		local found, asked, at, count, is_over, is_asking = { there = {}, losses = {} }, {}, 0, 0, false, false
-		--: is(found, Found(T)); is(asked, Map(String, Running)); is(is_over, Boolean); is(is_asking, Boolean)
+		--: is(keys, List(String)); is(told, results.ResultCallback(FetchedItems(T)))
+		local found, asked, at, count, is_over, is_asking = { items_by_key = {}, losses = {} }, {}, 0, 0, false, false
+		--: is(found, FetchedItems(T)); is(asked, Map(String, Running)); is(is_over, Boolean); is(is_asking, Boolean)
 		local go_on
 		local function stop()
-			for _, one in pairs(asked) do one.stop() end
+			for _, one in pairs(asked) do one.cancel() end
 		end
 		go_on = function()
 			if is_asking then return end
@@ -59,12 +59,12 @@ function M.one_by_one(find_one, at_once)
 				local running = find_one(key, function(one)
 					count, asked[key], is_told = count - 1, nil, true
 					if is_over then return end
-					if one.is == "failed" then found.losses[key] = one.why
+					if one.is == "failed" then found.losses[key] = one.error_message
 					elseif one.is ~= "done" then
 						is_over = true
 						stop()
 						return told(one)
-					else found.there[key] = one.value end
+					else found.items_by_key[key] = one.value end
 					go_on()
 				end)
 				if not is_told then asked[key] = running end
@@ -72,11 +72,11 @@ function M.one_by_one(find_one, at_once)
 			is_asking = false
 			if not is_over and count == 0 and at >= #keys then
 				is_over = true
-				told(results.done(found))
+				told(results.success(found))
 			end
 		end
 		go_on()
-		return { stop = function()
+		return { cancel = function()
 			at = #keys
 			stop()
 		end }
@@ -85,39 +85,39 @@ end
 
 function M.following(follow_changes, key_of)
 	--: is(follow_changes, Function({ results.Follower(T) }, { Running })); is(key_of, Function({ T }, { String }))
-	--: returns(Follow, Function({}, { Boolean }))
+	--: returns(SubscribeToChanges, Function({}, { Boolean }))
 	local is_hearing = false
 	return function(tell)
 		local is_first = true
 		return follow_changes({ started = function(gap)
 			is_hearing = true
-			if not is_first or gap.can_have_missed_some then tell(nil, true) end
+			if not is_first or gap.can_have_missed_events then tell(nil, true) end
 			is_first = false
-		end, heard = function(happening) tell({ key_of(happening) }, false) end, interrupted = function() is_hearing = false end })
+		end, on_event = function(happening) tell({ key_of(happening) }, false) end, interrupted = function() is_hearing = false end })
 	end, function() return is_hearing end
 end
 
-function M.listed(options)
+function M.create_source_from_list(options)
 	--: is(options, Listed(T))
 	--: returns(Source(T))
-	local tools, key_of, properties_of, find_one = options.tools, options.key_of, options.properties_of, options.find_one
+	local tools, key_of, properties_of, find_one = options.event_loop, options.get_key, options.properties_of, options.find_one
 	local function whole(thing)
 		--: is(thing, T)
-		--: returns(changes.Changed(T))
+		--: returns(changes.ChangedItem(T))
 		local out = {}
 		--: is(out, List(String))
 		telling.put_properties(out, properties_of(thing))
-		return { key = key_of(thing), stamp = keys_of.of_content(out), thing = thing }
+		return { key = key_of(thing), stamp = keys_of.of_content(out), item = thing }
 	end
 	local function by_listing(keys, told)
-		--: is(keys, List(String)); is(told, results.Told(Found(T)))
+		--: is(keys, List(String)); is(told, results.ResultCallback(FetchedItems(T)))
 		return results.list_all(options.list, function(all)
 			if all.is ~= "done" then return told(all) end
-			local wanted, found = {}, { there = {}, losses = {} }
-			--: is(wanted, Set(String)); is(found, Found(T))
+			local wanted, found = {}, { items_by_key = {}, losses = {} }
+			--: is(wanted, Set(String)); is(found, FetchedItems(T))
 			for _, key in ipairs(keys) do wanted[key] = true end
-			for _, one in ipairs(all.value) do if wanted[key_of(one)] then found.there[key_of(one)] = whole(one) end end
-			told(results.done(found))
+			for _, one in ipairs(all.value) do if wanted[key_of(one)] then found.items_by_key[key_of(one)] = whole(one) end end
+			told(results.success(found))
 		end)
 	end
 	--: is(by_listing, FindSeveral(T))
@@ -128,27 +128,27 @@ function M.listed(options)
 		several = M.one_by_one(function(key, told) return ask(key, function(one)
 			if one.is ~= "done" then return told(one) end
 			local thing = one.value
-			if thing == nil then return told(results.done(nil)) end
-			told(results.done(whole(thing)))
+			if thing == nil then return told(results.success(nil)) end
+			told(results.success(whole(thing)))
 		end) end)
 	end
 	local function ask_for(_, thing, _, next_) return next_(properties_of(thing), nil) end
-	--: is(ask_for, AskFor(T))
+	--: is(ask_for, RequestProperties(T))
 	return { list_changes = function(known, told)
-		local steps = results.steps()
-		steps.now(results.list_all_with_losses(options.list, function(all)
+		local steps = results.create_operation_sequence()
+		steps.set_current_operation(results.list_all_with_losses(options.list, function(all)
 			if all.is ~= "done" then return told(all) end
 			local things = {}
-			--: is(things, List(changes.Changed(T)))
+			--: is(things, List(changes.ChangedItem(T)))
 			for i, one in ipairs(all.value.value) do things[i] = whole(one) end
-			steps.now(changes.of_all(things, known, function(new)
+			steps.set_current_operation(changes.of_all(things, known, function(new)
 				if new.is ~= "done" then return told(new) end
 				new.value.losses = all.value.losses
 				told(new)
 			end))
 		end))
-		return steps.running
-	end, find_several = several or by_listing, ask_for = ask_for, follow = options.follow, is_heard = options.is_heard or function() return false end, again_ms = options.again_ms, is_tree = false, version = "1" }
+		return steps.operation
+	end, find_by_keys = several or by_listing, ask_for = ask_for, follow = options.follow, is_notified_immediately = options.is_notified_immediately or function() return false end, again_ms = options.again_ms, is_tree = false, version = "1" }
 end
 
 return M

@@ -10,8 +10,8 @@ local kinds, texts, walks, M = {}, {}, {}, {}
 
 function kinds.Amount(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(amount.Amount, amount.Amount))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(amount.Amount, amount.Amount))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Amount(value)
 	--: is(value, amount.Amount)

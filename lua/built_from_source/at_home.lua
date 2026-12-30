@@ -19,7 +19,7 @@ return function(programs, sources)
 		folder = require("files.earlier_name").path_in(files, folder) .. "/libraries"
 
 		local there = folder .. "/" .. sum .. ".so"
-		if files.kind(there) and programs.sha256(there) == sum then return say("it's there already: " .. there) end
+		if files.find_file_type(there) and programs.sha256(there) == sum then return say("it's there already: " .. there) end
 		local jobs = programs.get("JOBS") or ("%d"):format(math.floor((programs.processors() + 1) / 2))
 		programs.make_dirs(folder)
 		-- In the same folder, so that it's put in place in one step.

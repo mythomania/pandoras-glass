@@ -34,7 +34,7 @@ function M.read(spoken, text)
 	if wrong then
 		-- A file without anything is a mistake in JSON.
 		if not text:find("%S") then return {}, nil end
-		return nil, line_of(wrong.at) .. ": " .. wrong.why
+		return nil, line_of(wrong.byte_offset) .. ": " .. wrong.error_message
 	end
 	local function fields_at(at, key)
 		--: is(at, Number); is(key, String)
@@ -43,27 +43,27 @@ function M.read(spoken, text)
 		local function value_of(one)
 			--: is(one, Entry)
 			--: returns(Json)
-			if one.kind == "record" then return { is = "object", fields = fields_at(one.value_from, one.key) } end
-			if one.kind == "list" then
+			if one.node_type == "record" then return { is = "object", fields = fields_at(one.value_from, one.key) } end
+			if one.node_type == "list" then
 				local items = {} --: is(items, List(Json))
-				for i, item in ipairs(language.entries(doc.inside(one.value_from, one.key))) do items[i] = value_of(item) end
+				for i, item in ipairs(language.entries(doc.get_container_content(one.value_from, one.key))) do items[i] = value_of(item) end
 				return { is = "list", items = items }
 			end
 			local typed, _, meant = spoken.typed_of(doc, one)
-			if one.kind == "yes or no" then return typed == "true"
-			elseif one.kind == "number" then
+			if one.node_type == "yes or no" then return typed == "true"
+			elseif one.node_type == "number" then
 				local number = number_of(typed)
 				if not number then error(line_of(one.value_from) .. ": “" .. typed .. "” can't be used as a number", 0) end
 				return number
-			elseif one.kind == "nothing" then return { is = "null" } end
+			elseif one.node_type == "nothing" then return { is = "null" } end
 			return meant or typed
 		end
-		for _, one in ipairs(language.entries(doc.inside(at, key))) do fields[one.name or ""] = value_of(one) end
+		for _, one in ipairs(language.entries(doc.get_container_content(at, key))) do fields[one.name or ""] = value_of(one) end
 		return fields
 	end
-	local top = doc.inside(language.WHOLE, "").entry(1)
+	local top = doc.get_container_content(language.WHOLE, "").entry(1)
 	if not top then return {}, nil end
-	if top.kind ~= "record" then return nil, "it isn't a table" end
+	if top.node_type ~= "record" then return nil, "it isn't a table" end
 	local worked, value_or_why = pcall(function() return fields_at(top.value_from, top.key) end)
 	if not worked then return nil, value_or_why end
 	return value_or_why, nil

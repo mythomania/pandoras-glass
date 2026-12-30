@@ -14,7 +14,7 @@ local processes = require("linux.processes")
 local sockets = require("linux.sockets")
 
 --: local Descriptor = libc.Descriptor
---: local Heard = on_disk.Heard
+--: local Heard = on_disk.FileSystemEventCallback
 --: Watch = { heard = Heard }
 --: Options = { c = libc.Library, memory = memories.Memory, socket = sockets.M }
 
@@ -58,7 +58,7 @@ return function(opts)
 		local own = fd
 		if not own then return end
 		opts.socket.watch(own, nil)
-		opts.socket.wake(listen, now_ms() + REST_MS)
+		opts.socket.schedule(listen, now_ms() + REST_MS)
 		local room = opts.memory.Bytes(ROOM)
 		local count = c.read(own, room)
 		local at = 0
@@ -146,7 +146,7 @@ return function(opts)
 	function M.close()
 		local own = fd
 		if own then
-			opts.socket.wake(listen, nil)
+			opts.socket.schedule(listen, nil)
 			opts.socket.watch(own, nil)
 			c.close(own)
 		end

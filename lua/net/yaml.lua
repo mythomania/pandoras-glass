@@ -16,9 +16,9 @@ function M.read(text)
 	local read = reader.read(text)
 	local top = read.root.items[1]
 	for _, one in ipairs(read.mistakes) do
-		if one.why == reader.TWICE or top and one.at > top.entry.to then continue end
-		local _, lines = text:sub(1, one.at):gsub("\n", "")
-		return nil, "line " .. lines + 1 .. ": " .. one.why
+		if one.error_message == reader.TWICE or top and one.byte_offset > top.entry.end_byte then continue end
+		local _, lines = text:sub(1, one.byte_offset):gsub("\n", "")
+		return nil, "line " .. lines + 1 .. ": " .. one.error_message
 	end
 	if not top or text:find("^%s*$") then return { is = "null" } end
 	return M.value(top)
@@ -33,28 +33,28 @@ function M.value(top)
 	local function new(node)
 		--: is(node, tree.Node)
 		--: returns(Json)
-		if node.kind == "record" then
+		if node.node_type == "record" then
 			local fields = {} --: is(fields, Map(String, Json))
 			for _, one in ipairs(node.items) do fields[one.entry.name or ""] = value(one) end
 			return { is = "object", fields = fields }
-		elseif node.kind == "list" then
+		elseif node.node_type == "list" then
 			local items = {} --: is(items, List(Json))
 			for i, one in ipairs(node.items) do items[i] = value(one) end
 			return { is = "list", items = items }
-		elseif node.kind == "yes or no" then return node.value:lower() == "true"
-		elseif node.kind == "number" then
+		elseif node.node_type == "yes or no" then return node.value:lower() == "true"
+		elseif node.node_type == "number" then
 			local octal, n = node.value:match("^0o([0-7]+)$"), tonumber((node.value:gsub("^%+", "")))
 			if octal then n = tonumber(octal, 8) end
 			-- JSON has neither infinity nor what isn't a number.
 			return n and n < math.huge and n > -math.huge and n or node.value
-		elseif node.kind == "nothing" then return { is = "null" } end
+		elseif node.node_type == "nothing" then return { is = "null" } end
 		return node.value
 	end
 	value = function(node)
 		--: is(node, tree.Node)
 		--: returns(Json)
-		if node.kind == "same" then
-			local other = node.same
+		if node.node_type == "same" then
+			local other = node.alias_target
 			if not other then return { is = "null" } end
 			local known = made[other]
 			if known == nil then

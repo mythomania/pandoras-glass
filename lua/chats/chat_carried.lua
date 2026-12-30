@@ -9,18 +9,18 @@ local weak = require("web.weak")
 local VERSION = "df77a560"
 local M = {}
 -- What each thing is that was given out, by its Entry; and in the page, where each came from.
-local SentFile_of = weak.create() --: is(SentFile_of, weak.Weak(carried.Entry, chat.SentFile))
-local SentFile_at = weak.create() --: is(SentFile_at, weak.Weak(chat.SentFile, String))
-local Reaction_of = weak.create() --: is(Reaction_of, weak.Weak(carried.Entry, chat.Reaction))
-local Reaction_at = weak.create() --: is(Reaction_at, weak.Weak(chat.Reaction, String))
-local Message_of = weak.create() --: is(Message_of, weak.Weak(carried.Entry, chat.Message))
-local Message_at = weak.create() --: is(Message_at, weak.Weak(chat.Message, String))
-local Chat_of = weak.create() --: is(Chat_of, weak.Weak(carried.Entry, chat.Chat))
-local Chat_at = weak.create() --: is(Chat_at, weak.Weak(chat.Chat, String))
+local SentFile_of = weak.create() --: is(SentFile_of, weak.WeakTable(carried.Entry, chat.SentFile))
+local SentFile_at = weak.create() --: is(SentFile_at, weak.WeakTable(chat.SentFile, String))
+local Reaction_of = weak.create() --: is(Reaction_of, weak.WeakTable(carried.Entry, chat.Reaction))
+local Reaction_at = weak.create() --: is(Reaction_at, weak.WeakTable(chat.Reaction, String))
+local Message_of = weak.create() --: is(Message_of, weak.WeakTable(carried.Entry, chat.Message))
+local Message_at = weak.create() --: is(Message_at, weak.WeakTable(chat.Message, String))
+local Chat_of = weak.create() --: is(Chat_of, weak.WeakTable(carried.Entry, chat.Chat))
+local Chat_at = weak.create() --: is(Chat_at, weak.WeakTable(chat.Chat, String))
 
 function M.Quoted(_)
-	--: is(_, carried.Side)
-	--: returns(carried.Carried(chat.Quoted))
+	--: is(_, carried.Endpoint)
+	--: returns(carried.JsonCodec(chat.Quoted))
 	local function write(value, way)
 		--: is(value, chat.Quoted)
 		--: is(way, String)
@@ -41,20 +41,20 @@ function M.Quoted(_)
 end
 
 function M.SentFile(side)
-	--: is(side, carried.Side)
-	--: returns(carried.Carried(chat.SentFile))
+	--: is(side, carried.Endpoint)
+	--: returns(carried.JsonCodec(chat.SentFile))
 	local function write(value, way)
 		--: is(value, chat.SentFile)
 		--: is(way, String)
 		--: returns(String)
 		local at = SentFile_at.get(value)
 		if at then return carried.reference(at, {  }) end
-		local calls = {} --: is(calls, Map(String, carried.Callable))
+		local calls = {} --: is(calls, Map(String, carried.RemoteMethod))
 		local own_read = value.read
-		calls["read"] = { does = "reads", call = function(_, own_way, hear)
+		calls["read"] = { side_effects = "reads", call = function(_, own_way, hear)
 			return carried.give(own_read, carried.content, own_way, hear)
 		end }
-		local entry = side.add(way, "chats.chat.SentFile", carried.join({ carried.field("name", carried.text.write(value.name, way .. "/name")), carried.field("content_type", carried.text.write(value.content_type, way .. "/content_type")), carried.field("size_bytes", carried.optional(carried.number).write(value.size_bytes, way .. "/size_bytes")) }), calls)
+		local entry = side.register_object(way, "chats.chat.SentFile", carried.join({ carried.field("name", carried.text.write(value.name, way .. "/name")), carried.field("content_type", carried.text.write(value.content_type, way .. "/content_type")), carried.field("size_bytes", carried.optional(carried.number).write(value.size_bytes, way .. "/size_bytes")) }), calls)
 		SentFile_of.set(entry, value)
 		return entry.text
 	end
@@ -64,7 +64,7 @@ function M.SentFile(side)
 		local f = values.fields(value)
 		local at = values.text(f.at)
 		if values.is_nil(f.can) then
-			local entry = side.find(at)
+			local entry = side.find_object(at)
 			return entry and SentFile_of.get(entry) or values.wrong("SentFile")
 		end
 		local own = {
@@ -84,8 +84,8 @@ function M.SentFile(side)
 end
 
 function M.NewFile(_)
-	--: is(_, carried.Side)
-	--: returns(carried.Carried(chat.NewFile))
+	--: is(_, carried.Endpoint)
+	--: returns(carried.JsonCodec(chat.NewFile))
 	local function write(value, way)
 		--: is(value, chat.NewFile)
 		--: is(way, String)
@@ -106,22 +106,22 @@ function M.NewFile(_)
 end
 
 function M.Reaction(side)
-	--: is(side, carried.Side)
-	--: returns(carried.Carried(chat.Reaction))
+	--: is(side, carried.Endpoint)
+	--: returns(carried.JsonCodec(chat.Reaction))
 	local function write(value, way)
 		--: is(value, chat.Reaction)
 		--: is(way, String)
 		--: returns(String)
 		local at = Reaction_at.get(value)
 		if at then return carried.reference(at, {  }) end
-		local calls = {} --: is(calls, Map(String, carried.Callable))
+		local calls = {} --: is(calls, Map(String, carried.RemoteMethod))
 		local own_take_back = value.take_back
 		if own_take_back then
-			calls["take_back"] = { does = "can repeat", call = function(_, own_way, hear)
-				return carried.give(own_take_back, carried.nothing, own_way, hear)
+			calls["take_back"] = { side_effects = "can repeat", call = function(_, own_way, hear)
+				return carried.give(own_take_back, carried.no_value, own_way, hear)
 			end }
 		end
-		local entry = side.add(way, "chats.chat.Reaction", carried.join({ carried.field("text", carried.text.write(value.text, way .. "/text")), carried.field("by_name", carried.text.write(value.by_name, way .. "/by_name")), carried.field("is_mine", carried.boolean.write(value.is_mine, way .. "/is_mine")) }), calls)
+		local entry = side.register_object(way, "chats.chat.Reaction", carried.join({ carried.field("text", carried.text.write(value.text, way .. "/text")), carried.field("by_name", carried.text.write(value.by_name, way .. "/by_name")), carried.field("is_mine", carried.boolean.write(value.is_mine, way .. "/is_mine")) }), calls)
 		Reaction_of.set(entry, value)
 		return entry.text
 	end
@@ -131,7 +131,7 @@ function M.Reaction(side)
 		local f = values.fields(value)
 		local at = values.text(f.at)
 		if values.is_nil(f.can) then
-			local entry = side.find(at)
+			local entry = side.find_object(at)
 			return entry and Reaction_of.get(entry) or values.wrong("Reaction")
 		end
 		local can = carried.names(f.can)
@@ -139,7 +139,7 @@ function M.Reaction(side)
 			text = carried.text.read(f.text),
 			by_name = carried.text.read(f.by_name),
 			is_mine = carried.boolean.read(f.is_mine),
-			take_back = can["take_back"] and function(told) return carried.ask(side, at, "take_back", "can repeat", nil, carried.nothing, told) end or nil,
+			take_back = can["take_back"] and function(told) return carried.ask(side, at, "take_back", "can repeat", nil, carried.no_value, told) end or nil,
 		} --: is(own, chat.Reaction)
 		Reaction_at.set(own, at)
 		return own
@@ -152,43 +152,43 @@ function M.Reaction(side)
 end
 
 function M.Message(side)
-	--: is(side, carried.Side)
-	--: returns(carried.Carried(chat.Message))
+	--: is(side, carried.Endpoint)
+	--: returns(carried.JsonCodec(chat.Message))
 	local function write(value, way)
 		--: is(value, chat.Message)
 		--: is(way, String)
 		--: returns(String)
 		local at = Message_at.get(value)
 		if at then return carried.reference(at, {  }) end
-		local calls = {} --: is(calls, Map(String, carried.Callable))
+		local calls = {} --: is(calls, Map(String, carried.RemoteMethod))
 		local own_reply = value.reply
 		if own_reply then
-			calls["reply"] = { does = "changes", call = function(given, own_way, hear)
+			calls["reply"] = { side_effects = "changes", call = function(given, own_way, hear)
 				local own_given = carried.content.read(given)
 				return carried.give(function(told) return own_reply(own_given, told) end, M.Message(side), own_way, hear)
 			end }
 		end
 		local own_edit = value.edit
 		if own_edit then
-			calls["edit"] = { does = "can repeat", call = function(given, own_way, hear)
+			calls["edit"] = { side_effects = "can repeat", call = function(given, own_way, hear)
 				local own_given = carried.content.read(given)
 				return carried.give(function(told) return own_edit(own_given, told) end, M.Message(side), own_way, hear)
 			end }
 		end
 		local own_remove = value.remove
 		if own_remove then
-			calls["remove"] = { does = "can repeat", destroys = true, call = function(_, own_way, hear)
-				return carried.give(own_remove, carried.nothing, own_way, hear)
+			calls["remove"] = { side_effects = "can repeat", destroys = true, call = function(_, own_way, hear)
+				return carried.give(own_remove, carried.no_value, own_way, hear)
 			end }
 		end
 		local own_react = value.react
 		if own_react then
-			calls["react"] = { does = "changes", call = function(given, own_way, hear)
+			calls["react"] = { side_effects = "changes", call = function(given, own_way, hear)
 				local own_given = carried.text.read(given)
 				return carried.give(function(told) return own_react(own_given, told) end, M.Reaction(side), own_way, hear)
 			end }
 		end
-		local entry = side.add(way, "chats.chat.Message", carried.join({ carried.field("key", carried.optional(carried.text).write(value.key, way .. "/key")), carried.field("sender_name", carried.text.write(value.sender_name, way .. "/sender_name")), carried.field("text", carried.content.write(value.text, way .. "/text")), carried.field("said_at_unix_seconds", carried.number.write(value.said_at_unix_seconds, way .. "/said_at_unix_seconds")), carried.field("is_mine", carried.boolean.write(value.is_mine, way .. "/is_mine")), carried.field("answers", carried.optional(M.Quoted(side)).write(value.answers, way .. "/answers")), carried.field("file", carried.optional(M.SentFile(side)).write(value.file, way .. "/file")) }), calls)
+		local entry = side.register_object(way, "chats.chat.Message", carried.join({ carried.field("key", carried.optional(carried.text).write(value.key, way .. "/key")), carried.field("sender_name", carried.text.write(value.sender_name, way .. "/sender_name")), carried.field("text", carried.content.write(value.text, way .. "/text")), carried.field("said_at_unix_seconds", carried.number.write(value.said_at_unix_seconds, way .. "/said_at_unix_seconds")), carried.field("is_mine", carried.boolean.write(value.is_mine, way .. "/is_mine")), carried.field("answers", carried.optional(M.Quoted(side)).write(value.answers, way .. "/answers")), carried.field("file", carried.optional(M.SentFile(side)).write(value.file, way .. "/file")) }), calls)
 		Message_of.set(entry, value)
 		return entry.text
 	end
@@ -198,7 +198,7 @@ function M.Message(side)
 		local f = values.fields(value)
 		local at = values.text(f.at)
 		if values.is_nil(f.can) then
-			local entry = side.find(at)
+			local entry = side.find_object(at)
 			return entry and Message_of.get(entry) or values.wrong("Message")
 		end
 		local can = carried.names(f.can)
@@ -213,7 +213,7 @@ function M.Message(side)
 			is_same_as = function(other) return carried.is_same(at, Message_at.get(other)) end,
 			reply = can["reply"] and function(given, told) return carried.ask(side, at, "reply", "changes", carried.content.write(given, ""), M.Message(side), told) end or nil,
 			edit = can["edit"] and function(given, told) return carried.ask(side, at, "edit", "can repeat", carried.content.write(given, ""), M.Message(side), told) end or nil,
-			remove = can["remove"] and function(told) return carried.ask(side, at, "remove", "can repeat", nil, carried.nothing, told) end or nil,
+			remove = can["remove"] and function(told) return carried.ask(side, at, "remove", "can repeat", nil, carried.no_value, told) end or nil,
 			react = can["react"] and function(given, told) return carried.ask(side, at, "react", "changes", carried.text.write(given, ""), M.Reaction(side), told) end or nil,
 		} --: is(own, chat.Message)
 		Message_at.set(own, at)
@@ -228,8 +228,8 @@ function M.Message(side)
 end
 
 function M.Said(side)
-	--: is(side, carried.Side)
-	--: returns(carried.Carried(chat.Said))
+	--: is(side, carried.Endpoint)
+	--: returns(carried.JsonCodec(chat.Said))
 	local function write(value, way)
 		--: is(value, chat.Said)
 		--: is(way, String)
@@ -250,8 +250,8 @@ function M.Said(side)
 end
 
 function M.Edited(side)
-	--: is(side, carried.Side)
-	--: returns(carried.Carried(chat.Edited))
+	--: is(side, carried.Endpoint)
+	--: returns(carried.JsonCodec(chat.Edited))
 	local function write(value, way)
 		--: is(value, chat.Edited)
 		--: is(way, String)
@@ -272,8 +272,8 @@ function M.Edited(side)
 end
 
 function M.Removed(side)
-	--: is(side, carried.Side)
-	--: returns(carried.Carried(chat.Removed))
+	--: is(side, carried.Endpoint)
+	--: returns(carried.JsonCodec(chat.Removed))
 	local function write(value, way)
 		--: is(value, chat.Removed)
 		--: is(way, String)
@@ -294,8 +294,8 @@ function M.Removed(side)
 end
 
 function M.Reacted(side)
-	--: is(side, carried.Side)
-	--: returns(carried.Carried(chat.Reacted))
+	--: is(side, carried.Endpoint)
+	--: returns(carried.JsonCodec(chat.Reacted))
 	local function write(value, way)
 		--: is(value, chat.Reacted)
 		--: is(way, String)
@@ -316,8 +316,8 @@ function M.Reacted(side)
 end
 
 function M.TakenBack(side)
-	--: is(side, carried.Side)
-	--: returns(carried.Carried(chat.TakenBack))
+	--: is(side, carried.Endpoint)
+	--: returns(carried.JsonCodec(chat.TakenBack))
 	local function write(value, way)
 		--: is(value, chat.TakenBack)
 		--: is(way, String)
@@ -338,8 +338,8 @@ function M.TakenBack(side)
 end
 
 function M.Happening(side)
-	--: is(side, carried.Side)
-	--: returns(carried.Carried(chat.Happening))
+	--: is(side, carried.Endpoint)
+	--: returns(carried.JsonCodec(chat.Happening))
 	local function write(value, way)
 		--: is(value, chat.Happening)
 		--: is(way, String)
@@ -374,8 +374,8 @@ function M.Happening(side)
 end
 
 function M.Person(_)
-	--: is(_, carried.Side)
-	--: returns(carried.Carried(chat.Person))
+	--: is(_, carried.Endpoint)
+	--: returns(carried.JsonCodec(chat.Person))
 	local function write(value, way)
 		--: is(value, chat.Person)
 		--: is(way, String)
@@ -396,47 +396,47 @@ function M.Person(_)
 end
 
 function M.Chat(side)
-	--: is(side, carried.Side)
-	--: returns(carried.Carried(chat.Chat))
+	--: is(side, carried.Endpoint)
+	--: returns(carried.JsonCodec(chat.Chat))
 	local function write(value, way)
 		--: is(value, chat.Chat)
 		--: is(way, String)
 		--: returns(String)
 		local at = Chat_at.get(value)
 		if at then return carried.reference(at, {  }) end
-		local calls = {} --: is(calls, Map(String, carried.Callable))
+		local calls = {} --: is(calls, Map(String, carried.RemoteMethod))
 		local own_send_text = value.send_text
-		calls["send_text"] = { does = "changes", call = function(given, own_way, hear)
+		calls["send_text"] = { side_effects = "changes", call = function(given, own_way, hear)
 			local own_given = carried.content.read(given)
 			return carried.give(function(told) return own_send_text(own_given, told) end, M.Message(side), own_way, hear)
 		end }
 		local own_send_file = value.send_file
 		if own_send_file then
-			calls["send_file"] = { does = "changes", call = function(given, own_way, hear)
+			calls["send_file"] = { side_effects = "changes", call = function(given, own_way, hear)
 				local own_given = M.NewFile(side).read(given)
 				return carried.give(function(told) return own_send_file(own_given, told) end, M.Message(side), own_way, hear)
 			end }
 		end
 		local own_list_people = value.list_people
-		calls["list_people"] = { does = "reads", call = function(_, own_way, hear)
+		calls["list_people"] = { side_effects = "reads", call = function(_, own_way, hear)
 			return carried.give(own_list_people, carried.list(M.Person(side), side), own_way, hear)
 		end }
 		local own_follow_messages = value.follow_messages
-		calls["follow_messages"] = { does = "reads", call = carried.only_followed, follow = function(own_way, hear) return carried.give_followed(own_follow_messages, M.Happening(side), own_way, hear) end }
+		calls["follow_messages"] = { side_effects = "reads", call = carried.only_followed, follow = function(own_way, hear) return carried.give_followed(own_follow_messages, M.Happening(side), own_way, hear) end }
 		local own_list_messages = value.list_messages
 		if own_list_messages then
-			calls["list_messages"] = { does = "reads", one = "find_one", call = function(_, own_way, hear)
-				return carried.give(own_list_messages, carried.part(M.Message(side), side), own_way, hear)
+			calls["list_messages"] = { side_effects = "reads", item_method_name = "find_one", call = function(_, own_way, hear)
+				return carried.give(own_list_messages, carried.list_page(M.Message(side), side), own_way, hear)
 			end }
 		end
 		local own_find_one = value.find_one
 		if own_find_one then
-			calls["find_one"] = { does = "reads", call = function(given, own_way, hear)
+			calls["find_one"] = { side_effects = "reads", call = function(given, own_way, hear)
 				local own_given = carried.text.read(given)
 				return carried.give(function(told) return own_find_one(own_given, told) end, carried.optional(M.Message(side)), own_way, hear)
 			end }
 		end
-		local entry = side.add(way, "chats.chat.Chat", carried.join({ carried.field("can_have_lines", carried.boolean.write(value.can_have_lines, way .. "/can_have_lines")) }), calls)
+		local entry = side.register_object(way, "chats.chat.Chat", carried.join({ carried.field("can_have_lines", carried.boolean.write(value.can_have_lines, way .. "/can_have_lines")) }), calls)
 		Chat_of.set(entry, value)
 		return entry.text
 	end
@@ -446,7 +446,7 @@ function M.Chat(side)
 		local f = values.fields(value)
 		local at = values.text(f.at)
 		if values.is_nil(f.can) then
-			local entry = side.find(at)
+			local entry = side.find_object(at)
 			return entry and Chat_of.get(entry) or values.wrong("Chat")
 		end
 		local can = carried.names(f.can)
@@ -456,7 +456,7 @@ function M.Chat(side)
 			send_file = can["send_file"] and function(given, told) return carried.ask(side, at, "send_file", "changes", M.NewFile(side).write(given, ""), M.Message(side), told) end or nil,
 			list_people = function(told) return carried.ask(side, at, "list_people", "reads", nil, carried.list(M.Person(side), side), told) end,
 			follow_messages = function(follower) return carried.follow(side, at, "follow_messages", M.Happening(side), follower) end,
-			list_messages = can["list_messages"] and function(told) return carried.ask(side, at, "list_messages", "reads", nil, carried.part(M.Message(side), side), told) end or nil,
+			list_messages = can["list_messages"] and function(told) return carried.ask(side, at, "list_messages", "reads", nil, carried.list_page(M.Message(side), side), told) end or nil,
 			find_one = can["find_one"] and function(given, told) return carried.ask(side, at, "find_one", "reads", carried.text.write(given, ""), carried.optional(M.Message(side)), told) end or nil,
 		} --: is(own, chat.Chat)
 		Chat_at.set(own, at)
@@ -470,8 +470,8 @@ function M.Chat(side)
 end
 
 function M.Several(side)
-	--: is(side, carried.Side)
-	--: returns(carried.Carried(chat.Several))
+	--: is(side, carried.Endpoint)
+	--: returns(carried.JsonCodec(chat.Several))
 	local function write(value, way)
 		--: is(value, chat.Several)
 		--: is(way, String)

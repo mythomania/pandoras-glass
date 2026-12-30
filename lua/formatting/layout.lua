@@ -227,7 +227,7 @@ function M.compile(style, grammar, listed, looks)
 				return is ~= "any"
 			end
 		end
-		local text = styles.shown(condition)
+		local text = styles.format_condition(condition)
 		local number = atom_of[text]
 		if not number then
 			number = #atoms + 1
@@ -289,7 +289,7 @@ function M.compile(style, grammar, listed, looks)
 		--: is(choice, String); is(at, styles.Place); is(code_of, Function({ styles.Case }, { Number }))
 		--: returns(List(Compiled))
 		local out = {} --: is(out, List(Compiled))
-		for _, case in ipairs(styles.cases(styles.said(style, choice, at, ties))) do
+		for _, case in ipairs(styles.cases(styles.find_answers(style, choice, at, ties))) do
 			local tests = {} --: is(tests, List(Test))
 			for _, one in ipairs(case.conditions) do tests[#tests + 1] = test_of(one) end
 			out[#out + 1] = { code = code_of(case), tests = tests }
@@ -339,9 +339,9 @@ function M.compile(style, grammar, listed, looks)
 			for _, case in ipairs(cases) do
 				if case.code >= LINE or case.code == KEPT_LINE then is_breakable[number] = true end
 			end
-			for _, case in ipairs(styles.cases(styles.said(style, "gap", at, ties))) do
+			for _, case in ipairs(styles.cases(styles.find_answers(style, "gap", at, ties))) do
 				for _, condition in ipairs(case.conditions) do
-					local text = styles.shown(condition)
+					local text = styles.format_condition(condition)
 					if text:find("next fits", 1, true) or text:find("spans", 1, true) then hangs[number] = true end
 				end
 			end
@@ -375,7 +375,7 @@ function M.compile(style, grammar, listed, looks)
 		--: returns(Number)
 		local at = { inside = kinds_of_nodes[parent] or "", after = element(field), before = kinds_of_nodes[child] or "" } --: is(at, styles.Place)
 		local own = nil --: is(own, Optional(Number))
-		for _, case in ipairs(styles.cases(styles.said(style, "run", at, ties))) do
+		for _, case in ipairs(styles.cases(styles.find_answers(style, "run", at, ties))) do
 			local is_joined = case.answer == "joined"
 			local only = case.conditions[1]
 			if not only then

@@ -8,12 +8,12 @@ local disk_work = require("files.disk_work")
 local streams = require("net.streams")
 
 return function(sys)
-	--: is(sys, companions.Inside)
+	--: is(sys, companions.WorkerContext)
 	local read, is_gone = apart_values.reader(), false
 	local work, go_on = disk_work.work(sys.files, sys.memory, sys.random, sys.now_ms)
 	local link = nil
 	--: is(link, Optional(streams.Link))
-	link = streams.link(sys.parent, { got = function(data)
+	link = streams.link(sys.parent, { on_data = function(data)
 		local messages, own = read(data), link
 		if not messages or not own then
 			is_gone = true
@@ -30,7 +30,7 @@ return function(sys)
 			--: is(answer, apart_values.Message)
 			own:send(apart_values.write(answer))
 		end
-	end, ended = function() is_gone = true end })
+	end, on_ended = function() is_gone = true end })
 	-- What goes on by itself does so whenever no request is there.
 	while not is_gone do sys.wait(go_on() and 0 or -1) end
 end

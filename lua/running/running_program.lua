@@ -17,12 +17,12 @@
 --     load anyway, as far as that can be told. read_bytes, written_bytes: from and to disks, nil if nobody knows
 local results = require("results")
 
---: local Running = results.Running
---: local Nothing = results.Nothing
+--: local Running = results.Operation
+--: local Nothing = results.NoValue
 --: State = OneOf("running", "paused", "ended")
 --: Use = { processor_seconds = Optional(Number), memory_bytes = Number, read_bytes = Optional(Number), written_bytes = Optional(Number) }
---: Pausing = { pause = results.Idempotent(Function({ results.Told(Nothing) }, { Running })), go_on = results.Idempotent(Function({ results.Told(Nothing) }, { Running })) }
---: RunningProgram = { name = String, command = Optional(String), started_at_unix_seconds = Optional(Number), find_state = results.ReadOnly(Function({ results.Told(State) }, { Running })), measure = results.ReadOnly(Function({ results.Told(Use) }, { Running })), pausing = Optional(Pausing), ask_to_end = results.Idempotent(Function({ results.Told(Nothing) }, { Running })), end_now = results.Idempotent(results.Destructive(Function({ results.Told(Nothing) }, { Running }))), is_same_as = Function({ RunningProgram }, { Boolean }) }
---: RunningPrograms = { list = results.ReadOnly(Function({ results.Told(List(RunningProgram)) }, { Running })) }
+--: Pausing = { pause = results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running })), go_on = results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running })) }
+--: RunningProgram = { name = String, command = Optional(String), started_at_unix_seconds = Optional(Number), find_state = results.ReadOnly(Function({ results.ResultCallback(State) }, { Running })), measure = results.ReadOnly(Function({ results.ResultCallback(Use) }, { Running })), pausing = Optional(Pausing), ask_to_end = results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running })), end_now = results.Idempotent(results.Destructive(Function({ results.ResultCallback(Nothing) }, { Running }))), is_same_as = Function({ RunningProgram }, { Boolean }) }
+--: RunningPrograms = { list = results.ReadOnly(Function({ results.ResultCallback(List(RunningProgram)) }, { Running })) }
 
 return {}

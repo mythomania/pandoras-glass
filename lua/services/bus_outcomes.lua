@@ -15,21 +15,21 @@ local M = {}
 M.WITHIN_MS = 30000
 
 
-function M.trouble(problem, is_change)
+function M.error_result_from_problem(problem, is_change)
 	--: is(problem, Optional(problems.Problem))
 	--: is(is_change, Boolean)
-	--: returns(results.Trouble)
+	--: returns(results.ErrorResult)
 	if not problem then return results.failed("nothing came back") end
-	local why = problem.text ~= "" and problem.text or problem.name or problem.kind
-	if is_change and problem.is_done == "unknown" and problem.kind ~= "failed" then return { is = "unclear", why = why } end
-	if problem.kind == "not_now" or problem.kind == "absent" or problem.kind == "late" or problem.kind == "gone" or problem.kind == "lost" then return { is = "not now", why = why, again_in_ms = nil } end
+	local why = problem.text ~= "" and problem.text or problem.name or problem.discriminator
+	if is_change and problem.execution_status == "unknown" and problem.discriminator ~= "failed" then return { is = "unclear", error_message = why } end
+	if problem.discriminator == "not_now" or problem.discriminator == "absent" or problem.discriminator == "late" or problem.discriminator == "gone" or problem.discriminator == "lost" then return { is = "not now", error_message = why, again_in_ms = nil } end
 	return results.failed(why)
 end
 
 function M.ask(steps, is_change, start, fail, next_)
-	--: is(steps, results.Steps)
+	--: is(steps, results.OperationSequence)
 	--: is(is_change, Boolean)
-	--: is(fail, Function({ results.Trouble }, {}))
+	--: is(fail, Function({ results.ErrorResult }, {}))
 	--: is(start, Function({ Function({ Optional(T), Optional(problems.Problem) }, {}) }, { Function({}, {}) }))
 	--: is(next_, Function({ T }, {}))
 	--: returns()
@@ -37,34 +37,34 @@ function M.ask(steps, is_change, start, fail, next_)
 	local stop = start(function(answer, problem)
 		if is_over then return end
 		is_over = true
-		if answer == nil then return fail(M.trouble(problem, is_change)) end
+		if answer == nil then return fail(M.error_result_from_problem(problem, is_change)) end
 		next_(answer)
 	end)
-	steps.now({ stop = function()
+	steps.set_current_operation({ cancel = function()
 		if is_over then return end
 		is_over = true
 		stop()
-		if is_change then fail({ is = "unclear", why = "it was stopped on the way" }) else fail({ is = "stopped" }) end
+		if is_change then fail({ is = "unclear", error_message = "it was stopped on the way" }) else fail({ is = "stopped" }) end
 	end })
 end
 
-function M.tell(is_change, start, told)
+function M.start_call(is_change, start, told)
 	--: is(is_change, Boolean)
-	--: is(told, results.Told(T))
+	--: is(told, results.ResultCallback(T))
 	--: is(start, Function({ Function({ Optional(T), Optional(problems.Problem) }, {}) }, { Function({}, {}) }))
-	--: returns(results.Running)
-	local steps = results.steps()
-	M.ask(steps, is_change, start, told, function(answer) told(results.done(answer)) end)
-	return steps.running
+	--: returns(results.Operation)
+	local steps = results.create_operation_sequence()
+	M.ask(steps, is_change, start, told, function(answer) told(results.success(answer)) end)
+	return steps.operation
 end
 
 function M.tell_done(start, told)
-	--: is(told, results.Told(results.Nothing))
+	--: is(told, results.ResultCallback(results.NoValue))
 	--: is(start, Function({ Function({ Optional(T), Optional(problems.Problem) }, {}) }, { Function({}, {}) }))
-	--: returns(results.Running)
-	local steps = results.steps()
-	M.ask(steps, true, start, told, function() told(results.nothing) end)
-	return steps.running
+	--: returns(results.Operation)
+	local steps = results.create_operation_sequence()
+	M.ask(steps, true, start, told, function() told(results.success_without_value) end)
+	return steps.operation
 end
 
 return M

@@ -10,12 +10,12 @@ local folder_carried = require("folders.folder_carried")
 local VERSION = "f1af6968"
 local M = {}
 -- What each thing is that was given out, by its Entry; and in the page, where each came from.
-local Opener_of = weak.create() --: is(Opener_of, weak.Weak(carried.Entry, opener.Opener))
-local Opener_at = weak.create() --: is(Opener_at, weak.Weak(opener.Opener, String))
+local Opener_of = weak.create() --: is(Opener_of, weak.WeakTable(carried.Entry, opener.Opener))
+local Opener_at = weak.create() --: is(Opener_at, weak.WeakTable(opener.Opener, String))
 
 function M.Where(_)
-	--: is(_, carried.Side)
-	--: returns(carried.Carried(opener.Where))
+	--: is(_, carried.Endpoint)
+	--: returns(carried.JsonCodec(opener.Where))
 	local function write(value, way)
 		--: is(value, opener.Where)
 		--: is(way, String)
@@ -36,8 +36,8 @@ function M.Where(_)
 end
 
 function M.Inside(side)
-	--: is(side, carried.Side)
-	--: returns(carried.Carried(opener.Inside))
+	--: is(side, carried.Endpoint)
+	--: returns(carried.JsonCodec(opener.Inside))
 	local function write(value, way)
 		--: is(value, opener.Inside)
 		--: is(way, String)
@@ -58,8 +58,8 @@ function M.Inside(side)
 end
 
 function M.Place(_)
-	--: is(_, carried.Side)
-	--: returns(carried.Carried(opener.Place))
+	--: is(_, carried.Endpoint)
+	--: returns(carried.JsonCodec(opener.Place))
 	local function write(value, way)
 		--: is(value, opener.Place)
 		--: is(way, String)
@@ -80,31 +80,31 @@ function M.Place(_)
 end
 
 function M.Opener(side)
-	--: is(side, carried.Side)
-	--: returns(carried.Carried(opener.Opener))
+	--: is(side, carried.Endpoint)
+	--: returns(carried.JsonCodec(opener.Opener))
 	local function write(value, way)
 		--: is(value, opener.Opener)
 		--: is(way, String)
 		--: returns(String)
 		local at = Opener_at.get(value)
 		if at then return carried.reference(at, {  }) end
-		local calls = {} --: is(calls, Map(String, carried.Callable))
+		local calls = {} --: is(calls, Map(String, carried.RemoteMethod))
 		local own_open_folder = value.open_folder
-		calls["open_folder"] = { does = "reads", call = function(given, own_way, hear)
+		calls["open_folder"] = { side_effects = "reads", call = function(given, own_way, hear)
 			local own_given = M.Where(side).read(given)
 			return carried.give(function(told) return own_open_folder(own_given, told) end, folder_carried.Folder(side), own_way, hear)
 		end }
 		local own_open_inside = value.open_inside
-		calls["open_inside"] = { does = "reads", call = function(given, own_way, hear)
+		calls["open_inside"] = { side_effects = "reads", call = function(given, own_way, hear)
 			local own_given = M.Inside(side).read(given)
 			return carried.give(function(told) return own_open_inside(own_given, told) end, folder_carried.Folder(side), own_way, hear)
 		end }
 		local own_open_place = value.open_place
-		calls["open_place"] = { does = "reads", call = function(given, own_way, hear)
+		calls["open_place"] = { side_effects = "reads", call = function(given, own_way, hear)
 			local own_given = M.Place(side).read(given)
 			return carried.give(function(told) return own_open_place(own_given, told) end, folder_carried.Folder(side), own_way, hear)
 		end }
-		local entry = side.add(way, "pdog.opener.Opener", carried.join({  }), calls)
+		local entry = side.register_object(way, "pdog.opener.Opener", carried.join({  }), calls)
 		Opener_of.set(entry, value)
 		return entry.text
 	end
@@ -114,7 +114,7 @@ function M.Opener(side)
 		local f = values.fields(value)
 		local at = values.text(f.at)
 		if values.is_nil(f.can) then
-			local entry = side.find(at)
+			local entry = side.find_object(at)
 			return entry and Opener_of.get(entry) or values.wrong("Opener")
 		end
 		local own = {

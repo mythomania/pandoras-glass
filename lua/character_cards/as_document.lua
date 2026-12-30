@@ -16,7 +16,7 @@ M.USER = "You"
 -- What is for the program and the model comes after what is for the reader.
 local LATER = { creator_notes = true, system_prompt = true, post_history_instructions = true } --: is(LATER, Set(String))
 
-function M.counted(count, one, several)
+function M.format_count(count, one, several)
 	--: is(count, Number); is(one, String); is(several, String)
 	--: returns(String)
 	local digits = ("%d"):format(count)
@@ -31,7 +31,7 @@ end
 function M.summary(label, text)
 	--: is(label, String); is(text, String)
 	--: returns(String)
-	return chat_markdown.escaped(label) .. " · " .. M.counted(cards.words(text), "word", "words")
+	return chat_markdown.escaped(label) .. " · " .. M.format_count(cards.count_words(text), "word", "words")
 end
 
 function M.front(card)
@@ -97,7 +97,7 @@ function M.markdown(card)
 	add_greetings("Alternate greeting", card.greetings)
 	add_greetings("Group-only greeting", card.group_greetings)
 	local said, count = M.examples(card.examples)
-	if count > 0 then out[#out + 1] = chat_markdown.folded("Example messages · " .. M.counted(count, "exchange", "exchanges"), said) end
+	if count > 0 then out[#out + 1] = chat_markdown.folded("Example messages · " .. M.format_count(count, "exchange", "exchanges"), said) end
 	for _, one in ipairs(card.texts) do
 		if LATER[one.id] then out[#out + 1] = chat_markdown.folded(M.summary(one.label, one.text), one.text) end
 	end

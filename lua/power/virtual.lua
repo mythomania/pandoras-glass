@@ -11,12 +11,12 @@ local HAPPENINGS = { SUSPEND = "goes to sleep", SUSPEND_DISK = "goes to sleep", 
 --: is(HAPPENINGS, Map(String, computers.Happening))
 
 return function(tools, conversation)
-	--: is(tools, results.Tools)
+	--: is(tools, results.EventLoop)
 	--: is(conversation, qmp.Conversation)
 	-- Presses the button, and next once it's off.
 	local function press(steps, told, next_)
-		--: is(steps, results.Steps)
-		--: is(told, results.Told(results.Nothing))
+		--: is(steps, results.OperationSequence)
+		--: is(told, results.ResultCallback(results.NoValue))
 		--: is(next_, Function({}, {}))
 		--: returns()
 		local is_over, was_pressed = false, false
@@ -33,22 +33,22 @@ return function(tools, conversation)
 			function() if was_pressed then finish(next_) end end)
 		was_pressed = true
 		conversation.ask(steps, "system_powerdown", {}, true, function(trouble) finish(function() told(trouble) end) end, function()
-			steps.now({ stop = function() finish(function() told({ is = "unclear", why = "the button was pressed, and it may still turn off" }) end) end })
+			steps.set_current_operation({ cancel = function() finish(function() told({ is = "unclear", error_message = "the button was pressed, and it may still turn off" }) end) end })
 		end)
 	end
 
 	return { turn_off = function(told)
-		--: is(told, results.Told(results.Nothing))
-		local steps = results.steps()
+		--: is(told, results.ResultCallback(results.NoValue))
+		local steps = results.create_operation_sequence()
 		-- One that sleeps doesn't hear the button.
-		press(steps, told, function() told(results.nothing) end)
-		return steps.running
+		press(steps, told, function() told(results.success_without_value) end)
+		return steps.operation
 	end, restart = function(told)
-		--: is(told, results.Told(results.Nothing))
-		local steps = results.steps()
+		--: is(told, results.ResultCallback(results.NoValue))
+		local steps = results.create_operation_sequence()
 		local function set(whether, fail, next_)
 			--: is(whether, String)
-			--: is(fail, results.Told(results.Nothing))
+			--: is(fail, results.ResultCallback(results.NoValue))
 			--: is(next_, Function({}, {}))
 			--: returns()
 			conversation.ask(steps, "set-action", { shutdown = whether }, true, fail, function() next_() end)
@@ -56,15 +56,15 @@ return function(tools, conversation)
 		set("pause", told, function()
 			press(steps, function(result)
 				-- As before, or it would stay once somebody turns it off.
-				conversation.ask(results.steps(), "set-action", { shutdown = "poweroff" }, true, function() end, function() end)
+				conversation.ask(results.create_operation_sequence(), "set-action", { shutdown = "poweroff" }, true, function() end, function() end)
 				told(result)
 			end, function()
 				conversation.ask(steps, "system_reset", {}, true, told, function()
-					set("poweroff", told, function() conversation.ask(steps, "cont", {}, true, told, function() told(results.nothing) end) end)
+					set("poweroff", told, function() conversation.ask(steps, "cont", {}, true, told, function() told(results.success_without_value) end) end)
 				end)
 			end)
 		end)
-		return steps.running
+		return steps.operation
 	end, sleep = nil, hibernate = nil, keep_awake = nil, follow = function(follower)
 		--: is(follower, results.Follower(computers.Happening))
 		local steady, is_stopped, is_first = results.steady(follower), false, true
@@ -74,16 +74,16 @@ return function(tools, conversation)
 			--: returns()
 			if is_stopped then return end
 			steady.interrupted(why)
-			tools.wake(again, tools.now_ms() + 1000)
+			tools.schedule(again, tools.now_ms() + 1000)
 		end
 		local stop = conversation.follow(function(event)
 			local what = HAPPENINGS[event]
-			if what then steady.heard(what) end
+			if what then steady.on_event(what) end
 		end, fail)
 		again = function()
-			conversation.ask(results.steps(), "query-status", {}, false, function(trouble) fail(results.why(trouble)) end, function()
+			conversation.ask(results.create_operation_sequence(), "query-status", {}, false, function(trouble) fail(results.error_message_from_result(trouble)) end, function()
 				if is_stopped then return end
-				steady.started({ can_have_missed_some = not is_first })
+				steady.started({ can_have_missed_events = not is_first })
 				is_first = false
 			end)
 		end
@@ -91,7 +91,7 @@ return function(tools, conversation)
 		return { stop = function()
 			is_stopped = true
 			stop()
-			tools.wake(again, nil)
+			tools.schedule(again, nil)
 		end }
 	end }
 end

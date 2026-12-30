@@ -13,9 +13,9 @@ local writing = require("picture.writing")
 local M = {}
 
 --: CompanionPlaces = { libraries_folder = Optional(String), known_fonts_file = Optional(String), system_locale = String, font_variables = Map(String, String) }
---: CompanionPictures = { companion_open_picture = Function({ sources.From, pictures.Opened }, { pictures.Request }), companion_writing = writing.Writing }
+--: CompanionPictures = { companion_open_picture = Function({ sources.MediaSource, pictures.ImageOpenedCallback }, { pictures.Request }), companion_writing = writing.Writing }
 
-function M.words(quality, how)
+function M.create_worker_arguments(quality, how)
 	--: is(quality, Optional(Number)); is(how, CompanionPlaces)
 	--: returns(List(String))
 	local words, names = { quality and ("%.0f"):format(quality) or "", how.libraries_folder or "", how.known_fonts_file or "", how.system_locale }, {} --: is(words, List(String)); is(names, List(String))
@@ -26,9 +26,9 @@ function M.words(quality, how)
 end
 
 function M.run(sys, open, words)
-	--: is(sys, companions.Inside); is(open, Function({ CompanionPlaces }, { CompanionPictures })); is(words, List(String))
+	--: is(sys, companions.WorkerContext); is(open, Function({ CompanionPlaces }, { CompanionPictures })); is(words, List(String))
 	--: returns()
-	sys.take_low_priority()
+	sys.lower_priority()
 	local variables = {} --: is(variables, Map(String, String))
 	for i = 5, #words do
 		local name, value = (words[i] or ""):match("^([^=]+)=(.*)$")
@@ -36,7 +36,7 @@ function M.run(sys, open, words)
 	end
 	local folder, fonts_in, quality = words[2], words[3], tonumber(words[1] or "")
 	local own = open({ libraries_folder = folder ~= "" and folder or nil, known_fonts_file = fonts_in ~= "" and fonts_in or nil, system_locale = words[4] or "C", font_variables = variables })
-	local is_over = apart.serve(sys.parent, converting_here({ image_files = sys.files, memory = sys.memory, now_ms = sys.now_ms, wake = sys.wake, unix_time = sys.unix_time, open_to_convert = own.companion_open_picture, image_writing = own.companion_writing, new_jpeg_quality = function() return quality end }))
+	local is_over = apart.serve(sys.parent, converting_here({ image_files = sys.files, memory = sys.memory, now_ms = sys.now_ms, schedule = sys.schedule, unix_time = sys.unix_time, open_to_convert = own.companion_open_picture, image_writing = own.companion_writing, new_jpeg_quality = function() return quality end }))
 	while not is_over() do sys.wait(-1) end
 end
 

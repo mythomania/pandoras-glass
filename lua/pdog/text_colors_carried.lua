@@ -9,23 +9,23 @@ local weak = require("web.weak")
 local VERSION = "5a20be92"
 local M = {}
 -- What each thing is that was given out, by its Entry; and in the page, where each came from.
-local TextColors_of = weak.create() --: is(TextColors_of, weak.Weak(carried.Entry, text_colors.TextColors))
-local TextColors_at = weak.create() --: is(TextColors_at, weak.Weak(text_colors.TextColors, String))
+local TextColors_of = weak.create() --: is(TextColors_of, weak.WeakTable(carried.Entry, text_colors.TextColors))
+local TextColors_at = weak.create() --: is(TextColors_at, weak.WeakTable(text_colors.TextColors, String))
 
 function M.What(_)
-	--: is(_, carried.Side)
-	--: returns(carried.Carried(text_colors.What))
+	--: is(_, carried.Endpoint)
+	--: returns(carried.JsonCodec(text_colors.TextAnalysisRequest))
 	local function write(value, way)
-		--: is(value, text_colors.What)
+		--: is(value, text_colors.TextAnalysisRequest)
 		--: is(way, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("language", carried.text.write(value.language, way .. "/language")), carried.field("around", carried.optional(carried.text).write(value.around, way .. "/around")), carried.field("text", carried.content.write(value.text, way .. "/text")) }) .. "}"
+		return "{" .. carried.join({ carried.field("language", carried.text.write(value.language, way .. "/language")), carried.field("around", carried.optional(carried.text).write(value.host_language, way .. "/around")), carried.field("text", carried.content.write(value.text, way .. "/text")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
-		--: returns(text_colors.What)
+		--: returns(text_colors.TextAnalysisRequest)
 		local f = values.fields(value)
-		return { language = carried.text.read(f.language), around = carried.optional(carried.text).read(f.around), text = carried.content.read(f.text) }
+		return { language = carried.text.read(f.language), host_language = carried.optional(carried.text).read(f.around), text = carried.content.read(f.text) }
 	end
 	local function key()
 		--: returns(Optional(String))
@@ -35,19 +35,19 @@ function M.What(_)
 end
 
 function M.Colors(side)
-	--: is(side, carried.Side)
-	--: returns(carried.Carried(text_colors.Colors))
+	--: is(side, carried.Endpoint)
+	--: returns(carried.JsonCodec(text_colors.Colors))
 	local function write(value, way)
 		--: is(value, text_colors.Colors)
 		--: is(way, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("names", carried.list(carried.text, side).write(value.names, way .. "/names")), carried.field("places", carried.list(carried.number, side).write(value.places, way .. "/places")) }) .. "}"
+		return "{" .. carried.join({ carried.field("names", carried.list(carried.text, side).write(value.names, way .. "/names")), carried.field("places", carried.list(carried.number, side).write(value.token_ranges, way .. "/places")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(text_colors.Colors)
 		local f = values.fields(value)
-		return { names = carried.list(carried.text, side).read(f.names), places = carried.list(carried.number, side).read(f.places) }
+		return { names = carried.list(carried.text, side).read(f.names), token_ranges = carried.list(carried.number, side).read(f.places) }
 	end
 	local function key()
 		--: returns(Optional(String))
@@ -57,26 +57,26 @@ function M.Colors(side)
 end
 
 function M.TextColors(side)
-	--: is(side, carried.Side)
-	--: returns(carried.Carried(text_colors.TextColors))
+	--: is(side, carried.Endpoint)
+	--: returns(carried.JsonCodec(text_colors.TextColors))
 	local function write(value, way)
 		--: is(value, text_colors.TextColors)
 		--: is(way, String)
 		--: returns(String)
 		local at = TextColors_at.get(value)
 		if at then return carried.reference(at, {  }) end
-		local calls = {} --: is(calls, Map(String, carried.Callable))
+		local calls = {} --: is(calls, Map(String, carried.RemoteMethod))
 		local own_read = value.read
-		calls["read"] = { does = "reads", call = function(given, own_way, hear)
+		calls["read"] = { side_effects = "reads", call = function(given, own_way, hear)
 			local own_given = M.What(side).read(given)
 			return carried.give(function(told) return own_read(own_given, told) end, M.Colors(side), own_way, hear)
 		end }
 		local own_outline = value.outline
-		calls["outline"] = { does = "reads", call = function(given, own_way, hear)
+		calls["outline"] = { side_effects = "reads", call = function(given, own_way, hear)
 			local own_given = M.What(side).read(given)
 			return carried.give(function(told) return own_outline(own_given, told) end, M.Colors(side), own_way, hear)
 		end }
-		local entry = side.add(way, "pdog.text_colors.TextColors", carried.join({  }), calls)
+		local entry = side.register_object(way, "pdog.text_colors.TextColors", carried.join({  }), calls)
 		TextColors_of.set(entry, value)
 		return entry.text
 	end
@@ -86,7 +86,7 @@ function M.TextColors(side)
 		local f = values.fields(value)
 		local at = values.text(f.at)
 		if values.is_nil(f.can) then
-			local entry = side.find(at)
+			local entry = side.find_object(at)
 			return entry and TextColors_of.get(entry) or values.wrong("TextColors")
 		end
 		local own = {

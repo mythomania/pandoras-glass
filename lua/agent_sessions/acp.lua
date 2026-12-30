@@ -32,12 +32,12 @@ local M = {}
 
 --: local Json = json.Json
 --: local Fields = schema.Fields
---: local Running = results.Running
+--: local Running = results.Operation
 --: local AcpAbilities = acp_abilities.AcpAbilities
 --: local AcpOptions = acp_saved.AcpOptions
 --: AcpAgent = { acp_agent = sessions.Agent, acp_saved_ones = Optional(sessions.SavedSessions) }
 -- What one client told the agent, until it's known that the agent has it.
---: SentPrompt = { prompt_told = results.Told(sessions.Entry), prompt_is_settled = Boolean }
+--: SentPrompt = { prompt_told = results.ResultCallback(sessions.Entry), prompt_is_settled = Boolean }
 -- What the agent does with one text. has_it: whether it has said anything since
 --: PromptTurn = { turn_entry = sessions.Entry, turn_message = kept_programs.KeptMessage, has_it = Boolean, is_cancelled = Boolean, turn_sent = Optional(SentPrompt), cancel_messages = List(kept_programs.KeptMessage) }
 -- What is open. refusing: the ids of the options that refuse. asked_tool: the id of the tool that it's about. asks_permission: else it's another question
@@ -64,10 +64,10 @@ local function object(fields)
 	--: returns(Json)
 	return { is = "object", fields = fields }
 end
-local nothing_heard = function() end --: is(nothing_heard, results.Told(results.Nothing))
+local nothing_heard = function() end --: is(nothing_heard, results.ResultCallback(results.NoValue))
 
 function M.open(tools, known, options, told_agent)
-	--: is(tools, results.Tools); is(known, known_ones.Known); is(options, AcpOptions); is(told_agent, results.Told(AcpAgent))
+	--: is(tools, results.EventLoop); is(known, known_ones.Known); is(options, AcpOptions); is(told_agent, results.ResultCallback(AcpAgent))
 	--: returns(Running)
 	local directory, title = options.works_in, options.people_call_it
 	local kind = "acp " .. title
@@ -76,7 +76,7 @@ function M.open(tools, known, options, told_agent)
 	--: is(earlier_of, Map(String, running.ListEntries))
 
 	local function attach(program, told)
-		--: is(program, kept_programs.KeptProgram); is(told, results.Told(kept.RunningSession))
+		--: is(program, kept_programs.KeptProgram); is(told, results.ResultCallback(kept.RunningSession))
 		local note = fields_of((json.read(program.program_note))) or NONE
 		local before, beginning = kept.earlier_in(note), kept.beginning(tools, program, told)
 		local how_it_is, is_there, was_asked_to_end, lost_count = "runs", false, false, 0 --: is(how_it_is, kept.HowItIs)
@@ -121,7 +121,7 @@ function M.open(tools, known, options, told_agent)
 			if not own or own.has_it then return end
 			own.has_it = true
 			local sent = own.turn_sent
-			if sent then settle(sent, results.done(own.turn_entry)) end
+			if sent then settle(sent, results.success(own.turn_entry)) end
 		end
 
 		local function will_answer(key, text)
@@ -152,7 +152,7 @@ function M.open(tools, known, options, told_agent)
 		end
 
 		local function cancel(hear)
-			--: is(hear, results.Told(results.Nothing))
+			--: is(hear, results.ResultCallback(results.NoValue))
 			--: returns()
 			local talk = rpc_talk
 			if not talk then return end
@@ -160,15 +160,15 @@ function M.open(tools, known, options, told_agent)
 				local id, own = session_id, turn
 				if not id or not own then return nil, "it doesn't work" end
 				if own.is_cancelled then return nil, "it was stopped already" end
-				return rpc_talking.note("session/cancel", { sessionId = id }), nil
+				return rpc_talking.serialize_notification("session/cancel", { sessionId = id }), nil
 			end, hear)
 		end
 
 		local own_talk = { hears_while_working = false, send_text = function(text, hear)
-			--: is(hear, results.Told(sessions.Entry))
+			--: is(hear, results.ResultCallback(sessions.Entry))
 			local talk, id = rpc_talk, session_id
-			if not talk or not id or not live or live.is_ended() or was_asked_to_end then return results.later(tools, hear, results.failed("the session has ended")) end
-			if not json.is_utf8(text) then return results.later(tools, hear, results.failed("the text isn't valid UTF-8")) end
+			if not talk or not id or not live or live.is_ended() or was_asked_to_end then return results.deliver_later(tools, hear, results.failed("the session has ended")) end
+			if not json.is_utf8(text) then return results.deliver_later(tools, hear, results.failed("the text isn't valid UTF-8")) end
 			local sent, is_wanted, is_busy = { prompt_told = hear, prompt_is_settled = false }, true, false --: is(sent, SentPrompt)
 			talk.ask_program(function()
 				if not is_wanted then return nil, NONE, "" end
@@ -178,27 +178,27 @@ function M.open(tools, known, options, told_agent)
 				return "session/prompt", { sessionId = id, prompt = { is = "list", items = content } }, ""
 			end, function(result)
 				if not is_wanted then return settle(sent, { is = "stopped" }) end
-				if is_busy then return settle(sent, { is = "not now", why = "it's working, and hears nothing until it's done" }) end
+				if is_busy then return settle(sent, { is = "not now", error_message = "it's working, and hears nothing until it's done" }) end
 				if result.is ~= "done" then return settle(sent, result) end
 				-- If it isn't settled by now, the turn that runs is its own.
 				local own = turn
 				if sent.prompt_is_settled or not own then return end
 				own.turn_sent = sent
-				if own.has_it then settle(sent, results.done(own.turn_entry)) end
+				if own.has_it then settle(sent, results.success(own.turn_entry)) end
 			end, function(_, failure)
 				local entry = last_entry
 				if failure or not entry then return settle(sent, results.failed(failure and acp_abilities.why_failed(failure, abilities) or "it isn't known whether the agent got it")) end
-				settle(sent, results.done(entry))
+				settle(sent, results.success(entry))
 			end)
-			return { stop = function() is_wanted = false end }
+			return { cancel = function() is_wanted = false end }
 		end, stop_working = function(hear)
-			--: is(hear, results.Told(results.Nothing))
+			--: is(hear, results.ResultCallback(results.NoValue))
 			local own = live
-			if not own or own.is_ended() then return results.later(tools, hear, results.nothing) end
+			if not own or own.is_ended() then return results.deliver_later(tools, hear, results.success_without_value) end
 			cancel(nothing_heard)
 			return own.wait_until_idle(hear)
 		end, end_session = function(hear)
-			--: is(hear, results.Told(results.Nothing))
+			--: is(hear, results.ResultCallback(results.NoValue))
 			local own, is_over = live, false
 			local function leave()
 				--: returns()
@@ -210,9 +210,9 @@ function M.open(tools, known, options, told_agent)
 			if own and turn and how_it_is == "runs" then
 				cancel(nothing_heard)
 				own.wait_until_idle(function() leave() end)
-				tools.wake(leave, tools.now_ms() + WAITS_FOR_IDLE_MS)
+				tools.schedule(leave, tools.now_ms() + WAITS_FOR_IDLE_MS)
 			else leave() end
-			return { stop = function() end }
+			return { cancel = function() end }
 		end } --: is(own_talk, sessions.Talk)
 
 		local function hear_update(update, message)
@@ -257,7 +257,7 @@ function M.open(tools, known, options, told_agent)
 		end
 
 		local function hear_end_of_turn(value, failure, message)
-			--: is(value, Fields); is(failure, Optional(rpc.Failure)); is(message, kept_programs.KeptMessage)
+			--: is(value, Fields); is(failure, Optional(rpc.ErrorObject)); is(message, kept_programs.KeptMessage)
 			--: returns()
 			local own = turn
 			if not own then return end
@@ -286,7 +286,7 @@ function M.open(tools, known, options, told_agent)
 			local tool, ways, refusing, not_known, refuses_once = all.tool_so_far(update), {}, {}, {}, nil
 			--: is(ways, List(running.WaySaid)); is(refusing, Set(String)); is(not_known, List(String)); is(refuses_once, Optional(String))
 			local function choose(option, hear)
-				--: is(option, String); is(hear, results.Told(results.Nothing))
+				--: is(option, String); is(hear, results.ResultCallback(results.NoValue))
 				--: returns()
 				if rpc_talk then rpc_talk.answer_question(key, function() return object({ outcome = object({ outcome = "selected", optionId = option }) }), "" end, hear) end
 			end
@@ -306,14 +306,14 @@ function M.open(tools, known, options, told_agent)
 			if #not_known > 0 then why = why .. "\nThe agent also offers what isn't known here: " .. table.concat(not_known, ", ") end
 			local refusal, session = refuses_once, text_of(given.sessionId)
 			open[key] = { asked_message = message, asks_permission = true, refusing = refusing, asked_tool = text_of(update.toolCallId) or "" }
-			own.ask_permission(key, { asks_to = acp_items.doing(tool), asks_because = why ~= "" and why or nil, asked_by = session ~= session_id and "a session that was delegated to" or nil, reason_is_heard = false, said_ways = ways, say_refusal = function(_, hear)
+			own.ask_permission(key, { asks_to = acp_items.parse_tool_call(tool), asks_because = why ~= "" and why or nil, asked_by = session ~= session_id and "a session that was delegated to" or nil, reason_is_heard = false, said_ways = ways, say_refusal = function(_, hear)
 				-- If it can't be refused just this once, what it does is stopped, as nobody asked to refuse it for good.
 				if refusal then choose(refusal, hear) else cancel(hear) end
 			end })
 		end
 
 		local function hear_question(question)
-			--: is(question, rpc_talking.HeardQuestion)
+			--: is(question, rpc_talking.ReceivedRequest)
 			--: returns()
 			local name, key, message = question.question_name, question.question_key, question.question_message
 			local own = live
@@ -326,7 +326,7 @@ function M.open(tools, known, options, told_agent)
 					agent_has_it()
 					open[key] = { asked_message = message, asks_permission = false, refusing = {}, asked_tool = "" }
 					local function say(make, hear)
-						--: is(make, Function({}, { Optional(Json), String })); is(hear, results.Told(results.Nothing))
+						--: is(make, Function({}, { Optional(Json), String })); is(hear, results.ResultCallback(results.NoValue))
 						--: returns()
 						if rpc_talk then rpc_talk.answer_question(key, make, hear) end
 					end
@@ -383,7 +383,7 @@ function M.open(tools, known, options, told_agent)
 			return rpc_talking.request(number, can.has_load and "session/load" or "session/resume", how)
 		end
 
-		rpc_talk = rpc_talking.new(tools, options.random_bytes, program, { said_request = function(request)
+		rpc_talk = rpc_talking.new(tools, options.random_bytes, program, { on_request_sent = function(request)
 			local name, message = request.request_name, request.request_message
 			if name == "initialize" then has_introduced = true
 			elseif BEGINNINGS[name] then
@@ -394,20 +394,20 @@ function M.open(tools, known, options, told_agent)
 			elseif name == "session/prompt" then
 				local own, all, texts = live, updates, {}
 				--: is(texts, List(String))
-				for i, one in ipairs(items_of(request.request_params.prompt) or {}) do texts[i] = acp_items.text_of(fields_of(one) or NONE) end
+				for i, one in ipairs(items_of(request.request_params.prompt) or {}) do texts[i] = acp_items.text_from_content_block(fields_of(one) or NONE) end
 				if not own or not all then return end
 				turn = { turn_entry = all.person_says(table.concat(texts, "\n"), message), turn_message = message, has_it = false, is_cancelled = false, cancel_messages = {} }
 				own.set_working(true)
 			end
-		end, said_note = function(name, _, message)
+		end, on_notification_sent = function(name, _, message)
 			local own = turn
 			if name ~= "session/cancel" or not own then return may_be_lost(message) end
 			own.is_cancelled = true
 			own.cancel_messages[#own.cancel_messages + 1] = message
 			-- "the Client MUST respond to all pending session/request_permission requests" then.
 			give_up_all()
-		end, heard_answer = function(request, value, failure, message)
-			--: is(failure, Optional(rpc.Failure))
+		end, on_response_received = function(request, value, failure, message)
+			--: is(failure, Optional(rpc.ErrorObject))
 			local name = request.request_name
 			if name == "initialize" then
 				local can, why = nil, nil --: is(can, Optional(AcpAbilities)); is(why, Optional(String))
@@ -419,7 +419,7 @@ function M.open(tools, known, options, told_agent)
 				if failure then return beginning.fail_to_begin(results.failed(acp_abilities.why_failed(failure, abilities))) end
 				hear_beginning(fields_of(value) or NONE, message)
 			elseif name == "session/prompt" then hear_end_of_turn(fields_of(value) or NONE, failure, message) end
-		end, heard_note = function(name, params, message)
+		end, on_notification_received = function(name, params, message)
 			if name == "$/cancel_request" then
 				local key = json.write(params.requestId or "")
 				if open[key] then will_answer(key, rpc_talking.refusal(key, CANCELLED, "the agent doesn't ask it any more")) end
@@ -437,16 +437,16 @@ function M.open(tools, known, options, told_agent)
 				end
 			end
 			drop({ message.message_number }, nil)
-		end, heard_question = hear_question, question_answered = hear_answered, heard_broken = function(message)
+		end, on_request_received = hear_question, question_answered = hear_answered, on_invalid_message = function(message)
 			if live and session_id then live.add(known.unknown({ session = session_id, id = ("line %d"):format(message.message_number) }, "a broken line", message.message_text)) end
 			may_be_lost(message)
-		end, next_due = next_due, heard_those_before = function(lost, is_ended)
+		end, next_due = next_due, on_history_replayed = function(lost, is_ended)
 			lost_count = lost
 			if is_ended then return end
 			is_there = true
 			begin_if_it_can()
 			beginning.wait_for_it()
-		end, waits_in_vain = function()
+		end, on_program_blocked = function()
 			if live and session_id then live.add(known.notice({ session = session_id, id = "no room" }, "The agent has to wait, as there's no more room for what it says", true)) end
 		end, has_ended = function(ending)
 			how_it_is = ending and "ended" or "lost"
@@ -456,7 +456,7 @@ function M.open(tools, known, options, told_agent)
 			if updates then updates.finish_tools("unknown") end
 			if live then live.end_it(kept.why_ended(ending)) end
 			local sent = own and own.turn_sent
-			if sent then settle(sent, { is = "unclear", why = "the program ended before it said whether it got that" }) end
+			if sent then settle(sent, { is = "unclear", error_message = "the program ended before it said whether it got that" }) end
 			is_there = ending ~= nil
 			begin_if_it_can()
 			beginning.ends_early(ending)
@@ -476,7 +476,7 @@ function M.open(tools, known, options, told_agent)
 	end)
 
 	local function start(before, listed, session_title, told)
-		--: is(before, Optional(kept.FromBefore)); is(listed, Optional(running.ListEntries)); is(session_title, Optional(String)); is(told, results.Told(sessions.Started))
+		--: is(before, Optional(kept.FromBefore)); is(listed, Optional(running.ListEntries)); is(session_title, Optional(String)); is(told, results.ResultCallback(sessions.Started))
 		--: returns(Running)
 		local note = { title = session_title } --: is(note, Fields)
 		if before then kept.note_earlier(note, before) end
@@ -487,31 +487,31 @@ function M.open(tools, known, options, told_agent)
 	end
 
 	local function go_on(says_all_anew, session, told)
-		--: is(says_all_anew, Boolean); is(session, sessions.Session); is(told, results.Told(sessions.Started))
+		--: is(says_all_anew, Boolean); is(session, sessions.Session); is(told, results.ResultCallback(sessions.Started))
 		--: returns(Running)
 		local id = known.session_id(session)
-		if not id then return results.later(tools, told, results.failed("this isn't a session of " .. title)) end
-		local steps = results.steps()
-		steps.now(running_ones.end_or_find(id, function(found)
+		if not id then return results.deliver_later(tools, told, results.failed("this isn't a session of " .. title)) end
+		local steps = results.create_operation_sequence()
+		steps.set_current_operation(running_ones.end_or_find(id, function(found)
 			if found.is ~= "done" then return told(found) end
 			local there = found.value
-			if there then return told(results.done(there)) end
-			if says_all_anew then return steps.now(start({ began_with_session = id, last_entry_id = "" }, nil, session.about.title, told)) end
-			steps.now(kept.until_now(tools, known, session, id, function(before, listed)
+			if there then return told(results.success(there)) end
+			if says_all_anew then return steps.set_current_operation(start({ began_with_session = id, last_entry_id = "" }, nil, session.about.title, told)) end
+			steps.set_current_operation(kept.until_now(tools, known, session, id, function(before, listed)
 				if before.is ~= "done" then return told(before) end
-				steps.now(start(before.value, listed, session.about.title, told))
+				steps.set_current_operation(start(before.value, listed, session.about.title, told))
 			end))
 		end))
-		return steps.running
+		return steps.operation
 	end
 
 	return reading.read_abilities(function(result)
 		if result.is ~= "done" then return told_agent(result) end
 		local can = result.value
-		local goes_on = nil --: is(goes_on, Optional(Function({ sessions.Session, results.Told(sessions.Started) }, { Running })))
+		local goes_on = nil --: is(goes_on, Optional(Function({ sessions.Session, results.ResultCallback(sessions.Started) }, { Running })))
 		if can.has_load or can.has_resume then goes_on = function(session, told) return go_on(can.has_load, session, told) end end
 		local own = { acp_agent = { start_session = function(told) return start(nil, nil, nil, told) end, list_running = function(told) return running_ones.list_kept(told) end, go_on = goes_on }, acp_saved_ones = can.has_listing and reading.saved_sessions or nil } --: is(own, AcpAgent)
-		told_agent(results.done(own))
+		told_agent(results.success(own))
 	end)
 end
 

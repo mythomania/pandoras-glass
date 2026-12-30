@@ -74,7 +74,7 @@ local function shown(element)
 	for _, node in ipairs(element.nodes) do
 		if node.is == "element" then
 			index = index + 1
-			if mathml.is_shown(element.name, index) and node.name ~= "annotation" and node.name ~= "annotation-xml" then out[#out + 1] = node end
+			if mathml.is_child_rendered(element.name, index) and node.name ~= "annotation" and node.name ~= "annotation-xml" then out[#out + 1] = node end
 		else continue end
 	end
 	return out
@@ -84,7 +84,7 @@ end
 local function text_of(element)
 	--: is(element, Element)
 	--: returns(String)
-	local text = trees.words(element):gsub("[ \t\r\n\f]+", " ")
+	local text = trees.get_text_content(element):gsub("[ \t\r\n\f]+", " ")
 	return text:match("^ ?(.-) ?$") or ""
 end
 
@@ -126,7 +126,7 @@ local function operator_of(element)
 		return value
 	end
 	local operator = { element = element, text = text, cp = cp, is_stretchy = is("stretchy", own.is_stretchy), is_symmetric = is("symmetric", own.is_symmetric), is_large = is("largeop", own.is_large),
-		has_movable_limits = is("movablelimits", own.has_movable_limits), is_across = cp ~= nil and operators.is_across(cp), left = own.left, right = own.right }
+		has_movable_limits = is("movablelimits", own.has_movable_limits), is_across = cp ~= nil and operators.is_horizontally_stretchy(cp), left = own.left, right = own.right }
 	--: is(operator, Operator)
 	return operator
 end
@@ -494,7 +494,7 @@ local function lacks(layout)
 	--: is(layout, layouts.Layout)
 	--: returns(Boolean)
 	for _, line in ipairs(layout.lines) do
-		for _, run in ipairs(line.runs) do
+		for _, run in ipairs(line.glyph_runs) do
 			for _, glyph in ipairs(run.glyphs) do
 				if glyph.gid == 0 then return true end
 			end
@@ -544,7 +544,7 @@ local function lay_text(work, element, style)
 	local line = layout.lines[1]
 	if not line then return box end
 	local ascent, descent = -huge, -huge
-	for _, run in ipairs(line.runs) do
+	for _, run in ipairs(line.glyph_runs) do
 		local unit = style.size / run.face.units
 		for _, glyph in ipairs(run.glyphs) do
 			local ink, shift = layouts.glyph_ink(run.face, glyph.gid), glyph.shift
@@ -1049,9 +1049,9 @@ local function text_for(element)
 	--: returns(String)
 	local said = element.attributes.alttext
 	if said and said:find("%S") then return said end
-	for _, one in ipairs(trees.all(element, "annotation")) do
+	for _, one in ipairs(trees.list_elements_by_name(element, "annotation")) do
 		local encoding = one.attributes.encoding or ""
-		if encoding:lower():find("tex", 1, true) then return trees.words(one):match("^%s*(.-)%s*$") or "" end
+		if encoding:lower():find("tex", 1, true) then return trees.get_text_content(one):match("^%s*(.-)%s*$") or "" end
 	end
 	return plain(element)
 end
@@ -1061,7 +1061,7 @@ function M.laid(element, options)
 	--: returns(Laid)
 	local regular = options.fonts(400, false)
 	local face = regular.primary
-	local work = { options = options, face = face, metrics = font.of(face), units = face.units, by_face = { ["400"] = regular }, cores = {}, sizes = {}, deep = 0 }
+	local work = { options = options, face = face, metrics = font.get_metrics(face), units = face.units, by_face = { ["400"] = regular }, cores = {}, sizes = {}, deep = 0 }
 	--: is(work, Work)
 	local is_display = options.is_display
 	if is_display == nil then is_display = mathml.value(element, "display") == "block" end

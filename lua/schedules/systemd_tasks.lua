@@ -20,7 +20,7 @@ local systemd_units = require("running.systemd_units")
 local tasks = require("schedules.task")
 local timer_made = require("dbus.made.org_freedesktop_systemd1_Timer")
 
---: Options = { tools = results.Tools, service = services.Service, analyze = commands.Program, place = places.Place, journal = Optional(journals.Journal) }
+--: Options = { tools = results.EventLoop, service = services.Service, analyze = commands.Program, place = places.Place, journal = Optional(journals.Journal) }
 
 -- systemd's catalog of messages: what a unit does. FINISHED: that it was started, which for a oneshot is that it did its work
 local FINISHED, SUCCEEDED, FAILED = "39f53479d3a045ac8e11786248231fbf", "7ad2d189f7e94e70a38c781354912448", "d9b373ed55a64feb8242e02dbe79a49c"
@@ -30,7 +30,7 @@ local OF_SYSTEMD = journalctl.itself.text("_PID=1")
 local function seconds(raw)
 	--: is(raw, journals.Raw)
 	--: returns(Number)
-	return (tonumber(raw.first.__REALTIME_TIMESTAMP or "") or 0) / 1e6
+	return (tonumber(raw.first_value_by_name.__REALTIME_TIMESTAMP or "") or 0) / 1e6
 end
 
 -- "    Next elapse: Thu 2023-11-16 03:00:00 CET", and then the same in UTC if that is something else
@@ -56,14 +56,14 @@ return function(options)
 	--: is(options, Options)
 	local tools, journal = options.tools, options.journal
 	local units = systemd_units.new(tools, options.service)
-	local runner = runs.new({ tools = tools, program = options.analyze, place = options.place, environment = { "LC_ALL=C" }, is_busy = function() return false end })
+	local runner = runs.new({ event_loop = tools, program = options.analyze, working_directory = options.place, environment = { "LC_ALL=C" }, is_busy_message = function() return false end })
 
 	local function list_runs(unit)
 		--: is(unit, String)
-		--: returns(Optional(Function({ results.Told(tasks.History) }, { results.Running })))
+		--: returns(Optional(Function({ results.ResultCallback(tasks.History) }, { results.Operation })))
 		return journal and function(told)
-			--: is(told, results.Told(tasks.History))
-			local steps = results.steps()
+			--: is(told, results.ResultCallback(tasks.History))
+			local steps = results.create_operation_sequence()
 			units.look_service(steps, unit, told, function(both)
 				local is_oneshot = both.service.Type == "oneshot"
 				-- Its bytes there, and in the journal how they are written.
@@ -85,14 +85,14 @@ return function(options)
 					local all, by_invocation = {}, {}
 					--: is(all, List(tasks.Run)); is(by_invocation, Map(String, tasks.Run))
 					for _, raw in ipairs(raws) do
-						local first = raw.first
+						local first = raw.first_value_by_name
 						local invocation, message, at = first.INVOCATION_ID, first.MESSAGE_ID, seconds(raw)
 						if invocation then
 							-- The newest come first, so what is known at first is how it ended.
 							local known = by_invocation[invocation]
 							local run = known
 							if not run then
-								local is_now, is_of_before = is_active and invocation:lower() == current, newest and first._BOOT_ID ~= newest.first._BOOT_ID
+								local is_now, is_of_before = is_active and invocation:lower() == current, newest and first._BOOT_ID ~= newest.first_value_by_name._BOOT_ID
 								run = { began_at_unix_seconds = at, ended_at_unix_seconds = nil, became = "running", why = nil }
 								--: is(run, tasks.Run)
 								if is_of_before then run.became, run.why = "cut short", "the computer went off"
@@ -114,10 +114,10 @@ return function(options)
 					local last, since = raws[LINES], oldest and seconds(oldest)
 					if last then since = seconds(last) end
 					local history = { runs = all, known_since_unix_seconds = since } --: is(history, tasks.History)
-					told(results.done(history))
+					told(results.success(history))
 				end)
 			end)
-			return steps.running
+			return steps.operation
 		end or nil
 	end
 
@@ -139,28 +139,28 @@ return function(options)
 
 		local function changing(is_held)
 			--: is(is_held, Boolean)
-			--: returns(Function({ results.Told(results.Nothing) }, { results.Running }))
+			--: returns(Function({ results.ResultCallback(results.NoValue) }, { results.Operation }))
 			return function(told)
-				--: is(told, results.Told(results.Nothing))
-				local steps = results.steps()
-				local function finish() units.run_job(steps, is_held and "stop" or "start", name, told, function() told(results.nothing) end) end
+				--: is(told, results.ResultCallback(results.NoValue))
+				local steps = results.create_operation_sequence()
+				local function finish() units.run_job(steps, is_held and "stop" or "start", name, told, function() told(results.success_without_value) end) end
 				if not can_be_enabled then
 					finish()
-					return steps.running
+					return steps.operation
 				end
 				local function reload() units.call(steps, function(to, how, done) return manager.call.Reload(to, how, done) end, told, finish) end
 				if is_held then units.call(steps, function(to, how, done) return manager.call.DisableUnitFiles(to, { name }, false, how, done) end, told, reload)
 				else units.call(steps, function(to, how, done) return manager.call.EnableUnitFiles(to, { name }, false, false, how, done) end, told, reload) end
-				return steps.running
+				return steps.operation
 			end
 		end
 
 		local task = { name = name:gsub("%.timer$", ""), about = about, times = table.concat(texts, ", "), makes_up_for_missed = timer.Persistent == true, list_due = function(span, told)
 			--: is(span, tasks.Span)
-			--: is(told, results.Told(List(Number)))
-			local steps, all, i = results.steps(), {}, 0
+			--: is(told, results.ResultCallback(List(Number)))
+			local steps, all, i = results.create_operation_sequence(), {}, 0
 			--: is(all, List(Number))
-			if #relative > 0 then return results.later(tools, told, results.failed("some of its times depend on when something else happened")) end
+			if #relative > 0 then return results.deliver_later(tools, told, results.failed("some of its times depend on when something else happened")) end
 			local function next_one()
 				--: returns()
 				i = i + 1
@@ -169,31 +169,31 @@ return function(options)
 					table.sort(all)
 					local due = {} --: is(due, List(Number))
 					for _, at in ipairs(all) do if at ~= due[#due] and #due < tasks.MOST_DUE then due[#due + 1] = at end end
-					return told(results.done(due))
+					return told(results.success(due))
 				end
 				local words = systemd_analyze.itself
 				-- It tells those after this time, and without the time itself.
-				runs.look(runner, steps, words.call({ words.iterations(tasks.MOST_DUE), words.base_time(("@%d"):format(math.ceil(span.from_unix_seconds) - 1)), words.text("calendar"), words.text(spec) }), told, function(output)
+				runs.run_read_only(runner, steps, words.call({ words.iterations(tasks.MOST_DUE), words.base_time(("@%d"):format(math.ceil(span.from_unix_seconds) - 1)), words.text("calendar"), words.text(spec) }), told, function(output)
 					for _, at in ipairs(times_of(output)) do if at >= span.from_unix_seconds and at <= span.to_unix_seconds then all[#all + 1] = at end end
 					next_one()
 				end)
 			end
-			if #specs == 0 then return results.later(tools, told, results.done(all)) end
+			if #specs == 0 then return results.deliver_later(tools, told, results.success(all)) end
 			next_one()
-			return steps.running
+			return steps.operation
 		end, list_runs = list_runs(unit), run_now = function(told)
-			--: is(told, results.Told(results.Nothing))
-			local steps = results.steps()
-			units.call(steps, function(to, how, done) return manager.call.StartUnit(to, unit, "replace", how, done) end, told, function() told(results.nothing) end)
-			return steps.running
+			--: is(told, results.ResultCallback(results.NoValue))
+			local steps = results.create_operation_sequence()
+			units.call(steps, function(to, how, done) return manager.call.StartUnit(to, unit, "replace", how, done) end, told, function() told(results.success_without_value) end)
+			return steps.operation
 		end, holding = { is_held = not is_active, hold = changing(true), let_go = changing(false) } }
 		--: is(task, tasks.Task)
 		return task
 	end
 
 	return { list = function(told)
-		--: is(told, results.Told(List(tasks.Task)))
-		local steps, all = results.steps(), {}
+		--: is(told, results.ResultCallback(List(tasks.Task)))
+		local steps, all = results.create_operation_sequence(), {}
 		--: is(all, List(tasks.Task))
 		units.list(steps, "*.timer", told, function(listed)
 			local i = 0
@@ -201,14 +201,14 @@ return function(options)
 				--: returns()
 				i = i + 1
 				local one = listed[i]
-				if not one then return told(results.done(all)) end
+				if not one then return told(results.success(all)) end
 				units.look_timer(steps, one.name, told, function(timer)
-					all[#all + 1] = task_of(one.name, one.about, one.is_active, one.file_state, timer)
+					all[#all + 1] = task_of(one.name, one.description, one.is_active, one.file_state, timer)
 					next_one()
 				end)
 			end
 			next_one()
 		end)
-		return steps.running
+		return steps.operation
 	end }
 end

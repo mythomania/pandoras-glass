@@ -24,13 +24,13 @@ local wire = require("dbus.wire")
 
 local M = {}
 
---: Listed = { name = String, about = Optional(String), is_active = Boolean, file_state = Optional(String) }
---: Both = { unit = unit_made.Properties, service = service_made.Properties }
+--: UnitSummary = { name = String, description = Optional(String), is_active = Boolean, file_state = Optional(String) }
+--: UnitAndServiceProperties = { unit = unit_made.Properties, service = service_made.Properties }
 --: JobKind = OneOf("start", "stop", "restart")
 
 local PATH = "/org/freedesktop/systemd1"
-local OPTIONS = { within = bus_outcomes.WITHIN_MS }
---: is(OPTIONS, services.Options)
+local OPTIONS = { timeout_ms = bus_outcomes.WITHIN_MS }
+--: is(OPTIONS, services.CallOptions)
 -- org.freedesktop.systemd1(5), JobRemoved
 local WHY = { canceled = "it was canceled by another request", timeout = "it took too long", dependency = "one of its dependencies failed", skipped = "it doesn't apply here", failed = "it failed" }
 --: is(WHY, Map(String, String))
@@ -38,14 +38,14 @@ local WHY = { canceled = "it was canceled by another request", timeout = "it too
 local NONE = 2 ^ 63
 
 function M.number(whole)
-	--: is(whole, Optional(wire.Whole))
+	--: is(whole, Optional(wire.Integer64))
 	--: returns(Optional(Number))
 	local number = whole and tonumber(whole)
 	if not number or number >= NONE then return nil end
 	return number
 end
 function M.seconds(whole)
-	--: is(whole, Optional(wire.Whole))
+	--: is(whole, Optional(wire.Integer64))
 	--: returns(Optional(Number))
 	local number = M.number(whole)
 	return number and number > 0 and number / 1e6 or nil
@@ -53,9 +53,9 @@ end
 
 -- What a generated `follow` tells first, and no more of it.
 function M.once(steps, follow, fail, next_)
-	--: is(steps, results.Steps)
-	--: is(follow, Function({ Function({ Optional(T), Optional(problems.Problem) }, {}) }, { live.Live }))
-	--: is(fail, Function({ results.Trouble }, {}))
+	--: is(steps, results.OperationSequence)
+	--: is(follow, Function({ Function({ Optional(T), Optional(problems.Problem) }, {}) }, { live.MirrorSubscription }))
+	--: is(fail, Function({ results.ErrorResult }, {}))
 	--: is(next_, Function({ T }, {}))
 	--: returns()
 	bus_outcomes.ask(steps, false, function(done)
@@ -72,27 +72,27 @@ function M.once(steps, follow, fail, next_)
 end
 
 function M.new(tools, service)
-	--: is(tools, results.Tools)
+	--: is(tools, results.EventLoop)
 	--: is(service, services.Service)
 	local own, object = {}, service.object(PATH)
 	-- Without it, it tells nobody of changes.
 	local function subscribe() manager.call.Subscribe(object, OPTIONS, function() end) end
-	object.there(function(is_there) if is_there then subscribe() end end)
+	object.subscribe_to_availability(function(is_there) if is_there then subscribe() end end)
 
 	function own.list(steps, pattern, fail, next_)
-		--: is(steps, results.Steps)
+		--: is(steps, results.OperationSequence)
 		--: is(pattern, String)
-		--: is(fail, Function({ results.Trouble }, {}))
-		--: is(next_, Function({ List(Listed) }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
+		--: is(next_, Function({ List(UnitSummary) }, {}))
 		--: returns()
 		bus_outcomes.ask(steps, false, function(done) return manager.call.ListUnitsByPatterns(object, {}, { pattern }, OPTIONS, done) end, fail, function(loaded)
 			bus_outcomes.ask(steps, false, function(done) return manager.call.ListUnitFilesByPatterns(object, {}, { pattern }, OPTIONS, done) end, fail, function(files)
 				local all, by_name = {}, {}
-				--: is(all, List(Listed)); is(by_name, Map(String, Listed))
+				--: is(all, List(UnitSummary)); is(by_name, Map(String, UnitSummary))
 				for _, one in ipairs(loaded.units) do
 					-- "not-found": only something else has its name in it.
 					if one.item3 ~= "not-found" then
-						local listed = { name = one.item1, about = one.item2 ~= one.item1 and one.item2 or nil, is_active = one.item4 == "active", file_state = nil } --: is(listed, Listed)
+						local listed = { name = one.item1, description = one.item2 ~= one.item1 and one.item2 or nil, is_active = one.item4 == "active", file_state = nil } --: is(listed, UnitSummary)
 						all[#all + 1], by_name[one.item1] = listed, listed
 					end
 				end
@@ -100,7 +100,7 @@ function M.new(tools, service)
 					local name = one.item1:match("[^/]*$") or ""
 					local known = by_name[name]
 					if known then known.file_state = one.item2
-					elseif not name:find("@.", 1, true) and one.item2 ~= "alias" then all[#all + 1] = { name = name, about = nil, is_active = false, file_state = one.item2 } end
+					elseif not name:find("@.", 1, true) and one.item2 ~= "alias" then all[#all + 1] = { name = name, description = nil, is_active = false, file_state = one.item2 } end
 				end
 				next_(all)
 			end)
@@ -108,9 +108,9 @@ function M.new(tools, service)
 	end
 
 	function own.list_loaded(steps, patterns, fail, next_)
-		--: is(steps, results.Steps)
+		--: is(steps, results.OperationSequence)
 		--: is(patterns, List(String))
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ List(manager.Struct_ssssssouso) }, {}))
 		--: returns()
 		bus_outcomes.ask(steps, false, function(done) return manager.call.ListUnitsByPatterns(object, {}, patterns, OPTIONS, done) end, fail, function(loaded) next_(loaded.units) end)
@@ -118,42 +118,42 @@ function M.new(tools, service)
 
 	-- One that isn't loaded is, for that.
 	local function find(steps, name, fail, next_)
-		--: is(steps, results.Steps)
+		--: is(steps, results.OperationSequence)
 		--: is(name, String)
-		--: is(fail, Function({ results.Trouble }, {}))
-		--: is(next_, Function({ services.Object }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
+		--: is(next_, Function({ services.ObjectProxy }, {}))
 		--: returns()
 		bus_outcomes.ask(steps, false, function(done) return manager.call.LoadUnit(object, name, OPTIONS, done) end, fail, function(answer) next_(service.object(answer.unit)) end)
 	end
-	function own.look(steps, name, fail, next_)
-		--: is(steps, results.Steps)
+	function own.read_unit_properties(steps, name, fail, next_)
+		--: is(steps, results.OperationSequence)
 		--: is(name, String)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ unit_made.Properties }, {}))
 		--: returns()
 		find(steps, name, fail, function(unit) M.once(steps, function(tell) return unit_made.follow(unit, OPTIONS, tell) end, fail, next_) end)
 	end
 	function own.look_scope(steps, name, fail, next_)
-		--: is(steps, results.Steps)
+		--: is(steps, results.OperationSequence)
 		--: is(name, String)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ scope_made.Properties }, {}))
 		--: returns()
 		find(steps, name, fail, function(unit) M.once(steps, function(tell) return scope_made.follow(unit, OPTIONS, tell) end, fail, next_) end)
 	end
 	function own.look_timer(steps, name, fail, next_)
-		--: is(steps, results.Steps)
+		--: is(steps, results.OperationSequence)
 		--: is(name, String)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ timer_made.Properties }, {}))
 		--: returns()
 		find(steps, name, fail, function(unit) M.once(steps, function(tell) return timer_made.follow(unit, OPTIONS, tell) end, fail, next_) end)
 	end
 	function own.look_service(steps, name, fail, next_)
-		--: is(steps, results.Steps)
+		--: is(steps, results.OperationSequence)
 		--: is(name, String)
-		--: is(fail, Function({ results.Trouble }, {}))
-		--: is(next_, Function({ Both }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
+		--: is(next_, Function({ UnitAndServiceProperties }, {}))
 		--: returns()
 		find(steps, name, fail, function(unit)
 			M.once(steps, function(tell) return service_made.follow(unit, OPTIONS, tell) end, fail, function(about)
@@ -163,9 +163,9 @@ function M.new(tools, service)
 	end
 
 	function own.call(steps, start, fail, next_)
-		--: is(steps, results.Steps)
-		--: is(start, Function({ services.Object, services.Options, Function({ Optional(T), Optional(problems.Problem) }, {}) }, { Function({}, {}) }))
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(steps, results.OperationSequence)
+		--: is(start, Function({ services.ObjectProxy, services.CallOptions, Function({ Optional(T), Optional(problems.Problem) }, {}) }, { Function({}, {}) }))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ T }, {}))
 		--: returns()
 		bus_outcomes.ask(steps, true, function(done) return start(object, OPTIONS, done) end, fail, next_)
@@ -173,10 +173,10 @@ function M.new(tools, service)
 
 	-- begun(): once it's under way.
 	function own.run_job(steps, how, name, fail, next_, begun)
-		--: is(steps, results.Steps)
+		--: is(steps, results.OperationSequence)
 		--: is(how, JobKind)
 		--: is(name, String)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({}, {}))
 		--: is(begun, Optional(Function({}, {})))
 		--: returns()
@@ -196,13 +196,13 @@ function M.new(tools, service)
 			if is_over then return end
 			if not signal then
 				is_over = true
-				return fail(bus_outcomes.trouble(problem, true))
+				return fail(bus_outcomes.error_result_from_problem(problem, true))
 			end
 			ended[signal.job] = signal.result
 			if signal.job == job then finish(signal.result) end
 		end)
 		local function lost(trouble)
-			--: is(trouble, results.Trouble)
+			--: is(trouble, results.ErrorResult)
 			--: returns()
 			is_over = true
 			stop()
@@ -215,7 +215,7 @@ function M.new(tools, service)
 			local result = ended[path]
 			if begun then begun() end
 			if result then return finish(result) end
-			steps.now({ stop = function() if not is_over then lost({ is = "unclear", why = "it goes on, and nobody waits for it any more" }) end end })
+			steps.set_current_operation({ cancel = function() if not is_over then lost({ is = "unclear", error_message = "it goes on, and nobody waits for it any more" }) end end })
 		end
 		if how == "start" then own.call(steps, function(to, options, done) return manager.call.StartUnit(to, name, "replace", options, done) end, lost, function(answer) took(answer.job) end)
 		elseif how == "stop" then own.call(steps, function(to, options, done) return manager.call.StopUnit(to, name, "replace", options, done) end, lost, function(answer) took(answer.job) end)
@@ -224,9 +224,9 @@ function M.new(tools, service)
 
 	function own.follow(name, tell)
 		--: is(name, String)
-		--: is(tell, Function({ Optional(Both), Optional(String) }, {}))
+		--: is(tell, Function({ Optional(UnitAndServiceProperties), Optional(String) }, {}))
 		--: returns(Function({}, {}))
-		local is_stopped, stops, steps = false, {}, results.steps()
+		local is_stopped, stops, steps = false, {}, results.create_operation_sequence()
 		--: is(stops, List(Function({}, {})))
 		local begin = function() end
 		local function fail(why)
@@ -236,10 +236,10 @@ function M.new(tools, service)
 			for _, one in ipairs(stops) do one() end
 			stops = {}
 			tell(nil, why)
-			tools.wake(begin, tools.now_ms() + 1000)
+			tools.schedule(begin, tools.now_ms() + 1000)
 		end
 		begin = function()
-			find(steps, name, function(trouble) fail(results.why(trouble)) end, function(object_of_unit)
+			find(steps, name, function(trouble) fail(results.error_message_from_result(trouble)) end, function(object_of_unit)
 				if is_stopped then return end
 				local unit, about = nil, nil --: is(unit, Optional(unit_made.Properties)); is(about, Optional(service_made.Properties))
 				local function both()
@@ -262,8 +262,8 @@ function M.new(tools, service)
 		begin()
 		return function()
 			is_stopped = true
-			tools.wake(begin, nil)
-			steps.running.stop()
+			tools.schedule(begin, nil)
+			steps.operation.cancel()
 			for _, one in ipairs(stops) do one() end
 		end
 	end

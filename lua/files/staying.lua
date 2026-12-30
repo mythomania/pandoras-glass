@@ -12,11 +12,11 @@ local M = {}
 
 --: Known = { disk = String, name = String }
 --: Done = Function({ Optional(String) }, {})
---: Staying = { has = Function({ String }, { Boolean }), list = Function({}, { List(Known) }), set = Function({ String, String, Done }, {}), take_back = Function({ String, Done }, {}), changes = changes.Changes }
+--: PermanentDrives = { is_permanent = Function({ String }, { Boolean }), list = Function({}, { List(Known) }), set = Function({ String, String, Done }, {}), take_back = Function({ String, Done }, {}), changes = changes.Changes }
 
 function M.new(path, saving)
 	--: is(path, String); is(saving, savings.Saving)
-	--: returns(Staying)
+	--: returns(PermanentDrives)
 	local known, noted = {}, changes.new()
 	--: is(known, List(Known))
 	for disk, name in (saving.read(path) or ""):gmatch("([^\t\n]+)\t([^\n]*)\n") do known[#known + 1] = { disk = disk, name = name } end
@@ -31,7 +31,7 @@ function M.new(path, saving)
 		new[#new + 1] = one
 		for i, each in ipairs(new) do lines[i] = each.disk .. "\t" .. each.name .. "\n" end
 		known = new
-		noted:wrote(disk)
+		noted:record_change(disk)
 		saving.replace(path, table.concat(lines), function(ok, why) done(not ok and (why or "it can't be written") or nil) end)
 	end
 	local function has(disk)
@@ -48,7 +48,7 @@ function M.new(path, saving)
 		local one = { disk = disk, name = (name:gsub("%c", " ")) } --: is(one, Known)
 		write(disk, one, done)
 	end
-	return { has = has, list = function()
+	return { is_permanent = has, list = function()
 		noted:read("*")
 		return known
 	end, set = set, take_back = function(disk, done)

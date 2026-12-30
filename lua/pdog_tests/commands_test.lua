@@ -16,7 +16,7 @@ local function read(name, text)
 end
 -- An option as one text: names, how the value follows, its kind and choices.
 local function shown(command, name)
-	local _, found = description.find(command, name)
+	local _, found = description.find_option(command, name)
 	if not found then return "none" end
 	local parts = { name, found.how }
 	for _, value in ipairs(found.values) do

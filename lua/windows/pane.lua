@@ -59,11 +59,11 @@ function Pane:show(list, changed)
 	if self.is_closed then return end
 	if self.is_pending then error("a frame can only be shown when ready() is true", 0) end
 	local c, surface, w, h = self.sys.c, self.surface, self.w, self.h
-	local rects = region.within(changed, w, h)
+	local rects = region.clip_to_size(changed, w, h)
 	if not surface then
 		surface = raster.new(self.sys.memory, w, h)
 		self.surface = surface
-		rects = region.within({ { 0, 0, w, h } }, w, h)
+		rects = region.clip_to_size({ { 0, 0, w, h } }, w, h)
 	end
 	frame(surface, list, rects, self.scale, self.sys.glyphs, self.is_translucent)
 	for _, r in ipairs(rects) do

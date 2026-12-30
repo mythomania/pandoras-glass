@@ -19,7 +19,7 @@ Bar.__index = Bar
 -- position in the thumb where the pointer holds it.
 -- changes: "" when the visible part changes, "wanted" for the view.
 function M.new()
-	local bar = setmetatable({ from = 0, to = 1, view = nil, wanted = nil, held = nil, changes = changes.new() }, Bar)
+	local bar = setmetatable({ from = 0, to = 1, view = nil, requested_scroll_position = nil, held = nil, changes = changes.new() }, Bar)
 	--: is(bar.held, Optional(Number))
 	return bar
 end
@@ -29,11 +29,11 @@ function Bar:shows()
 	return self.from, self.to
 end
 
-function Bar:go(from)
+function Bar:scroll_to(from)
 	--: is(from, Number)
 	--: returns()
-	self.wanted = max(0, min(from, 1))
-	self.changes:wrote("wanted")
+	self.requested_scroll_position = max(0, min(from, 1))
+	self.changes:record_change("wanted")
 end
 
 -- Called by the view.
@@ -45,10 +45,10 @@ function Bar:set(view, from, to)
 	self.view = view
 	if from == self.from and to == self.to then return end
 	self.from, self.to = from, to
-	self.changes:wrote("")
+	self.changes:record_change("")
 end
 
-function M.thumb(from, to, length, least)
+function M.compute_thumb_extent(from, to, length, least)
 	--: is(from, Number)
 	--: is(to, Number)
 	--: is(length, Number)

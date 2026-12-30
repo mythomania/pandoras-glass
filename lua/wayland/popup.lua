@@ -37,7 +37,7 @@ local floor, ceil, min, max = math.floor, math.ceil, math.min, math.max
 local u32, read_i32, read_u32 = wire.u32, wire.read_i32, wire.read_u32
 
 --: local Surface = surfaces.Surface
---: local Place = popups.Place
+--: local Place = popups.PopupPlacement
 --: local Margin = popups.Margin
 --: Wm = { id = Number, version = Number }
 -- In logical pixels, relative to the parent without its margin.
@@ -121,7 +121,7 @@ local function fitted(place, w, h, scale, room)
 	--: is(place, Place); is(w, Number); is(h, Number); is(scale, Number); is(room, popups.Rect)
 	--: returns(Number, Number)
 	local can = {} --: is(can, Set(String))
-	for _, name in ipairs(place.adjust or {}) do can[name] = true end
+	for _, name in ipairs(place.constraint_adjustments or {}) do can[name] = true end
 	local x, y = unhindered(place, w, h, scale)
 	local right, bottom = room.x + room.w, room.y + room.h
 	if can.flip_x and (x < room.x or x + w > right) then
@@ -150,7 +150,7 @@ function Popups:positioner(on, around, place)
 	local x, y = r.x - around.left * scale, r.y - around.top * scale
 	local anchor, gravity = named(SIDES, place.anchor, "anchor"), named(SIDES, place.gravity, "gravity")
 	local adjust = 0
-	for _, name in ipairs(place.adjust or {}) do adjust = bit.bor(adjust, named(ADJUSTMENTS, name, "adjustment")) end
+	for _, name in ipairs(place.constraint_adjustments or {}) do adjust = bit.bor(adjust, named(ADJUSTMENTS, name, "adjustment")) end
 	-- The anchor rectangle has to be inside of what the parent shows. While that is behind its size, what is asked for can be larger.
 	local is_cut = x + r.w > ceil(w * scale) or y + r.h > ceil(h * scale)
 	local x0, x1 = inside(x, x + r.w, scale, w)
@@ -414,7 +414,7 @@ function Popup:tell_margin()
 	local surface, around, shared = self.surface, self.around, self.popups.shared
 	local w, h, conn = surface.logical_w, surface.logical_h, shared.conn
 	local after = math.floor((self.place.room_after or 0) / surface.scale)
-	local passes = self.place.passes
+	local passes = self.place.is_pointer_transparent
 	if around == NONE and after == 0 and self.told_after == 0 and not passes or w == self.told_w and h == self.told_h and after == self.told_after then return end
 	self.told_w, self.told_h, self.told_after = w, h, after
 	local taking = u32(around.left) .. u32(around.top) .. u32(max(1, w - around.left - around.right - after))
@@ -430,7 +430,7 @@ function Popup:tell_margin()
 	conn:destroy(area, 0)
 end
 
-function Popup:position()
+function Popup:get_position()
 	local x, y = self:offset()
 	local scale = self.popups.surface.scale
 	return x * scale, y * scale
@@ -443,7 +443,7 @@ function Popup:is_placed()
 	return self.configured and not self.later and self.answered == self.asked
 end
 
-function Popup:show(list, changed)
+function Popup:present_frame(list, changed)
 	--: is(list, lists.DisplayList)
 	--: is(changed, List(region.Rect))
 	--: returns()
@@ -452,7 +452,7 @@ end
 
 -- What is over the window is drawn with its effects by the window itself (backdrop.behind).
 function Popup:blur(parts)
-	--: is(parts, List(popups.Part))
+	--: is(parts, List(popups.RoundedRect))
 	--: returns(Boolean)
 	local all, surface = self.popups, self.surface
 	local of_window = all.blurred

@@ -16,7 +16,7 @@ local results = require("results")
 
 local M = {}
 
---: local Running = results.Running
+--: local Running = results.Operation
 --: local Mail = mails.Mail
 --: Where = OneOf("anywhere", "text", "title", "sender", "recipient")
 --: AskedText = { where = Where, text = String }
@@ -25,10 +25,10 @@ local M = {}
 function M.properties_of(mail)
 	--: is(mail, Mail)
 	--: returns(List(property.Property), Optional(List(property.UnreadText)))
-	local all = { property.title(mail.subject), { is = "time", name = "arrived_at", unix_seconds = mail.arrived_at_unix_seconds }, { is = "yes or no", name = "is_read", is_so = mail.is_read } }
+	local all = { property.title(mail.subject), { is = "time", name = "arrived_at", unix_seconds = mail.arrived_at_unix_seconds }, { is = "yes or no", name = "is_read", is_true = mail.is_read } }
 	--: is(all, List(property.Property))
 	local flagged, sender = mail.is_flagged, mail.sender
-	if flagged ~= nil then all[#all + 1] = { is = "yes or no", name = "is_flagged", is_so = flagged } end
+	if flagged ~= nil then all[#all + 1] = { is = "yes or no", name = "is_flagged", is_true = flagged } end
 	local function add(name, person)
 		--: is(name, String); is(person, mails.Person)
 		--: returns()
@@ -41,7 +41,7 @@ function M.properties_of(mail)
 	for _, list in ipairs({ mail.recipients, mail.copy_recipients, mail.hidden_recipients }) do for _, one in ipairs(list) do add("recipient", one) end end
 	for _, one in ipairs(mail.labels) do all[#all + 1] = property.tag(one) end
 	local text = { name = property.names.text, read = function(told)
-		return mail.read(function(read) if read.is == "done" then told(results.done(read.value.text or read.value.html or "")) else told(read) end end)
+		return mail.read(function(read) if read.is == "done" then told(results.success(read.value.text or read.value.html or "")) else told(read) end end)
 	end }
 	--: is(text, property.UnreadText)
 	return all, { text }
@@ -87,21 +87,21 @@ local function narrowed_by(conditions, knows_text)
 		elseif one.is == "time from before" then
 			if one.name == "arrived_at" then asked.arrived_since_unix_seconds, asked.arrived_before_unix_seconds = one.from_unix_seconds, one.before_unix_seconds end
 		elseif one.is == "is so" then
-			if one.name == "is_read" then asked.is_read = one.is_so end
+			if one.name == "is_read" then asked.is_read = one.is_true end
 		else is_all_asked = false end
 		if not is_all_asked then rest[#rest + 1] = one end
 	end
 	return asked, rest
 end
 
-function M.find(knows_text, list, conditions, told)
+function M.search_mails(knows_text, list, conditions, told)
 	--: is(knows_text, Boolean)
-	--: is(list, Function({ Narrowed, results.Told(results.Part(Mail)) }, { Running }))
+	--: is(list, Function({ Narrowed, results.ResultCallback(results.ListPage(Mail)) }, { Running }))
 	--: is(conditions, List(property.Condition))
-	--: is(told, results.Told(results.Part(Mail)))
+	--: is(told, results.ResultCallback(results.ListPage(Mail)))
 	--: returns(Running)
 	local asked, rest = narrowed_by(conditions, knows_text)
-	return by_asking(function(hear) return list(asked, hear) end, function(_, mail, _, next_) return next_(M.properties_of(mail)) end).find(rest, told)
+	return by_asking(function(hear) return list(asked, hear) end, function(_, mail, _, next_) return next_(M.properties_of(mail)) end).find_items(rest, told)
 end
 
 return M

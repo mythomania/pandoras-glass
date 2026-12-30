@@ -23,7 +23,7 @@ local MINUTES = 5 * 60 * 1000
 -- What a device says of itself is only for a person to recognize it by.
 local SAYS = 400
 
---: Device = { id = String, since = Number, says = String, hash = String, gives = Optional(String), is_private = Optional(Boolean) }
+--: Device = { id = String, connected_at_unix_seconds = Number, user_agent = String, hash = String, granted_access = Optional(String), is_private = Optional(Boolean) }
 --: Word = { ends = Number, gives = Optional(String) }
 --: Saved = List(Device)
 --: Options = { random = Function({ Number }, { String }), now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), saved = Optional(Saved), keep = Optional(Function({ Saved }, {})) }
@@ -43,7 +43,7 @@ function M.new(o)
 	local all, words = {}, {}
 	--: is(all, List(Device))
 	--: is(words, Map(String, Word))
-	for i, one in ipairs(o.saved or {}) do all[i] = { id = one.id, since = one.since, says = one.says, hash = one.hash, gives = one.gives, is_private = one.is_private } end
+	for i, one in ipairs(o.saved or {}) do all[i] = { id = one.id, connected_at_unix_seconds = one.connected_at_unix_seconds, user_agent = one.user_agent, hash = one.hash, granted_access = one.granted_access, is_private = one.is_private } end
 	-- words: by their hashes. ends: until when it works.
 	return setmetatable({ all = all, words = words, keep = o.keep, random = o.random, now_ms = o.now_ms, unix_time = o.unix_time, changes = changes.new() }, Devices)
 end
@@ -53,9 +53,9 @@ local function kept(self)
 	--: returns()
 	local all = {}
 	--: is(all, Saved)
-	for i, one in ipairs(self.all) do all[i] = { id = one.id, since = one.since, says = one.says, hash = one.hash, gives = one.gives, is_private = one.is_private } end
+	for i, one in ipairs(self.all) do all[i] = { id = one.id, connected_at_unix_seconds = one.connected_at_unix_seconds, user_agent = one.user_agent, hash = one.hash, granted_access = one.granted_access, is_private = one.is_private } end
 	if self.keep then self.keep(all) end
-	self.changes:wrote("list")
+	self.changes:record_change("list")
 end
 
 function Devices:invite(gives)
@@ -87,11 +87,11 @@ function Devices:enter(word, says, is_private)
 	local known = hashed(word)
 	local one = self.words[known]
 	self.words[known] = nil
-	if one then self.changes:wrote("words") end
+	if one then self.changes:record_change("words") end
 	if not one or one.ends <= self.now_ms() then return nil end
 	local path, key = hash.hex(self.random(16)), hash.hex(self.random(32))
 	if #says > SAYS or not json.is_utf8(says) then says = "" end
-	local device = { id = hash.hex(self.random(8)), since = self.unix_time(), says = says, hash = hashed(path .. "/" .. key), gives = one.gives, is_private = is_private == true }
+	local device = { id = hash.hex(self.random(8)), connected_at_unix_seconds = self.unix_time(), user_agent = says, hash = hashed(path .. "/" .. key), granted_access = one.gives, is_private = is_private == true }
 	--: is(device, Device)
 	self.all[#self.all + 1] = device
 	kept(self)
@@ -110,10 +110,10 @@ function Devices:of(path, key)
 	return nil
 end
 
-function Devices:gives(id)
+function Devices:get_granted_access(id)
 	--: is(id, String)
 	--: returns(Optional(String))
-	for _, one in ipairs(self.all) do if one.id == id then return one.gives end end
+	for _, one in ipairs(self.all) do if one.id == id then return one.granted_access end end
 	return nil
 end
 
@@ -124,12 +124,12 @@ function Devices:is_private(id)
 	return false
 end
 
---: Listed = { id = String, since = Number, says = String, gives = Optional(String), is_private = Boolean }
+--: Listed = { id = String, since = Number, says = String, granted_access = Optional(String), is_private = Boolean }
 function Devices:list()
 	self.changes:read("list")
 	local all = {}
 	--: is(all, List(Listed))
-	for i, one in ipairs(self.all) do all[i] = { id = one.id, since = one.since, says = one.says, gives = one.gives, is_private = one.is_private == true } end
+	for i, one in ipairs(self.all) do all[i] = { id = one.id, since = one.connected_at_unix_seconds, says = one.user_agent, granted_access = one.granted_access, is_private = one.is_private == true } end
 	return all
 end
 

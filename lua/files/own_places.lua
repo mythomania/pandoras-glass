@@ -23,12 +23,12 @@ local paths = require("path")
 local stand_ins = require("files.stand_ins")
 
 --: local BeginsWith = stand_ins.BeginsWith
---: OwnPlace = { place_path = String, stands_for = String, is_lasting = Boolean, is_stand_in = Boolean, why_stood_in = Optional(String), begin_stand_in = Function({}, {}), other_paths = Function({}, { List(String) }),
---:     possible_paths = Function({}, { List(String) }), left_over = Function({}, { Optional(String) }), go_on_in = Function({ String, String }, { OwnPlace }) }
---: ChoosePlace = Function({ String, BeginsWith }, { OwnPlace })
+--: AppFolder = { place_path = String, stands_for = String, is_lasting = Boolean, is_stand_in = Boolean, why_stood_in = Optional(String), begin_stand_in = Function({}, {}), other_paths = Function({}, { List(String) }),
+--:     possible_paths = Function({}, { List(String) }), find_unmerged_fallback_folder = Function({}, { Optional(String) }), go_on_in = Function({ String, String }, { AppFolder }) }
+--: ChoosePlace = Function({ String, BeginsWith }, { AppFolder })
 --: OwnFolder = OneOf("state", "cache", "data", "settings")
 -- What linux.own_places gives.
---: OwnPlaces = { own_place = Function({ OwnFolder }, { Optional(OwnPlace), Optional(String) }), state_place_for = Function({ String }, { OwnPlace }), folder_of_all = Function({ OwnFolder }, { String }), drop_cache = Function({}, {}), release_all = Function({}, {}) }
+--: AppFolders = { resolve_app_folder = Function({ OwnFolder }, { Optional(AppFolder), Optional(String) }), state_place_for = Function({ String }, { AppFolder }), folder_of_all = Function({ OwnFolder }, { String }), drop_cache = Function({}, {}), release_all = Function({}, {}) }
 
 -- On a full disk a file can often still be created, and only writing to it fails.
 local TRIED = ("\0"):rep(4096)
@@ -43,7 +43,7 @@ end
 local function nearest(files, path)
 	--: is(files, on_disk.Files); is(path, String)
 	--: returns(String)
-	while files.kind(path) ~= "dir" do
+	while files.find_file_type(path) ~= "dir" do
 		local up = paths.dirname(path)
 		if up == path then break end
 		path = up
@@ -62,11 +62,11 @@ function M.begins_state(name)
 end
 --: is(M.begins_state, BeginsWith)
 
-function M.here(files, path)
+function M.app_folder_from_path(files, path)
 	--: is(files, on_disk.Files); is(path, String)
-	--: returns(OwnPlace)
+	--: returns(AppFolder)
 	local place = { place_path = path, stands_for = path, is_lasting = not (files.is_in_memory and files.is_in_memory(nearest(files, path))), is_stand_in = false, why_stood_in = nil, begin_stand_in = function() end,
-		other_paths = function() return {} end, possible_paths = function() return { path } end, left_over = function() return nil end, go_on_in = function() return M.here(files, path) end } --: is(place, OwnPlace)
+		other_paths = function() return {} end, possible_paths = function() return { path } end, find_unmerged_fallback_folder = function() return nil end, go_on_in = function() return M.app_folder_from_path(files, path) end } --: is(place, AppFolder)
 	return place
 end
 
@@ -109,20 +109,20 @@ function M.new(files, random, view, in_memory)
 			--: is(than, String)
 			--: returns(List(String))
 			local out = {} --: is(out, List(String))
-			for _, one in ipairs(possible()) do if one ~= than and files.kind(one) == "dir" then out[#out + 1] = one end end
+			for _, one in ipairs(possible()) do if one ~= than and files.find_file_type(one) == "dir" then out[#out + 1] = one end end
 			return out
 		end
 		local function stand_in(own, trouble)
 			--: is(own, String); is(trouble, String)
-			--: returns(OwnPlace)
+			--: returns(AppFolder)
 			local place = { place_path = own, stands_for = path, is_lasting = false, is_stand_in = true, why_stood_in = trouble, begin_stand_in = function() if not filling.has_marks(own) then filling.fill_stand_in(path, own, begins) end end,
-				other_paths = function() return others(own) end, possible_paths = possible, left_over = function() return nil end, go_on_in = function(other, why) return M.here(files, other) end } --: is(place, OwnPlace)
+				other_paths = function() return others(own) end, possible_paths = possible, find_unmerged_fallback_folder = function() return nil end, go_on_in = function(other, why) return M.app_folder_from_path(files, other) end } --: is(place, AppFolder)
 			return place
 		end
-		local place = M.here(files, path)
+		local place = M.app_folder_from_path(files, path)
 		place.other_paths, place.possible_paths = function() return others(path) end, possible
 		place.go_on_in = function(own, why) return stand_in(own, why) end
-		place.left_over = function()
+		place.find_unmerged_fallback_folder = function()
 			for _, one in ipairs(others(path)) do if filling.has_marks(one) then return one end end
 			return nil
 		end
@@ -137,7 +137,7 @@ function M.new(files, random, view, in_memory)
 			if not folder then break end
 			local own = folder .. "/" .. earlier_name.NAME .. mark()
 
-			if files.kind(folder) == "dir" and files.make_private(own) and not problem_with(own) then return stand_in(own, trouble) end
+			if files.find_file_type(folder) == "dir" and files.make_private(own) and not problem_with(own) then return stand_in(own, trouble) end
 		end
 		place.is_lasting, place.why_stood_in = false, trouble
 		return place

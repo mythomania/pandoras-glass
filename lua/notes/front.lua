@@ -23,7 +23,7 @@ local M = {}
 local function is_sound(node)
 	--: is(node, tree.Node)
 	--: returns(Boolean)
-	if node.entry.why and node.entry.why ~= reader.TWICE then return false end
+	if node.entry.error_message and node.entry.error_message ~= reader.TWICE then return false end
 	for _, one in ipairs(node.items) do if not is_sound(one) then return false end end
 	return true
 end
@@ -46,15 +46,15 @@ local function find(content)
 			local entries, inner = {}, content:sub(inner_from, at - 1)
 			--: is(entries, List(Entry))
 			local top = reader.read(inner).root.items[1]
-			for _, one in ipairs(top and top.kind == "record" and top.style == "block" and top.items or {}) do
+			for _, one in ipairs(top and top.node_type == "record" and top.style == "block" and top.items or {}) do
 				local entry = one.entry
 				local name = entry.name
 				if not name then continue end
-				local _, last = inner:find("\n", math.max(entry.last, 1), true)
-				if inner:sub(entry.last, entry.last) == "\n" then last = entry.last end
+				local _, last = inner:find("\n", math.max(entry.full_end_byte, 1), true)
+				if inner:sub(entry.full_end_byte, entry.full_end_byte) == "\n" then last = entry.full_end_byte end
 				local value = nil --: is(value, Optional(json.Json))
 				if is_sound(one) then value = values.value(one) end
-				entries[#entries + 1] = { name = name, from_byte = inner_from + entry.from, to_byte = inner_from - 1 + (last or #inner), value = value }
+				entries[#entries + 1] = { name = name, from_byte = inner_from + entry.start_byte, to_byte = inner_from - 1 + (last or #inner), value = value }
 			end
 			return { entries = entries, inner_from = inner_from, inner_to = at, body_from = next_at - 1, ends = ends }
 		end
@@ -73,7 +73,7 @@ function M.property(name, value)
 		--: returns()
 		if type(one) == "string" then all[#all + 1] = { is = "text", name = name, text = one }
 		elseif type(one) == "number" then all[#all + 1] = { is = "number", name = name, number = one }
-		elseif type(one) == "boolean" then all[#all + 1] = { is = "yes or no", name = name, is_so = one } end
+		elseif type(one) == "boolean" then all[#all + 1] = { is = "yes or no", name = name, is_true = one } end
 	end
 	local items = schema.items(value)
 	if items then for _, one in ipairs(items) do add(one) end else add(value) end
@@ -138,7 +138,7 @@ local function same(a, b)
 	--: is(a, property.Property); is(b, property.Property)
 	--: returns(Boolean)
 	if a.is == "text" and b.is == "text" then return a.text == b.text elseif a.is == "number" and b.is == "number" then return a.number == b.number
-	elseif a.is == "time" and b.is == "time" then return a.unix_seconds == b.unix_seconds elseif a.is == "yes or no" and b.is == "yes or no" then return a.is_so == b.is_so else return false end
+	elseif a.is == "time" and b.is == "time" then return a.unix_seconds == b.unix_seconds elseif a.is == "yes or no" and b.is == "yes or no" then return a.is_true == b.is_true else return false end
 end
 M.same = same
 
@@ -146,7 +146,7 @@ M.same = same
 local function scalar(one, is_in_brackets)
 	--: is(one, property.Property); is(is_in_brackets, Boolean)
 	--: returns(Optional(String), Optional(String))
-	if one.is == "number" then return json.number(one.number), nil elseif one.is == "yes or no" then return one.is_so and "true" or "false", nil
+	if one.is == "number" then return json.number(one.number), nil elseif one.is == "yes or no" then return one.is_true and "true" or "false", nil
 	elseif one.is == "time" then return nil, "dates and times there are texts without a time zone" end
 	-- Obsidian takes it for a day only without quotes.
 	if reader.is_date(one.text) then return one.text, nil end

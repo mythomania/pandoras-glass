@@ -9,13 +9,13 @@ local M = {}
 local SLICE_MS = 4
 
 function M.run(tools, calculate, told)
-	--: is(tools, results.Tools)
+	--: is(tools, results.EventLoop)
 	--: is(calculate, Function({ Function({}, {}) }, { T }))
-	--: is(told, results.Told(T))
-	--: returns(results.Running)
+	--: is(told, results.ResultCallback(T))
+	--: returns(results.Operation)
 	local made, is_stopped = nil, false
-	--: is(made, Optional(results.Done(T)))
-	local go_on = in_pieces(function(pause) made = results.done(calculate(pause)) end)
+	--: is(made, Optional(results.Success(T)))
+	local go_on = in_pieces(function(pause) made = results.success(calculate(pause)) end)
 	local function slice()
 		--: returns()
 		if is_stopped then return told({ is = "stopped" }) end
@@ -24,11 +24,11 @@ function M.run(tools, calculate, told)
 			repeat is_done = go_on() until is_done or tools.now_ms() >= until_ms
 		end)
 		if not ran then return told(results.failed(why)) end
-		if not is_done then return tools.wake(slice, tools.now_ms()) end
+		if not is_done then return tools.schedule(slice, tools.now_ms()) end
 		told(made or results.failed("nothing was made"))
 	end
-	tools.wake(slice, tools.now_ms())
-	return { stop = function() is_stopped = true end }
+	tools.schedule(slice, tools.now_ms())
+	return { cancel = function() is_stopped = true end }
 end
 
 return M

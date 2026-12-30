@@ -21,18 +21,18 @@ end
 
 local function start(set)
 	local kept, clock = keeping.new(nil), { now = 0 } --: is(clock, trials.Clock)
-	local own = reviews.new({ set = set, now_ms = function() return clock.now end, kept = kept, name = function(address) return address end, colors = function() return nil end, code = function() return nil end })
+	local own = reviews.new({ set = set, now_ms = function() return clock.now end, ui_state = kept, name = function(address) return address end, colors = function() return nil end, code = function() return nil end })
 	local person = { rtl = false, style = function() return style end } --: is(person, elements.Person)
 	local sheet = looks.sheet({ page = { fill = looks.color("paper", 0xffffffff), color = looks.color("ink", 0xff000000) } })
 	local t = trials.new({ person = person, glyphs = support.glyphs(), memory = support.memory, kept = kept, clock = clock, w = 1200, h = 600,
-		root = shown.new({ person = person, kept = kept, page = function() return { title = "Rename", look = sheet, top = { { kind = "text", key = "status", text = own:status() } }, main = own:main(), side = own:side() } end }) })
+		root = shown.new({ person = person, ui_state = kept, page = function() return { title = "Rename", style_sheet = sheet, top = { { kind = "text", key = "status", text = own:status() } }, main = own:main(), sidebar = own:create_side_panel() } end }) })
 	return t, own
 end
 
 function T.choosing_what_is_applied()
 	local a, b = "one two\nthree\none\n", "\tone\n"
 	local set = { title = "Rename", texts = { { address = "a.txt", content = a }, { address = "b.txt", content = b }, { address = "c.txt", content = "" } }, entries = {
-		{ parts = { part(1, 0, 3, "ONE") } }, { parts = { part(1, 14, 17, "ONE") } }, { label = "In b", parts = { part(2, 1, 4, "ONE") } } } }
+		{ edit_parts = { part(1, 0, 3, "ONE") } }, { edit_parts = { part(1, 14, 17, "ONE") } }, { label = "In b", edit_parts = { part(2, 1, 4, "ONE") } } } }
 	--: is(set, edit_set.EditSet)
 	local t, own = start(set)
 	local function text_shown() return assert(own.field):text() end
@@ -44,14 +44,14 @@ function T.choosing_what_is_applied()
 	t:press("checkbox", "a.txt") eq(own:checked("text 1"), "true")
 	t:press("checkbox", "a.txt") eq(own:status(), "1 of 3 changes in 1 file")
 	-- Selecting a row shows its text there, and doesn't change what is chosen.
-	own:show("entry 3 2") t:settle() eq(text_shown(), "\tONE\n") eq(assert(own.field).on.caret, 1) eq(own:checked("entry 3 2"), "true")
+	own:show("entry 3 2") t:settle() eq(text_shown(), "\tONE\n") eq(assert(own.field).edited_text.caret, 1) eq(own:checked("entry 3 2"), "true")
 	assert(own.list):ask() t:settle()
 	t:key("space") eq(own:status(), "No changes selected") eq(text_shown(), b)
 	t:key("space") t:key("up") t:key("up") eq(text_shown(), a)
-	eq(assert((edit_set.result(own.set, own:chosen())))[2], "\tONE\n")
+	eq(assert((edit_set.compute_resulting_contents(own.set, own:get_selected_entries())))[2], "\tONE\n")
 	-- Closing the row of a text hides its entries, and leaves them as they are.
 	own:fold("text 1") t:settle() eq(#own.keys, 3) eq(t:find("checkbox", "ONE two") == nil, true)
-	local now, left_out = edit_set.moved(set, { "zero\n" .. a, "\tother\n", "" })
+	local now, left_out = edit_set.rebase(set, { "zero\n" .. a, "\tother\n", "" })
 	own:replace(now, left_out) t:settle()
 	eq(own:status(), "No changes selected") eq(#own.set.entries, 2)
 	own:choose({ 1, 2 }, true) eq(text_shown(), "zero\nONE two\nthree\nONE\n") t:settle()

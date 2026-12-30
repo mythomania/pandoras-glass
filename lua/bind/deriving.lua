@@ -95,7 +95,7 @@ return function(outside, core)
 			return why
 		end
 		abouts[file] = about
-		return library_file.check(about, outside.platform, outside.provided, symbols)
+		return library_file.find_incompatibility(about, outside.platform, outside.provided, symbols)
 	end
 
 	function deriving.derive(entry, file, digest, names, path, asking)

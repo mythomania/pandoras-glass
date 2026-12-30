@@ -21,12 +21,12 @@ local MOST = 2 ^ 24
 -- As in picture.large, in ms.
 local TOO_SHORT, INSTEAD = 10, 100
 
---: Source = { width = Number, height = Number, count = Number, read = Method({ pictures.Wanted, pictures.Shown }, { pictures.Request }) }
+--: Source = { width = Number, height = Number, count = Number, read = Method({ pictures.ImageReadOptions, pictures.ImageReadCallback }, { pictures.Request }) }
 --: extends(pictures.Picture, Source)
 --: extends(pictures.Image, paints.Image)
---: Over = Function({ pictures.Part }, { memories.UInt32s })
---: Wanted = { memory = memories.Memory, part = Optional(pictures.Part), over = Optional(Over), mode = String, is_named_nine = Boolean, timers = Optional(timers.Timers) }
---: Filled = { changes = changes.Changes, image = Function({}, { Optional(paints.Image) }), width = Number, height = Number, insets = Optional(List(Number)), why = Optional(String), stop = Function({}, {}) }
+--: RenderOverlay = Function({ pictures.ImageRectangle }, { memories.UInt32s })
+--: Wanted = { memory = memories.Memory, crop_rectangle = Optional(pictures.ImageRectangle), render_overlay = Optional(RenderOverlay), mode = String, is_named_nine = Boolean, timers = Optional(timers.Timers) }
+--: BackgroundImage = { changes = changes.Changes, image = Function({}, { Optional(paints.Image) }), width = Number, height = Number, insets = Optional(List(Number)), error_message = Optional(String), release = Function({}, {}) }
 
 -- Premultiplied, one over the other.
 local function mix(under, over)
@@ -63,15 +63,15 @@ end
 
 function M.new(picture, wanted)
 	--: is(picture, Source); is(wanted, Wanted)
-	--: returns(Filled)
-	local part, memory, over, is_mirrored = wanted.part or { x = 0, y = 0, width = picture.width, height = picture.height }, wanted.memory, wanted.over, wanted.mode == "mirrored_tile"
-	--: is(part, pictures.Part)
+	--: returns(BackgroundImage)
+	local part, memory, over, is_mirrored = wanted.crop_rectangle or { x = 0, y = 0, width = picture.width, height = picture.height }, wanted.memory, wanted.render_overlay, wanted.mode == "mirrored_tile"
+	--: is(part, pictures.ImageRectangle)
 	local image, number, is_over, request, timer, ends = nil, 0, false, nil, nil, nil
 	--: is(image, Optional(paints.Image)); is(number, Number); is(is_over, Boolean); is(request, Optional(pictures.Request)); is(timer, Optional(timers.Timer)); is(ends, Optional(Number))
 	local most = is_mirrored and MOST / 4 or MOST
 	-- Marks are single pixels, and what is drawn over it has one for each of the picture.
 	local by = (wanted.is_named_nine or over) and 1 or min(1, sqrt(most / (part.width * part.height)))
-	local own = { changes = changes.new(), image = function() return nil end, width = part.width, height = part.height, insets = nil, why = nil, stop = function() end } --: is(own, Filled)
+	local own = { changes = changes.new(), image = function() return nil end, width = part.width, height = part.height, insets = nil, error_message = nil, release = function() end } --: is(own, BackgroundImage)
 	local go_on = nil --: is(go_on, Optional(Function({}, {})))
 	own.image = function()
 		own.changes:read("")
@@ -81,21 +81,21 @@ function M.new(picture, wanted)
 		if next_one and not is_over then next_one() end
 		return image
 	end
-	own.stop = function()
+	own.release = function()
 		if is_over then return end
 		is_over = true
 		local asked, waits, all = request, timer, wanted.timers
 		if asked then asked:cancel() end
-		if waits and all then all:stop(waits) end
+		if waits and all then all:cancel_timer(waits) end
 	end
 	local function read()
-		local options = { number = number, part = part, size = { width = max(1, floor(part.width * by + 0.5)), height = max(1, floor(part.height * by + 0.5)) }, is_mean = true } --: is(options, pictures.Wanted)
+		local options = { number = number, crop_rectangle = part, size = { width = max(1, floor(part.width * by + 0.5)), height = max(1, floor(part.height * by + 0.5)) }, should_average_pixels = true } --: is(options, pictures.ImageReadOptions)
 		request = picture:read(options, function(got, why)
 			request = nil
 			if is_over then return end
 			if not got then
-				own.why = why
-				return own.changes:wrote("")
+				own.error_message = why
+				return own.changes:record_change("")
 			end
 			local now = got --: is(now, paints.Image)
 			if over then
@@ -119,14 +119,14 @@ function M.new(picture, wanted)
 			local all, ms = wanted.timers, (got.length or 0) * 1000
 			if all and picture.count > 1 then go_on = function()
 				-- What comes late doesn't delay all after it, unless it wasn't seen meanwhile.
-				local next_at = max(all.now, (ends or all.now) + (ms <= TOO_SHORT and INSTEAD or ms))
+				local next_at = max(all.last_run_at_ms, (ends or all.last_run_at_ms) + (ms <= TOO_SHORT and INSTEAD or ms))
 				ends = next_at
-				timer = all:at(next_at, function()
+				timer = all:schedule_at(next_at, function()
 					timer, number = nil, (number + 1) % picture.count
 					read()
 				end)
 			end end
-			own.changes:wrote("")
+			own.changes:record_change("")
 		end)
 	end
 	read()

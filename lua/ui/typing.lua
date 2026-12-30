@@ -22,9 +22,9 @@ local text_commands = require("ui.text_commands")
 local M = {}
 
 --: extends(controls.Key, field_help.Key)
---: extends(field_help.Help, editor.Marking)
+--: extends(field_help.Help, editor.ProblemProvider)
 
-function M.of(one)
+function M.get_editor(one)
 	--: is(one, field.Field)
 	--: returns(editor.Editor)
 	local known = one.worn
@@ -34,17 +34,17 @@ end
 
 function M.wear(one, style)
 	--: is(one, field.Field)
-	--: is(style, layouts.Wanted)
+	--: is(style, layouts.TextStyle)
 	--: returns(editor.Editor)
 	local known = one.worn
 	if not known then
-		local ed = editor.new(one.on, style)
+		local ed = editor.new(one.edited_text, style)
 		ed:compare(one.comparison)
 		ed.differs = one.marks
 		ed:fold_with(one.folding)
-		ed.help, ed.coloring, ed.emphasis, ed.pairs, ed.tokens = one.help, one.coloring, code_colors.emphasis, one.code ~= nil and one.on.can_change, one.tokens
+		ed.help, ed.coloring, ed.emphasis, ed.pairs, ed.tokens = one.help, one.coloring, code_colors.emphasis, one.code ~= nil and one.edited_text.can_change, one.tokens
 		one.worn, ed.wants_sight, one.sought = { style = style, editor = ed }, one.sought, false
-		local begins, parts = one.begins, ed.parts
+		local begins, parts = one.initial_scroll_position, ed.virtualized_layout
 		if begins and parts then parts:begin_at(begins) end
 		return ed
 	elseif known.style ~= style then
@@ -55,7 +55,7 @@ function M.wear(one, style)
 	known.editor:compare(one.comparison)
 	known.editor.differs = one.marks
 	known.editor:fold_with(one.folding)
-	known.editor.help, known.editor.coloring, known.editor.emphasis, known.editor.pairs, known.editor.tokens = one.help, one.coloring, code_colors.emphasis, one.code ~= nil and one.on.can_change, one.tokens
+	known.editor.help, known.editor.coloring, known.editor.emphasis, known.editor.pairs, known.editor.tokens = one.help, one.coloring, code_colors.emphasis, one.code ~= nil and one.edited_text.can_change, one.tokens
 	return known.editor
 end
 
@@ -75,13 +75,13 @@ end
 function M.key_of(id)
 	--: is(id, String)
 	--: returns(Optional(String))
-	return bindings.shown(bound, id)
+	return bindings.find_command_key_label(bound, id)
 end
 
 local function applies(command, of)
 	--: is(command, text_commands.Command); is(of, field.Field)
 	--: returns(Boolean)
-	local on, comparison, help = of.on, of.comparison, of.help
+	local on, comparison, help = of.edited_text, of.comparison, of.help
 	local helps = command.helps
 	if helps and not (help and help:can(helps)) then return false end
 	return (not command.swaps or comparison ~= nil and comparison.swap ~= nil) and (not command.changes or on.can_change) and (not command.moves or on.can_change or not on.multiline) and (not command.lines or on.multiline) and (not command.code or of.code ~= nil) and (not command.compares or of.comparison ~= nil)
@@ -91,20 +91,20 @@ local function command_key(ed, of, e)
 	--: is(ed, editor.Editor); is(of, field.Field); is(e, controls.Key)
 	--: returns(Boolean)
 	local press = bindings.of_key(e)
-	for _, one in ipairs(press and bound.by_press["text " .. press] or {}) do
+	for _, one in ipairs(press and bound.bindings_by_input["text " .. press] or {}) do
 		local command = by_id[one.id]
 		if command and applies(command, of) and command.run(ed, of, e) then return true end
 	end
 	return false
 end
 
-function M.claims(of, e)
+function M.is_field_help_key(of, e)
 	--: is(of, field.Field); is(e, controls.Key)
 	--: returns(Boolean)
 	local help, press = of.help, bindings.of_key(e)
 	if not help then return false end
 	if help:takes(e) then return true end
-	for _, one in ipairs(press and bound.by_press["text " .. press] or {}) do
+	for _, one in ipairs(press and bound.bindings_by_input["text " .. press] or {}) do
 		local command = by_id[one.id]
 		if command and command.helps and applies(command, of) then return true end
 	end
@@ -131,14 +131,14 @@ end
 
 -- The behavior of a text field with one or several lines. done(how): called once, with "enter" (only with one line), "escape", or "left" when it loses the focus.
 -- Without it, the elements around the field handle those keys.
---: FieldOptions = { name = String, field = field.Field, done = Optional(Function({ String }, {})) }
+--: FieldOptions = { name = String, field = field.Field, on_editing_ended = Optional(Function({ String }, {})) }
 
 local function type_key(on, e)
 	--: is(on, edits.Text)
 	--: is(e, controls.Key)
 	--: returns(Boolean)
 	if not on.can_change or not e.text or e.key == "enter" or e.key == "tab" or e.key == "escape" or e.ctrl or e.alt or e.super then return false end
-	on:type(e.text)
+	on:type_text(e.text)
 	return true
 end
 
@@ -147,7 +147,7 @@ local MOST_LINES, MOST_BYTES = 12, 1000
 local function hidden_text(on, fold)
 	--: is(on, edits.Text); is(fold, foldings.Fold)
 	--: returns(String)
-	local text, lines, least = on:between(fold.from, math.min(fold.to, fold.from + MOST_BYTES)), {}, nil --: is(lines, List(String)); is(least, Optional(String))
+	local text, lines, least = on:get_text_range(fold.start_byte, math.min(fold.end_byte, fold.start_byte + MOST_BYTES)), {}, nil --: is(lines, List(String)); is(least, Optional(String))
 	for line in (text:gsub("\r\n?", "\n") .. "\n"):gmatch("([^\n]*)\n") do
 		local indent = line:match("^([ \t]*)%S")
 		if indent and (not least or #indent < #least) then least = indent end
@@ -161,10 +161,10 @@ end
 
 function M.edit(o)
 	--: is(o, FieldOptions)
-	--: returns(controls.Is)
-	local of, done = o.field, o.done
-	local ed, on, over = M.of(of), of.on, false
-	of:shown()
+	--: returns(controls.ControlProperties)
+	local of, done = o.field, o.on_editing_ended
+	local ed, on, over = M.get_editor(of), of.edited_text, false
+	of:get_edit_revision()
 	local function finish(how)
 		--: is(how, String)
 		--: returns()
@@ -174,9 +174,9 @@ function M.edit(o)
 		end
 	end
 	return {
-		role = "textbox", name = o.name, value = (on.password or on.multiline) and "" or on:text(), focusable = true, edit = of, asks = of.asks,
+		role = "textbox", name = o.name, value = (on.password or on.multiline) and "" or on:text(), focusable = true, edit = of, is_focus_requested = of.is_focus_requested,
 		focused = function(got)
-			of.asks = false
+			of.is_focus_requested = false
 			local help = of.help
 			if not got and help then help:close_popup() end
 			if not got then
@@ -189,39 +189,39 @@ function M.edit(o)
 			local help = of.help
 			if help and help:key(e) then return true end
 			if command_key(ed, of, e) then of:touched() return true end
-			if done and e.key == "enter" and not on.multiline and not e.again then finish("enter")
+			if done and e.key == "enter" and not on.multiline and not e.is_repeat then finish("enter")
 			elseif done and e.key == "escape" then finish("escape")
 			elseif not type_key(on, e) then return false end
 			local typed = e.text
-			if typed then text_commands.typed(ed, of, typed) end
+			if typed then text_commands.format_on_type(ed, of, typed) end
 			of:touched()
 			if help and typed then help:typed(typed) end
 			return true
 		end,
-		inner = (of.comparison or of.folding) and function() return changes_said.of(ed, ed.width or 0) end or nil,
+		inner = (of.comparison or of.folding) and function() return changes_said.list_inner_elements(ed, ed.width or 0) end or nil,
 		cursor_at = (of.comparison or of.folding) and function(x, y) return ed:is_on_control(x, y) and "pointer" or nil end or nil,
-		keeps = (of.code or of.help) and function(e)
+		should_capture_key = (of.code or of.help) and function(e)
 			local help = of.help
 			return help ~= nil and help:takes(e) or of.code ~= nil and e.key == "tab" and not e.ctrl and on.can_change
 		end or nil,
 		says = of.help and of.help:says() or nil,
 		entered = (of.help or of.folding) and function(at)
-			local help, is_new, fold = of.help, ed:point(at.in_x, at.in_y)
+			local help, is_new, fold = of.help, ed:set_pointer_position(at.in_x, at.in_y)
 			if is_new then of:touched() end
 			-- What is hidden has no place, so it is told of the end of the line above.
-			if help and fold then help:hover(fold.from - (on:between(fold.from - 2, fold.from) == "\r\n" and 2 or 1), hidden_text(on, fold))
+			if help and fold then help:hover(fold.start_byte - (on:get_text_range(fold.start_byte - 2, fold.start_byte) == "\r\n" and 2 or 1), hidden_text(on, fold))
 			elseif help then help:hover(ed:byte_under(at.in_x, at.in_y), nil) end
 		end or nil,
-		left = (of.help or of.folding) and function()
+		on_pointer_leave = (of.help or of.folding) and function()
 			local help = of.help
-			if ed:point(nil, nil) then of:touched() end
+			if ed:set_pointer_position(nil, nil) then of:touched() end
 			if help then help:hover(nil, nil) end
 		end or nil,
 		copy = function(cut)
 			if cut and not on.can_change then return nil end
 			local text, is_in_base = ed:selected_text()
 			if text and cut and not is_in_base then
-				on:put({ "" }, "delete")
+				on:replace_selections({ "" }, "delete")
 				of:touched()
 			end
 			return text

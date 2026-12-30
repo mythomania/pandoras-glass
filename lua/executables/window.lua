@@ -28,7 +28,7 @@ local LARGE = ("its headers are spread over more than %d MiB"):format(MOST / 2 ^
 local floor = math.floor
 
 function M.run(size, need, body, fail)
-	--: is(size, Number); is(need, tensors.Need); is(body, Function({ View }, {})); is(fail, Function({ String }, {}))
+	--: is(size, Number); is(need, tensors.ByteRangeReader); is(body, Function({ View }, {})); is(fail, Function({ String }, {}))
 	--: returns()
 	local blocks, fetched, is_over = {}, 0, false --: is(blocks, Map(Number, String))
 	local go_on = nil --: is(go_on, Optional(Function({}, { Boolean })))

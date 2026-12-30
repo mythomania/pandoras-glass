@@ -46,9 +46,9 @@ local TAB, TAB_SPACES = 9, 8
 -- x0 > x1 when there is nothing in it.
 --: local Box = fonts.Box
 --: local Face = fonts.Face
---: Fonts = { primary = Face, itemize = Method({ List(Number), Map(Number, String), List(Boolean), Optional(String) }, { List(fonts.Stretch) }), emphasized = Method({ String }, { Fonts }), reason = Method({ Number, Face, Optional(String) }, { fonts.Reason }) }
+--: Fonts = { primary = Face, itemize = Method({ List(Number), Map(Number, String), List(Boolean), Optional(String) }, { List(fonts.Stretch) }), emphasized = Method({ String }, { Fonts }), reason = Method({ Number, Face, Optional(String) }, { fonts.FontSelectionReason }) }
 -- Bytes from `from` to before `to` of a paragraph that are "bold", "italic" or "bold italic". In order, and none overlaps another.
---: Emphasis = { from = Number, to = Number, kind = String }
+--: Emphasis = { start_byte = Number, end_byte = Number, font_style = String }
 -- stops: how far apart those of tabs are, and what is too near to one; once something was measured
 --: Stops = { step = Number, near = Number, space = Number }
 --: Style = { fonts = Fonts, size = Number, direction = Optional(String), language = Optional(String), tab = Optional(Number), hangs = Boolean, stops = Optional(Stops) }
@@ -69,7 +69,7 @@ local TAB, TAB_SPACES = 9, 8
 --: Item = { first = Number, last = Number, face = Face, level = Number, rtl = Boolean, script = Optional(String), shaped = Shaped, reused = Boolean, is_tab = Boolean }
 -- Glyphs of a line from x on. first, last: the code points they show; base:
 -- the one their cp counts from. All three count from the line's first.
---: Run = { face = Face, glyphs = List(Glyph), rtl = Boolean, x = Number, first = Number, last = Number, base = Number }
+--: GlyphRun = { face = Face, glyphs = List(Glyph), rtl = Boolean, x = Number, first_code_point_index = Number, last_code_point_index = Number, base = Number }
 -- start, finish: byte offsets from the line's start. index: in the line, from
 -- left to right.
 --: Grapheme = { index = Number, start = Number, finish = Number, left = Number, right = Number, rtl = Boolean }
@@ -159,11 +159,11 @@ Para.__index = Para
 
 -- What drawing it takes of a line, which can also be one that something else has laid out. ascent: how far its baseline is below its top.
 -- cps, first: the code points of a text that has it, and which of them is its first. fonts, language: what the fonts were chosen from.
---: Drawn = { runs = List(Run), ascent = Number, ink = Optional(Box), cps = List(Number), first = Number, fonts = Fonts, language = Optional(String) }
---: Line = { par = Para, cps = List(Number), fonts = Fonts, language = Optional(String), first = Number, last = Number, rstart = Number, rfinish = Number, rend = Number, width = Number, ascent = Number, descent = Number, height = Number, runs = List(Run), graphemes = Optional(Graphemes), ink = Optional(Box), hang = Number, index = Number, start = Number, finish = Number, content_end = Number, rtop = Number, top = Number, baseline = Number, x = Number }
---: extends(Line, Drawn)
+--: DrawableLine = { glyph_runs = List(GlyphRun), ascent = Number, ink = Optional(Box), cps = List(Number), first_code_point_index = Number, fonts = Fonts, language = Optional(String) }
+--: Line = { par = Para, cps = List(Number), fonts = Fonts, language = Optional(String), first_code_point_index = Number, last = Number, rstart = Number, rfinish = Number, rend = Number, width = Number, ascent = Number, descent = Number, height = Number, glyph_runs = List(GlyphRun), graphemes = Optional(Graphemes), ink = Optional(Box), hang = Number, index = Number, start = Number, finish = Number, content_end = Number, rtop = Number, top = Number, baseline = Number, x = Number }
+--: extends(Line, DrawableLine)
 -- The code points from `from` to `to`, that one too, counted from 0 at the first of a line, in another color.
---: Colored = { from = Number, to = Number, color = Number }
+--: ColoredRange = { first_code_point_index = Number, last_code_point_index = Number, color = Number }
 -- The paragraph another was edited from, and how many bytes at the start and
 -- the end they share.
 --: Origin = { para = Para, head = Number, tail = Number }
@@ -367,20 +367,20 @@ function Para:emphasized(faces, scripts)
 		--: returns(Map(Number, Face))
 		local out = {}
 		--: is(out, Map(Number, Face))
-		for _, one in ipairs(all) do for k = one.first, one.last do out[k] = one.face end end
+		for _, one in ipairs(all) do for k = one.first_code_point_index, one.last_code_point_index do out[k] = one.face end end
 		return out
 	end
 	chosen = spread(faces)
 	for _, one in ipairs(self.emphasis) do
-		local own = by_kind[one.kind] or spread(style.fonts:emphasized(one.kind):itemize(self.cps, scripts, self.gb, style.language))
-		by_kind[one.kind] = own
-		for k = self:cp_index(one.from), min(self.n, self:cp_index(one.to - 1)) do chosen[k] = own[k] or chosen[k] end
+		local own = by_kind[one.font_style] or spread(style.fonts:emphasized(one.font_style):itemize(self.cps, scripts, self.gb, style.language))
+		by_kind[one.font_style] = own
+		for k = self:cp_index(one.start_byte), min(self.n, self:cp_index(one.end_byte - 1)) do chosen[k] = own[k] or chosen[k] end
 	end
 	local out = {}
 	--: is(out, List(fonts.Stretch))
 	for k = 1, self.n do
 		local last, face = out[#out], chosen[k]
-		if last and last.face == face then last.last = k elseif face then out[#out + 1] = { first = k, last = k, face = face } end
+		if last and last.face == face then last.last_code_point_index = k elseif face then out[#out + 1] = { first_code_point_index = k, last_code_point_index = k, face = face } end
 	end
 	return out
 end
@@ -424,8 +424,8 @@ local function new_para(text, style, from, begun, emphasis)
 	--: Scripted = { first = Number, last = Number, level = Number, script = Optional(String) }
 	--: is(scripts, List(Scripted))
 	--: is(resolved, Map(Number, String))
-	for _, run in ipairs(bidi.stretches(levels, #cps)) do
-		for _, r in ipairs(script.runs(cps, run.first, run.last)) do
+	for _, run in ipairs(bidi.get_level_runs(levels, #cps)) do
+		for _, r in ipairs(script.split_into_runs(cps, run.first, run.last)) do
 			scripts[#scripts + 1] = { first = r.first, last = r.last, level = run.level, script = r.script }
 			for k = r.first, r.last do resolved[k] = r.script end
 		end
@@ -435,9 +435,9 @@ local function new_para(text, style, from, begun, emphasis)
 	local i = 1
 	for _, r in ipairs(scripts) do
 		local run = faces[i]
-		while run and run.first <= r.last do
-			self:add_items(max(r.first, run.first), min(r.last, run.last), run.face, r.level, r.script)
-			if run.last > r.last then break end
+		while run and run.first_code_point_index <= r.last do
+			self:add_items(max(r.first, run.first_code_point_index), min(r.last, run.last_code_point_index), run.face, r.level, r.script)
+			if run.last_code_point_index > r.last then break end
 			i = i + 1
 			run = faces[i]
 		end
@@ -590,8 +590,8 @@ function Para:make_line(s, e)
 		item = self.item_at[from]
 	end
 	local runs, pen = {}, 0
-	--: is(runs, List(Run))
-	for _, level in ipairs(drawn >= s and bidi.runs(self.bidi, s, drawn) or {}) do
+	--: is(runs, List(GlyphRun))
+	for _, level in ipairs(drawn >= s and bidi.get_visual_runs(self.bidi, s, drawn) or {}) do
 		local rtl = level.level % 2 == 1
 		local pieces = {}
 		local q = level.first
@@ -607,20 +607,20 @@ function Para:make_line(s, e)
 			--: is(glyphs, Optional(List(Glyph)))
 			if tab then glyphs = { { gid = p.item.face.font:glyph(32) or 0, cp = 0, adv = tab, shift = nil } }
 			else glyphs, base = self:piece(p.item, p.first, p.last, rtl) end
-			runs[#runs + 1] = { face = p.item.face, glyphs = glyphs, rtl = rtl, x = pen, first = p.first - s,
-				last = p.last - s, base = base - s }
+			runs[#runs + 1] = { face = p.item.face, glyphs = glyphs, rtl = rtl, x = pen, first_code_point_index = p.first - s,
+				last_code_point_index = p.last - s, base = base - s }
 			for _, g in ipairs(glyphs) do pen = pen + g.adv end
 		end
 	end
-	return { par = self, cps = self.cps, fonts = style.fonts, language = style.language, first = s, last = e, rstart = self:offset(s), rfinish = self:offset(e + 1),
+	return { par = self, cps = self.cps, fonts = style.fonts, language = style.language, first_code_point_index = s, last = e, rstart = self:offset(s), rfinish = self:offset(e + 1),
 		rend = self:offset(drawn + 1), width = self:line_width(s, e), ascent = ascent, descent = descent,
-		height = ascent + descent + gap, runs = runs, graphemes = nil, ink = nil, hang = 0, index = 0, start = 0, finish = 0,
+		height = ascent + descent + gap, glyph_runs = runs, graphemes = nil, ink = nil, hang = 0, index = 0, start = 0, finish = 0,
 		content_end = 0, rtop = 0, top = 0, baseline = 0, x = 0 }
 end
 
 -- The clusters of a run: code points first to last from left to right.
 local function clusters(run)
-	--: is(run, Run)
+	--: is(run, GlyphRun)
 	--: returns(List(Cluster))
 	local out, current, pen = {}, nil, run.x
 	--: Cluster = { cp = Number, last = Number, left = Number, right = Number }
@@ -630,7 +630,7 @@ local function clusters(run)
 		if not current or current.cp ~= cp then
 			-- Up to the next cluster in logical order: after it visually when
 			-- left to right, before it when right to left.
-			local last = current and run.rtl and current.cp - 1 or run.last
+			local last = current and run.rtl and current.cp - 1 or run.last_code_point_index
 			if current and not run.rtl then current.last = cp - 1 end
 			local place = #out + 1
 			out[place] = { cp = cp, last = last, left = pen, right = pen }
@@ -649,12 +649,12 @@ local function graphemes_of(line)
 	--: returns(Graphemes)
 	local known = line.graphemes
 	if known then return known end
-	local par, s = line.par, line.first
+	local par, s = line.par, line.first_code_point_index
 	local list, leading, trailing = {}, {}, {}
 	--: is(list, List(Grapheme))
 	--: is(leading, Map(Number, Grapheme))
 	--: is(trailing, Map(Number, Grapheme))
-	for _, run in ipairs(line.runs) do
+	for _, run in ipairs(line.glyph_runs) do
 		for _, c in ipairs(clusters(run)) do
 			-- Graphemes share the cluster's width (ligatures).
 			local parts, first = {}, c.cp
@@ -696,9 +696,9 @@ function Para:reused_line(s, e, width)
 		item = self.item_at[item.last + 1]
 	end
 	local line = old_lines[bs + d]
-	if not line or line.rfinish ~= be + d or line.last - line.first ~= e - s then return nil end
+	if not line or line.rfinish ~= be + d or line.last - line.first_code_point_index ~= e - s then return nil end
 	old_lines[bs + d] = nil
-	line.par, line.cps, line.fonts, line.language, line.first, line.last = self, self.cps, self.style.fonts, self.style.language, s, e
+	line.par, line.cps, line.fonts, line.language, line.first_code_point_index, line.last = self, self.cps, self.style.fonts, self.style.language, s, e
 	line.rstart, line.rfinish, line.rend = bs, be, line.rend - d
 	return line
 end
@@ -719,10 +719,10 @@ function Para:breaks_alike(lines, width)
 	--: is(width, Number)
 	--: returns(Boolean)
 	for _, line in ipairs(lines) do
-		if self:line_end(line.first, width - self:hang(line.first, width)) ~= line.last then return false end
+		if self:line_end(line.first_code_point_index, width - self:hang(line.first_code_point_index, width)) ~= line.last then return false end
 	end
 	-- An unlimited line hangs nowhere.
-	for _, line in ipairs(lines) do line.hang = self:hang(line.first, width) end
+	for _, line in ipairs(lines) do line.hang = self:hang(line.first_code_point_index, width) end
 	return true
 end
 
@@ -823,21 +823,21 @@ local ALIGNS = { left = true, right = true, center = true, start = true, ["end"]
 function M.new(text, style, emphasis)
 	--: is(emphasis, Optional(List(Emphasis)))
 	--: is(text, String)
-	--: Wanted = { fonts = Fonts, size = Number, align = Optional(String), direction = Optional(String), language = Optional(String), tab = Optional(Number), hangs = Optional(Boolean) }
-	--: is(style, Wanted)
+	--: TextStyle = { fonts = Fonts, size = Number, align = Optional(String), direction = Optional(String), language = Optional(String), tab = Optional(Number), should_indent_wrapped_lines = Optional(Boolean) }
+	--: is(style, TextStyle)
 	--: returns(Layout)
-	local self = M.part(style)
+	local self = M.create_partial_layout(style)
 	local at, next_ = 0, 1
 	for i, t in ipairs(split(text, true)) do
 		local own = nil --: is(own, Optional(List(Emphasis)))
 		while emphasis do
 			local one = emphasis[next_]
-			if not one or one.from >= at + #t then break end
+			if not one or one.start_byte >= at + #t then break end
 			local all = own or {} --: is(all, List(Emphasis))
 			own = all
-			all[#all + 1] = { from = max(0, one.from - at), to = min(#t, one.to - at), kind = one.kind }
+			all[#all + 1] = { start_byte = max(0, one.start_byte - at), end_byte = min(#t, one.end_byte - at), font_style = one.font_style }
 			-- One that goes on in the next paragraph is wanted there again.
-			if one.to > at + #t then break end
+			if one.end_byte > at + #t then break end
 			next_ = next_ + 1
 		end
 		self.pars[i] = new_para(t, self.style, nil, nil, own)
@@ -851,13 +851,13 @@ end
 -- A layout of a part of a longer text, still empty. Whoever makes it (text.long) fills pars with M.paragraph, says at which byte of the text
 -- and at which y the first one is (from_byte, from_y), and then calls assemble. All positions it takes and gives are those in the longer
 -- text. It has no text itself, so replace can't be used.
-function M.part(style)
-	--: is(style, Wanted)
+function M.create_partial_layout(style)
+	--: is(style, TextStyle)
 	--: returns(Layout)
 	local align = style.align or "start"
 	if not ALIGNS[align] then error("text can't be aligned at " .. align, 2) end
 	local own = { fonts = style.fonts, size = style.size, direction = style.direction, language = style.language, tab = style.tab,
-		hangs = style.hangs == true and align ~= "center", stops = nil }
+		hangs = style.should_indent_wrapped_lines == true and align ~= "center", stops = nil }
 	--: is(own, Style)
 	local pars, lines = {}, {}
 	--: is(pars, List(Para))
@@ -1343,13 +1343,13 @@ end
 -- outline boxes grown by a pixel, which vertical hinting (half a pixel at
 -- most) and antialiasing stay within.
 function M.line_ink(line, size)
-	--: is(line, Drawn)
+	--: is(line, DrawableLine)
 	--: is(size, Number)
 	--: returns(Box)
 	local known = line.ink
 	if known then return known end
 	local x0, y0, x1, y1 = huge, huge, -huge, -huge
-	for _, run in ipairs(line.runs) do
+	for _, run in ipairs(line.glyph_runs) do
 		local s, pen = size / run.face.units, run.x
 		for _, g in ipairs(run.glyphs) do
 			local b, shift = M.glyph_ink(run.face, g.gid), g.shift

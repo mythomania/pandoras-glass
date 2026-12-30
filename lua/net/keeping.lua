@@ -14,26 +14,26 @@ local services = require("net.service")
 
 local M = {}
 
---: Tools = { now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}) }
+--: EventLoop = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}) }
 
 -- Until the next try (ms). Each failure in a row doubles it.
 local FIRST_MS, MOST_MS = 1000, 60000
 
-function M.keep(tools, open)
-	--: is(tools, Tools)
+function M.create_reconnecting_session(tools, open)
+	--: is(tools, EventLoop)
 	local session, cancel, is_opening, is_closed = nil, nil, false, false
 	--: is(cancel, Optional(Function({}, {})))
 	local pause, next_try, last_why = FIRST_MS, 0, ""
 	local last_outcome = nil
-	--: is(last_outcome, Optional(services.Outcome))
+	--: is(last_outcome, Optional(services.CallOutcome))
 	local waiting, hearers = {}, {}
-	--: is(hearers, Set(Function({ services.Happening }, {})))
+	--: is(hearers, Set(Function({ services.ServiceEvent }, {})))
 
 	local function tell(happening)
-		--: is(happening, services.Happening)
+		--: is(happening, services.ServiceEvent)
 		--: returns()
 		local all = {}
-		--: is(all, List(Function({ services.Happening }, {})))
+		--: is(all, List(Function({ services.ServiceEvent }, {})))
 		for hear in pairs(hearers) do all[#all + 1] = hear end
 		for _, hear in ipairs(all) do if hearers[hear] then hear(happening) end end
 	end
@@ -41,7 +41,7 @@ function M.keep(tools, open)
 
 	local function away(why, outcome)
 		--: is(why, String)
-		--: is(outcome, Optional(services.Outcome))
+		--: is(outcome, Optional(services.CallOutcome))
 		--: returns()
 		last_outcome = outcome
 		session, is_opening, cancel = nil, false, nil
@@ -52,12 +52,12 @@ function M.keep(tools, open)
 		waiting = {}
 		for _, one in ipairs(list) do one.fail(why, again_ms, outcome) end
 		if is_closed then return end
-		if next(hearers) ~= nil and not outcome then tools.wake(begin, next_try) end
-		tell({ is = "away", why = why, again_ms = not outcome and again_ms or nil })
+		if next(hearers) ~= nil and not outcome then tools.schedule(begin, next_try) end
+		tell({ is = "away", error_message = why, again_ms = not outcome and again_ms or nil })
 	end
 
 	function begin()
-		tools.wake(begin, nil)
+		tools.schedule(begin, nil)
 		if session or is_opening or is_closed then return end
 		is_opening = true
 		cancel = open(function(made, why, outcome)
@@ -77,34 +77,34 @@ function M.keep(tools, open)
 
 	return {
 		with = function(use, fail)
-			--: is(fail, Function({ String, Number, Optional(services.Outcome) }, {}))
+			--: is(fail, Function({ String, Number, Optional(services.CallOutcome) }, {}))
 			local own = session
-			if own then return tools.wake(function()
+			if own then return tools.schedule(function()
 				-- It may have ended since.
 				if session == own then use(own) else fail(last_why, math.max(0, next_try - tools.now_ms()), last_outcome) end
 			end, tools.now_ms()) end
 			local left = next_try - tools.now_ms()
 			if is_closed or left > 0 and not is_opening then
-				return tools.wake(function() fail(is_closed and "it's closed" or last_why, math.max(0, left), last_outcome) end, tools.now_ms())
+				return tools.schedule(function() fail(is_closed and "it's closed" or last_why, math.max(0, left), last_outcome) end, tools.now_ms())
 			end
 			waiting[#waiting + 1] = { use = use, fail = fail }
-			tools.wake(begin, tools.now_ms())
+			tools.schedule(begin, tools.now_ms())
 		end,
 		follow = function(hear)
-			--: is(hear, Function({ services.Happening }, {}))
+			--: is(hear, Function({ services.ServiceEvent }, {}))
 			hearers[hear] = true
 			if session then
-				tools.wake(function() if session and hearers[hear] then hear({ is = "there" }) end end, tools.now_ms())
-			else tools.wake(begin, math.max(next_try, tools.now_ms())) end
+				tools.schedule(function() if session and hearers[hear] then hear({ is = "there" }) end end, tools.now_ms())
+			else tools.schedule(begin, math.max(next_try, tools.now_ms())) end
 			return function()
 				hearers[hear] = nil
-				if next(hearers) == nil and #waiting == 0 then tools.wake(begin, nil) end
+				if next(hearers) == nil and #waiting == 0 then tools.schedule(begin, nil) end
 			end
 		end,
 		happened = tell,
 		close = function(end_it)
 			is_closed = true
-			tools.wake(begin, nil)
+			tools.schedule(begin, nil)
 			if cancel then cancel() end
 			local own = session
 			session = nil

@@ -36,14 +36,14 @@ local thing = require("pdog.thing")
 
 --: local Row = search_rows.Row
 --: local Changes = search_rows.Changes
---: local Running = results.Running
+--: local Running = results.Operation
 --: Place = {
 --:   name = String,
 --:   empty = Optional(String),
 --: }
 --: Options = {
 --:   store = stores.Store,
---:   tools = results.Tools,
+--:   tools = results.EventLoop,
 --:   look = looking.Look,
 --:   in_store = Optional(Function({ String, Function({ List(set_properties.Kept) }, {}), Optional(List(String)) }, {})),
 --:   path_of = Function({ String }, { Optional(String) }),
@@ -199,16 +199,16 @@ function M.new(o)
 			for path, one in pairs(followed) do
 				if not wanted[path] then
 					followed[path] = nil
-					one.stop()
+					one.cancel()
 				end
 			end
 			for path in pairs(wanted) do
 				if followed[path] then continue end
 				local follow = o.folder(path).follow_changes
 				-- What has this name now can be a folder that was moved here, with all that is in it.
-				followed[path] = follow and follow({ started = function(gap) if gap.can_have_missed_some then ask() end end, interrupted = function() end, heard = function(name)
+				followed[path] = follow and follow({ started = function(gap) if gap.can_have_missed_events then ask() end end, interrupted = function() end, on_event = function(name)
 					ask_about({ these = {}, with_inside = { (path == "/" and "" or path) .. "/" .. name }, keys = {} })
-				end }) or { stop = function() end }
+				end }) or { cancel = function() end }
 			end
 		end
 
@@ -218,7 +218,7 @@ function M.new(o)
 			--: returns(Optional(Row), Boolean)
 			local path = o.path_of(at)
 			local _, name = split(path or "")
-			local where = path and name and path or thing.place(at)
+			local where = path and name and path or thing.strip_version(at)
 			if where == "" then return nil, false end
 			local key = key_of(where)
 			local row = known[key]
@@ -232,14 +232,14 @@ function M.new(o)
 			for from = 1, math.max(#changes.rows, 1), PART do
 				local part = { rows = {}, gone = from == 1 and changes.gone or {} } --: is(part, Changes)
 				for i = from, math.min(from + PART - 1, #changes.rows) do part.rows[#part.rows + 1] = changes.rows[i] end
-				for _, follower in ipairs({ unpack(followers) }) do follower.heard(part) end
+				for _, follower in ipairs({ unpack(followers) }) do follower.on_event(part) end
 			end
 		end
 		local function ask_later()
 			--: returns()
 			if is_asked or is_looking then return end
 			is_asked = true
-			tools.wake(function()
+			tools.schedule(function()
 				is_asked = false
 				if #followers == 0 or is_looking then return end
 				if is_stale or not is_listed then return current(function() end) end
@@ -294,7 +294,7 @@ function M.new(o)
 				go_on()
 			end
 			local is_over = false
-			o.look(words, function(some) for _, one in ipairs(some) do take(one.thing.at, one.thing.name) end end, function()
+			o.look(words, function(some) for _, one in ipairs(some) do take(one.thing.address, one.thing.name) end end, function()
 				if is_over then return end
 				is_over = true
 				ended()
@@ -320,7 +320,7 @@ function M.new(o)
 				--: returns(Boolean)
 				for _, one in ipairs(about.these) do if path == one then return true end end
 				-- What isn't on a disk is a row by its address.
-				for _, key in ipairs(about.keys) do if path == thing.place(key) then return true end end
+				for _, key in ipairs(about.keys) do if path == thing.strip_version(key) then return true end end
 				for _, one in ipairs(about.with_inside) do if path == one or path:sub(1, #one + 1) == one .. "/" then return true end end
 				return false
 			end
@@ -360,7 +360,7 @@ function M.new(o)
 				ended()
 			end
 			if #about.these + #about.with_inside > 0 then
-				o.look(words, function(some) for _, one in ipairs(some) do take(one.thing.at, one.thing.name) end end, over, "indexed", { these = about.these, with_inside = about.with_inside })
+				o.look(words, function(some) for _, one in ipairs(some) do take(one.thing.address, one.thing.name) end end, over, "indexed", { these = about.these, with_inside = about.with_inside })
 			else over() end
 			local in_store = o.in_store
 			if not in_store or #about.keys == 0 then return ended() end
@@ -396,16 +396,16 @@ function M.new(o)
 				is_over = true
 				local function part(from)
 					--: is(from, Number)
-					--: returns(results.Done(results.Part(Row)))
+					--: returns(results.Success(results.ListPage(Row)))
 					local items = {} --: is(items, List(Row))
 					for i = from, math.min(from + PART - 1, #found) do items[#items + 1] = found[i] end
-					local more = nil --: is(more, Optional(Function({ results.Told(results.Part(Row)) }, { Running })))
-					if from + PART <= #found then more = function(hear) return results.later(tools, hear, part(from + PART)) end end
-					return results.part(items, more, {})
+					local more = nil --: is(more, Optional(Function({ results.ResultCallback(results.ListPage(Row)) }, { Running })))
+					if from + PART <= #found then more = function(hear) return results.deliver_later(tools, hear, part(from + PART)) end end
+					return results.list_page_result(items, more, {})
 				end
-				results.later(tools, told, part(1))
+				results.deliver_later(tools, told, part(1))
 			end)
-			return { stop = function()
+			return { cancel = function()
 				if is_over then return end
 				is_over = true
 				told({ is = "stopped" })
@@ -415,18 +415,18 @@ function M.new(o)
 			current(function()
 				if is_over then return end
 				is_over = true
-				results.later(tools, told, results.done(known[key]))
+				results.deliver_later(tools, told, results.success(known[key]))
 			end)
-			return { stop = function()
+			return { cancel = function()
 				if is_over then return end
 				is_over = true
 				told({ is = "stopped" })
 			end }
 		end, follow_changes = function(follower)
 			followers[#followers + 1] = follower
-			follower.started({ can_have_missed_some = false })
+			follower.started({ can_have_missed_events = false })
 			follow_folders()
-			return { stop = function()
+			return { cancel = function()
 				for i, one in ipairs(followers) do
 					if one == follower then
 						table.remove(followers, i)
@@ -478,7 +478,7 @@ function M.new(o)
 			is_told = true
 			hear(why)
 		end
-		--: is(ended, stores.Ended)
+		--: is(ended, stores.CompletionCallback)
 		if store.change({ says }, function()
 			kept.set("kind", KIND)
 			kept.set(FIELD, #now > 0 and table.concat(now, "\n") or nil)
@@ -526,7 +526,7 @@ function M.new(o)
 		end
 		return into
 	end, source = function(id, label, scope, open)
-		local found = { id = id, label = label, scope = scope, asked = "always", is_at_once = true, open = function(_)
+		local found = { id = id, label = label, scope = scope, activation_condition = "always", is_at_once = true, open = function(_)
 			return { ask = function(typed, add, ended)
 				--: is(typed, String); is(add, Function({ List(sources.Entry) }, {})); is(ended, Function({ Optional(String) }, {}))
 				local folded, out = {}, {} --: is(folded, List(String)); is(out, List(sources.Entry))
@@ -536,7 +536,7 @@ function M.new(o)
 					-- Also by what it is, so that "saved" lists them.
 					if not fit and sources.fit(words .. " saved search", folded) then fit = 4 end
 					if fit then
-						local item = { key = at, label = words, note = "Saved search", run = function() open(at, words) end } --: is(item, palettes.Item)
+						local item = { key = at, label = words, secondary_text = "Saved search", run = function() open(at, words) end } --: is(item, palettes.Item)
 						out[#out + 1] = { item = item, fit = fit > 3 and fit or nil, opens = at }
 					end
 				end

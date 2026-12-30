@@ -5,30 +5,30 @@ local property_types = require("finding.property_types")
 local own = {
 	["pdog.history_rows.Row"] = { is = "record",
 		fields = {
-			{ name = "key", kind = { is = "text", holds = "nothing private" } },
-			{ name = "name", kind = { is = "text", holds = "nothing private" } },
-			{ name = "properties", kind = { is = "list", of = { is = "type", name = "finding.property.Property" } } },
+			{ name = "key", data_type = { is = "text", sensitivity = "nothing private" } },
+			{ name = "name", data_type = { is = "text", sensitivity = "nothing private" } },
+			{ name = "properties", data_type = { is = "list", element_type = { is = "type", name = "finding.property.Property" } } },
 		},
 		functions = {
-			{ name = "go_to_step", does = "can repeat", destroys = false, way = "called", takes = nil, gives = { is = "nothing" }, is_optional = true },
-			{ name = "undo_from_step", does = "can repeat", destroys = false, way = "called", takes = nil, gives = { is = "nothing" }, is_optional = true },
+			{ name = "go_to_step", side_effects = "can repeat", destroys = false, response_type = "called", parameter_type = nil, result_type = { is = "nothing" }, is_optional = true },
+			{ name = "undo_from_step", side_effects = "can repeat", destroys = false, response_type = "called", parameter_type = nil, result_type = { is = "nothing" }, is_optional = true },
 		},
 		key = "key", counts_as = {  } },
 	["pdog.history_rows.Changes"] = { is = "record",
 		fields = {
-			{ name = "rows", kind = { is = "list", of = { is = "type", name = "pdog.history_rows.Row" } } },
-			{ name = "gone", kind = { is = "list", of = { is = "text", holds = "nothing private" } } },
+			{ name = "rows", data_type = { is = "list", element_type = { is = "type", name = "pdog.history_rows.Row" } } },
+			{ name = "gone", data_type = { is = "list", element_type = { is = "text", sensitivity = "nothing private" } } },
 		},
 		functions = {},
 		key = nil, counts_as = {  } },
 	["pdog.history_rows.Listing"] = { is = "record",
 		fields = {},
 		functions = {
-			{ name = "list", does = "reads", destroys = false, way = "listed", takes = nil, gives = { is = "part", of = { is = "type", name = "pdog.history_rows.Row" } }, is_optional = false },
-			{ name = "find_one", does = "reads", destroys = false, way = "called", takes = { is = "text", holds = "nothing private" }, gives = { is = "optional", of = { is = "type", name = "pdog.history_rows.Row" } }, is_optional = false },
-			{ name = "follow_changes", does = "reads", destroys = false, way = "followed", takes = nil, gives = { is = "type", name = "pdog.history_rows.Changes" }, is_optional = true },
+			{ name = "list", side_effects = "reads", destroys = false, response_type = "listed", parameter_type = nil, result_type = { is = "part", element_type = { is = "type", name = "pdog.history_rows.Row" } }, is_optional = false },
+			{ name = "find_one", side_effects = "reads", destroys = false, response_type = "called", parameter_type = { is = "text", sensitivity = "nothing private" }, result_type = { is = "optional", value_type = { is = "type", name = "pdog.history_rows.Row" } }, is_optional = false },
+			{ name = "follow_changes", side_effects = "reads", destroys = false, response_type = "followed", parameter_type = nil, result_type = { is = "type", name = "pdog.history_rows.Changes" }, is_optional = true },
 		},
 		key = nil, counts_as = {  } },
 } --: is(own, described.Types)
 
-return described.with(own, { property_types })
+return described.merge(own, { property_types })

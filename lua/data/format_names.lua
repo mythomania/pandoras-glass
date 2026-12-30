@@ -2,7 +2,7 @@
 local M = {}
 
 --: Name = { id = String, label = String }
-M.all = {
+M.formats = {
 	{ id = "json", label = "JSON" },
 	{ id = "jsonl", label = "JSON Lines" },
 	{ id = "jsonc", label = "JSON with comments" },
@@ -13,6 +13,6 @@ M.all = {
 	{ id = "unit", label = "systemd unit" },
 	{ id = "properties", label = "Properties" },
 	{ id = "env", label = ".env" },
-} --: is(M.all, List(Name))
+} --: is(M.formats, List(Name))
 
 return M

@@ -38,7 +38,7 @@ function Dmabuf:offer(format, high, low)
 	--: is(format, Number); is(high, Number); is(low, Number)
 	--: returns()
 	local offered = self.offered[format]
-	local modifier = { high = high, low = low }
+	local modifier = { modifier_hi = high, modifier_lo = low }
 	--: is(modifier, Modifier)
 	if offered then offered[key(high, low)] = modifier end
 end
@@ -89,7 +89,7 @@ function Dmabuf:prepare(card)
 			return
 		end
 		if not self.trial then return self.close_fd(export.fd) end
-		local conn, modifier, most_w, most_h = self.conn, export.modifier, export.most_w, export.most_h
+		local conn, modifier, most_w, most_h = self.conn, export.modifier, export.max_width_px, export.max_height_px
 		local params = self:params(export)
 		local function finish(state)
 			--: is(state, String)
@@ -120,7 +120,7 @@ function Dmabuf:close()
 	local trial = self.trial
 	if not trial then return end
 	self.trial = nil
-	trial.card:gone(trial.id)
+	trial.card:release_image(trial.id)
 	trial.card:give_id(trial.id)
 end
 
@@ -130,7 +130,7 @@ function Dmabuf:params(export)
 	local conn, modifier = self.conn, export.modifier
 	local params = conn:new_id()
 	conn:send(self.id, 1, u32(params)) -- create_params
-	conn:send(params, 1, u32(0) .. u32(export.offset) .. u32(export.pitch) .. u32(modifier.high) .. u32(modifier.low), { export.fd }) -- add
+	conn:send(params, 1, u32(0) .. u32(export.offset) .. u32(export.pitch) .. u32(modifier.modifier_hi) .. u32(modifier.modifier_lo), { export.fd }) -- add
 	self.close_fd(export.fd)
 	return params
 end

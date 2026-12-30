@@ -20,7 +20,7 @@ local WORK_MS = 4
 -- It's told of changes at most so often.
 local TELL_MS = 20
 
---: Options = { start = companions.Start, memory = memories.Memory, library = c_sqlite.Library, wake = Function({ Function({}, {}), Optional(Number) }, {}), files = on_disk.Files,
+--: Options = { start = companions.StartWorkerProcess, memory = memories.Memory, library = c_sqlite.Library, schedule = Function({ Function({}, {}), Optional(Number) }, {}), files = on_disk.Files,
 --:     random = Function({ Number }, { String }), unix_time = Function({}, { Number }), now_ms = Function({}, { Number }), log = Function({ String }, {}) }
 
 return function(opts)
@@ -48,7 +48,7 @@ return function(opts)
 			if not is_more then return end
 			is_more = false
 			say("t")
-			opts.wake(tell, opts.now_ms() + TELL_MS)
+			opts.schedule(tell, opts.now_ms() + TELL_MS)
 		end
 		local settling = {}
 		--: is(settling, List(Function({ Boolean }, {})))
@@ -57,7 +57,7 @@ return function(opts)
 		local function ended()
 			if not is_there then return end
 			is_there = false
-			opts.wake(tell, nil)
+			opts.schedule(tell, nil)
 			local own = link
 			if own then own:close() end
 			local all = settling
@@ -70,7 +70,7 @@ return function(opts)
 		local trouble = nil
 		--: is(trouble, Optional(String))
 		local read = messages.reader()
-		link = streams.link(stream, { got = function(data)
+		link = streams.link(stream, { on_data = function(data)
 			for _, message in ipairs(read(data)) do
 				local kind, rest = message:sub(1, 1), message:sub(2)
 				if kind == "e" then trouble = rest end
@@ -85,7 +85,7 @@ return function(opts)
 				end
 			end
 			heard()
-		end, ended = function()
+		end, on_ended = function()
 			opts.log("the process that helps with " .. path .. " has ended, so this one does its work" .. (trouble and ": " .. trouble or ""))
 			ended()
 			heard()
@@ -108,13 +108,13 @@ return function(opts)
 	return function(path)
 		--: is(path, String)
 		local keeper, is_closed = nil, false
-		--: is(keeper, Optional(things.Keeper))
+		--: is(keeper, Optional(things.StoreManager))
 		local function work()
 			local open = keeper
 			local after = open and not is_closed and open.work(WORK_MS)
-			if after then opts.wake(work, opts.now_ms() + after) end
+			if after then opts.schedule(work, opts.now_ms() + after) end
 		end
-		local function later() if not is_closed then opts.wake(work, opts.now_ms()) end end
+		local function later() if not is_closed then opts.schedule(work, opts.now_ms()) end end
 		-- The file has to be a store before somebody helps with it.
 		local first, trouble = things.open({ library = opts.library, memory = opts.memory, path = path, random = opts.random, clock = opts.unix_time,
 			now_ms = opts.now_ms, log = opts.log })
@@ -137,7 +137,7 @@ return function(opts)
 		local close = made.close
 		made.close = function()
 			is_closed = true
-			opts.wake(work, nil)
+			opts.schedule(work, nil)
 			return close()
 		end
 		return made

@@ -14,7 +14,7 @@ local M = {}
 -- places: where it's indexed. options: under how many of its conditions it could be indexed
 --: function Set_(T) return { conditions = List(property.Condition), what = T, places = List(Place(T)), options = Number } end
 --: function Place(T) return { sets = Map(Set_(T), Boolean), count = Number, next_look = Number, remove = Function({}, {}) } end
---: function Fitting(T) return { add = Function({ List(property.Condition), T }, { Function({}, {}) }), of = Function({ List(property.Property), Optional(List(property.UnreadText)) }, { List(T) }) } end
+--: function ConditionMatcher(T) return { add_conditions = Function({ List(property.Condition), T }, { Function({}, {}) }), find_matches = Function({ List(property.Property), Optional(List(property.UnreadText)) }, { List(T) }) } end
 -- A place that may not exist yet. cost: how many sets are in it, plus a penalty for kinds of places that match many things
 --: function Option(T) return { cost = Number, get = Function({}, { List(Place(T)) }) } end
 
@@ -28,7 +28,7 @@ local COMMON = 16
 local CROWDED = 32
 
 function M.new()
-	--: returns(Fitting(T))
+	--: returns(ConditionMatcher(T))
 	local by_value, by_piece, by_has, by_yes, by_range, always, lengths = {}, {}, {}, {}, {}, nil, {}
 	--: is(by_value, Map(String, Place(T))); is(by_piece, Map(String, Place(T))); is(by_has, Map(String, Place(T))); is(by_yes, Map(String, Place(T)))
 	--: is(by_range, Map(String, ranges.Ranges(Place(T)))); is(always, Optional(Place(T))); is(lengths, Map(Number, Number))
@@ -92,8 +92,8 @@ function M.new()
 		end
 		local name = one.name and "=" .. one.name or ""
 		if one.is == "has" then return option(by_has, name, COMMON) end
-		if one.is == "is so" then return option(by_yes, name .. (one.is_so and "\0yes" or "\0no"), COMMON) end
-		if one.is == "number from to" then return range("number " .. name, one.from or -math.huge, one.to or math.huge) end
+		if one.is == "is so" then return option(by_yes, name .. (one.is_true and "\0yes" or "\0no"), COMMON) end
+		if one.is == "number from to" then return range("number " .. name, one.min_number or -math.huge, one.max_number or math.huge) end
 		if one.is == "time from before" then return range("time " .. name, one.from_unix_seconds or -math.huge, one.before_unix_seconds or math.huge) end
 		if one.is == "text is" then return option(by_value, name .. "\0" .. one.text:sub(1, VALUE), 0) end
 		if one.is ~= "text has" then return nil end
@@ -176,7 +176,7 @@ function M.new()
 		end
 	end
 
-	return { add = function(conditions, what)
+	return { add_conditions = function(conditions, what)
 		--: is(conditions, List(property.Condition))
 		local folded = property.folded_conditions(conditions)
 		local own, count = best(folded)
@@ -189,7 +189,7 @@ function M.new()
 		end
 		for _, place in ipairs(set.places) do spread(place) end
 		return function() take_out(set) end
-	end, of = function(properties, unread)
+	end, find_matches = function(properties, unread)
 		--: is(properties, List(property.Property)); is(unread, Optional(List(property.UnreadText)))
 		local known, found, seen, looked = property.folded(properties), {}, {}, {}
 		--: is(found, List(T)); is(seen, Map(Set_(T), Boolean)); is(looked, Map(Place(T), Boolean))
@@ -231,7 +231,7 @@ function M.new()
 			elseif one.is == "number" then look_around("number ", one.name, one.number)
 			elseif one.is == "time" then look_around("time ", one.name, one.unix_seconds)
 			else
-				local value = one.is_so and "\0yes" or "\0no"
+				local value = one.is_true and "\0yes" or "\0no"
 				look(by_yes[name .. value])
 				look(by_yes[value])
 			end

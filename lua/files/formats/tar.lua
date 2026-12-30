@@ -10,9 +10,9 @@ local files = require("files.file")
 local heads = require("files.formats.tar_heads")
 local results = require("results")
 
---: local Running = results.Running
---: Tools = { now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), unix_time = Function({}, { Number }) }
---: extends(Tools, results.Tools)
+--: local Running = results.Operation
+--: EventLoopWithUnixTime = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), unix_time = Function({}, { Number }) }
+--: extends(EventLoopWithUnixTime, results.EventLoop)
 -- One in the archive. at: where it begins, with what is only about it; next_at: where that of the next one begins. records: what pax says about it. first: whose content it has. leads_to: of a link that is there once more
 --: Entry = { header = String, records = Map(String, String), at = Number, content_at = Number, count_bytes = Number, next_at = Number, path = String, first = Optional(archives.Item), problem = Optional(String), leads_to = Optional(String) }
 -- In the order of the archive. count_bytes > 0: what is for all that follow, and stays
@@ -81,14 +81,14 @@ end
 
 
 return function(tools)
-	--: is(tools, Tools)
+	--: is(tools, EventLoopWithUnixTime)
 	local blocks_of = weak_map() --: is(blocks_of, Map(archives.Listing, List(Block)))
 	local known = weak_map() --: is(known, Map(archives.Item, Entry))
 
 	local function list(steps, file, fail, next_)
-		--: is(steps, results.Steps)
+		--: is(steps, results.OperationSequence)
 		--: is(file, files.File)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ archives.Listing }, {}))
 		--: returns()
 		local items, blocks, problems, by_path = {}, {}, {}, {}
@@ -103,7 +103,7 @@ return function(tools)
 			--: is(take, Function({ String }, {}))
 			--: returns()
 			if at >= ahead_at and at + count <= ahead_at + #ahead then return take(ahead:sub(at - ahead_at + 1, at - ahead_at + count)) end
-			steps.now(file.read_part({ from_byte = at, count_bytes = math.max(count, AHEAD) }, function(got)
+			steps.set_current_operation(file.read_part({ from_byte = at, count_bytes = math.max(count, AHEAD) }, function(got)
 				if got.is ~= "done" then return fail(got) end
 				ahead, ahead_at = got.value, at
 				take(ahead:sub(1, count))
@@ -210,7 +210,7 @@ return function(tools)
 			if steps.is_stopped() then return fail({ is = "stopped" }) end
 			if #items > archives.MOST_ITEMS then return fail(results.failed("it contains too many files to list")) end
 			-- Others have their turn.
-			if looked % 100 == 0 then return tools.wake(function() with(BLOCK, look) end, tools.now_ms()) end
+			if looked % 100 == 0 then return tools.schedule(function() with(BLOCK, look) end, tools.now_ms()) end
 			with(BLOCK, look)
 		end
 		go_on()
@@ -224,7 +224,7 @@ return function(tools)
 		local entry = own.first and known[own.first] or own
 		local before = file.unpacks_before_bytes
 		return { unpacks_before_bytes = before and before + entry.content_at, read_part = function(range, told)
-			if entry.problem then return results.later(tools, told, results.failed(entry.problem)) end
+			if entry.problem then return results.deliver_later(tools, told, results.failed(entry.problem)) end
 			local count = math.max(0, math.min(range.count_bytes, entry.count_bytes - range.from_byte))
 			-- Even if there is nothing to read, as the archive can have been changed.
 			return file.read_part({ from_byte = count > 0 and entry.content_at + range.from_byte or 0, count_bytes = count }, function(got)
@@ -235,7 +235,7 @@ return function(tools)
 
 	local function write(_, job, fail, next_)
 		--: is(job, archives.Job)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ archives.Writer }, {}))
 		--: returns()
 		local new, before, stays, holders = job.new, {}, {}, {}
@@ -244,7 +244,7 @@ return function(tools)
 		for _, block in ipairs(assert(blocks_of[job.listing])) do
 			local item = block.item
 			local kept = item and stays[item]
-			if not item then before[#before + 1] = archives.part(block.at, block.count_bytes)
+			if not item then before[#before + 1] = archives.create_range_segment(block.at, block.count_bytes)
 			elseif kept then
 				local entry = assert(known[item])
 				local first = entry.first
@@ -262,18 +262,18 @@ return function(tools)
 					local header = with_content.header
 					if kept.is_program ~= nil then header = with_mode(header, kept.is_program) end
 					before[#before + 1] = archives.text(write_head(header, records, path, nil))
-					before[#before + 1] = archives.part(with_content.content_at, with_content.next_at - with_content.content_at)
+					before[#before + 1] = archives.create_range_segment(with_content.content_at, with_content.next_at - with_content.content_at)
 				else
 					if not first then holders[item] = path end
 					local link = text(entry.header, LINK_NAME)
 					local leads_to = holder or entry.records.linkpath or link ~= "" and link or nil
 					local is_same = kept.path == nil and kept.is_program == nil and (not first or archives.clean(entry.records.linkpath or link) == archives.clean(holder or ""))
-					if is_same then before[#before + 1] = archives.part(entry.at, entry.next_at - entry.at)
+					if is_same then before[#before + 1] = archives.create_range_segment(entry.at, entry.next_at - entry.at)
 					else
 						local header = entry.header
 						if kept.is_program ~= nil then header = with_mode(header, kept.is_program) end
 						before[#before + 1] = archives.text(write_head(header, entry.records, item.is == "folder" and path:gsub("/*$", "/") or path, leads_to))
-						before[#before + 1] = archives.part(entry.content_at, entry.next_at - entry.content_at)
+						before[#before + 1] = archives.create_range_segment(entry.content_at, entry.next_at - entry.content_at)
 					end
 				end
 			end
@@ -306,6 +306,6 @@ return function(tools)
 	end
 
 	return archives.format({ tools = tools, codec = { name = "tar", needs_size = true, takes_pieces = true, has_links = true, has_programs = true, has_same_files = true, list = list, content = content, write = write, recognize = function(file, told)
-		return file.read_part({ from_byte = 0, count_bytes = BLOCK }, function(got) if got.is == "done" then told(results.done(is_header(got.value))) else told(got) end end)
+		return file.read_part({ from_byte = 0, count_bytes = BLOCK }, function(got) if got.is == "done" then told(results.success(is_header(got.value))) else told(got) end end)
 	end } })
 end

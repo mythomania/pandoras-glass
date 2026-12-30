@@ -31,8 +31,8 @@ local way = require("pdog.way")
 
 local M = {}
 
---: Options = { around = way.Around, language = Optional(String), saved = Map(String, json.Json) }
---: Encoded = { use = Function({ way.Around }, {}), earlier = Function({ String }, { Optional(String) }), read = Function({ Boolean, Function({ results.Result(Boolean), Optional(text_files.Read) }, {}) }, {}), replace = Function({ pieces.Pieces, text_files.Form, Function({ results.Result(Boolean), Boolean }, {}) }, {}), bytes = Function({ String }, { String }), is_known = Function({}, { Boolean }), begins = Function({ String }, { Boolean, Boolean }), read_in = Function({ String }, { String }), packed = Function({ String }, { Optional(String), encodings.Own, String }), ended = Function({ Optional(encodings.Own) }, {}), is_plain = Function({}, { Boolean }), reads_otherwise = Function({}, {}), on = Function({ Function({}, {}), Function({}, { Boolean }) }, {}), top = Function({ Optional(looks.Rule) }, { List(things.Thing) }), is_other = Function({}, { Boolean }), to_utf8 = Function({}, {}), actions = Function({ Function({ String, Function({}, {}) }, {}) }, {}), out = Function({ Map(String, json.Json) }, {}) }
+--: Options = { around = way.ViewerContext, language = Optional(String), saved = Map(String, json.Json) }
+--: Encoded = { use = Function({ way.ViewerContext }, {}), earlier = Function({ String }, { Optional(String) }), read = Function({ Boolean, Function({ results.Result(Boolean), Optional(text_files.Read) }, {}) }, {}), replace = Function({ pieces.PieceTree, text_files.Form, Function({ results.Result(Boolean), Boolean }, {}) }, {}), bytes = Function({ String }, { String }), is_known = Function({}, { Boolean }), begins = Function({ String }, { Boolean, Boolean }), read_in = Function({ String }, { String }), packed = Function({ String }, { Optional(String), encodings.EncodingInfo, String }), ended = Function({ Optional(encodings.EncodingInfo) }, {}), is_plain = Function({}, { Boolean }), reads_otherwise = Function({}, {}), on = Function({ Function({}, {}), Function({}, { Boolean }) }, {}), top = Function({ Optional(looks.Rule) }, { List(things.PageElement) }), is_other = Function({}, { Boolean }), to_utf8 = Function({}, {}), actions = Function({ Function({ String, Function({}, {}) }, {}) }, {}), out = Function({ Map(String, json.Json) }, {}) }
 
 local EXCERPT = 40
 
@@ -42,7 +42,7 @@ function M.new(o)
 	local around, saved, noted = o.around, o.saved, changes.new()
 	-- id: the encoding of what was read last. is_guess: nobody has said it. chosen: the person has. is_asked: the choice is seen, also if it isn't a guess.
 	local id, is_guess, chosen, is_asked = "utf-8", false, nil, false --: is(chosen, Optional(String))
-	local written, next_written = text_files.unwritten("utf-8"), nil --: is(next_written, Optional(encodings.Own))
+	local written, next_written = text_files.unwritten("utf-8"), nil --: is(next_written, Optional(encodings.EncodingInfo))
 	-- next_sample: what sample is once what was packed is in the file.
 	local sample, next_sample = "", ""
 	local said = saved.encoding
@@ -61,7 +61,7 @@ function M.new(o)
 		if not now then return bytes end
 		local content, own = text_files.decoded(bytes, now)
 		id, is_guess, written, sample = now, is_only_guess, own, text_files.sample(bytes)
-		noted:wrote("encoding")
+		noted:record_change("encoding")
 		return content
 	end
 	local function earlier(bytes)
@@ -73,7 +73,7 @@ function M.new(o)
 	end
 	-- take(bytes, is_last) -> whether to go on.
 	local function in_parts(is_again, take, told)
-		--: is(is_again, Boolean); is(take, Function({ String, Boolean }, { Boolean })); is(told, results.Told(Boolean))
+		--: is(is_again, Boolean); is(take, Function({ String, Boolean }, { Boolean })); is(told, results.ResultCallback(Boolean))
 		--: returns()
 		local read_parts = around.read_parts
 		if read_parts then return read_parts(is_again, take, told) end
@@ -81,9 +81,9 @@ function M.new(o)
 			--: is(read, results.Result(String))
 			if read.is ~= "done" then return told(read) end
 			take(read.value, true)
-			told(results.done(true))
+			told(results.success(true))
 		end
-		--: is(hear, results.Told(String))
+		--: is(hear, results.ResultCallback(String))
 		if is_again then around.read_again(hear) else around.read(hear) end
 	end
 	local function read_text(is_again, told)
@@ -104,7 +104,7 @@ function M.new(o)
 				if state == "again" then return start(reader.next_id()) end
 				local read = reader.finish()
 				id, is_guess, written, sample = read.id, read.is_guess or found ~= nil, read.written, read.sample
-				noted:wrote("encoding")
+				noted:record_change("encoding")
 				told(result, read)
 			end)
 		end
@@ -113,7 +113,7 @@ function M.new(o)
 
 	-- letter: the character that can't be written, or nil if it's about bytes that mean nothing.
 	local function why_not(to, letter, line)
-		--: is(to, encodings.Own); is(letter, Optional(String)); is(line, Optional(Number))
+		--: is(to, encodings.EncodingInfo); is(letter, Optional(String)); is(line, Optional(Number))
 		--: returns(String)
 		local name = text_files.label(to.id)
 		if not letter or letter == "" or not line then return "Can't save text typed next to bytes that are invalid in " .. name .. ". Remove those bytes, or save as UTF-8." end
@@ -122,7 +122,7 @@ function M.new(o)
 	-- What goes into the file, and in which form it is then; or nil and why not.
 	local function packed(content)
 		--: is(content, String)
-		--: returns(Optional(String), encodings.Own, String)
+		--: returns(Optional(String), encodings.EncodingInfo, String)
 		local to = next_written or written
 		local bytes, letter, line = text_files.encoded(content, to)
 		if bytes then
@@ -132,7 +132,7 @@ function M.new(o)
 		return nil, to, why_not(to, letter, line)
 	end
 	local function ended(form)
-		--: is(form, Optional(encodings.Own))
+		--: is(form, Optional(encodings.EncodingInfo))
 		--: returns()
 		local is_now_utf8 = form ~= nil and next_written ~= nil
 		next_written = nil
@@ -140,7 +140,7 @@ function M.new(o)
 		written, sample = form, next_sample
 		if not is_now_utf8 then return end
 		id, chosen, is_guess, is_asked = form.id, form.id, false, false
-		noted:wrote("encoding")
+		noted:record_change("encoding")
 	end
 
 	-- What the person sees and does -------------------------------------------------------------------------------------
@@ -149,11 +149,11 @@ function M.new(o)
 		--: is(new, String)
 		--: returns()
 		if new == id and not is_guess then return end
-		if new ~= id and is_unsaved and is_unsaved() then return around.say("Save or discard your changes first.") end
+		if new ~= id and is_unsaved and is_unsaved() then return around.show_message("Save or discard your changes first.") end
 		local is_other = new ~= id
 		chosen, id, is_guess, is_asked = new, new, false, true
-		noted:wrote("encoding")
-		around.keep()
+		noted:record_change("encoding")
+		around.on_state_changed()
 		if not is_other then return end
 		if changed then changed() end
 	end
@@ -163,7 +163,7 @@ function M.new(o)
 		--: returns(String)
 		local text, own = text_files.decoded(sample, one)
 		if own.broken > 0 then return text_files.label(one) .. " · doesn't fit" end
-		local short = texts.first((text:gsub("[%c ]+", " "):gsub("^ ", "")), EXCERPT)
+		local short = texts.first_characters((text:gsub("[%c ]+", " "):gsub("^ ", "")), EXCERPT)
 		return text_files.label(one) .. (short == "" and "" or " · " .. short)
 	end
 	local source = { count = function() return #text_files.encodings end, key_at = function(i)
@@ -192,7 +192,7 @@ function M.new(o)
 					told(result, is_unwritable)
 				end)
 			end
-			local bytes, form, why = packed(text_files.write(fields.text_of(content), ends))
+			local bytes, form, why = packed(text_files.write(fields.get_version_text(content), ends))
 			if not bytes then
 				ended(nil)
 				return told(results.failed(why), true)
@@ -207,16 +207,16 @@ function M.new(o)
 		end, read_in = read_in, packed = packed, ended = ended, is_plain = function() return id == "utf-8" and written.broken == 0 and not next_written end, reads_otherwise = function() if changed then changed() end end,
 		bytes = function(content)
 			local bytes = packed(content)
-			if not bytes then around.say("Saved as UTF-8: " .. text_files.label(written.id) .. " can't encode all of its characters.") end
+			if not bytes then around.show_message("Saved as UTF-8: " .. text_files.label(written.id) .. " can't encode all of its characters.") end
 			return bytes or content
 		end, on = function(changed_, is_unsaved_) changed, is_unsaved = changed_, is_unsaved_ end, top = function(rule)
 			noted:read("encoding")
-			local out = {} --: is(out, List(things.Thing))
+			local out = {} --: is(out, List(things.PageElement))
 			if not is_guess and not is_asked and written.broken == 0 then return out end
 			local count = written.broken
-			if is_guess then out[1] = { kind = "text", key = "encoding_said", look = rule, text = "Encoding guessed. If characters look wrong, choose another." } end
+			if is_guess then out[1] = { kind = "text", key = "encoding_said", style_rule = rule, text = "Encoding guessed. If characters look wrong, choose another." } end
 			if count > 0 then
-				out[#out + 1] = { kind = "text", key = "encoding_broken", look = rule, text = (count == 1 and "1 byte isn't" or count .. " bytes aren't") .. " valid in " .. text_files.label(id) .. ". Saving keeps " .. (count == 1 and "it" or "them") .. " as in the file." }
+				out[#out + 1] = { kind = "text", key = "encoding_broken", style_rule = rule, text = (count == 1 and "1 byte isn't" or count .. " bytes aren't") .. " valid in " .. text_files.label(id) .. ". Saving keeps " .. (count == 1 and "it" or "them") .. " as in the file." }
 			end
 			out[#out + 1] = { kind = "one_of", key = "encoding", label = "Encoding", source = source, value = id, set = choose }
 			return out
@@ -226,7 +226,7 @@ function M.new(o)
 		end, to_utf8 = function() next_written = text_files.unwritten("utf-8") end, actions = function(add)
 			add("change_encoding", function()
 				is_asked = true
-				noted:wrote("encoding")
+				noted:record_change("encoding")
 			end)
 		end, out = function(fields)
 			local now = chosen or is_guess and id

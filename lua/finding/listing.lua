@@ -14,20 +14,20 @@
 local property = require("finding.property")
 local results = require("results")
 
---: local Running = results.Running
+--: local Running = results.Operation
 --: Row = {
 --:   key = results.Key(String),
 --:   name = String,
 --:   properties = List(property.Property),
 --: }
---: Changes = {
+--: ListChanges = {
 --:   rows = List(Row),
---:   gone = List(String),
+--:   deleted_keys = List(String),
 --: }
 --: Listing = {
---:   list = results.ReadOnly(Function({ results.Told(results.Part(Row)) }, { Running })),
---:   find_one = results.ReadOnly(Function({ String, results.Told(Optional(Row)) }, { Running })),
---:   follow_changes = Optional(results.ReadOnly(Function({ results.Follower(Changes) }, { Running }))),
+--:   list = results.ReadOnly(Function({ results.ResultCallback(results.ListPage(Row)) }, { Running })),
+--:   find_one = results.ReadOnly(Function({ String, results.ResultCallback(Optional(Row)) }, { Running })),
+--:   follow_changes = Optional(results.ReadOnly(Function({ results.Follower(ListChanges) }, { Running }))),
 --: }
 
 return { PARENT = "parent_key" }

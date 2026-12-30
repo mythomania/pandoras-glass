@@ -17,7 +17,7 @@ local M = {}
 --:   size_bytes = Optional(Number),
 --: }
 -- Reads a part of a file: need(at, count, give): give(the bytes from `at`, counted from 0; fewer or "" if they can't be read). It may give at once.
---: Need = Function({ Number, Number, Function({ String }, {}) }, {})
+--: ByteRangeReader = Function({ Number, Number, Function({ String }, {}) }, {})
 --: Totals = {
 --:   parameters = Number,
 --:   size_bytes = Number,

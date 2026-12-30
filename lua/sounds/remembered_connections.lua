@@ -15,14 +15,14 @@ local sound_graph = require("sounds.sound_graph")
 
 --: local Thing = sound_graph.Thing
 --: local Identity = connection_keeper.Identity
---: local Remembered = connection_keeper.Remembered
+--: local Remembered = connection_keeper.SavedConnection
 --: local Looked = connection_keeper.Looked
 --: local Remembering = connection_keeper.Remembering
 --: local Changed = connection_keeper.Changed
---: local Keeper = connection_keeper.Keeper
+--: local Keeper = connection_keeper.ConnectionStore
 --: Options = {
 --:   graph = sound_graph.SoundGraph,
---:   tools = results.Tools,
+--:   event_loop = results.EventLoop,
 --:   read = Function({}, { List(Remembered) }),
 --:   write = Function({ List(Remembered) }, {}),
 --: }
@@ -33,37 +33,37 @@ local function application_of(thing)
 	--: is(thing, Thing)
 	--: returns(String)
 	-- The file is the last choice: many programs are started from the same one, such as an interpreter or Wine.
-	return thing.kind == "program" and (thing.application_id or thing.name == "" and thing.program_file) or thing.name
+	return thing.endpoint_type == "program" and (thing.application_id or thing.name == "" and thing.program_file) or thing.name
 end
 
 function M.identity_of(thing, graph)
 	--: is(thing, Thing); is(graph, sound_graph.Graph)
 	--: returns(Identity)
 	local application, has_others = application_of(thing), false
-	for _, other in ipairs(graph.things) do
-		if other.key ~= thing.key and other.gives == thing.gives and other.kind == thing.kind and application_of(other) == application then has_others = true end
+	for _, other in ipairs(graph.endpoints) do
+		if other.key ~= thing.key and other.is_source == thing.is_source and other.endpoint_type == thing.endpoint_type and application_of(other) == application then has_others = true end
 	end
-	local identity = { gives = thing.gives, kind = thing.kind, application = application, about = has_others and thing.about or nil, program_file = thing.program_file, icon_name = thing.icon_name, said = thing.about } --: is(identity, Identity)
+	local identity = { is_source = thing.is_source, endpoint_type = thing.endpoint_type, application = application, stream_description = has_others and thing.stream_description or nil, program_file = thing.program_file, icon_name = thing.icon_name, last_stream_description = thing.stream_description } --: is(identity, Identity)
 	return identity
 end
 
 function M.fits(identity, thing)
 	--: is(identity, Identity); is(thing, Thing)
 	--: returns(Boolean)
-	return thing.gives == identity.gives and thing.kind == identity.kind and application_of(thing) == identity.application and (identity.about == nil or identity.about == thing.about)
+	return thing.is_source == identity.is_source and thing.endpoint_type == identity.endpoint_type and application_of(thing) == identity.application and (identity.stream_description == nil or identity.stream_description == thing.stream_description)
 end
 
 local function is_same(a, b)
 	--: is(a, Identity); is(b, Identity)
 	--: returns(Boolean)
-	return a.gives == b.gives and a.kind == b.kind and a.application == b.application and a.about == b.about
+	return a.is_source == b.is_source and a.endpoint_type == b.endpoint_type and a.application == b.application and a.stream_description == b.stream_description
 end
 
-function M.keeper(opts)
+function M.create_connection_store(opts)
 	--: is(opts, Options)
 	--: returns(Keeper, Function({}, {}))
 	local graph, all = opts.graph, opts.read()
-	local following = nil --: is(following, Optional(results.Running))
+	local following = nil --: is(following, Optional(results.Operation))
 	-- The pairs of keys that were looked at, connected or not.
 	local handled = {} --: is(handled, Set(String))
 	local is_closed = false
@@ -72,14 +72,14 @@ function M.keeper(opts)
 		--: is(now, sound_graph.Graph)
 		--: returns()
 		local connected, live = {}, {} --: is(connected, Set(String)); is(live, Set(String))
-		for _, line in ipairs(now.lines) do connected[line.from .. ">" .. line.to] = true end
+		for _, line in ipairs(now.lines) do connected[line.source_key .. ">" .. line.destination_key] = true end
 		for _, one in ipairs(all) do
-			for _, giver in ipairs(now.things) do
-				if not M.fits(one.from, giver) then continue end
+			for _, giver in ipairs(now.endpoints) do
+				if not M.fits(one.source, giver) then continue end
 				-- By the taker's process, or all as one where none is known: whether any of its things that fit has this giver or was looked at with it, and the first one.
 				local served, first = {}, {} --: is(served, Map(Number, Boolean)); is(first, Map(Number, Thing))
-				for _, taker in ipairs(now.things) do
-					if not M.fits(one.to, taker) then continue end
+				for _, taker in ipairs(now.endpoints) do
+					if not M.fits(one.destination, taker) then continue end
 					local pair, process = giver.key .. ">" .. taker.key, taker.process_number or 0
 					live[pair] = true
 					served[process] = served[process] or handled[pair] == true or connected[pair] == true
@@ -87,7 +87,7 @@ function M.keeper(opts)
 					if not before or taker.key < before.key then first[process] = taker end
 				end
 				for process, taker in pairs(first) do
-					if not served[process] then graph.connect({ from = giver.key, to = taker.key }, function() end) end
+					if not served[process] then graph.connect({ source_key = giver.key, destination_key = taker.key }, function() end) end
 				end
 			end
 		end
@@ -95,7 +95,7 @@ function M.keeper(opts)
 	end
 	local function look()
 		if is_closed or #all == 0 then return end
-		graph.look(function(looked)
+		graph.read_graph(function(looked)
 			-- A server that isn't there is looked at again when the following starts anew.
 			if looked.is ~= "done" or is_closed then return end
 			apply(looked.value)
@@ -103,12 +103,12 @@ function M.keeper(opts)
 	end
 	local function follow()
 		if following or is_closed or #all == 0 then return end
-		following = graph.follow({ started = look, heard = look, interrupted = function() handled = {} end })
+		following = graph.follow({ started = look, on_event = look, interrupted = function() handled = {} end })
 	end
 	local function rest()
 		local running = following
 		if running and #all == 0 then
-			running.stop()
+			running.cancel()
 			following = nil
 		end
 	end
@@ -119,12 +119,12 @@ function M.keeper(opts)
 		--: returns()
 		local all_now = {} --: is(all_now, List(results.Follower(Changed)))
 		for follower in pairs(followers) do all_now[#all_now + 1] = follower end
-		for _, follower in ipairs(all_now) do if followers[follower] then follower.heard({}) end end
+		for _, follower in ipairs(all_now) do if followers[follower] then follower.on_event({}) end end
 	end
 	local function has(new)
 		--: is(new, Remembered)
 		--: returns(Boolean)
-		for _, one in ipairs(all) do if is_same(one.from, new.from) and is_same(one.to, new.to) then return true end end
+		for _, one in ipairs(all) do if is_same(one.source, new.source) and is_same(one.destination, new.destination) then return true end end
 		return false
 	end
 	local function fitting(things)
@@ -134,36 +134,36 @@ function M.keeper(opts)
 		for i, one in ipairs(all) do
 			local from_keys, to_keys = {}, {} --: is(from_keys, List(String)); is(to_keys, List(String))
 			for _, thing in ipairs(things) do
-				if M.fits(one.from, thing) then from_keys[#from_keys + 1] = thing.key end
-				if M.fits(one.to, thing) then to_keys[#to_keys + 1] = thing.key end
+				if M.fits(one.source, thing) then from_keys[#from_keys + 1] = thing.key end
+				if M.fits(one.destination, thing) then to_keys[#to_keys + 1] = thing.key end
 			end
-			looked.remembered[i] = { from = one.from, to = one.to, from_keys = from_keys, to_keys = to_keys }
+			looked.remembered[i] = { source = one.source, destination = one.destination, from_keys = from_keys, to_keys = to_keys }
 		end
 		return looked
 	end
 
-	local keeper = { graph = graph, look = function(told)
-		--: is(told, results.Told(Looked))
-		return graph.look(function(looked)
-			if looked.is == "done" then return told(results.done(fitting(looked.value.things))) end
-			told(results.done(fitting({})))
+	local keeper = { graph = graph, read_connections = function(told)
+		--: is(told, results.ResultCallback(Looked))
+		return graph.read_graph(function(looked)
+			if looked.is == "done" then return told(results.success(fitting(looked.value.endpoints))) end
+			told(results.success(fitting({})))
 		end)
 	end, follow = function(follower)
 		--: is(follower, results.Follower(Changed))
 		followers[follower] = true
-		opts.tools.wake(function() if followers[follower] then follower.started({ can_have_missed_some = false }) end end, opts.tools.now_ms())
-		return { stop = function() followers[follower] = nil end, follow_progress = nil }
+		opts.event_loop.schedule(function() if followers[follower] then follower.started({ can_have_missed_events = false }) end end, opts.event_loop.now_ms())
+		return { cancel = function() followers[follower] = nil end, follow_progress = nil }
 	end, remember = function(pair, told)
-		--: is(pair, sound_graph.Pair); is(told, results.Told(Remembering))
-		return graph.look(function(looked)
-			if looked.is ~= "done" then return told(results.failed(results.why(looked))) end
+		--: is(pair, sound_graph.Pair); is(told, results.ResultCallback(Remembering))
+		return graph.read_graph(function(looked)
+			if looked.is ~= "done" then return told(results.failed(results.error_message_from_result(looked))) end
 			local from, to = nil, nil --: is(from, Optional(Thing)); is(to, Optional(Thing))
-			for _, thing in ipairs(looked.value.things) do
-				if thing.key == pair.from then from = thing end
-				if thing.key == pair.to then to = thing end
+			for _, thing in ipairs(looked.value.endpoints) do
+				if thing.key == pair.source_key then from = thing end
+				if thing.key == pair.destination_key then to = thing end
 			end
 			if not from or not to then return told(results.failed("it is no longer there")) end
-			local new = { from = M.identity_of(from, looked.value), to = M.identity_of(to, looked.value) } --: is(new, Remembered)
+			local new = { source = M.identity_of(from, looked.value), destination = M.identity_of(to, looked.value) } --: is(new, Remembered)
 			local remembering = { kept = new, is_new = not has(new) } --: is(remembering, Remembering)
 			if remembering.is_new then
 				all[#all + 1] = new
@@ -174,10 +174,10 @@ function M.keeper(opts)
 				look()
 				tell()
 			end
-			told(results.done(remembering))
+			told(results.success(remembering))
 		end)
-	end, add = function(remembered, told)
-		--: is(remembered, Remembered); is(told, results.Told(results.Nothing))
+	end, add_connection = function(remembered, told)
+		--: is(remembered, Remembered); is(told, results.ResultCallback(results.NoValue))
 		if not has(remembered) then
 			all[#all + 1] = remembered
 			opts.write(all)
@@ -185,22 +185,22 @@ function M.keeper(opts)
 			look()
 			tell()
 		end
-		return results.later(opts.tools, told, results.nothing)
+		return results.deliver_later(opts.event_loop, told, results.success_without_value)
 	end, forget = function(remembered, told)
-		--: is(remembered, Remembered); is(told, results.Told(results.Nothing))
+		--: is(remembered, Remembered); is(told, results.ResultCallback(results.NoValue))
 		for i = #all, 1, -1 do
 			local one = all[i]
-			if one and is_same(one.from, remembered.from) and is_same(one.to, remembered.to) then table.remove(all, i) end
+			if one and is_same(one.source, remembered.source) and is_same(one.destination, remembered.destination) then table.remove(all, i) end
 		end
 		opts.write(all)
 		rest()
 		tell()
-		return results.later(opts.tools, told, results.nothing)
+		return results.deliver_later(opts.event_loop, told, results.success_without_value)
 	end } --: is(keeper, Keeper)
 	return keeper, function()
 		is_closed = true
 		local running = following
-		if running then running.stop() end
+		if running then running.cancel() end
 		following = nil
 	end
 end

@@ -27,17 +27,17 @@ return function(o)
 	local function read(at)
 		--: is(at, String)
 		--: returns(Optional(addresses.Address), Optional(addresses.Address))
-		local place = disk.place_of(at)
+		local place = disk.remote_location_from_address(at)
 		local opened = place and addresses.read(place.address, true)
 		if not place or not opened then return nil, nil end
-		return addresses.below(opened, place.names), opened
+		return addresses.append_names(opened, place.names), opened
 	end
 	local places = { shown = function(at)
 		local own = read(at)
-		return own and addresses.shown(own)
+		return own and addresses.display_text_from_address(own)
 	end, name = function(at)
 		local own = read(at)
-		return own and addresses.name_of(own)
+		return own and addresses.folder_name_from_address(own)
 	end, server_of = function(at)
 		local own = read(at)
 		return own and addresses.server_of(own)
@@ -49,9 +49,9 @@ return function(o)
 		if not own then return nil end
 		local state = o.remote.state(addresses.server_of(own))
 		if state.is == "connecting" then return "Connecting to “" .. own.host .. "”…" end
-		if state.is == "away" then return state.why .. " To try again: “Reconnect”." end
+		if state.is == "away" then return state.error_message .. " To try again: “Reconnect”." end
 		return nil
-	end, folder = function(address) return o.remote.folder_at(address) end, actions = function(at, name, is_folder, say)
+	end, folder = function(address) return o.remote.folder_from_address(address) end, actions = function(at, name, is_folder, say)
 		local own, opened = read(at)
 		local out = {} --: is(out, List(Action))
 		if not own or not opened then return out end

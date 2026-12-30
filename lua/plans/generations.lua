@@ -16,11 +16,11 @@ local M = {}
 function M.list(runner, profile, steps, fail, next_)
 	--: is(runner, running.Runner)
 	--: is(profile, String)
-	--: is(steps, results.Steps)
-	--: is(fail, Function({ results.Trouble }, {}))
+	--: is(steps, results.OperationSequence)
+	--: is(fail, Function({ results.ErrorResult }, {}))
 	--: is(next_, Function({ List(Generation) }, {}))
 	--: returns()
-	running.look(runner, steps, nix_env.call({ nix_env.raw("--profile"), nix_env.raw(profile), nix_env.list_generations() }), fail, function(output)
+	running.run_read_only(runner, steps, nix_env.call({ nix_env.raw("--profile"), nix_env.raw(profile), nix_env.list_generations() }), fail, function(output)
 		local all = {} --: is(all, List(Generation))
 		for line in output:gmatch("[^\n]+") do
 			local number, day, time, rest = line:match("^%s*(%d+)%s+(%d+%-%d+%-%d+) (%d+:%d+:%d+)(.*)$")
@@ -32,7 +32,7 @@ function M.list(runner, profile, steps, fail, next_)
 	end)
 end
 
-function M.is_busy(said)
+function M.is_lock_error(said)
 	--: is(said, String)
 	--: returns(Boolean)
 	return said:find("database is locked", 1, true) ~= nil or said:find("is busy", 1, true) ~= nil

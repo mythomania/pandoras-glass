@@ -33,11 +33,11 @@ local wire = require("dbus.wire")
 
 local M = {}
 
---: local Object = services.Object
+--: local Object = services.ObjectProxy
 --: local Value = values.Value
 
 local function take(got, signature, read)
-	--: is(got, messages.Got)
+	--: is(got, messages.ReceivedMessage)
 	--: is(signature, String)
 	local sent = got.message.signature
 	if sent ~= signature then return nil, problems.new("unfit", ("it sent %q, but its description says %q"):format(sent, signature)) end
@@ -59,7 +59,7 @@ end
 function M.read(object, interface, property, signature, read, options, done)
 	--: is(object, Object)
 	--: is(signature, String)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: returns(Function({}, {}))
 	return object.read(interface, property, options, function(got, problem)
 		if not got then return done(nil, problem) end
@@ -72,7 +72,7 @@ function M.read(object, interface, property, signature, read, options, done)
 	end)
 end
 
-function M.hear(object, interface, member, signature, read, heard)
+function M.subscribe_to_signal(object, interface, member, signature, read, heard)
 	--: is(object, Object)
 	--: is(member, String)
 	--: returns(Function({}, {}))
@@ -85,20 +85,20 @@ end
 function M.write(object, interface, property, signature, write, options, done)
 	--: is(object, Object)
 	--: is(interface, String)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return object.write(interface, property, signature, write, options, function(got, problem)
 		if not got then return done(nil, problem) end
-		done(take(got, "", M.nothing))
+		done(take(got, "", M.read_empty_reply))
 	end)
 end
 
 -- What comes back from a call that has no results, and how nothing is read and written.
---: Nothing = { is_done = Boolean }
-function M.nothing(_)
+--: EmptyReply = { is_done = Boolean }
+function M.read_empty_reply(_)
 	local nothing = { is_done = true }
-	--: is(nothing, Nothing)
+	--: is(nothing, EmptyReply)
 	return nothing
 end
 function M.write_nothing(_) end
@@ -155,12 +155,12 @@ function reading.u(from)
 end
 function reading.x(from)
 	--: is(from, wire.Reader)
-	--: returns(wire.Whole)
+	--: returns(wire.Integer64)
 	return from:x()
 end
 function reading.t(from)
 	--: is(from, wire.Reader)
-	--: returns(wire.Whole)
+	--: returns(wire.Integer64)
 	return from:t()
 end
 function reading.d(from)
@@ -230,13 +230,13 @@ function writing.u(to, value)
 end
 function writing.x(to, value)
 	--: is(to, wire.Writer)
-	--: is(value, wire.Whole)
+	--: is(value, wire.Integer64)
 	--: returns()
 	to:x(value)
 end
 function writing.t(to, value)
 	--: is(to, wire.Writer)
-	--: is(value, wire.Whole)
+	--: is(value, wire.Integer64)
 	--: returns()
 	to:t(value)
 end
@@ -282,7 +282,7 @@ function writing.ay(to, value)
 	--: returns()
 	to:ay(value)
 end
-M.reading, M.writing = reading, writing
+M.readers, M.writing = reading, writing
 
 local function signature_of(args)
 	--: is(args, List(descriptions.Arg))
@@ -301,7 +301,7 @@ local function reader_of(args)
 		local list = {}
 		--: is(list, List(Value))
 		for place, arg in ipairs(args) do
-			local one, why = types.one(arg.signature)
+			local one, why = types.parse_single_type(arg.signature)
 			if not one then error(why or "", 0) end
 			list[place] = values.read(from, one)
 		end
@@ -314,15 +314,15 @@ function M.dynamic(object, interface, callable, arguments, options, done)
 	--: is(interface, String)
 	--: is(callable, descriptions.Callable)
 	--: is(arguments, List(Value))
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(Value)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	local ask = { interface = interface, member = callable.name, signature = signature_of(callable.inputs), within = options.within, no_start = options.no_start,
+	local ask = { interface = interface, member = callable.name, signature = signature_of(callable.inputs), timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, silent = callable.is_silent, write = function(to)
 			--: is(to, wire.Writer)
 			if #arguments ~= #callable.inputs then error(("%s takes %d arguments, not %d"):format(callable.name, #callable.inputs, #arguments), 0) end
 			for place, arg in ipairs(callable.inputs) do
-				local one, why = types.one(arg.signature)
+				local one, why = types.parse_single_type(arg.signature)
 				local value = arguments[place]
 				if not one or not value then error(why or "", 0) end
 				values.write(to, one, value)
@@ -338,7 +338,7 @@ function M.dynamic_signal(object, interface, signal, heard)
 	--: is(signal, descriptions.Signal)
 	--: is(heard, Function({ Optional(List(Value)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return M.hear(object, interface, signal.name, signature_of(signal.args), reader_of(signal.args), heard)
+	return M.subscribe_to_signal(object, interface, signal.name, signature_of(signal.args), reader_of(signal.args), heard)
 end
 
 return M

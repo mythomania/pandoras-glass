@@ -22,7 +22,7 @@ local sounds_watched = require("media.sounds_watched")
 --: PictureFinder_measure_similarity = { does = "finding.PictureFinder.measure_similarity", on = finding.PictureFinder, given = Pair, result = Optional(results.Result(Number)) }
 --: SceneFinder_find_scene_changes = { does = "finding.SceneFinder.find_scene_changes", on = finding.SceneFinder, given = finding.SceneSearch, result = Optional(results.Result(List(finding.SceneChange))) }
 --: Call = OneOf(SoundFinder_find_silence, SoundFinder_measure_loudness, PictureFinder_find_inside, PictureFinder_measure_similarity, SceneFinder_find_scene_changes, pictures_watched.Call, sounds_watched.Call)
---: Watcher = { began = watching.Began(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
+--: Watcher = { began = watching.CallStartedCallback(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
 --: Visitor = { SoundFinder = Optional(Function({ finding.SoundFinder }, {})), PictureFinder = Optional(Function({ finding.PictureFinder }, {})), SceneFinder = Optional(Function({ finding.SceneFinder }, {})), PictureSource = Optional(Function({ pictures.PictureSource }, {})), SoundSource = Optional(Function({ sounds.SoundSource }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
@@ -46,17 +46,17 @@ local function images_watcher(watcher)
 end
 local function kind_images_Frame(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(images.Frame, images.Frame))
+	--: returns(watching.ValueWrapper(images.Frame, images.Frame))
 	return images_watched.kinds.Frame(images_watcher(watcher))
 end
 local function kind_images_Image(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(images.Image, images_watched.Image))
+	--: returns(watching.ValueWrapper(images.Image, images_watched.Image))
 	return images_watched.kinds.Image(images_watcher(watcher))
 end
 local function kind_images_Color(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(images.Color, images.Color))
+	--: returns(watching.ValueWrapper(images.Color, images.Color))
 	return images_watched.kinds.Color(images_watcher(watcher))
 end
 
@@ -90,7 +90,7 @@ local function walk_pictures_PictureSource(value, visitor)
 end
 local function kind_pictures_PictureSource(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(pictures.PictureSource, pictures.PictureSource))
+	--: returns(watching.ValueWrapper(pictures.PictureSource, pictures.PictureSource))
 	return pictures_watched.kinds.PictureSource(pictures_watcher(watcher))
 end
 
@@ -112,14 +112,14 @@ local function walk_sounds_SoundSource(value, visitor)
 end
 local function kind_sounds_SoundSource(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(sounds.SoundSource, sounds.SoundSource))
+	--: returns(watching.ValueWrapper(sounds.SoundSource, sounds.SoundSource))
 	return sounds_watched.kinds.SoundSource(sounds_watcher(watcher))
 end
 
 function kinds.Silence(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(finding.Silence, finding.Silence))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(finding.Silence, finding.Silence))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Silence(value)
 	--: is(value, finding.Silence)
@@ -129,7 +129,7 @@ end
 
 function kinds.SilenceSearch(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(finding.SilenceSearch, finding.SilenceSearch))
+	--: returns(watching.ValueWrapper(finding.SilenceSearch, finding.SilenceSearch))
 	local function unwrap(value)
 		--: is(value, finding.SilenceSearch)
 		--: returns(finding.SilenceSearch)
@@ -144,7 +144,7 @@ function kinds.SilenceSearch(watcher)
 			at_least_seconds = value.at_least_seconds,
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.SilenceSearch(value)
 	--: is(value, finding.SilenceSearch)
@@ -160,8 +160,8 @@ end
 
 function kinds.Loudness(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(finding.Loudness, finding.Loudness))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(finding.Loudness, finding.Loudness))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Loudness(value)
 	--: is(value, finding.Loudness)
@@ -171,7 +171,7 @@ end
 
 function kinds.SoundFinder(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(finding.SoundFinder, finding.SoundFinder))
+	--: returns(watching.ValueWrapper(finding.SoundFinder, finding.SoundFinder))
 	local function unwrap(value)
 		--: is(value, finding.SoundFinder)
 		--: returns(finding.SoundFinder)
@@ -189,15 +189,15 @@ function kinds.SoundFinder(watcher)
 			most_off_seconds = value.most_off_seconds,
 			most_off_decibels = value.most_off_decibels,
 			find_silence = function(given, told)
-			local given_noted = kinds.SilenceSearch(watcher).note(given)
-			return watching.called(function(own_told) return own_find_silence(kinds.SilenceSearch(watcher).unwrap(given), own_told) end, watching.list(kinds.Silence(watcher)), watcher.began, function(result)
+			local given_noted = kinds.SilenceSearch(watcher).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_find_silence(kinds.SilenceSearch(watcher).unwrap(given), own_told) end, watching.list(kinds.Silence(watcher)), watcher.began, function(result)
 				local call = { does = "finding.SoundFinder.find_silence", on = on(), given = given_noted, result = result } --: is(call, SoundFinder_find_silence)
 				return call
 			end)(told)
 		end,
 			measure_loudness = function(given, told)
-			local given_noted = kind_sounds_SoundSource(watcher).note(given)
-			return watching.called(function(own_told) return own_measure_loudness(kind_sounds_SoundSource(watcher).unwrap(given), own_told) end, kinds.Loudness(watcher), watcher.began, function(result)
+			local given_noted = kind_sounds_SoundSource(watcher).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_measure_loudness(kind_sounds_SoundSource(watcher).unwrap(given), own_told) end, kinds.Loudness(watcher), watcher.began, function(result)
 				local call = { does = "finding.SoundFinder.measure_loudness", on = on(), given = given_noted, result = result } --: is(call, SoundFinder_measure_loudness)
 				return call
 			end)(told)
@@ -207,7 +207,7 @@ function kinds.SoundFinder(watcher)
 		SoundFinder_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.SoundFinder(value)
 	--: is(value, finding.SoundFinder)
@@ -224,14 +224,14 @@ end
 
 function kinds.BorderSearch(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(finding.BorderSearch, BorderSearch))
+	--: returns(watching.ValueWrapper(finding.BorderSearch, BorderSearch))
 	local function note(value)
 		--: is(value, finding.BorderSearch)
 		--: returns(BorderSearch)
-		local own = { image = kind_images_Image(watcher).note(value.image), color = value.color, tolerance = value.tolerance } --: is(own, BorderSearch)
+		local own = { image = kind_images_Image(watcher).create_observed_value(value.image), color = value.color, tolerance = value.tolerance } --: is(own, BorderSearch)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.BorderSearch(value)
 	--: is(value, BorderSearch)
@@ -241,8 +241,8 @@ end
 
 function kinds.Inside(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(finding.Inside, finding.Inside))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(finding.Inside, finding.Inside))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Inside(value)
 	--: is(value, finding.Inside)
@@ -252,14 +252,14 @@ end
 
 function kinds.Pair(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(finding.Pair, Pair))
+	--: returns(watching.ValueWrapper(finding.Pair, Pair))
 	local function note(value)
 		--: is(value, finding.Pair)
 		--: returns(Pair)
-		local own = { one = kind_images_Image(watcher).note(value.one), other = kind_images_Image(watcher).note(value.other) } --: is(own, Pair)
+		local own = { one = kind_images_Image(watcher).create_observed_value(value.one), other = kind_images_Image(watcher).create_observed_value(value.other) } --: is(own, Pair)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.Pair(value)
 	--: is(value, Pair)
@@ -269,7 +269,7 @@ end
 
 function kinds.PictureFinder(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(finding.PictureFinder, finding.PictureFinder))
+	--: returns(watching.ValueWrapper(finding.PictureFinder, finding.PictureFinder))
 	local function unwrap(value)
 		--: is(value, finding.PictureFinder)
 		--: returns(finding.PictureFinder)
@@ -286,15 +286,15 @@ function kinds.PictureFinder(watcher)
 			name = value.name,
 			most_off = value.most_off,
 			find_inside = function(given, told)
-			local given_noted = kinds.BorderSearch(watcher).note(given)
-			return watching.called(function(own_told) return own_find_inside(kinds.BorderSearch(watcher).unwrap(given), own_told) end, kinds.Inside(watcher), watcher.began, function(result)
+			local given_noted = kinds.BorderSearch(watcher).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_find_inside(kinds.BorderSearch(watcher).unwrap(given), own_told) end, kinds.Inside(watcher), watcher.began, function(result)
 				local call = { does = "finding.PictureFinder.find_inside", on = on(), given = given_noted, result = result } --: is(call, PictureFinder_find_inside)
 				return call
 			end)(told)
 		end,
 			measure_similarity = function(given, told)
-			local given_noted = kinds.Pair(watcher).note(given)
-			return watching.called(function(own_told) return own_measure_similarity(kinds.Pair(watcher).unwrap(given), own_told) end, watching.number, watcher.began, function(result)
+			local given_noted = kinds.Pair(watcher).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_measure_similarity(kinds.Pair(watcher).unwrap(given), own_told) end, watching.number, watcher.began, function(result)
 				local call = { does = "finding.PictureFinder.measure_similarity", on = on(), given = given_noted, result = result } --: is(call, PictureFinder_measure_similarity)
 				return call
 			end)(told)
@@ -304,7 +304,7 @@ function kinds.PictureFinder(watcher)
 		PictureFinder_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.PictureFinder(value)
 	--: is(value, finding.PictureFinder)
@@ -321,8 +321,8 @@ end
 
 function kinds.SceneChange(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(finding.SceneChange, finding.SceneChange))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(finding.SceneChange, finding.SceneChange))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.SceneChange(value)
 	--: is(value, finding.SceneChange)
@@ -332,7 +332,7 @@ end
 
 function kinds.SceneSearch(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(finding.SceneSearch, finding.SceneSearch))
+	--: returns(watching.ValueWrapper(finding.SceneSearch, finding.SceneSearch))
 	local function unwrap(value)
 		--: is(value, finding.SceneSearch)
 		--: returns(finding.SceneSearch)
@@ -347,7 +347,7 @@ function kinds.SceneSearch(watcher)
 			pictures_per_second = value.pictures_per_second,
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.SceneSearch(value)
 	--: is(value, finding.SceneSearch)
@@ -363,7 +363,7 @@ end
 
 function kinds.SceneFinder(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(finding.SceneFinder, finding.SceneFinder))
+	--: returns(watching.ValueWrapper(finding.SceneFinder, finding.SceneFinder))
 	local function unwrap(value)
 		--: is(value, finding.SceneFinder)
 		--: returns(finding.SceneFinder)
@@ -379,8 +379,8 @@ function kinds.SceneFinder(watcher)
 			name = value.name,
 			most_off = value.most_off,
 			find_scene_changes = function(given, told)
-			local given_noted = kinds.SceneSearch(watcher).note(given)
-			return watching.called(function(own_told) return own_find_scene_changes(kinds.SceneSearch(watcher).unwrap(given), own_told) end, watching.list(kinds.SceneChange(watcher)), watcher.began, function(result)
+			local given_noted = kinds.SceneSearch(watcher).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_find_scene_changes(kinds.SceneSearch(watcher).unwrap(given), own_told) end, watching.list(kinds.SceneChange(watcher)), watcher.began, function(result)
 				local call = { does = "finding.SceneFinder.find_scene_changes", on = on(), given = given_noted, result = result } --: is(call, SceneFinder_find_scene_changes)
 				return call
 			end)(told)
@@ -390,7 +390,7 @@ function kinds.SceneFinder(watcher)
 		SceneFinder_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.SceneFinder(value)
 	--: is(value, finding.SceneFinder)

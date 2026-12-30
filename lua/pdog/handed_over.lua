@@ -12,7 +12,7 @@ local values = require("web.values")
 
 local M = {}
 
---: Dropped = { given = selections.Given, spot = Optional(presentations.Spot) }
+--: Dropped = { given = selections.DataOffer, spot = Optional(presentations.Spot) }
 
 function M.read(text, later)
 	--: is(text, String); is(later, Function({ Function({}, {}) }, {}))

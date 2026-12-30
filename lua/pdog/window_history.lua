@@ -57,7 +57,7 @@ function M.new(o)
 	--: is(o, Options)
 	--: returns(Past)
 	local record = o.record
-	local stamps = weak.create() --: is(stamps, weak.Weak(Change, Stamp))
+	local stamps = weak.create() --: is(stamps, weak.WeakTable(Change, Stamp))
 	local count, last_order, is_restored = 0, 0, false
 	local opened_at = record and record.unix_time() or 0
 	-- The id of the step that was the last one done before the last jump.

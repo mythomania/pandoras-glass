@@ -43,7 +43,7 @@ return function(o)
 		o.exit(asks.EXIT.wrong)
 	end
 	return function(action, given, state, more)
-		local directory = state and on_disk.written(state)
+		local directory = state and on_disk.path_from_native_path(state)
 		if state and not directory then refuse("Not a valid folder path for state=: " .. state .. ".") end
 		if not directory then
 			local state_home = o.environment("XDG_STATE_HOME") or ""
@@ -60,7 +60,7 @@ return function(o)
 			local there = {} --: is(there, List(String))
 			for _, one in ipairs({ folder, unpack(place.other_paths()) }) do
 				local path = one .. "/asked/answer.socket"
-				if on_disk.kind(path) then there[#there + 1] = path end
+				if on_disk.find_file_type(path) then there[#there + 1] = path end
 			end
 			return there
 		end
@@ -84,7 +84,7 @@ return function(o)
 			for _, one in ipairs(more or {}) do if not one:find("^%l+=") then fields.thing = one break end end
 		end
 		local thing = fields.thing
-		if type(thing) == "string" then fields.thing = on_disk.written(thing) or thing end
+		if type(thing) == "string" then fields.thing = on_disk.path_from_native_path(thing) or thing end
 		local ticket = (files.random(8):gsub(".", function(one) return ("%02x"):format(one:byte() or 0) end))
 		local ok, trouble = on_disk.make_private(folder)
 		if ok then ok, trouble = on_disk.make_private(folder .. "/asked") end
@@ -147,14 +147,14 @@ return function(o)
 			repeat
 				answer, trouble = await(socket_at(turn), ticket, 0)
 				turn = turn + 1
-				local is_waiting = not answer and on_disk.kind(carried) ~= nil
+				local is_waiting = not answer and on_disk.find_file_type(carried) ~= nil
 				if is_waiting then
 					socket.wait(AGAIN_MS)
 					left, within = left - AGAIN_MS, within - AGAIN_MS
 				end
 			until not is_waiting or trouble ~= "nobody is there" or within <= 0
-			if not answer and not on_disk.kind(carried) then answer, trouble = result_of_taken(), "the app ended first" end
-			if answer or not on_disk.kind(carried) or left <= 0 then break end
+			if not answer and not on_disk.find_file_type(carried) then answer, trouble = result_of_taken(), "the app ended first" end
+			if answer or not on_disk.find_file_type(carried) or left <= 0 then break end
 		end
 		local said, text = (answer or ""):match("^(%d+)\n(.*)$")
 		local status = said and tonumber(said)

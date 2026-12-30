@@ -30,7 +30,7 @@ local texts = require("unicode.texts")
 local M = {}
 
 --: Hit = { name = String, is_folder = Boolean, folder_names = List(String), title = Optional(String) }
---: Known = { whole = Function({ Function({ Boolean }, {}) }, { results.Running }), is_whole = Function({}, { Boolean }), find = Function({ List(String), Optional(Boolean) }, { List(Hit) }) }
+--: Known = { whole = Function({ Function({ Boolean }, {}) }, { results.Operation }), is_whole = Function({}, { Boolean }), find = Function({ List(String), Optional(Boolean) }, { List(Hit) }) }
 --: Titled = { of = Function({ String }, { Optional(String) }), reads = Function({ String }, { Boolean }), read = Function({ String, String }, { Optional(String) }) }
 --: local Rules = left_out.Rules
 --: KnownNames = { of = Function({ String, folders.Folder, Optional(Rules) }, { Optional(Known) }), is_titled = Function({ String }, { Boolean }) }
@@ -41,9 +41,9 @@ local M = {}
 --: Listed = { folder_names = List(String), names = List(String), is_folder = Set(Number), folded = String, starts = List(Number), listed_at = Number, changed_at = Optional(Number), has_folders = Boolean, rules = Optional(String),
 --:     titles = Map(Number, String), titles_folded = Optional(String), title_starts = List(Number), versions = Map(Number, String), has_read = Boolean }
 -- by_path: the folders in it, by their path from it, "" for itself. count: of all names. used: when it was last asked for, as a number that grows
---: Root = { by_path = Map(String, Listed), count = Number, is_whole = Boolean, is_looking = Boolean, looked_ms = Number, used = Number, running = Optional(results.Running), waiting = List(Function({ Boolean }, {})) }
---: Tools = { now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}) }
---: extends(Tools, results.Tools)
+--: Root = { by_path = Map(String, Listed), count = Number, is_whole = Boolean, is_looking = Boolean, looked_ms = Number, used = Number, running = Optional(results.Operation), waiting = List(Function({ Boolean }, {})) }
+--: Tools = { now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}) }
+--: extends(Tools, results.EventLoop)
 --: Options = { tools = Tools, listing = Optional(Function({ Boolean }, {})), titled = Optional(Function({ String }, { Optional(Titled) })) }
 --: ToRead = { at = Number, path = String, file = files.File }
 --: Counted = { count = Number }
@@ -66,8 +66,8 @@ function M.new(o)
 	-- Lists what has to be listed again, into `new`, and tells whether all of it could be: false if it's too much or can't be read.
 	local function look(root, path, folder_names, list, changed_at, new, steps, counted, rules, is_forced, titled, next_)
 		--: is(rules, Optional(Rules)); is(is_forced, Boolean); is(titled, Optional(Titled))
-		--: is(root, Root); is(path, String); is(folder_names, List(String)); is(list, Function({ results.Told(results.Part(folders.Entry)) }, { results.Running })); is(changed_at, Optional(Number))
-		--: is(new, Map(String, Listed)); is(steps, results.Steps); is(counted, Counted); is(next_, Function({ Boolean }, {}))
+		--: is(root, Root); is(path, String); is(folder_names, List(String)); is(list, Function({ results.ResultCallback(results.ListPage(folders.Entry)) }, { results.Operation })); is(changed_at, Optional(Number))
+		--: is(new, Map(String, Listed)); is(steps, results.OperationSequence); is(counted, Counted); is(next_, Function({ Boolean }, {}))
 		--: returns()
 		local was = root.by_path[path]
 		if was and not is_forced and not was.rules and not was.has_folders and (not was.has_read or tools.unix_time() - was.listed_at < READ_S) and changed_at and was.changed_at == changed_at and changed_at < was.listed_at - NEAR_S then
@@ -75,7 +75,7 @@ function M.new(o)
 			return next_(true)
 		end
 		local listed_at = tools.unix_time()
-		steps.now(results.list_all(list, function(all)
+		steps.set_current_operation(results.list_all(list, function(all)
 			--: is(all, results.Result(List(folders.Entry)))
 			if all.is ~= "done" then return next_(all.is == "failed" and path ~= "") end
 			local entries = all.value
@@ -94,7 +94,7 @@ function M.new(o)
 					local entry = entries[i]
 					if not entry then break end
 					if i % 256 == 0 and tools.now_ms() >= until_ms then
-						return tools.wake(function() if steps.is_stopped() then next_(false) else fold(i) end end, tools.now_ms())
+						return tools.schedule(function() if steps.is_stopped() then next_(false) else fold(i) end end, tools.now_ms())
 					end
 					local folded = texts.fold(entry.name)
 					names[i], lines[i + 1], starts[i], at = entry.name, folded, at, at + #folded + 1
@@ -118,7 +118,7 @@ function M.new(o)
 				--: returns()
 				local one = to_read[k]
 				if not one or not titled then return finish() end
-				steps.now(one.file.read(function(read)
+				steps.set_current_operation(one.file.read(function(read)
 					if read.is == "stopped" then return next_(false) end
 					if read.is == "done" then titles[one.at] = titled.read(one.path, read.value) else versions[one.at] = nil end
 					read_next(k + 1)
@@ -161,10 +161,10 @@ function M.new(o)
 		--: is(path, String); is(root, Root); is(folder, folders.Folder); is(rules, Optional(Rules))
 		--: returns()
 		if root.is_looking then return end
-		local new, steps, counted = {}, results.steps(), { count = 0 } --: is(new, Map(String, Listed)); is(counted, Counted)
+		local new, steps, counted = {}, results.create_operation_sequence(), { count = 0 } --: is(new, Map(String, Listed)); is(counted, Counted)
 		-- A later look lists little, and comes with every search.
 		local listing = not root.is_whole and o.listing or nil
-		root.is_looking, root.running, looking = true, steps.running, looking + (listing and 1 or 0)
+		root.is_looking, root.running, looking = true, steps.operation, looking + (listing and 1 or 0)
 		if listing and looking == 1 then listing(true) end
 		-- The folder itself says no time of its own here, so it's always listed.
 		local titled = o.titled
@@ -229,7 +229,7 @@ function M.new(o)
 			end
 			if count >= MOST and oldest and oldest_path then
 				roots[oldest_path] = nil
-				if oldest.running then oldest.running.stop() end
+				if oldest.running then oldest.running.cancel() end
 			end
 			local new = { by_path = {}, count = 0, is_whole = false, is_looking = false, looked_ms = 0, used = clock, running = nil, waiting = {} } --: is(new, Root)
 			roots[path] = new
@@ -239,14 +239,14 @@ function M.new(o)
 		root.used = clock
 		local own = root
 		return { whole = function(told)
-			if not own.is_looking then return results.later(tools, function(_) told(own.is_whole) end, results.nothing) end
+			if not own.is_looking then return results.deliver_later(tools, function(_) told(own.is_whole) end, results.success_without_value) end
 			local is_over = false
 			own.waiting[#own.waiting + 1] = function(so)
 				if is_over then return end
 				is_over = true
 				told(so)
 			end
-			return { stop = function() is_over = true end }
+			return { cancel = function() is_over = true end }
 		end, is_whole = function() return own.is_whole end, find = function(words, with_titles) return find(own, words, with_titles) end }
 	end }
 end

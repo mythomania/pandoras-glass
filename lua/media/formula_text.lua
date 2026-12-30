@@ -9,13 +9,13 @@ local M = {}
 --: local Channel = formulas.Channel
 --: Language = { number = Function({ Number }, { String }), color_of = Function({ Number, Channel }, { String }), x_px = String, y_px = String, least = Function({ String, String }, { String }), greatest = Function({ String, String }, { String }), power = Function({ String, String }, { String }), sine = Function({ String }, { String }), if_less = Function({ String, String, String, String }, { String }) }
 
-function M.written(formula, language)
+function M.text_from_formula(formula, language)
 	--: is(formula, Formula)
 	--: is(language, Language)
 	--: returns(String)
 	if type(formula) == "number" then return language.number(formula) end
 	local parts = {} --: is(parts, List(String))
-	for i, one in ipairs(formulas.parts_of(formula)) do parts[i] = M.written(one, language) end
+	for i, one in ipairs(formulas.parts_of(formula)) do parts[i] = M.text_from_formula(one, language) end
 	local a, b = parts[1] or language.number(0), parts[2] or language.number(0)
 	local function joined(join)
 		--: is(join, Function({ String, String }, { String }))

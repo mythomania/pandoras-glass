@@ -9,40 +9,40 @@ local file_watched = require("files.file_watched")
 
 --: Place = OneOf("File.read", "File.read_part", "File.replace", "NewFile.content", "NewFileWriting.write", "Text.text", "TextHas.text", "TextIs.text", "UnreadText.read", "Writing.write")
 --: NewFile = { name = String, content = watching.Content }
---: NewFileWriting_write = { does = "folder.NewFileWriting.write", on = folder.NewFileWriting, given = watching.Content, result = Optional(results.Result(results.Nothing)) }
+--: NewFileWriting_write = { does = "folder.NewFileWriting.write", on = folder.NewFileWriting, given = watching.Content, result = Optional(results.Result(results.NoValue)) }
 --: NewFileWriting_finish = { does = "folder.NewFileWriting.finish", on = folder.NewFileWriting, result = Optional(results.Result(folder.PlacedFile)) }
---: NewFileWriting_give_up = { does = "folder.NewFileWriting.give_up", on = folder.NewFileWriting, result = Optional(results.Result(results.Nothing)) }
---: PlacedFile_remove = { does = "folder.PlacedFile.remove", on = folder.PlacedFile, result = Optional(results.Result(results.Nothing)) }
+--: NewFileWriting_give_up = { does = "folder.NewFileWriting.give_up", on = folder.NewFileWriting, result = Optional(results.Result(results.NoValue)) }
+--: PlacedFile_remove = { does = "folder.PlacedFile.remove", on = folder.PlacedFile, result = Optional(results.Result(results.NoValue)) }
 --: PlacedFile_rename = { does = "folder.PlacedFile.rename", on = folder.PlacedFile, given = String, result = Optional(results.Result(folder.PlacedFile)) }
---: PlacedFile_move_to = { does = "folder.PlacedFile.move_to", on = folder.PlacedFile, given = folder.NewPlace, result = Optional(results.Result(folder.PlacedFile)) }
+--: PlacedFile_move_to = { does = "folder.PlacedFile.move_to", on = folder.PlacedFile, given = folder.EntryDestination, result = Optional(results.Result(folder.PlacedFile)) }
 --: PlacedFile_make_separate = { does = "folder.PlacedFile.make_separate", on = folder.PlacedFile, result = Optional(results.Result(folder.PlacedFile)) }
---: Folder_list = { does = "folder.Folder.list", on = folder.Folder, part = Number, result = Optional(results.Result(watching.SomeOf(folder.Entry))) }
+--: Folder_list = { does = "folder.Folder.list", on = folder.Folder, part = Number, result = Optional(results.Result(watching.ObservedListPage(folder.Entry))) }
 --: Folder_find_one = { does = "folder.Folder.find_one", on = folder.Folder, given = String, result = Optional(results.Result(Optional(folder.Entry))) }
 --: Folder_add_file = { does = "folder.Folder.add_file", on = folder.Folder, given = NewFile, result = Optional(results.Result(folder.PlacedFile)) }
 --: Folder_add_file_in_pieces = { does = "folder.Folder.add_file_in_pieces", on = folder.Folder, given = folder.ComingFile, result = Optional(results.Result(folder.NewFileWriting)) }
 --: Folder_add_same_file = { does = "folder.Folder.add_same_file", on = folder.Folder, given = folder.NewPlaceOfFile, result = Optional(results.Result(folder.PlacedFile)) }
 --: Folder_add_folder = { does = "folder.Folder.add_folder", on = folder.Folder, given = String, result = Optional(results.Result(folder.Subfolder)) }
 --: Folder_add_link = { does = "folder.Folder.add_link", on = folder.Folder, given = folder.NewLink, result = Optional(results.Result(folder.Link)) }
---: Folder_follow_changes = { does = "folder.Folder.follow_changes", on = folder.Folder, heard = Optional(watching.Heard(String)) }
---: Subfolder_remove_if_empty = { does = "folder.Subfolder.remove_if_empty", on = folder.Subfolder, result = Optional(results.Result(results.Nothing)) }
+--: Folder_follow_changes = { does = "folder.Folder.follow_changes", on = folder.Folder, heard = Optional(watching.SubscriptionEvent(String)) }
+--: Subfolder_remove_if_empty = { does = "folder.Subfolder.remove_if_empty", on = folder.Subfolder, result = Optional(results.Result(results.NoValue)) }
 --: Subfolder_rename = { does = "folder.Subfolder.rename", on = folder.Subfolder, given = String, result = Optional(results.Result(folder.Subfolder)) }
---: Subfolder_move_to = { does = "folder.Subfolder.move_to", on = folder.Subfolder, given = folder.NewPlace, result = Optional(results.Result(folder.Subfolder)) }
---: Subfolder_list = { does = "folder.Subfolder.list", on = folder.Subfolder, part = Number, result = Optional(results.Result(watching.SomeOf(folder.Entry))) }
+--: Subfolder_move_to = { does = "folder.Subfolder.move_to", on = folder.Subfolder, given = folder.EntryDestination, result = Optional(results.Result(folder.Subfolder)) }
+--: Subfolder_list = { does = "folder.Subfolder.list", on = folder.Subfolder, part = Number, result = Optional(results.Result(watching.ObservedListPage(folder.Entry))) }
 --: Subfolder_find_one = { does = "folder.Subfolder.find_one", on = folder.Subfolder, given = String, result = Optional(results.Result(Optional(folder.Entry))) }
 --: Subfolder_add_file = { does = "folder.Subfolder.add_file", on = folder.Subfolder, given = NewFile, result = Optional(results.Result(folder.PlacedFile)) }
 --: Subfolder_add_file_in_pieces = { does = "folder.Subfolder.add_file_in_pieces", on = folder.Subfolder, given = folder.ComingFile, result = Optional(results.Result(folder.NewFileWriting)) }
 --: Subfolder_add_same_file = { does = "folder.Subfolder.add_same_file", on = folder.Subfolder, given = folder.NewPlaceOfFile, result = Optional(results.Result(folder.PlacedFile)) }
 --: Subfolder_add_folder = { does = "folder.Subfolder.add_folder", on = folder.Subfolder, given = String, result = Optional(results.Result(folder.Subfolder)) }
 --: Subfolder_add_link = { does = "folder.Subfolder.add_link", on = folder.Subfolder, given = folder.NewLink, result = Optional(results.Result(folder.Link)) }
---: Subfolder_follow_changes = { does = "folder.Subfolder.follow_changes", on = folder.Subfolder, heard = Optional(watching.Heard(String)) }
---: Link_remove = { does = "folder.Link.remove", on = folder.Link, result = Optional(results.Result(results.Nothing)) }
---: Other_remove = { does = "folder.Other.remove", on = folder.Other, result = Optional(results.Result(results.Nothing)) }
---: InAnother_remove_if_empty = { does = "folder.InAnother.remove_if_empty", on = folder.InAnother, result = Optional(results.Result(results.Nothing)) }
---: InAnother_rename = { does = "folder.InAnother.rename", on = folder.InAnother, given = String, result = Optional(results.Result(folder.Subfolder)) }
---: InAnother_move_to = { does = "folder.InAnother.move_to", on = folder.InAnother, given = folder.NewPlace, result = Optional(results.Result(folder.Subfolder)) }
+--: Subfolder_follow_changes = { does = "folder.Subfolder.follow_changes", on = folder.Subfolder, heard = Optional(watching.SubscriptionEvent(String)) }
+--: Link_remove = { does = "folder.Link.remove", on = folder.Link, result = Optional(results.Result(results.NoValue)) }
+--: Other_remove = { does = "folder.Other.remove", on = folder.OtherEntry, result = Optional(results.Result(results.NoValue)) }
+--: InAnother_remove_if_empty = { does = "folder.InAnother.remove_if_empty", on = folder.SubfolderOnlyFields, result = Optional(results.Result(results.NoValue)) }
+--: InAnother_rename = { does = "folder.InAnother.rename", on = folder.SubfolderOnlyFields, given = String, result = Optional(results.Result(folder.Subfolder)) }
+--: InAnother_move_to = { does = "folder.InAnother.move_to", on = folder.SubfolderOnlyFields, given = folder.EntryDestination, result = Optional(results.Result(folder.Subfolder)) }
 --: Call = OneOf(NewFileWriting_write, NewFileWriting_finish, NewFileWriting_give_up, PlacedFile_remove, PlacedFile_rename, PlacedFile_move_to, PlacedFile_make_separate, Folder_list, Folder_find_one, Folder_add_file, Folder_add_file_in_pieces, Folder_add_same_file, Folder_add_folder, Folder_add_link, Folder_follow_changes, Subfolder_remove_if_empty, Subfolder_rename, Subfolder_move_to, Subfolder_list, Subfolder_find_one, Subfolder_add_file, Subfolder_add_file_in_pieces, Subfolder_add_same_file, Subfolder_add_folder, Subfolder_add_link, Subfolder_follow_changes, Link_remove, Other_remove, InAnother_remove_if_empty, InAnother_rename, InAnother_move_to, property_watched.Call, file_watched.Writing_write, file_watched.Writing_finish, file_watched.Writing_give_up, file_watched.File_read, file_watched.File_read_part, file_watched.File_replace, file_watched.File_replace_in_pieces, file_watched.File_set_is_program, file_watched.File_set_changed_at, file_watched.File_delete_everywhere, file_watched.File_list_properties, file_watched.File_set_property, file_watched.File_add_another_property, file_watched.File_remove_property)
---: Watcher = { began = watching.Began(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
---: Visitor = { NewFileWriting = Optional(Function({ folder.NewFileWriting }, {})), PlacedFile = Optional(Function({ folder.PlacedFile }, {})), Folder = Optional(Function({ folder.Folder }, {})), Subfolder = Optional(Function({ folder.Subfolder }, {})), Link = Optional(Function({ folder.Link }, {})), Other = Optional(Function({ folder.Other }, {})), InAnother = Optional(Function({ folder.InAnother }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), Writing = Optional(Function({ file.Writing }, {})), File = Optional(Function({ file.File }, {})) }
+--: Watcher = { began = watching.CallStartedCallback(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
+--: Visitor = { NewFileWriting = Optional(Function({ folder.NewFileWriting }, {})), PlacedFile = Optional(Function({ folder.PlacedFile }, {})), Folder = Optional(Function({ folder.Folder }, {})), Subfolder = Optional(Function({ folder.Subfolder }, {})), Link = Optional(Function({ folder.Link }, {})), Other = Optional(Function({ folder.OtherEntry }, {})), InAnother = Optional(Function({ folder.SubfolderOnlyFields }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), Writing = Optional(Function({ file.Writing }, {})), File = Optional(Function({ file.File }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
 -- What each wrapped one was, for when it's given back.
@@ -51,8 +51,8 @@ local PlacedFile_originals = weak_map() --: is(PlacedFile_originals, Map(folder.
 local Folder_originals = weak_map() --: is(Folder_originals, Map(folder.Folder, folder.Folder))
 local Subfolder_originals = weak_map() --: is(Subfolder_originals, Map(folder.Subfolder, folder.Subfolder))
 local Link_originals = weak_map() --: is(Link_originals, Map(folder.Link, folder.Link))
-local Other_originals = weak_map() --: is(Other_originals, Map(folder.Other, folder.Other))
-local InAnother_originals = weak_map() --: is(InAnother_originals, Map(folder.InAnother, folder.InAnother))
+local Other_originals = weak_map() --: is(Other_originals, Map(folder.OtherEntry, folder.OtherEntry))
+local InAnother_originals = weak_map() --: is(InAnother_originals, Map(folder.SubfolderOnlyFields, folder.SubfolderOnlyFields))
 
 local function keeps(watcher, place)
 	--: is(watcher, Watcher)
@@ -91,20 +91,20 @@ local function walk_file_File(value, visitor)
 end
 local function kind_file_File(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(file.File, file.File))
+	--: returns(watching.ValueWrapper(file.File, file.File))
 	return file_watched.kinds.File(file_watcher(watcher))
 end
 
 function kinds.NewFile(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(folder.NewFile, NewFile))
+	--: returns(watching.ValueWrapper(folder.NewFile, NewFile))
 	local function note(value)
 		--: is(value, folder.NewFile)
 		--: returns(NewFile)
-		local own = { name = value.name, content = watching.content(keeps(watcher, "NewFile.content")).note(value.content) } --: is(own, NewFile)
+		local own = { name = value.name, content = watching.content(keeps(watcher, "NewFile.content")).create_observed_value(value.content) } --: is(own, NewFile)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.NewFile(value)
 	--: is(value, NewFile)
@@ -114,8 +114,8 @@ end
 
 function kinds.ComingFile(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(folder.ComingFile, folder.ComingFile))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(folder.ComingFile, folder.ComingFile))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.ComingFile(value)
 	--: is(value, folder.ComingFile)
@@ -125,40 +125,40 @@ end
 
 function kinds.NewLink(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(folder.NewLink, folder.NewLink))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(folder.NewLink, folder.NewLink))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.NewLink(value)
 	--: is(value, folder.NewLink)
 	--: returns(String)
-	return watching.fields("NewLink", watching.field("name", watching.quoted(value.name)) .. watching.field("leads_to", watching.quoted(value.leads_to)))
+	return watching.fields("NewLink", watching.field("name", watching.quoted(value.name)) .. watching.field("leads_to", watching.quoted(value.link_target)))
 end
 
 function kinds.NewPlace(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(folder.NewPlace, folder.NewPlace))
+	--: returns(watching.ValueWrapper(folder.EntryDestination, folder.EntryDestination))
 	local function unwrap(value)
-		--: is(value, folder.NewPlace)
-		--: returns(folder.NewPlace)
+		--: is(value, folder.EntryDestination)
+		--: returns(folder.EntryDestination)
 		return { folder = kinds.Folder(watcher).unwrap(value.folder), name = value.name }
 	end
 	local function wrap(value)
-		--: is(value, folder.NewPlace)
-		--: returns(folder.NewPlace)
+		--: is(value, folder.EntryDestination)
+		--: returns(folder.EntryDestination)
 		return {
 			folder = kinds.Folder(watcher).wrap(value.folder),
 			name = value.name,
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.NewPlace(value)
-	--: is(value, folder.NewPlace)
+	--: is(value, folder.EntryDestination)
 	--: returns(String)
 	return watching.fields("NewPlace", watching.field("folder", texts.Folder(value.folder)) .. watching.field("name", watching.quoted(value.name)))
 end
 function walks.NewPlace(value, visitor)
-	--: is(value, folder.NewPlace)
+	--: is(value, folder.EntryDestination)
 	--: is(visitor, Visitor)
 	--: returns()
 	walks.Folder(value.folder, visitor)
@@ -166,7 +166,7 @@ end
 
 function kinds.NewPlaceOfFile(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(folder.NewPlaceOfFile, folder.NewPlaceOfFile))
+	--: returns(watching.ValueWrapper(folder.NewPlaceOfFile, folder.NewPlaceOfFile))
 	local function unwrap(value)
 		--: is(value, folder.NewPlaceOfFile)
 		--: returns(folder.NewPlaceOfFile)
@@ -180,7 +180,7 @@ function kinds.NewPlaceOfFile(watcher)
 			name = value.name,
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.NewPlaceOfFile(value)
 	--: is(value, folder.NewPlaceOfFile)
@@ -196,7 +196,7 @@ end
 
 function kinds.NewFileWriting(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(folder.NewFileWriting, folder.NewFileWriting))
+	--: returns(watching.ValueWrapper(folder.NewFileWriting, folder.NewFileWriting))
 	local function unwrap(value)
 		--: is(value, folder.NewFileWriting)
 		--: returns(folder.NewFileWriting)
@@ -207,22 +207,22 @@ function kinds.NewFileWriting(watcher)
 		--: returns(folder.NewFileWriting)
 		local own_write = value.write
 		local own_finish = value.finish
-		local own_give_up = value.give_up
+		local own_give_up = value.cancel
 		local kept = {} --: is(kept, List(folder.NewFileWriting))
 		local function on() return kept[1] or value end
 		local wrapped = {
 			write = function(given, told)
-			local given_noted = watching.content(keeps(watcher, "NewFileWriting.write")).note(given)
-			return watching.called(function(own_told) return own_write(watching.content(keeps(watcher, "NewFileWriting.write")).unwrap(given), own_told) end, watching.nothing, watcher.began, function(result)
+			local given_noted = watching.content(keeps(watcher, "NewFileWriting.write")).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_write(watching.content(keeps(watcher, "NewFileWriting.write")).unwrap(given), own_told) end, watching.no_value, watcher.began, function(result)
 				local call = { does = "folder.NewFileWriting.write", on = on(), given = given_noted, result = result } --: is(call, NewFileWriting_write)
 				return call
 			end)(told)
 		end,
-			finish = watching.called(own_finish, kinds.PlacedFile(watcher), watcher.began, function(result)
+			finish = watching.wrap_async_function(own_finish, kinds.PlacedFile(watcher), watcher.began, function(result)
 				local call = { does = "folder.NewFileWriting.finish", on = on(), result = result } --: is(call, NewFileWriting_finish)
 				return call
 			end),
-			give_up = watching.called(own_give_up, watching.nothing, watcher.began, function(result)
+			cancel = watching.wrap_async_function(own_give_up, watching.no_value, watcher.began, function(result)
 				local call = { does = "folder.NewFileWriting.give_up", on = on(), result = result } --: is(call, NewFileWriting_give_up)
 				return call
 			end),
@@ -231,7 +231,7 @@ function kinds.NewFileWriting(watcher)
 		NewFileWriting_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.NewFileWriting(_)
 	--: is(_, folder.NewFileWriting)
@@ -248,7 +248,7 @@ end
 
 function kinds.PlacedFile(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(folder.PlacedFile, folder.PlacedFile))
+	--: returns(watching.ValueWrapper(folder.PlacedFile, folder.PlacedFile))
 	local function unwrap(value)
 		--: is(value, folder.PlacedFile)
 		--: returns(folder.PlacedFile)
@@ -266,30 +266,30 @@ function kinds.PlacedFile(watcher)
 		local wrapped = {
 			is = "file",
 			is_hidden = value.is_hidden,
-			told_by = value.told_by,
+			entity_tag = value.entity_tag,
 			name = value.name,
 			file = kind_file_File(watcher).wrap(value.file),
 			is_same_place = watching.compared(value.is_same_place, kinds.PlacedFile(watcher)),
 			count_places = value.count_places,
-			remove = own_remove and watching.called(own_remove, watching.nothing, watcher.began, function(result)
+			remove = own_remove and watching.wrap_async_function(own_remove, watching.no_value, watcher.began, function(result)
 				local call = { does = "folder.PlacedFile.remove", on = on(), result = result } --: is(call, PlacedFile_remove)
 				return call
 			end) or nil,
 			rename = own_rename and function(given, told)
-			local given_noted = watching.text.note(given)
-			return watching.called(function(own_told) return own_rename(watching.text.unwrap(given), own_told) end, kinds.PlacedFile(watcher), watcher.began, function(result)
+			local given_noted = watching.text.create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_rename(watching.text.unwrap(given), own_told) end, kinds.PlacedFile(watcher), watcher.began, function(result)
 				local call = { does = "folder.PlacedFile.rename", on = on(), given = given_noted, result = result } --: is(call, PlacedFile_rename)
 				return call
 			end)(told)
 		end or nil,
 			move_to = own_move_to and function(given, told)
-			local given_noted = kinds.NewPlace(watcher).note(given)
-			return watching.called(function(own_told) return own_move_to(kinds.NewPlace(watcher).unwrap(given), own_told) end, kinds.PlacedFile(watcher), watcher.began, function(result)
+			local given_noted = kinds.NewPlace(watcher).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_move_to(kinds.NewPlace(watcher).unwrap(given), own_told) end, kinds.PlacedFile(watcher), watcher.began, function(result)
 				local call = { does = "folder.PlacedFile.move_to", on = on(), given = given_noted, result = result } --: is(call, PlacedFile_move_to)
 				return call
 			end)(told)
 		end or nil,
-			make_separate = own_make_separate and watching.called(own_make_separate, kinds.PlacedFile(watcher), watcher.began, function(result)
+			make_separate = own_make_separate and watching.wrap_async_function(own_make_separate, kinds.PlacedFile(watcher), watcher.began, function(result)
 				local call = { does = "folder.PlacedFile.make_separate", on = on(), result = result } --: is(call, PlacedFile_make_separate)
 				return call
 			end) or nil,
@@ -298,12 +298,12 @@ function kinds.PlacedFile(watcher)
 		PlacedFile_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.PlacedFile(value)
 	--: is(value, folder.PlacedFile)
 	--: returns(String)
-	return watching.fields("PlacedFile", watching.field("is_hidden", watching.optional_text(watching.boolean_text)(value.is_hidden)) .. watching.field("told_by", watching.quoted(value.told_by)) .. watching.field("name", watching.quoted(value.name)) .. watching.field("file", file_watched.texts.File(value.file)) .. watching.field("count_places", watching.optional_text(watching.number_text)(value.count_places)))
+	return watching.fields("PlacedFile", watching.field("is_hidden", watching.optional_text(watching.boolean_text)(value.is_hidden)) .. watching.field("told_by", watching.quoted(value.entity_tag)) .. watching.field("name", watching.quoted(value.name)) .. watching.field("file", file_watched.texts.File(value.file)) .. watching.field("count_places", watching.optional_text(watching.number_text)(value.count_places)))
 end
 function walks.PlacedFile(value, visitor)
 	--: is(value, folder.PlacedFile)
@@ -316,7 +316,7 @@ end
 
 function kinds.Folder(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(folder.Folder, folder.Folder))
+	--: returns(watching.ValueWrapper(folder.Folder, folder.Folder))
 	local function unwrap(value)
 		--: is(value, folder.Folder)
 		--: returns(folder.Folder)
@@ -336,53 +336,53 @@ function kinds.Folder(watcher)
 		local kept = {} --: is(kept, List(folder.Folder))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			list = watching.listed(own_list, kinds.Entry(watcher), watcher.began, function(part, result)
+			list = watching.wrap_list_function(own_list, kinds.Entry(watcher), watcher.began, function(part, result)
 				local call = { does = "folder.Folder.list", on = on(), part = part, result = result } --: is(call, Folder_list)
 				return call
 			end, 1),
 			find_one = function(given, told)
-			local given_noted = watching.text.note(given)
-			return watching.called(function(own_told) return own_find_one(watching.text.unwrap(given), own_told) end, watching.optional(kinds.Entry(watcher)), watcher.began, function(result)
+			local given_noted = watching.text.create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_find_one(watching.text.unwrap(given), own_told) end, watching.optional(kinds.Entry(watcher)), watcher.began, function(result)
 				local call = { does = "folder.Folder.find_one", on = on(), given = given_noted, result = result } --: is(call, Folder_find_one)
 				return call
 			end)(told)
 		end,
 			add_file = own_add_file and function(given, told)
-			local given_noted = kinds.NewFile(watcher).note(given)
-			return watching.called(function(own_told) return own_add_file(kinds.NewFile(watcher).unwrap(given), own_told) end, kinds.PlacedFile(watcher), watcher.began, function(result)
+			local given_noted = kinds.NewFile(watcher).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_add_file(kinds.NewFile(watcher).unwrap(given), own_told) end, kinds.PlacedFile(watcher), watcher.began, function(result)
 				local call = { does = "folder.Folder.add_file", on = on(), given = given_noted, result = result } --: is(call, Folder_add_file)
 				return call
 			end)(told)
 		end or nil,
 			add_file_in_pieces = own_add_file_in_pieces and function(given, told)
-			local given_noted = kinds.ComingFile(watcher).note(given)
-			return watching.called(function(own_told) return own_add_file_in_pieces(kinds.ComingFile(watcher).unwrap(given), own_told) end, kinds.NewFileWriting(watcher), watcher.began, function(result)
+			local given_noted = kinds.ComingFile(watcher).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_add_file_in_pieces(kinds.ComingFile(watcher).unwrap(given), own_told) end, kinds.NewFileWriting(watcher), watcher.began, function(result)
 				local call = { does = "folder.Folder.add_file_in_pieces", on = on(), given = given_noted, result = result } --: is(call, Folder_add_file_in_pieces)
 				return call
 			end)(told)
 		end or nil,
 			add_same_file = own_add_same_file and function(given, told)
-			local given_noted = kinds.NewPlaceOfFile(watcher).note(given)
-			return watching.called(function(own_told) return own_add_same_file(kinds.NewPlaceOfFile(watcher).unwrap(given), own_told) end, kinds.PlacedFile(watcher), watcher.began, function(result)
+			local given_noted = kinds.NewPlaceOfFile(watcher).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_add_same_file(kinds.NewPlaceOfFile(watcher).unwrap(given), own_told) end, kinds.PlacedFile(watcher), watcher.began, function(result)
 				local call = { does = "folder.Folder.add_same_file", on = on(), given = given_noted, result = result } --: is(call, Folder_add_same_file)
 				return call
 			end)(told)
 		end or nil,
 			add_folder = own_add_folder and function(given, told)
-			local given_noted = watching.text.note(given)
-			return watching.called(function(own_told) return own_add_folder(watching.text.unwrap(given), own_told) end, kinds.Subfolder(watcher), watcher.began, function(result)
+			local given_noted = watching.text.create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_add_folder(watching.text.unwrap(given), own_told) end, kinds.Subfolder(watcher), watcher.began, function(result)
 				local call = { does = "folder.Folder.add_folder", on = on(), given = given_noted, result = result } --: is(call, Folder_add_folder)
 				return call
 			end)(told)
 		end or nil,
 			add_link = own_add_link and function(given, told)
-			local given_noted = kinds.NewLink(watcher).note(given)
-			return watching.called(function(own_told) return own_add_link(kinds.NewLink(watcher).unwrap(given), own_told) end, kinds.Link(watcher), watcher.began, function(result)
+			local given_noted = kinds.NewLink(watcher).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_add_link(kinds.NewLink(watcher).unwrap(given), own_told) end, kinds.Link(watcher), watcher.began, function(result)
 				local call = { does = "folder.Folder.add_link", on = on(), given = given_noted, result = result } --: is(call, Folder_add_link)
 				return call
 			end)(told)
 		end or nil,
-			follow_changes = own_follow_changes and watching.followed(own_follow_changes, watching.text, watcher.began, function(heard)
+			follow_changes = own_follow_changes and watching.observe_subscription(own_follow_changes, watching.text, watcher.began, function(heard)
 				local call = { does = "folder.Folder.follow_changes", on = on(), heard = heard } --: is(call, Folder_follow_changes)
 				return call
 			end) or nil,
@@ -391,7 +391,7 @@ function kinds.Folder(watcher)
 		Folder_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Folder(_)
 	--: is(_, folder.Folder)
@@ -408,29 +408,29 @@ end
 
 function kinds.ToMove(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(folder.ToMove, folder.ToMove))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(folder.ToMove, folder.ToMove))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.ToMove(value)
 	--: is(value, folder.ToMove)
 	--: returns(String)
-	return watching.fields("ToMove", watching.field("name", watching.quoted(value.name)) .. watching.field("mark", watching.quoted(value.mark)) .. watching.field("to_name", watching.quoted(value.to_name)))
+	return watching.fields("ToMove", watching.field("name", watching.quoted(value.name)) .. watching.field("mark", watching.quoted(value.version_tag)) .. watching.field("to_name", watching.quoted(value.to_name)))
 end
 
 function kinds.MovedItem(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(folder.MovedItem, folder.MovedItem))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(folder.MovedItem, folder.MovedItem))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.MovedItem(value)
 	--: is(value, folder.MovedItem)
 	--: returns(String)
-	return watching.fields("MovedItem", watching.field("name", watching.quoted(value.name)) .. watching.field("mark", watching.quoted(value.mark)))
+	return watching.fields("MovedItem", watching.field("name", watching.quoted(value.name)) .. watching.field("mark", watching.quoted(value.version_tag)))
 end
 
 function kinds.Subfolder(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(folder.Subfolder, folder.Subfolder))
+	--: returns(watching.ValueWrapper(folder.Subfolder, folder.Subfolder))
 	local function unwrap(value)
 		--: is(value, folder.Subfolder)
 		--: returns(folder.Subfolder)
@@ -456,75 +456,75 @@ function kinds.Subfolder(watcher)
 			is = "folder",
 			is_hidden = value.is_hidden,
 			changed_at_unix_seconds = value.changed_at_unix_seconds,
-			told_by = value.told_by,
+			entity_tag = value.entity_tag,
 			name = value.name,
 			is_same_as = watching.compared(value.is_same_as, kinds.Subfolder(watcher)),
 			is_same_place = watching.compared(value.is_same_place, kinds.Subfolder(watcher)),
-			remove_if_empty = own_remove_if_empty and watching.called(own_remove_if_empty, watching.nothing, watcher.began, function(result)
+			remove_if_empty = own_remove_if_empty and watching.wrap_async_function(own_remove_if_empty, watching.no_value, watcher.began, function(result)
 				local call = { does = "folder.Subfolder.remove_if_empty", on = on(), result = result } --: is(call, Subfolder_remove_if_empty)
 				return call
 			end) or nil,
 			rename = own_rename and function(given, told)
-			local given_noted = watching.text.note(given)
-			return watching.called(function(own_told) return own_rename(watching.text.unwrap(given), own_told) end, kinds.Subfolder(watcher), watcher.began, function(result)
+			local given_noted = watching.text.create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_rename(watching.text.unwrap(given), own_told) end, kinds.Subfolder(watcher), watcher.began, function(result)
 				local call = { does = "folder.Subfolder.rename", on = on(), given = given_noted, result = result } --: is(call, Subfolder_rename)
 				return call
 			end)(told)
 		end or nil,
 			move_to = own_move_to and function(given, told)
-			local given_noted = kinds.NewPlace(watcher).note(given)
-			return watching.called(function(own_told) return own_move_to(kinds.NewPlace(watcher).unwrap(given), own_told) end, kinds.Subfolder(watcher), watcher.began, function(result)
+			local given_noted = kinds.NewPlace(watcher).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_move_to(kinds.NewPlace(watcher).unwrap(given), own_told) end, kinds.Subfolder(watcher), watcher.began, function(result)
 				local call = { does = "folder.Subfolder.move_to", on = on(), given = given_noted, result = result } --: is(call, Subfolder_move_to)
 				return call
 			end)(told)
 		end or nil,
-			list = watching.listed(own_list, kinds.Entry(watcher), watcher.began, function(part, result)
+			list = watching.wrap_list_function(own_list, kinds.Entry(watcher), watcher.began, function(part, result)
 				local call = { does = "folder.Subfolder.list", on = on(), part = part, result = result } --: is(call, Subfolder_list)
 				return call
 			end, 1),
 			find_one = function(given, told)
-			local given_noted = watching.text.note(given)
-			return watching.called(function(own_told) return own_find_one(watching.text.unwrap(given), own_told) end, watching.optional(kinds.Entry(watcher)), watcher.began, function(result)
+			local given_noted = watching.text.create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_find_one(watching.text.unwrap(given), own_told) end, watching.optional(kinds.Entry(watcher)), watcher.began, function(result)
 				local call = { does = "folder.Subfolder.find_one", on = on(), given = given_noted, result = result } --: is(call, Subfolder_find_one)
 				return call
 			end)(told)
 		end,
 			add_file = own_add_file and function(given, told)
-			local given_noted = kinds.NewFile(watcher).note(given)
-			return watching.called(function(own_told) return own_add_file(kinds.NewFile(watcher).unwrap(given), own_told) end, kinds.PlacedFile(watcher), watcher.began, function(result)
+			local given_noted = kinds.NewFile(watcher).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_add_file(kinds.NewFile(watcher).unwrap(given), own_told) end, kinds.PlacedFile(watcher), watcher.began, function(result)
 				local call = { does = "folder.Subfolder.add_file", on = on(), given = given_noted, result = result } --: is(call, Subfolder_add_file)
 				return call
 			end)(told)
 		end or nil,
 			add_file_in_pieces = own_add_file_in_pieces and function(given, told)
-			local given_noted = kinds.ComingFile(watcher).note(given)
-			return watching.called(function(own_told) return own_add_file_in_pieces(kinds.ComingFile(watcher).unwrap(given), own_told) end, kinds.NewFileWriting(watcher), watcher.began, function(result)
+			local given_noted = kinds.ComingFile(watcher).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_add_file_in_pieces(kinds.ComingFile(watcher).unwrap(given), own_told) end, kinds.NewFileWriting(watcher), watcher.began, function(result)
 				local call = { does = "folder.Subfolder.add_file_in_pieces", on = on(), given = given_noted, result = result } --: is(call, Subfolder_add_file_in_pieces)
 				return call
 			end)(told)
 		end or nil,
 			add_same_file = own_add_same_file and function(given, told)
-			local given_noted = kinds.NewPlaceOfFile(watcher).note(given)
-			return watching.called(function(own_told) return own_add_same_file(kinds.NewPlaceOfFile(watcher).unwrap(given), own_told) end, kinds.PlacedFile(watcher), watcher.began, function(result)
+			local given_noted = kinds.NewPlaceOfFile(watcher).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_add_same_file(kinds.NewPlaceOfFile(watcher).unwrap(given), own_told) end, kinds.PlacedFile(watcher), watcher.began, function(result)
 				local call = { does = "folder.Subfolder.add_same_file", on = on(), given = given_noted, result = result } --: is(call, Subfolder_add_same_file)
 				return call
 			end)(told)
 		end or nil,
 			add_folder = own_add_folder and function(given, told)
-			local given_noted = watching.text.note(given)
-			return watching.called(function(own_told) return own_add_folder(watching.text.unwrap(given), own_told) end, kinds.Subfolder(watcher), watcher.began, function(result)
+			local given_noted = watching.text.create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_add_folder(watching.text.unwrap(given), own_told) end, kinds.Subfolder(watcher), watcher.began, function(result)
 				local call = { does = "folder.Subfolder.add_folder", on = on(), given = given_noted, result = result } --: is(call, Subfolder_add_folder)
 				return call
 			end)(told)
 		end or nil,
 			add_link = own_add_link and function(given, told)
-			local given_noted = kinds.NewLink(watcher).note(given)
-			return watching.called(function(own_told) return own_add_link(kinds.NewLink(watcher).unwrap(given), own_told) end, kinds.Link(watcher), watcher.began, function(result)
+			local given_noted = kinds.NewLink(watcher).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_add_link(kinds.NewLink(watcher).unwrap(given), own_told) end, kinds.Link(watcher), watcher.began, function(result)
 				local call = { does = "folder.Subfolder.add_link", on = on(), given = given_noted, result = result } --: is(call, Subfolder_add_link)
 				return call
 			end)(told)
 		end or nil,
-			follow_changes = own_follow_changes and watching.followed(own_follow_changes, watching.text, watcher.began, function(heard)
+			follow_changes = own_follow_changes and watching.observe_subscription(own_follow_changes, watching.text, watcher.began, function(heard)
 				local call = { does = "folder.Subfolder.follow_changes", on = on(), heard = heard } --: is(call, Subfolder_follow_changes)
 				return call
 			end) or nil,
@@ -534,12 +534,12 @@ function kinds.Subfolder(watcher)
 		Folder_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Subfolder(value)
 	--: is(value, folder.Subfolder)
 	--: returns(String)
-	return watching.fields("Subfolder", watching.field("is_hidden", watching.optional_text(watching.boolean_text)(value.is_hidden)) .. watching.field("changed_at_unix_seconds", watching.optional_text(watching.number_text)(value.changed_at_unix_seconds)) .. watching.field("told_by", watching.quoted(value.told_by)) .. watching.field("name", watching.quoted(value.name)))
+	return watching.fields("Subfolder", watching.field("is_hidden", watching.optional_text(watching.boolean_text)(value.is_hidden)) .. watching.field("changed_at_unix_seconds", watching.optional_text(watching.number_text)(value.changed_at_unix_seconds)) .. watching.field("told_by", watching.quoted(value.entity_tag)) .. watching.field("name", watching.quoted(value.name)))
 end
 function walks.Subfolder(value, visitor)
 	--: is(value, folder.Subfolder)
@@ -551,7 +551,7 @@ end
 
 function kinds.Link(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(folder.Link, folder.Link))
+	--: returns(watching.ValueWrapper(folder.Link, folder.Link))
 	local function unwrap(value)
 		--: is(value, folder.Link)
 		--: returns(folder.Link)
@@ -566,10 +566,10 @@ function kinds.Link(watcher)
 		local wrapped = {
 			is = "link",
 			is_hidden = value.is_hidden,
-			told_by = value.told_by,
+			entity_tag = value.entity_tag,
 			name = value.name,
-			leads_to = value.leads_to,
-			remove = own_remove and watching.called(own_remove, watching.nothing, watcher.began, function(result)
+			link_target = value.link_target,
+			remove = own_remove and watching.wrap_async_function(own_remove, watching.no_value, watcher.began, function(result)
 				local call = { does = "folder.Link.remove", on = on(), result = result } --: is(call, Link_remove)
 				return call
 			end) or nil,
@@ -578,12 +578,12 @@ function kinds.Link(watcher)
 		Link_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Link(value)
 	--: is(value, folder.Link)
 	--: returns(String)
-	return watching.fields("Link", watching.field("is_hidden", watching.optional_text(watching.boolean_text)(value.is_hidden)) .. watching.field("told_by", watching.quoted(value.told_by)) .. watching.field("name", watching.quoted(value.name)) .. watching.field("leads_to", watching.quoted(value.leads_to)))
+	return watching.fields("Link", watching.field("is_hidden", watching.optional_text(watching.boolean_text)(value.is_hidden)) .. watching.field("told_by", watching.quoted(value.entity_tag)) .. watching.field("name", watching.quoted(value.name)) .. watching.field("leads_to", watching.quoted(value.link_target)))
 end
 function walks.Link(value, visitor)
 	--: is(value, folder.Link)
@@ -595,41 +595,41 @@ end
 
 function kinds.Other(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(folder.Other, folder.Other))
+	--: returns(watching.ValueWrapper(folder.OtherEntry, folder.OtherEntry))
 	local function unwrap(value)
-		--: is(value, folder.Other)
-		--: returns(folder.Other)
+		--: is(value, folder.OtherEntry)
+		--: returns(folder.OtherEntry)
 		return Other_originals[value] or value
 	end
 	local function wrap(value)
-		--: is(value, folder.Other)
-		--: returns(folder.Other)
+		--: is(value, folder.OtherEntry)
+		--: returns(folder.OtherEntry)
 		local own_remove = value.remove
-		local kept = {} --: is(kept, List(folder.Other))
+		local kept = {} --: is(kept, List(folder.OtherEntry))
 		local function on() return kept[1] or value end
 		local wrapped = {
 			is = "other",
 			is_hidden = value.is_hidden,
-			told_by = value.told_by,
+			entity_tag = value.entity_tag,
 			name = value.name,
-			remove = own_remove and watching.called(own_remove, watching.nothing, watcher.began, function(result)
+			remove = own_remove and watching.wrap_async_function(own_remove, watching.no_value, watcher.began, function(result)
 				local call = { does = "folder.Other.remove", on = on(), result = result } --: is(call, Other_remove)
 				return call
 			end) or nil,
-		} --: is(wrapped, folder.Other)
+		} --: is(wrapped, folder.OtherEntry)
 		kept[1] = wrapped
 		Other_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Other(value)
-	--: is(value, folder.Other)
+	--: is(value, folder.OtherEntry)
 	--: returns(String)
-	return watching.fields("Other", watching.field("is_hidden", watching.optional_text(watching.boolean_text)(value.is_hidden)) .. watching.field("told_by", watching.quoted(value.told_by)) .. watching.field("name", watching.quoted(value.name)))
+	return watching.fields("Other", watching.field("is_hidden", watching.optional_text(watching.boolean_text)(value.is_hidden)) .. watching.field("told_by", watching.quoted(value.entity_tag)) .. watching.field("name", watching.quoted(value.name)))
 end
 function walks.Other(value, visitor)
-	--: is(value, folder.Other)
+	--: is(value, folder.OtherEntry)
 	--: is(visitor, Visitor)
 	--: returns()
 	local take = visitor.Other
@@ -638,7 +638,7 @@ end
 
 function kinds.Entry(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(folder.Entry, folder.Entry))
+	--: returns(watching.ValueWrapper(folder.Entry, folder.Entry))
 	local function unwrap(value)
 		--: is(value, folder.Entry)
 		--: returns(folder.Entry)
@@ -655,7 +655,7 @@ function kinds.Entry(watcher)
 		elseif value.is == "link" then return kinds.Link(watcher).wrap(value)
 		else return kinds.Other(watcher).wrap(value) end
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Entry(value)
 	--: is(value, folder.Entry)
@@ -677,58 +677,58 @@ end
 
 function kinds.InAnother(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(folder.InAnother, folder.InAnother))
+	--: returns(watching.ValueWrapper(folder.SubfolderOnlyFields, folder.SubfolderOnlyFields))
 	local function unwrap(value)
-		--: is(value, folder.InAnother)
-		--: returns(folder.InAnother)
+		--: is(value, folder.SubfolderOnlyFields)
+		--: returns(folder.SubfolderOnlyFields)
 		return InAnother_originals[value] or value
 	end
 	local function wrap(value)
-		--: is(value, folder.InAnother)
-		--: returns(folder.InAnother)
+		--: is(value, folder.SubfolderOnlyFields)
+		--: returns(folder.SubfolderOnlyFields)
 		local own_remove_if_empty = value.remove_if_empty
 		local own_rename = value.rename
 		local own_move_to = value.move_to
-		local kept = {} --: is(kept, List(folder.InAnother))
+		local kept = {} --: is(kept, List(folder.SubfolderOnlyFields))
 		local function on() return kept[1] or value end
 		local wrapped = {
 			is_hidden = value.is_hidden,
 			changed_at_unix_seconds = value.changed_at_unix_seconds,
-			told_by = value.told_by,
+			entity_tag = value.entity_tag,
 			is_same_as = watching.compared(value.is_same_as, kinds.Subfolder(watcher)),
 			is_same_place = watching.compared(value.is_same_place, kinds.Subfolder(watcher)),
-			remove_if_empty = own_remove_if_empty and watching.called(own_remove_if_empty, watching.nothing, watcher.began, function(result)
+			remove_if_empty = own_remove_if_empty and watching.wrap_async_function(own_remove_if_empty, watching.no_value, watcher.began, function(result)
 				local call = { does = "folder.InAnother.remove_if_empty", on = on(), result = result } --: is(call, InAnother_remove_if_empty)
 				return call
 			end) or nil,
 			rename = own_rename and function(given, told)
-			local given_noted = watching.text.note(given)
-			return watching.called(function(own_told) return own_rename(watching.text.unwrap(given), own_told) end, kinds.Subfolder(watcher), watcher.began, function(result)
+			local given_noted = watching.text.create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_rename(watching.text.unwrap(given), own_told) end, kinds.Subfolder(watcher), watcher.began, function(result)
 				local call = { does = "folder.InAnother.rename", on = on(), given = given_noted, result = result } --: is(call, InAnother_rename)
 				return call
 			end)(told)
 		end or nil,
 			move_to = own_move_to and function(given, told)
-			local given_noted = kinds.NewPlace(watcher).note(given)
-			return watching.called(function(own_told) return own_move_to(kinds.NewPlace(watcher).unwrap(given), own_told) end, kinds.Subfolder(watcher), watcher.began, function(result)
+			local given_noted = kinds.NewPlace(watcher).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_move_to(kinds.NewPlace(watcher).unwrap(given), own_told) end, kinds.Subfolder(watcher), watcher.began, function(result)
 				local call = { does = "folder.InAnother.move_to", on = on(), given = given_noted, result = result } --: is(call, InAnother_move_to)
 				return call
 			end)(told)
 		end or nil,
-		} --: is(wrapped, folder.InAnother)
+		} --: is(wrapped, folder.SubfolderOnlyFields)
 		kept[1] = wrapped
 		InAnother_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.InAnother(value)
-	--: is(value, folder.InAnother)
+	--: is(value, folder.SubfolderOnlyFields)
 	--: returns(String)
-	return watching.fields("InAnother", watching.field("is_hidden", watching.optional_text(watching.boolean_text)(value.is_hidden)) .. watching.field("changed_at_unix_seconds", watching.optional_text(watching.number_text)(value.changed_at_unix_seconds)) .. watching.field("told_by", watching.quoted(value.told_by)))
+	return watching.fields("InAnother", watching.field("is_hidden", watching.optional_text(watching.boolean_text)(value.is_hidden)) .. watching.field("changed_at_unix_seconds", watching.optional_text(watching.number_text)(value.changed_at_unix_seconds)) .. watching.field("told_by", watching.quoted(value.entity_tag)))
 end
 function walks.InAnother(value, visitor)
-	--: is(value, folder.InAnother)
+	--: is(value, folder.SubfolderOnlyFields)
 	--: is(visitor, Visitor)
 	--: returns()
 	local take = visitor.InAnother
@@ -771,16 +771,16 @@ function M.Link(value, watcher)
 end
 
 function M.Other(value, watcher)
-	--: is(value, folder.Other)
+	--: is(value, folder.OtherEntry)
 	--: is(watcher, Watcher)
-	--: returns(folder.Other)
+	--: returns(folder.OtherEntry)
 	return kinds.Other(watcher).wrap(value)
 end
 
 function M.InAnother(value, watcher)
-	--: is(value, folder.InAnother)
+	--: is(value, folder.SubfolderOnlyFields)
 	--: is(watcher, Watcher)
-	--: returns(folder.InAnother)
+	--: returns(folder.SubfolderOnlyFields)
 	return kinds.InAnother(watcher).wrap(value)
 end
 

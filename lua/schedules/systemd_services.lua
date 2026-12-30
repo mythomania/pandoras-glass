@@ -7,18 +7,18 @@ local services = require("dbus.service")
 local systemd_service = require("schedules.systemd_service")
 
 return function(tools, service)
-	--: is(tools, results.Tools)
+	--: is(tools, results.EventLoop)
 	--: is(service, services.Service)
 	local made = systemd_service.new(tools, service)
 
 	return { list = function(told)
-		--: is(told, results.Told(List(schedules.Service)))
-		local steps = results.steps()
+		--: is(told, results.ResultCallback(List(schedules.Service)))
+		local steps = results.create_operation_sequence()
 		made.units.list(steps, "*.service", told, function(all)
 			local own = {} --: is(own, List(schedules.Service))
 			for i, one in ipairs(all) do own[i] = made.of(one) end
-			told(results.done(own))
+			told(results.success(own))
 		end)
-		return steps.running
+		return steps.operation
 	end }
 end

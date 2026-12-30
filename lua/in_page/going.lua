@@ -28,20 +28,20 @@ local visits = require("pdog.visits")
 local M = {}
 
 --: local Json = json.Json
---: local Own = thing_windows.Own
+--: local Own = thing_windows.ResourceWindow
 -- How something is opened that isn't simply shown in a window of its own. state: what it's opened with, instead of what the page kept of it. into, from: the presentation of the window `from`, which shows it from now on (Own.again_here)
 -- wanted: thing_window's; with `apart`, only what is shown as a place goes into `into`. is_back: it gets the Back and Forward that its window had. is_again: a place gets another window if one shows it already
 --: How = {
 --:   state = Optional(Json),
 --:   into = Optional(presentations.Presentation),
 --:   from = Optional(Own),
---:   wanted = Optional(thing_windows.Wanted),
+--:   wanted = Optional(thing_windows.ViewRequest),
 --:   is_back = Optional(Boolean),
 --:   is_again = Optional(Boolean),
 --: }
 --: Options = {
 --:   browser = browsers.Window,
---:   reach = reaching.Reach,
+--:   reach = reaching.ResourceClient,
 --:   types = described.Types,
 --:   open = Function({ String, Function({ Optional(Own), String }, {}), How }, {}),
 --:   go = Function({ String }, {}),
@@ -56,7 +56,7 @@ local M = {}
 --:   own_of = Function({ Number }, { Optional(Own) }),
 --:   count = Function({}, { Number }),
 --:   find = Function({ Own, Function({ String }, {}) }, {}),
---:   opens_in = Function({ thing.Thing, Optional(Boolean) }, { String }),
+--:   opens_in = Function({ thing.Resource, Optional(Boolean) }, { String }),
 --:   changed = Function({}, {}),
 --: }
 --: Going = {
@@ -102,7 +102,7 @@ function M.new(o)
 
 	local groups = nil --: is(groups, Optional(tabs.Tabs))
 	-- put_out does nothing: in a page a drag that ends outside every window is never reported as let go on the desktop (presentation.lua ends its drags with ended(false, false)).
-	local all = tabs.new({ put_out = function(_, _, _) end, open = function(at, _, state, into, told, wanted)
+	local all = tabs.new({ open_dragged_items_in_new_windows = function(_, _, _) end, open = function(at, _, state, into, told, wanted)
 		local many = o.count()
 		-- A tab that becomes a window gets one, whatever else shows its thing.
 		o.open(at, function(new, why)
@@ -111,64 +111,64 @@ function M.new(o)
 		end, { state = state, into = into, wanted = wanted, is_again = into == nil })
 	end,
 		-- A page isn't told where the pointer is outside of it, and nothing drops a tab or a file on a strip here.
-		stands = function() return nil end, takes = function() return nil end, take = function(given) given.done() end, find = function(own)
+		get_desktop_window_service = function() return nil end, find_accepted_media_type = function() return nil end, open_dropped_files_as_tabs = function(given) given.finish_reading() end, prompt_for_new_tab = function(own)
 			o.find(own, function(at)
 				local now = groups
 				if now and o.is_open(own) then now.open_at(at, o.name_of(at), own, nil) end
 			end)
-		end, quietly = function(own) o.quietly(own, true) end, own_of = o.own_of, changed = o.changed, now_ms = function() return o.browser.performance.now() end, opens_in = o.opens_in })
+		end, quietly = function(own) o.quietly(own, true) end, find_window_by_id = o.own_of, on_state_changed = o.changed, now_ms = function() return o.browser.performance.now() end, opens_in = o.opens_in })
 	groups = all
 
 	local places = travels.new({ types = o.types,
 		-- A page's addresses have no paths on a disk: whatever is shown as a place is one, and the folder that lists a thing is the one above it.
-		is_place = function() return true end, parent_of = function(at)
-			local place, name = thing.place_of(at)
+		can_be_navigation_container = function() return true end, parent_of = function(at)
+			local place, name = thing.split_entry_address(at)
 			if not place or not name or o.is_removed(at) then return nil, "", "" end
 			return place, o.name_of(place), name
 		end, open = function(at, _, state, into, told, from, wanted)
-			local is_revisit, was = revisits, from.thing.at
+			local is_revisit, was = revisits, from.resource.address
 			revisits = false
 			-- It takes the place among the tabs that the one before it has.
-			local slot = all.hold(from)
-			local apart, asked = wanted and wanted.apart, wanted --: is(asked, Optional(thing_windows.Wanted))
+			local slot = all.find_tab_slot(from)
+			local apart, asked = wanted and wanted.fallback_target, wanted --: is(asked, Optional(thing_windows.ViewRequest))
 			if wanted and apart then
-				local beside = apart.into
-				asked = { view = wanted.view, views = wanted.views, apart = { saved = nil, into = beside, opened = function(new) if beside then all.join(new, from, nil) end end } }
+				local beside = apart.target_presentation
+				asked = { view = wanted.view, views = wanted.views, fallback_target = { saved_state = nil, target_presentation = beside, opened = function(new) if beside then all.join(new, from, nil) end end } }
 			end
 			o.open(at, function(new, why)
 				if new then
-					if not (apart and not new.is_place()) then all.take(slot, new) end
-					document.title = new.thing.name
-					note_step(was, new.thing.at, is_revisit)
+					if not (apart and not new.is_navigation_container()) then all.place_tab_in_slot(slot, new) end
+					document.title = new.resource.name
+					note_step(was, new.resource.address, is_revisit)
 				end
 				told(new, why)
 			end, { state = state, into = into, from = from, wanted = asked })
-		end, before = o.kept,
+		end, find_saved_state = o.kept,
 		-- What the page kept of a thing stays, also while a window shows it.
-		took = function() end, quietly = o.quietly,
+		on_resource_reopened = function() end, quietly = o.quietly,
 		-- Nothing goes to a thing's neighbors in a page.
-		steps_of = function() return nil end, is_alone = function(own) return all.tabbing.list(own) == nil end })
-	local travel = { known = places.known, beside = places.beside, show = places.show, into = places.into, to = places.to, up = places.up, back = function(own) return revisiting(places.back(own)) end, forward = function(own) return revisiting(places.forward(own)) end } --: is(travel, thing_windows.Travel)
+		steps_of = function() return nil end, is_only_tab = function(own) return all.tabbing.list(own) == nil end })
+	local travel = { get_current_entry = places.get_current_entry, prepare_navigation_to_neighbor = places.prepare_navigation_to_neighbor, show_neighbor = places.show_neighbor, navigate_into = places.navigate_into, prepare_navigation_to_address = places.prepare_navigation_to_address, up = places.up, prepare_navigation_back = function(own) return revisiting(places.prepare_navigation_back(own)) end, forward = function(own) return revisiting(places.forward(own)) end } --: is(travel, thing_windows.Travel)
 
-	return { travel = travel, tabs = all.tabbing, left = all.left, state = all.state, open_kept = function(state, open)
+	return { travel = travel, tabs = all.tabbing, left = all.remove_tab, state = all.state, open_kept = function(state, open)
 		local kept = state or { is = "object", fields = {} } --: is(kept, Json)
-		all.restoring(kept, function(into) open(into, function(own) all.restored(kept, own, into ~= nil) end) end)
+		all.restoring(kept, function(into) open(into, function(own) all.finish_tab_restoration(kept, own, into ~= nil) end) end)
 	end, from = function(at, window)
-		if not window or not window.is_place() or window.thing.at == at or o.shows(at) then return false end
+		if not window or not window.is_navigation_container() or window.resource.address == at or o.shows(at) then return false end
 		local from = window
-		o.reach.find(at, function(found)
-			local one = found.is == "done" and thing.read(o.types, found.value.type, found.value.value) or nil
+		o.reach.find_resource(at, function(found)
+			local one = found.is == "done" and thing.read(o.types, found.value.type_name, found.value.value) or nil
 			-- What can't be reached says so where it's opened.
 			if found.is ~= "done" or not one or not o.is_open(from) then return o.go(at) end
-			local known = { at = at, seen = found.value.at, type = one.type, name = one.name ~= "" and one.name or o.name_of(at), value = one.value, can = one.can } --: is(known, thing.Thing)
-			if not places.into(known, from, false, nil) then o.go(at) end
+			local known = { address = at, versioned_address = found.value.address, type_name = one.type_name, name = one.name ~= "" and one.name or o.name_of(at), value = one.value, can = one.can } --: is(known, thing.Resource)
+			if not places.navigate_into(known, from, false, nil) then o.go(at) end
 		end)
 		return true
 	end, back_to = function(at, window)
 		local been = window and window.visits
 		if not window or not been or o.shows(at) then return false end
 		local back, forth = been.next(false), been.next(true)
-		local run = back and back.at == at and travel.back(window) or forth and forth.at == at and travel.forward(window) or nil
+		local run = back and back.address == at and travel.prepare_navigation_back(window) or forth and forth.address == at and travel.forward(window) or nil
 		if run then run() end
 		return run ~= nil
 	end, restore = function(own, state)

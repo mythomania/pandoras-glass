@@ -18,36 +18,36 @@ local results = require("results")
 local thing = require("pdog.thing")
 local way = require("pdog.way")
 
---: local Shown = entries.Shown
+--: local Shown = entries.JsonDocumentView
 --: Reading = {
 --:   is_named = Function({ String }, { Boolean }),
 --:   matches = Function({ String }, { Boolean }),
---:   show = Function({ files.File, Optional(String), results.Told(Optional(Shown)) }, { results.Running }),
---:   icon = Optional(Function({ files.File, results.Told(Optional(String)) }, { results.Running })),
+--:   show = Function({ files.File, Optional(String), results.ResultCallback(Optional(Shown)) }, { results.Operation }),
+--:   icon = Optional(Function({ files.File, results.ResultCallback(Optional(String)) }, { results.Operation })),
 --: }
 --: Options = {
 --:   id = String,
---:   data = way.Way,
+--:   data = way.Viewer,
 --:   reading = Reading,
 --:   also_fits = Optional(Function({ String, String }, { Boolean })),
 --:   picture_of = Optional(Function({ String, Number, Function({ Optional(raster.Image) }, {}) }, {})),
 --: }
---: Ways = { shown = way.Way, asked = way.Way }
+--: Ways = { shown = way.Viewer, asked = way.Viewer }
 
 return function(o)
 	--: is(o, Options)
 	local reading = o.reading
 	local function open(around, told)
-		--: is(around, way.Around); is(told, Function({ Optional(way.View) }, {}))
+		--: is(around, way.ViewerContext); is(told, Function({ Optional(way.View) }, {}))
 		--: returns()
 		around.begins(function(begins)
-			local name = around.thing.name
+			local name = around.resource.name
 			local is_named = reading.is_named(name)
 			if begins.is ~= "done" or not is_named and not reading.matches(begins.value) then return told(nil) end
-			local file = file_at.new({ reach = around.reach, types = around.types, shows = "files.file.File", at = around.at })
+			local file = file_at.new({ reach = around.resource_client, types = around.types, shows = "files.file.File", at = around.get_address })
 			local unfolded = {} --: is(unfolded, List(json.Json))
 			local function read(hear)
-				--: is(hear, results.Told(String))
+				--: is(hear, results.ResultCallback(String))
 				--: returns()
 				file.look(function(looked)
 					if looked.is ~= "done" then return hear(looked) end
@@ -57,37 +57,37 @@ return function(o)
 						if not own then return hear(results.failed("unsupported file type")) end
 						unfolded = {}
 						for i, one in ipairs(own.open) do unfolded[i] = one end
-						hear(results.done(own.json))
+						hear(results.success(own.json))
 					end)
 				end)
 			end
 			read(function(first)
 				if first.is ~= "done" then
 					-- A file that only begins like one of these by chance is left to the other Ways without a word.
-					if is_named then around.refuse("Can't read “" .. name .. "”: " .. results.why(first) .. ".") end
+					if is_named then around.refuse("Can't read “" .. name .. "”: " .. results.error_message_from_result(first) .. ".") end
 					return told(nil)
 				end
 				local text = first.value
-				local saved = around.saved --: is(saved, Optional(json.Json))
+				local saved = around.saved_state --: is(saved, Optional(json.Json))
 				if saved == nil then saved = { is = "object", fields = { as = "tree", open = { is = "list", items = unfolded } } } end
 				local function part_of(one)
-					--: is(one, thing.Thing)
-					--: returns(thing.Thing)
-					return { at = one.at, seen = one.seen, type = one.type, name = one.name .. ".json", value = {}, can = {} }
+					--: is(one, thing.Resource)
+					--: returns(thing.Resource)
+					return { address = one.address, versioned_address = one.versioned_address, type_name = one.type_name, name = one.name .. ".json", value = {}, can = {} }
 				end
-				local derived = { is_draft = false, is_derived = true, timers = around.timers, tried_background = around.tried_background, click = around.click, drag_of = around.drag_of, refuse = around.refuse, clock = around.clock, opens = around.opens, link_to = around.link_to, frame = around.frame, applied = nil, thing = part_of(around.thing), part = part_of(around.part), saved = saved, reach = around.reach, types = around.types, person = around.person, kept = around.kept, now_ms = around.now_ms,
-					log = around.log, say = around.say, begins = function(hear) hear(results.done(text:sub(1, way.BEGINS))) end, read = function(hear) hear(results.done(text)) end, read_again = read,
-					replace = function(_, hear) hear(results.failed("Metadata can't be edited.")) end, note = around.note, label = around.label, key = around.key, sign = around.sign, at = around.at, follow = around.follow, add = around.add, put_in_trash = around.put_in_trash, seen = around.seen, small = around.small, small_again = around.small_again,
-					did = around.did, keep = around.keep, copy = around.copy, copied = around.copied, edited = around.edited, run = around.run } --: is(derived, way.Around)
+				local derived = { is_draft = false, is_derived = true, timers = around.timers, tried_background = around.tried_background, click = around.click, drag_of = around.drag_of, refuse = around.refuse, clock = around.clock, opens = around.opens, link_to = around.link_to, frame = around.frame, applied = nil, resource = part_of(around.resource), viewed_part = part_of(around.viewed_part), saved_state = saved, resource_client = around.resource_client, types = around.types, person = around.person, kept = around.kept, now_ms = around.now_ms,
+					log = around.log, show_message = around.show_message, begins = function(hear) hear(results.success(text:sub(1, way.BEGINS))) end, read = function(hear) hear(results.success(text)) end, read_again = read,
+					replace = function(_, hear) hear(results.failed("Metadata can't be edited.")) end, note = around.note, label = around.label, key = around.key, sign = around.sign, get_address = around.get_address, follow = around.follow, add = around.add, put_in_trash = around.put_in_trash, get_theme = around.get_theme, small = around.small, small_again = around.small_again,
+					did = around.did, on_state_changed = around.on_state_changed, copy = around.copy, copied = around.copied, edited = around.edited, run = around.run } --: is(derived, way.ViewerContext)
 				o.data.open(derived, told)
 			end)
 		end)
 	end
 	local icon, picture_of = reading.icon, o.picture_of
-	local small = nil --: is(small, Optional(Function({ String, Function({ results.Told(String) }, {}), Number, Function({ Optional(way.Small) }, {}), way.SmallOf }, {})))
+	local small = nil --: is(small, Optional(Function({ String, Function({ results.ResultCallback(String) }, {}), Number, Function({ Optional(way.Thumbnail) }, {}), way.ThumbnailRequest }, {})))
 	if icon and picture_of then
 		small = function(begins, _, side, told, of)
-			--: is(begins, String); is(side, Number); is(told, Function({ Optional(way.Small) }, {})); is(of, way.SmallOf)
+			--: is(begins, String); is(side, Number); is(told, Function({ Optional(way.Thumbnail) }, {})); is(of, way.ThumbnailRequest)
 			--: returns()
 			if not reading.matches(begins) then return told(nil) end
 			file_at.new({ reach = of.reach, types = of.types, shows = "files.file.File", at = function() return of.at end }).look(function(looked)
@@ -100,11 +100,11 @@ return function(o)
 			end)
 		end
 	end
-	local shown = { id = o.id, shows = "files.file.File", open = open, small = small } --: is(shown, way.Way)
-	local asked = { id = o.id .. "_metadata", shows = "files.file.File", open = open, asked = { action = "show_metadata", control = "info", fits = function(name, shown_by, at)
+	local shown = { id = o.id, supported_type_name = "files.file.File", open = open, create_thumbnail = small } --: is(shown, way.Viewer)
+	local asked = { id = o.id .. "_metadata", supported_type_name = "files.file.File", open = open, on_demand_options = { action = "show_metadata", control = "info", fits = function(name, shown_by, at)
 		local also = o.also_fits
 		return shown_by ~= o.id and (reading.is_named(name) or shown_by ~= nil and also ~= nil and also(name, at))
-	end, title = function(name) return "Metadata of " .. name end } } --: is(asked, way.Way)
+	end, title = function(name) return "Metadata of " .. name end } } --: is(asked, way.Viewer)
 	local both = { shown = shown, asked = asked } --: is(both, Ways)
 	return both
 end

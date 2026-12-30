@@ -10,10 +10,10 @@ local places = require("commands.places")
 local results = require("results")
 local command_words = require("commands.words")
 
---: Options = { tools = results.Tools, open = Function({ String }, { Optional(commands.Program), Optional(String), Optional(commands.Refusal) }), environment = List(String), moment_ms = Number }
+--: Options = { tools = results.EventLoop, open = Function({ String }, { Optional(commands.Program), Optional(String), Optional(commands.StartErrorCode) }), environment = List(String), moment_ms = Number }
 --: Start = { key = String, path = String, words = List(String), directory = places.Place }
---: local Told = results.Told(results.Nothing)
---: Runner = { launch = Function({ Start, results.Told(games.Play) }, { results.Running }), plays = Function({ String }, { List(games.Play) }) }
+--: local Told = results.ResultCallback(results.NoValue)
+--: Runner = { launch = Function({ Start, results.ResultCallback(games.Play) }, { results.Operation }), plays = Function({ String }, { List(games.Play) }) }
 
 local MOST_SAID = 2000
 
@@ -23,29 +23,29 @@ return function(options)
 	--: is(all, Map(String, List(games.Play)))
 	return { launch = function(start, told)
 		--: is(start, Start)
-		--: is(told, results.Told(games.Play))
+		--: is(told, results.ResultCallback(games.Play))
 		local program, why, refusal = options.open(start.path)
-		if not program then return results.later(tools, told, refusal == "not_now" and { is = "not now", why = why or "" } or results.failed(why or "")) end
+		if not program then return results.deliver_later(tools, told, refusal == "not_now" and { is = "not now", error_message = why or "" } or results.failed(why or "")) end
 		local list, said, ending, is_told, waiting = {}, "", nil, false, {}
-		--: is(list, List(command_words.Argument)); is(ending, Optional(commands.Ending)); is(waiting, List(Told))
+		--: is(list, List(command_words.Argument)); is(ending, Optional(commands.ProcessResult)); is(waiting, List(Told))
 		for i, one in ipairs(start.words) do list[i] = command_words.raw(one) end
 		local function how_it_ended(own)
-			--: is(own, commands.Ending)
-			--: returns(results.Result(results.Nothing))
-			if own.stopped or own.code == 0 then return results.nothing end
+			--: is(own, commands.ProcessResult)
+			--: returns(results.Result(results.NoValue))
+			if own.stopped or own.code == 0 then return results.success_without_value end
 			local last = said:match("([^\n]*%S[^\n]*)%s*$") or ""
 			return results.failed((own.code and "it ended with " .. own.code or "it was ended by signal " .. (own.signal or 0)) .. (last ~= "" and ": " .. last or ""))
 		end
 		local function wait(hear)
 			--: is(hear, Told)
-			--: returns(results.Running)
+			--: returns(results.Operation)
 			local own = ending
-			if own then return results.later(tools, hear, how_it_ended(own)) end
+			if own then return results.deliver_later(tools, hear, how_it_ended(own)) end
 			waiting[#waiting + 1] = hear
-			return { stop = function() for i, one in ipairs(waiting) do if one == hear then return table.remove(waiting, i) end end end }
+			return { cancel = function() for i, one in ipairs(waiting) do if one == hear then return table.remove(waiting, i) end end end }
 		end
 		local run = nil
-		--: is(run, Optional(commands.Run))
+		--: is(run, Optional(commands.RunningProcess))
 		local play = { wait_for_end = wait, quit = function(hear)
 			local own = run
 			if own then own:stop() end
@@ -57,7 +57,7 @@ return function(options)
 			--: returns()
 			said = (said .. bytes):sub(-MOST_SAID)
 		end
-		local started, problem = program:run(command_words.call(program.name, {}, list), { directory = start.directory, environment = options.environment }, { output = hear_text, said = hear_text, ended = function(own)
+		local started, problem = program:run(command_words.call(program.name, {}, list), { directory = start.directory, environment = options.environment }, { output = hear_text, on_stderr = hear_text, on_exit = function(own)
 			ending = own
 			for i, one in ipairs(mine) do if one == play then
 				table.remove(mine, i)
@@ -69,17 +69,17 @@ return function(options)
 			if not is_told then
 				is_told = true
 				local result = how_it_ended(own)
-				if result.is == "failed" then told(result) else told(results.done(play)) end
+				if result.is == "failed" then told(result) else told(results.success(play)) end
 			end
 		end })
-		if not started then return results.later(tools, told, results.failed(problem or "")) end
+		if not started then return results.deliver_later(tools, told, results.failed(problem or "")) end
 		run = started
 		mine[#mine + 1] = play
 		all[start.key] = mine
-		tools.wake(function()
+		tools.schedule(function()
 			if is_told then return end
 			is_told = true
-			told(results.done(play))
+			told(results.success(play))
 		end, tools.now_ms() + options.moment_ms)
 		return { stop = function()
 			is_told = true

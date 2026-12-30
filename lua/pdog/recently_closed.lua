@@ -14,18 +14,18 @@ local values = require("web.values")
 local M = {}
 
 --: local Json = json.Json
---: Entry = { at = String, name = String, as = Optional(String), closed_at = Number, state = Json }
+--: Entry = { address = String, name = String, requested_viewer_id = Optional(String), closed_at = Number, state = Json }
 -- For the action that opens the last closed one again.
---: Last = { name = String, run = Function({}, {}) }
---: Options = { saved = Optional(Json), unix_time = Function({}, { Number }) }
---: Closed = { add = Function({ { at = String, name = String, as = Optional(String), state = Json } }, {}), all = Function({}, { List(Entry) }), take = Function({ Entry }, {}), returned = Function({ String }, {}), moved = Function({ Function({ String }, { Optional(String), Optional(String) }) }, {}), forget = Function({ Function({ String }, { Boolean }) }, {}), out = Function({}, { Json }) }
+--: ReopenClosedAction = { name = String, run = Function({}, {}) }
+--: Options = { saved_state = Optional(Json), unix_time = Function({}, { Number }) }
+--: ClosedWindowHistory = { add_closed_window = Function({ { address = String, name = String, requested_viewer_id = Optional(String), state = Json } }, {}), list_entries = Function({}, { List(Entry) }), remove_entry = Function({ Entry }, {}), returned = Function({ String }, {}), update_moved_addresses = Function({ Function({ String }, { Optional(String), Optional(String) }) }, {}), forget = Function({ Function({ String }, { Boolean }) }, {}), serialize_state = Function({}, { Json }) }
 
 -- As browsers have it, and as long as pdog.written keeps the state of a closed view.
 local MOST, DAYS = 25, 60
 
 function M.new(o)
 	--: is(o, Options)
-	--: returns(Closed)
+	--: returns(ClosedWindowHistory)
 	-- The last closed one is the last.
 	local entries = {} --: is(entries, List(Entry))
 	local function is_old(one)
@@ -34,14 +34,14 @@ function M.new(o)
 		return o.unix_time() - one.closed_at > DAYS * 86400
 	end
 	pcall(function()
-		for _, one in ipairs(values.items(o.saved)) do
+		for _, one in ipairs(values.items(o.saved_state)) do
 			pcall(function()
 				local fields = values.fields(one)
 				local state, by = fields.state, fields.as
 				local as = nil --: is(as, Optional(String))
 				if type(by) == "string" then as = by end
 				if state == nil then return end
-				local entry = { at = values.text(fields.at), name = values.text(fields.name), as = as, closed_at = values.number(fields.closed_at), state = state } --: is(entry, Entry)
+				local entry = { address = values.text(fields.at), name = values.text(fields.name), requested_viewer_id = as, closed_at = values.number(fields.closed_at), state = state } --: is(entry, Entry)
 				if not is_old(entry) then entries[#entries + 1] = entry end
 			end)
 		end
@@ -54,43 +54,43 @@ function M.new(o)
 			if one and is_it(one) then table.remove(entries, i) end
 		end
 	end
-	local own = { add = function(one)
+	local own = { add_closed_window = function(one)
 		drop(is_old)
-		entries[#entries + 1] = { at = one.at, name = one.name, as = one.as, closed_at = o.unix_time(), state = one.state }
+		entries[#entries + 1] = { address = one.address, name = one.name, requested_viewer_id = one.requested_viewer_id, closed_at = o.unix_time(), state = one.state }
 		if #entries > MOST then table.remove(entries, 1) end
-	end, all = function()
+	end, list_entries = function()
 		local out = {} --: is(out, List(Entry))
 		for i = #entries, 1, -1 do
 			local one = entries[i]
 			if one and not is_old(one) then out[#out + 1] = one end
 		end
 		return out
-	end, take = function(entry) drop(function(one) return one == entry end) end, returned = function(at)
+	end, remove_entry = function(entry) drop(function(one) return one == entry end) end, returned = function(at)
 		for i = #entries, 1, -1 do
 			local one = entries[i]
-			if one and one.at == at and not one.as then
+			if one and one.address == at and not one.requested_viewer_id then
 				table.remove(entries, i)
 				return
 			end
 		end
-	end, moved = function(after)
+	end, update_moved_addresses = function(after)
 		for _, one in ipairs(entries) do
-			local now, name = after(one.at)
-			if now then one.at, one.name = now, name or one.name end
+			local now, name = after(one.address)
+			if now then one.address, one.name = now, name or one.name end
 		end
-	end, forget = function(is_gone) drop(function(one) return is_gone(one.at) end) end, out = function()
+	end, forget = function(is_gone) drop(function(one) return is_gone(one.address) end) end, serialize_state = function()
 		local items = {} --: is(items, List(Json))
 		for i, one in ipairs(entries) do
-			local fields = { at = one.at, name = one.name, closed_at = one.closed_at, state = one.state } --: is(fields, Map(String, Json))
-			if one.as then fields.as = one.as end
+			local fields = { at = one.address, name = one.name, closed_at = one.closed_at, state = one.state } --: is(fields, Map(String, Json))
+			if one.requested_viewer_id then fields.as = one.requested_viewer_id end
 			items[i] = { is = "object", fields = fields }
 		end
 		return { is = "list", items = items }
-	end } --: is(own, Closed)
+	end } --: is(own, ClosedWindowHistory)
 	return own
 end
 
-function M.since(entry, now)
+function M.format_elapsed_time(entry, now)
 	--: is(entry, Entry); is(now, Number)
 	--: returns(String)
 	local minutes = math.max(0, math.floor((now - entry.closed_at) / 60))

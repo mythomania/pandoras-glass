@@ -13,7 +13,7 @@ local watching = require("watching")
 --: Picture = { column = Number, columns = Number, rows = Number, part = terminal.Part, shift_x_pixels = Number, shift_y_pixels = Number, is_below_text = Boolean, data = PictureData }
 --: Row = { stretches = List(Stretch), shown_columns = Number, goes_on = Boolean, marks = List(terminal.Mark), pictures = List(Picture) }
 --: Line = { stretches = List(Stretch), columns = Number, marks = List(terminal.Mark) }
---: Screen = { columns = Number, rows = List(Row), cursor = Optional(terminal.Cursor), title = watching.Content, directory = watching.Content, is_whole_page = Boolean, takes_pointer = Boolean, takes_wheel = Boolean, knows_pasting = Boolean, colors = terminal.ChangedColors, waits_for = Optional(terminal.Awaited), progress = Optional(terminal.Progress), ending = Optional(terminal.Ending) }
+--: Screen = { columns = Number, rows = List(Row), cursor = Optional(terminal.Cursor), title = watching.Content, directory = watching.Content, is_whole_page = Boolean, takes_pointer = Boolean, takes_wheel = Boolean, knows_pasting = Boolean, colors = terminal.ChangedColors, waits_for = Optional(terminal.Awaited), progress = Optional(terminal.Progress), ending = Optional(terminal.ExitStatus) }
 --: Seen = { is = "seen", screen = Screen }
 --: Notified = { is = "notified", title = watching.Content, text = watching.Content }
 --: WantsToCopy = { is = "wants to copy", text = watching.Content }
@@ -21,26 +21,26 @@ local watching = require("watching")
 --: Typed = {  }
 --: Paste = { text = watching.Content, may_run_lines = Boolean }
 --: Variable = { name = String }
---: NewTerminal = { name = String, words = List(String), directory = String, environment = List(Variable), size = terminal.Size, unclear_codes = List(terminal.UnclearCode) }
---: History_list_lines = { does = "terminal.History.list_lines", on = terminal.History, part = Number, result = Optional(results.Result(watching.SomeOf(Line))) }
---: History_forget = { does = "terminal.History.forget", on = terminal.History, result = Optional(results.Result(results.Nothing)) }
---: Terminal_follow = { does = "terminal.Terminal.follow", on = terminal.Terminal, heard = Optional(watching.Heard(Happening)) }
+--: NewTerminal = { name = String, program_and_arguments = List(String), directory = String, environment = List(Variable), size = terminal.Size, unclear_codes = List(terminal.UnclearCode) }
+--: History_list_lines = { does = "terminal.History.list_lines", on = terminal.History, part = Number, result = Optional(results.Result(watching.ObservedListPage(Line))) }
+--: History_forget = { does = "terminal.History.forget", on = terminal.History, result = Optional(results.Result(results.NoValue)) }
+--: Terminal_follow = { does = "terminal.Terminal.follow", on = terminal.Terminal, heard = Optional(watching.SubscriptionEvent(Happening)) }
 --: Terminal_read_screen = { does = "terminal.Terminal.read_screen", on = terminal.Terminal, result = Optional(results.Result(Screen)) }
---: Terminal_type_text = { does = "terminal.Terminal.type_text", on = terminal.Terminal, given = Typed, result = Optional(results.Result(results.Nothing)) }
---: Terminal_press = { does = "terminal.Terminal.press", on = terminal.Terminal, given = Press, result = Optional(results.Result(results.Nothing)) }
---: Terminal_paste = { does = "terminal.Terminal.paste", on = terminal.Terminal, given = Paste, result = Optional(results.Result(results.Nothing)) }
---: Terminal_tell_focus = { does = "terminal.Terminal.tell_focus", on = terminal.Terminal, given = terminal.Focus, result = Optional(results.Result(results.Nothing)) }
---: Terminal_point = { does = "terminal.Terminal.point", on = terminal.Terminal, given = terminal.Point, result = Optional(results.Result(results.Nothing)) }
---: Terminal_resize = { does = "terminal.Terminal.resize", on = terminal.Terminal, given = terminal.Size, result = Optional(results.Result(results.Nothing)) }
---: Terminal_rename = { does = "terminal.Terminal.rename", on = terminal.Terminal, given = String, result = Optional(results.Result(results.Nothing)) }
---: Terminal_ask_to_end = { does = "terminal.Terminal.ask_to_end", on = terminal.Terminal, result = Optional(results.Result(results.Nothing)) }
---: Terminal_end_now = { does = "terminal.Terminal.end_now", on = terminal.Terminal, result = Optional(results.Result(results.Nothing)) }
---: Terminal_remove = { does = "terminal.Terminal.remove", on = terminal.Terminal, result = Optional(results.Result(results.Nothing)) }
+--: Terminal_type_text = { does = "terminal.Terminal.type_text", on = terminal.Terminal, given = Typed, result = Optional(results.Result(results.NoValue)) }
+--: Terminal_press = { does = "terminal.Terminal.press", on = terminal.Terminal, given = Press, result = Optional(results.Result(results.NoValue)) }
+--: Terminal_paste = { does = "terminal.Terminal.paste", on = terminal.Terminal, given = Paste, result = Optional(results.Result(results.NoValue)) }
+--: Terminal_tell_focus = { does = "terminal.Terminal.tell_focus", on = terminal.Terminal, given = terminal.Focus, result = Optional(results.Result(results.NoValue)) }
+--: Terminal_point = { does = "terminal.Terminal.point", on = terminal.Terminal, given = terminal.Point, result = Optional(results.Result(results.NoValue)) }
+--: Terminal_resize = { does = "terminal.Terminal.resize", on = terminal.Terminal, given = terminal.Size, result = Optional(results.Result(results.NoValue)) }
+--: Terminal_rename = { does = "terminal.Terminal.rename", on = terminal.Terminal, given = String, result = Optional(results.Result(results.NoValue)) }
+--: Terminal_ask_to_end = { does = "terminal.Terminal.ask_to_end", on = terminal.Terminal, result = Optional(results.Result(results.NoValue)) }
+--: Terminal_end_now = { does = "terminal.Terminal.end_now", on = terminal.Terminal, result = Optional(results.Result(results.NoValue)) }
+--: Terminal_remove = { does = "terminal.Terminal.remove", on = terminal.Terminal, result = Optional(results.Result(results.NoValue)) }
 --: Terminals_list = { does = "terminal.Terminals.list", on = terminal.Terminals, result = Optional(results.Result(List(terminal.Terminal))) }
 --: Terminals_start = { does = "terminal.Terminals.start", on = terminal.Terminals, given = NewTerminal, result = Optional(results.Result(terminal.Terminal)) }
---: Terminals_follow_list = { does = "terminal.Terminals.follow_list", on = terminal.Terminals, heard = Optional(watching.Heard(List(terminal.Terminal))) }
+--: Terminals_follow_list = { does = "terminal.Terminals.follow_list", on = terminal.Terminals, heard = Optional(watching.SubscriptionEvent(List(terminal.Terminal))) }
 --: Call = OneOf(History_list_lines, History_forget, Terminal_follow, Terminal_read_screen, Terminal_type_text, Terminal_press, Terminal_paste, Terminal_tell_focus, Terminal_point, Terminal_resize, Terminal_rename, Terminal_ask_to_end, Terminal_end_now, Terminal_remove, Terminals_list, Terminals_start, Terminals_follow_list)
---: Watcher = { began = watching.Began(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
+--: Watcher = { began = watching.CallStartedCallback(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
 --: Visitor = { History = Optional(Function({ terminal.History }, {})), Terminal = Optional(Function({ terminal.Terminal }, {})), Terminals = Optional(Function({ terminal.Terminals }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
@@ -59,8 +59,8 @@ end
 
 function kinds.Numbered(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(terminal.Numbered, terminal.Numbered))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(terminal.Numbered, terminal.Numbered))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Numbered(value)
 	--: is(value, terminal.Numbered)
@@ -70,8 +70,8 @@ end
 
 function kinds.Exact(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(terminal.Exact, terminal.Exact))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(terminal.Exact, terminal.Exact))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Exact(value)
 	--: is(value, terminal.Exact)
@@ -81,8 +81,8 @@ end
 
 function kinds.Color(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(terminal.Color, terminal.Color))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(terminal.Color, terminal.Color))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Color(value)
 	--: is(value, terminal.Color)
@@ -93,8 +93,8 @@ end
 
 function kinds.Underline(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(terminal.Underline, terminal.Underline))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(terminal.Underline, terminal.Underline))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Underline(value)
 	--: is(value, terminal.Underline)
@@ -104,14 +104,14 @@ end
 
 function kinds.Look(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(terminal.Look, Look))
+	--: returns(watching.ValueWrapper(terminal.Look, Look))
 	local function note(value)
 		--: is(value, terminal.Look)
 		--: returns(Look)
-		local own = { is_bold = value.is_bold, is_faint = value.is_faint, is_italic = value.is_italic, underline = value.underline, is_blinking = value.is_blinking, is_inverse = value.is_inverse, is_hidden = value.is_hidden, is_struck = value.is_struck, is_overlined = value.is_overlined, text_color = value.text_color, back_color = value.back_color, underline_color = value.underline_color, link = watching.optional(watching.content(keeps(watcher, "Look.link"))).note(value.link) } --: is(own, Look)
+		local own = { is_bold = value.is_bold, is_faint = value.is_faint, is_italic = value.is_italic, underline = value.underline, is_blinking = value.is_blinking, is_inverse = value.is_inverse, is_hidden = value.is_hidden, is_struck = value.is_struck, is_overlined = value.is_overlined, text_color = value.text_color, back_color = value.back_color, underline_color = value.underline_color, link = watching.optional(watching.content(keeps(watcher, "Look.link"))).create_observed_value(value.link) } --: is(own, Look)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.Look(value)
 	--: is(value, Look)
@@ -121,8 +121,8 @@ end
 
 function kinds.MarkKind(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(terminal.MarkKind, terminal.MarkKind))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(terminal.MarkKind, terminal.MarkKind))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.MarkKind(value)
 	--: is(value, terminal.MarkKind)
@@ -132,8 +132,8 @@ end
 
 function kinds.Mark(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(terminal.Mark, terminal.Mark))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(terminal.Mark, terminal.Mark))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Mark(value)
 	--: is(value, terminal.Mark)
@@ -143,8 +143,8 @@ end
 
 function kinds.Part(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(terminal.Part, terminal.Part))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(terminal.Part, terminal.Part))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Part(value)
 	--: is(value, terminal.Part)
@@ -154,14 +154,14 @@ end
 
 function kinds.Stretch(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(terminal.Stretch, Stretch))
+	--: returns(watching.ValueWrapper(terminal.Stretch, Stretch))
 	local function note(value)
 		--: is(value, terminal.Stretch)
 		--: returns(Stretch)
-		local own = { text = watching.content(keeps(watcher, "Stretch.text")).note(value.text), column = value.column, cells_per_character = value.cells_per_character, is_one_character = value.is_one_character, look = kinds.Look(watcher).note(value.look) } --: is(own, Stretch)
+		local own = { text = watching.content(keeps(watcher, "Stretch.text")).create_observed_value(value.text), column = value.column, cells_per_character = value.cells_per_character, is_one_character = value.is_one_character, look = kinds.Look(watcher).create_observed_value(value.look) } --: is(own, Stretch)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.Stretch(value)
 	--: is(value, Stretch)
@@ -171,8 +171,8 @@ end
 
 function kinds.KeyName(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(terminal.KeyName, terminal.KeyName))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(terminal.KeyName, terminal.KeyName))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.KeyName(value)
 	--: is(value, terminal.KeyName)
@@ -182,14 +182,14 @@ end
 
 function kinds.Character(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(terminal.Character, Character))
+	--: returns(watching.ValueWrapper(terminal.Character, Character))
 	local function note(value)
 		--: is(value, terminal.Character)
 		--: returns(Character)
 		local own = { is = "character" } --: is(own, Character)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.Character(_)
 	--: is(_, Character)
@@ -199,8 +199,8 @@ end
 
 function kinds.Named(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(terminal.Named, terminal.Named))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(terminal.Named, terminal.Named))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Named(value)
 	--: is(value, terminal.Named)
@@ -210,14 +210,14 @@ end
 
 function kinds.Key(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(terminal.Key, Key))
+	--: returns(watching.ValueWrapper(terminal.Key, Key))
 	local function note(value)
 		--: is(value, terminal.Key)
 		--: returns(Key)
-		if value.is == "character" then return kinds.Character(watcher).note(value)
-		else return kinds.Named(watcher).note(value) end
+		if value.is == "character" then return kinds.Character(watcher).create_observed_value(value)
+		else return kinds.Named(watcher).create_observed_value(value) end
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.Key(value)
 	--: is(value, Key)
@@ -228,14 +228,14 @@ end
 
 function kinds.Press(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(terminal.Press, Press))
+	--: returns(watching.ValueWrapper(terminal.Press, Press))
 	local function note(value)
 		--: is(value, terminal.Press)
 		--: returns(Press)
-		local own = { key = kinds.Key(watcher).note(value.key), has_shift = value.has_shift, has_ctrl = value.has_ctrl, has_alt = value.has_alt, has_super = value.has_super } --: is(own, Press)
+		local own = { key = kinds.Key(watcher).create_observed_value(value.key), has_shift = value.has_shift, has_ctrl = value.has_ctrl, has_alt = value.has_alt, has_super = value.has_super } --: is(own, Press)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.Press(value)
 	--: is(value, Press)
@@ -245,8 +245,8 @@ end
 
 function kinds.Button(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(terminal.Button, terminal.Button))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(terminal.Button, terminal.Button))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Button(value)
 	--: is(value, terminal.Button)
@@ -256,8 +256,8 @@ end
 
 function kinds.PointKind(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(terminal.PointKind, terminal.PointKind))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(terminal.PointKind, terminal.PointKind))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.PointKind(value)
 	--: is(value, terminal.PointKind)
@@ -267,8 +267,8 @@ end
 
 function kinds.Point(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(terminal.Point, terminal.Point))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(terminal.Point, terminal.Point))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Point(value)
 	--: is(value, terminal.Point)
@@ -278,8 +278,8 @@ end
 
 function kinds.Size(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(terminal.Size, terminal.Size))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(terminal.Size, terminal.Size))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Size(value)
 	--: is(value, terminal.Size)
@@ -289,8 +289,8 @@ end
 
 function kinds.PictureKind(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(terminal.PictureKind, terminal.PictureKind))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(terminal.PictureKind, terminal.PictureKind))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.PictureKind(value)
 	--: is(value, terminal.PictureKind)
@@ -300,14 +300,14 @@ end
 
 function kinds.PictureData(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(terminal.PictureData, PictureData))
+	--: returns(watching.ValueWrapper(terminal.PictureData, PictureData))
 	local function note(value)
 		--: is(value, terminal.PictureData)
 		--: returns(PictureData)
-		local own = { kind = value.kind, width = value.width, height = value.height, bytes = watching.content(keeps(watcher, "PictureData.bytes")).note(value.bytes) } --: is(own, PictureData)
+		local own = { kind = value.kind, width = value.width, height = value.height, bytes = watching.content(keeps(watcher, "PictureData.bytes")).create_observed_value(value.bytes) } --: is(own, PictureData)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.PictureData(value)
 	--: is(value, PictureData)
@@ -317,14 +317,14 @@ end
 
 function kinds.Picture(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(terminal.Picture, Picture))
+	--: returns(watching.ValueWrapper(terminal.Picture, Picture))
 	local function note(value)
 		--: is(value, terminal.Picture)
 		--: returns(Picture)
-		local own = { column = value.column, columns = value.columns, rows = value.rows, part = value.part, shift_x_pixels = value.shift_x_pixels, shift_y_pixels = value.shift_y_pixels, is_below_text = value.is_below_text, data = kinds.PictureData(watcher).note(value.data) } --: is(own, Picture)
+		local own = { column = value.column, columns = value.columns, rows = value.rows, part = value.part, shift_x_pixels = value.shift_x_pixels, shift_y_pixels = value.shift_y_pixels, is_below_text = value.is_below_text, data = kinds.PictureData(watcher).create_observed_value(value.data) } --: is(own, Picture)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.Picture(value)
 	--: is(value, Picture)
@@ -334,14 +334,14 @@ end
 
 function kinds.Row(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(terminal.Row, Row))
+	--: returns(watching.ValueWrapper(terminal.Row, Row))
 	local function note(value)
 		--: is(value, terminal.Row)
 		--: returns(Row)
-		local own = { stretches = watching.list(kinds.Stretch(watcher)).note(value.stretches), shown_columns = value.shown_columns, goes_on = value.goes_on, marks = value.marks, pictures = watching.list(kinds.Picture(watcher)).note(value.pictures) } --: is(own, Row)
+		local own = { stretches = watching.list(kinds.Stretch(watcher)).create_observed_value(value.stretches), shown_columns = value.shown_columns, goes_on = value.goes_on, marks = value.marks, pictures = watching.list(kinds.Picture(watcher)).create_observed_value(value.pictures) } --: is(own, Row)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.Row(value)
 	--: is(value, Row)
@@ -351,14 +351,14 @@ end
 
 function kinds.Line(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(terminal.Line, Line))
+	--: returns(watching.ValueWrapper(terminal.Line, Line))
 	local function note(value)
 		--: is(value, terminal.Line)
 		--: returns(Line)
-		local own = { stretches = watching.list(kinds.Stretch(watcher)).note(value.stretches), columns = value.columns, marks = value.marks } --: is(own, Line)
+		local own = { stretches = watching.list(kinds.Stretch(watcher)).create_observed_value(value.stretches), columns = value.columns, marks = value.marks } --: is(own, Line)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.Line(value)
 	--: is(value, Line)
@@ -368,8 +368,8 @@ end
 
 function kinds.CursorShape(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(terminal.CursorShape, terminal.CursorShape))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(terminal.CursorShape, terminal.CursorShape))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.CursorShape(value)
 	--: is(value, terminal.CursorShape)
@@ -379,8 +379,8 @@ end
 
 function kinds.Cursor(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(terminal.Cursor, terminal.Cursor))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(terminal.Cursor, terminal.Cursor))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Cursor(value)
 	--: is(value, terminal.Cursor)
@@ -390,8 +390,8 @@ end
 
 function kinds.Returned(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(terminal.Returned, terminal.Returned))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(terminal.Returned, terminal.Returned))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Returned(value)
 	--: is(value, terminal.Returned)
@@ -401,8 +401,8 @@ end
 
 function kinds.WasEnded(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(terminal.WasEnded, terminal.WasEnded))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(terminal.WasEnded, terminal.WasEnded))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.WasEnded(value)
 	--: is(value, terminal.WasEnded)
@@ -412,22 +412,22 @@ end
 
 function kinds.EndUnclear(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(terminal.EndUnclear, terminal.EndUnclear))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(terminal.EndUnclear, terminal.EndUnclear))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.EndUnclear(value)
 	--: is(value, terminal.EndUnclear)
 	--: returns(String)
-	return watching.fields("EndUnclear", watching.field("why", watching.quoted(value.why)))
+	return watching.fields("EndUnclear", watching.field("why", watching.quoted(value.error_message)))
 end
 
 function kinds.Ending(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(terminal.Ending, terminal.Ending))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(terminal.ExitStatus, terminal.ExitStatus))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Ending(value)
-	--: is(value, terminal.Ending)
+	--: is(value, terminal.ExitStatus)
 	--: returns(String)
 		if value.is == "returned" then return texts.Returned(value)
 		elseif value.is == "was ended" then return texts.WasEnded(value)
@@ -436,8 +436,8 @@ end
 
 function kinds.PaletteColor(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(terminal.PaletteColor, terminal.PaletteColor))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(terminal.PaletteColor, terminal.PaletteColor))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.PaletteColor(value)
 	--: is(value, terminal.PaletteColor)
@@ -447,8 +447,8 @@ end
 
 function kinds.ChangedColors(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(terminal.ChangedColors, terminal.ChangedColors))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(terminal.ChangedColors, terminal.ChangedColors))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.ChangedColors(value)
 	--: is(value, terminal.ChangedColors)
@@ -458,8 +458,8 @@ end
 
 function kinds.Awaited(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(terminal.Awaited, terminal.Awaited))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(terminal.Awaited, terminal.Awaited))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Awaited(value)
 	--: is(value, terminal.Awaited)
@@ -469,8 +469,8 @@ end
 
 function kinds.WayState(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(terminal.WayState, terminal.WayState))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(terminal.WayState, terminal.WayState))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.WayState(value)
 	--: is(value, terminal.WayState)
@@ -480,8 +480,8 @@ end
 
 function kinds.Progress(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(terminal.Progress, terminal.Progress))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(terminal.Progress, terminal.Progress))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Progress(value)
 	--: is(value, terminal.Progress)
@@ -491,14 +491,14 @@ end
 
 function kinds.Screen(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(terminal.Screen, Screen))
+	--: returns(watching.ValueWrapper(terminal.Screen, Screen))
 	local function note(value)
 		--: is(value, terminal.Screen)
 		--: returns(Screen)
-		local own = { columns = value.columns, rows = watching.list(kinds.Row(watcher)).note(value.rows), cursor = value.cursor, title = watching.content(keeps(watcher, "Screen.title")).note(value.title), directory = watching.content(keeps(watcher, "Screen.directory")).note(value.directory), is_whole_page = value.is_whole_page, takes_pointer = value.takes_pointer, takes_wheel = value.takes_wheel, knows_pasting = value.knows_pasting, colors = value.colors, waits_for = value.waits_for, progress = value.progress, ending = value.ending } --: is(own, Screen)
+		local own = { columns = value.columns, rows = watching.list(kinds.Row(watcher)).create_observed_value(value.rows), cursor = value.cursor, title = watching.content(keeps(watcher, "Screen.title")).create_observed_value(value.title), directory = watching.content(keeps(watcher, "Screen.directory")).create_observed_value(value.directory), is_whole_page = value.is_whole_page, takes_pointer = value.takes_pointer, takes_wheel = value.takes_wheel, knows_pasting = value.knows_pasting, colors = value.colors, waits_for = value.waits_for, progress = value.progress, ending = value.ending } --: is(own, Screen)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.Screen(value)
 	--: is(value, Screen)
@@ -508,14 +508,14 @@ end
 
 function kinds.Seen(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(terminal.Seen, Seen))
+	--: returns(watching.ValueWrapper(terminal.Seen, Seen))
 	local function note(value)
 		--: is(value, terminal.Seen)
 		--: returns(Seen)
-		local own = { is = "seen", screen = kinds.Screen(watcher).note(value.screen) } --: is(own, Seen)
+		local own = { is = "seen", screen = kinds.Screen(watcher).create_observed_value(value.screen) } --: is(own, Seen)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.Seen(value)
 	--: is(value, Seen)
@@ -525,8 +525,8 @@ end
 
 function kinds.Rang(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(terminal.Rang, terminal.Rang))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(terminal.Rang, terminal.Rang))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Rang(_)
 	--: is(_, terminal.Rang)
@@ -536,14 +536,14 @@ end
 
 function kinds.Notified(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(terminal.Notified, Notified))
+	--: returns(watching.ValueWrapper(terminal.Notified, Notified))
 	local function note(value)
 		--: is(value, terminal.Notified)
 		--: returns(Notified)
-		local own = { is = "notified", title = watching.content(keeps(watcher, "Notified.title")).note(value.title), text = watching.content(keeps(watcher, "Notified.text")).note(value.text) } --: is(own, Notified)
+		local own = { is = "notified", title = watching.content(keeps(watcher, "Notified.title")).create_observed_value(value.title), text = watching.content(keeps(watcher, "Notified.text")).create_observed_value(value.text) } --: is(own, Notified)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.Notified(value)
 	--: is(value, Notified)
@@ -553,8 +553,8 @@ end
 
 function kinds.CommandEnded(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(terminal.CommandEnded, terminal.CommandEnded))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(terminal.CommandEnded, terminal.CommandEnded))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.CommandEnded(value)
 	--: is(value, terminal.CommandEnded)
@@ -564,14 +564,14 @@ end
 
 function kinds.WantsToCopy(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(terminal.WantsToCopy, WantsToCopy))
+	--: returns(watching.ValueWrapper(terminal.WantsToCopy, WantsToCopy))
 	local function note(value)
 		--: is(value, terminal.WantsToCopy)
 		--: returns(WantsToCopy)
-		local own = { is = "wants to copy", text = watching.content(keeps(watcher, "WantsToCopy.text")).note(value.text) } --: is(own, WantsToCopy)
+		local own = { is = "wants to copy", text = watching.content(keeps(watcher, "WantsToCopy.text")).create_observed_value(value.text) } --: is(own, WantsToCopy)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.WantsToCopy(value)
 	--: is(value, WantsToCopy)
@@ -581,8 +581,8 @@ end
 
 function kinds.Focus(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(terminal.Focus, terminal.Focus))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(terminal.Focus, terminal.Focus))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Focus(value)
 	--: is(value, terminal.Focus)
@@ -592,17 +592,17 @@ end
 
 function kinds.Happening(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(terminal.Happening, Happening))
+	--: returns(watching.ValueWrapper(terminal.Happening, Happening))
 	local function note(value)
 		--: is(value, terminal.Happening)
 		--: returns(Happening)
-		if value.is == "seen" then return kinds.Seen(watcher).note(value)
-		elseif value.is == "rang" then return kinds.Rang(watcher).note(value)
-		elseif value.is == "notified" then return kinds.Notified(watcher).note(value)
-		elseif value.is == "command ended" then return kinds.CommandEnded(watcher).note(value)
-		else return kinds.WantsToCopy(watcher).note(value) end
+		if value.is == "seen" then return kinds.Seen(watcher).create_observed_value(value)
+		elseif value.is == "rang" then return kinds.Rang(watcher).create_observed_value(value)
+		elseif value.is == "notified" then return kinds.Notified(watcher).create_observed_value(value)
+		elseif value.is == "command ended" then return kinds.CommandEnded(watcher).create_observed_value(value)
+		else return kinds.WantsToCopy(watcher).create_observed_value(value) end
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.Happening(value)
 	--: is(value, Happening)
@@ -616,14 +616,14 @@ end
 
 function kinds.Typed(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(terminal.Typed, Typed))
+	--: returns(watching.ValueWrapper(terminal.Typed, Typed))
 	local function note(value)
 		--: is(value, terminal.Typed)
 		--: returns(Typed)
 		local own = {  } --: is(own, Typed)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.Typed(_)
 	--: is(_, Typed)
@@ -633,14 +633,14 @@ end
 
 function kinds.Paste(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(terminal.Paste, Paste))
+	--: returns(watching.ValueWrapper(terminal.Paste, Paste))
 	local function note(value)
 		--: is(value, terminal.Paste)
 		--: returns(Paste)
-		local own = { text = watching.content(keeps(watcher, "Paste.text")).note(value.text), may_run_lines = value.may_run_lines } --: is(own, Paste)
+		local own = { text = watching.content(keeps(watcher, "Paste.text")).create_observed_value(value.text), may_run_lines = value.may_run_lines } --: is(own, Paste)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.Paste(value)
 	--: is(value, Paste)
@@ -650,7 +650,7 @@ end
 
 function kinds.History(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(terminal.History, terminal.History))
+	--: returns(watching.ValueWrapper(terminal.History, terminal.History))
 	local function unwrap(value)
 		--: is(value, terminal.History)
 		--: returns(terminal.History)
@@ -664,11 +664,11 @@ function kinds.History(watcher)
 		local kept = {} --: is(kept, List(terminal.History))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			list_lines = watching.listed(own_list_lines, kinds.Line(watcher), watcher.began, function(part, result)
+			list_lines = watching.wrap_list_function(own_list_lines, kinds.Line(watcher), watcher.began, function(part, result)
 				local call = { does = "terminal.History.list_lines", on = on(), part = part, result = result } --: is(call, History_list_lines)
 				return call
 			end, 1),
-			forget = own_forget and watching.called(own_forget, watching.nothing, watcher.began, function(result)
+			forget = own_forget and watching.wrap_async_function(own_forget, watching.no_value, watcher.began, function(result)
 				local call = { does = "terminal.History.forget", on = on(), result = result } --: is(call, History_forget)
 				return call
 			end) or nil,
@@ -677,7 +677,7 @@ function kinds.History(watcher)
 		History_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.History(_)
 	--: is(_, terminal.History)
@@ -694,7 +694,7 @@ end
 
 function kinds.Terminal(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(terminal.Terminal, terminal.Terminal))
+	--: returns(watching.ValueWrapper(terminal.Terminal, terminal.Terminal))
 	local function unwrap(value)
 		--: is(value, terminal.Terminal)
 		--: returns(terminal.Terminal)
@@ -713,79 +713,79 @@ function kinds.Terminal(watcher)
 		local own_resize = value.resize
 		local own_rename = value.rename
 		local own_ask_to_end = value.ask_to_end
-		local own_end_now = value.end_now
+		local own_end_now = value.kill_process
 		local own_remove = value.remove
 		local kept = {} --: is(kept, List(terminal.Terminal))
 		local function on() return kept[1] or value end
 		local wrapped = {
 			name = value.name,
 			is_same_as = watching.compared(value.is_same_as, kinds.Terminal(watcher)),
-			follow = watching.followed(own_follow, kinds.Happening(watcher), watcher.began, function(heard)
+			follow = watching.observe_subscription(own_follow, kinds.Happening(watcher), watcher.began, function(heard)
 				local call = { does = "terminal.Terminal.follow", on = on(), heard = heard } --: is(call, Terminal_follow)
 				return call
 			end),
-			read_screen = watching.called(own_read_screen, kinds.Screen(watcher), watcher.began, function(result)
+			read_screen = watching.wrap_async_function(own_read_screen, kinds.Screen(watcher), watcher.began, function(result)
 				local call = { does = "terminal.Terminal.read_screen", on = on(), result = result } --: is(call, Terminal_read_screen)
 				return call
 			end),
 			type_text = function(given, told)
-			local given_noted = kinds.Typed(watcher).note(given)
-			return watching.called(function(own_told) return own_type_text(kinds.Typed(watcher).unwrap(given), own_told) end, watching.nothing, watcher.began, function(result)
+			local given_noted = kinds.Typed(watcher).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_type_text(kinds.Typed(watcher).unwrap(given), own_told) end, watching.no_value, watcher.began, function(result)
 				local call = { does = "terminal.Terminal.type_text", on = on(), given = given_noted, result = result } --: is(call, Terminal_type_text)
 				return call
 			end)(told)
 		end,
 			press = function(given, told)
-			local given_noted = kinds.Press(watcher).note(given)
-			return watching.called(function(own_told) return own_press(kinds.Press(watcher).unwrap(given), own_told) end, watching.nothing, watcher.began, function(result)
+			local given_noted = kinds.Press(watcher).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_press(kinds.Press(watcher).unwrap(given), own_told) end, watching.no_value, watcher.began, function(result)
 				local call = { does = "terminal.Terminal.press", on = on(), given = given_noted, result = result } --: is(call, Terminal_press)
 				return call
 			end)(told)
 		end,
 			paste = function(given, told)
-			local given_noted = kinds.Paste(watcher).note(given)
-			return watching.called(function(own_told) return own_paste(kinds.Paste(watcher).unwrap(given), own_told) end, watching.nothing, watcher.began, function(result)
+			local given_noted = kinds.Paste(watcher).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_paste(kinds.Paste(watcher).unwrap(given), own_told) end, watching.no_value, watcher.began, function(result)
 				local call = { does = "terminal.Terminal.paste", on = on(), given = given_noted, result = result } --: is(call, Terminal_paste)
 				return call
 			end)(told)
 		end,
 			tell_focus = own_tell_focus and function(given, told)
-			local given_noted = kinds.Focus(watcher).note(given)
-			return watching.called(function(own_told) return own_tell_focus(kinds.Focus(watcher).unwrap(given), own_told) end, watching.nothing, watcher.began, function(result)
+			local given_noted = kinds.Focus(watcher).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_tell_focus(kinds.Focus(watcher).unwrap(given), own_told) end, watching.no_value, watcher.began, function(result)
 				local call = { does = "terminal.Terminal.tell_focus", on = on(), given = given_noted, result = result } --: is(call, Terminal_tell_focus)
 				return call
 			end)(told)
 		end or nil,
 			point = own_point and function(given, told)
-			local given_noted = kinds.Point(watcher).note(given)
-			return watching.called(function(own_told) return own_point(kinds.Point(watcher).unwrap(given), own_told) end, watching.nothing, watcher.began, function(result)
+			local given_noted = kinds.Point(watcher).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_point(kinds.Point(watcher).unwrap(given), own_told) end, watching.no_value, watcher.began, function(result)
 				local call = { does = "terminal.Terminal.point", on = on(), given = given_noted, result = result } --: is(call, Terminal_point)
 				return call
 			end)(told)
 		end or nil,
 			resize = own_resize and function(given, told)
-			local given_noted = kinds.Size(watcher).note(given)
-			return watching.called(function(own_told) return own_resize(kinds.Size(watcher).unwrap(given), own_told) end, watching.nothing, watcher.began, function(result)
+			local given_noted = kinds.Size(watcher).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_resize(kinds.Size(watcher).unwrap(given), own_told) end, watching.no_value, watcher.began, function(result)
 				local call = { does = "terminal.Terminal.resize", on = on(), given = given_noted, result = result } --: is(call, Terminal_resize)
 				return call
 			end)(told)
 		end or nil,
 			rename = own_rename and function(given, told)
-			local given_noted = watching.text.note(given)
-			return watching.called(function(own_told) return own_rename(watching.text.unwrap(given), own_told) end, watching.nothing, watcher.began, function(result)
+			local given_noted = watching.text.create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_rename(watching.text.unwrap(given), own_told) end, watching.no_value, watcher.began, function(result)
 				local call = { does = "terminal.Terminal.rename", on = on(), given = given_noted, result = result } --: is(call, Terminal_rename)
 				return call
 			end)(told)
 		end or nil,
-			ask_to_end = watching.called(own_ask_to_end, watching.nothing, watcher.began, function(result)
+			ask_to_end = watching.wrap_async_function(own_ask_to_end, watching.no_value, watcher.began, function(result)
 				local call = { does = "terminal.Terminal.ask_to_end", on = on(), result = result } --: is(call, Terminal_ask_to_end)
 				return call
 			end),
-			end_now = watching.called(own_end_now, watching.nothing, watcher.began, function(result)
+			kill_process = watching.wrap_async_function(own_end_now, watching.no_value, watcher.began, function(result)
 				local call = { does = "terminal.Terminal.end_now", on = on(), result = result } --: is(call, Terminal_end_now)
 				return call
 			end),
-			remove = watching.called(own_remove, watching.nothing, watcher.began, function(result)
+			remove = watching.wrap_async_function(own_remove, watching.no_value, watcher.began, function(result)
 				local call = { does = "terminal.Terminal.remove", on = on(), result = result } --: is(call, Terminal_remove)
 				return call
 			end),
@@ -795,7 +795,7 @@ function kinds.Terminal(watcher)
 		Terminal_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Terminal(value)
 	--: is(value, terminal.Terminal)
@@ -813,14 +813,14 @@ end
 
 function kinds.Variable(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(terminal.Variable, Variable))
+	--: returns(watching.ValueWrapper(terminal.Variable, Variable))
 	local function note(value)
 		--: is(value, terminal.Variable)
 		--: returns(Variable)
 		local own = { name = value.name } --: is(own, Variable)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.Variable(value)
 	--: is(value, Variable)
@@ -830,8 +830,8 @@ end
 
 function kinds.UnclearCode(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(terminal.UnclearCode, terminal.UnclearCode))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(terminal.UnclearCode, terminal.UnclearCode))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.UnclearCode(value)
 	--: is(value, terminal.UnclearCode)
@@ -841,24 +841,24 @@ end
 
 function kinds.NewTerminal(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(terminal.NewTerminal, NewTerminal))
+	--: returns(watching.ValueWrapper(terminal.NewTerminal, NewTerminal))
 	local function note(value)
 		--: is(value, terminal.NewTerminal)
 		--: returns(NewTerminal)
-		local own = { name = value.name, words = value.words, directory = value.directory, environment = watching.list(kinds.Variable(watcher)).note(value.environment), size = value.size, unclear_codes = value.unclear_codes } --: is(own, NewTerminal)
+		local own = { name = value.name, program_and_arguments = value.program_and_arguments, directory = value.directory, environment = watching.list(kinds.Variable(watcher)).create_observed_value(value.environment), size = value.size, unclear_codes = value.unclear_codes } --: is(own, NewTerminal)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.NewTerminal(value)
 	--: is(value, NewTerminal)
 	--: returns(String)
-	return watching.fields("NewTerminal", watching.field("name", watching.quoted(value.name)) .. watching.field("words", watching.list_text(watching.quoted)(value.words)) .. watching.field("directory", watching.quoted(value.directory)) .. watching.field("environment", watching.list_text(texts.Variable)(value.environment)) .. watching.field("size", texts.Size(value.size)) .. watching.field("unclear_codes", watching.list_text(texts.UnclearCode)(value.unclear_codes)))
+	return watching.fields("NewTerminal", watching.field("name", watching.quoted(value.name)) .. watching.field("words", watching.list_text(watching.quoted)(value.program_and_arguments)) .. watching.field("directory", watching.quoted(value.directory)) .. watching.field("environment", watching.list_text(texts.Variable)(value.environment)) .. watching.field("size", texts.Size(value.size)) .. watching.field("unclear_codes", watching.list_text(texts.UnclearCode)(value.unclear_codes)))
 end
 
 function kinds.Terminals(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(terminal.Terminals, terminal.Terminals))
+	--: returns(watching.ValueWrapper(terminal.Terminals, terminal.Terminals))
 	local function unwrap(value)
 		--: is(value, terminal.Terminals)
 		--: returns(terminal.Terminals)
@@ -873,18 +873,18 @@ function kinds.Terminals(watcher)
 		local kept = {} --: is(kept, List(terminal.Terminals))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			list = watching.called(own_list, watching.list(kinds.Terminal(watcher)), watcher.began, function(result)
+			list = watching.wrap_async_function(own_list, watching.list(kinds.Terminal(watcher)), watcher.began, function(result)
 				local call = { does = "terminal.Terminals.list", on = on(), result = result } --: is(call, Terminals_list)
 				return call
 			end),
 			start = function(given, told)
-			local given_noted = kinds.NewTerminal(watcher).note(given)
-			return watching.called(function(own_told) return own_start(kinds.NewTerminal(watcher).unwrap(given), own_told) end, kinds.Terminal(watcher), watcher.began, function(result)
+			local given_noted = kinds.NewTerminal(watcher).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_start(kinds.NewTerminal(watcher).unwrap(given), own_told) end, kinds.Terminal(watcher), watcher.began, function(result)
 				local call = { does = "terminal.Terminals.start", on = on(), given = given_noted, result = result } --: is(call, Terminals_start)
 				return call
 			end)(told)
 		end,
-			follow_list = watching.followed(own_follow_list, watching.list(kinds.Terminal(watcher)), watcher.began, function(heard)
+			follow_list = watching.observe_subscription(own_follow_list, watching.list(kinds.Terminal(watcher)), watcher.began, function(heard)
 				local call = { does = "terminal.Terminals.follow_list", on = on(), heard = heard } --: is(call, Terminals_follow_list)
 				return call
 			end),
@@ -893,7 +893,7 @@ function kinds.Terminals(watcher)
 		Terminals_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Terminals(_)
 	--: is(_, terminal.Terminals)

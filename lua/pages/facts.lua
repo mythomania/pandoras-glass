@@ -12,9 +12,9 @@ local xml = require("net.xml")
 local M = {}
 
 --: SaidText = { is = "text", name = String, text = String }
---: SaidThing = { is = "thing", name = String, thing = Fact }
+--: SaidThing = { is = "thing", name = String, nested_item = StructuredDataItem }
 --: Said = OneOf(SaidText, SaidThing)
---: Fact = { kinds = List(String), properties = List(Said) }
+--: StructuredDataItem = { kinds = List(String), properties = List(Said) }
 
 local DEEPEST = 20
 
@@ -27,8 +27,8 @@ end
 local function from_json(value, depth)
 	--: is(value, schema.Fields)
 	--: is(depth, Number)
-	--: returns(Fact)
-	local own = { kinds = {}, properties = {} } --: is(own, Fact)
+	--: returns(StructuredDataItem)
+	local own = { kinds = {}, properties = {} } --: is(own, StructuredDataItem)
 	for _, one in ipairs(schema.items(value["@type"]) or { value["@type"] or false }) do if type(one) == "string" then own.kinds[#own.kinds + 1] = kind_of(one) end end
 	for _, name in ipairs(schema.sorted(value)) do
 		if name:sub(1, 1) == "@" and name ~= "@id" then continue end
@@ -37,7 +37,7 @@ local function from_json(value, depth)
 			if inner and inner["@value"] ~= nil then
 				local plain = inner["@value"]
 				if type(plain) == "string" then own.properties[#own.properties + 1] = { is = "text", name = name, text = plain } end
-			elseif inner then if depth < DEEPEST then own.properties[#own.properties + 1] = { is = "thing", name = name, thing = from_json(inner, depth + 1) } end
+			elseif inner then if depth < DEEPEST then own.properties[#own.properties + 1] = { is = "thing", name = name, nested_item = from_json(inner, depth + 1) } end
 			elseif type(one) == "string" then own.properties[#own.properties + 1] = { is = "text", name = name, text = one }
 			elseif type(one) == "number" then own.properties[#own.properties + 1] = { is = "text", name = name, text = one % 1 == 0 and ("%.0f"):format(one) or tostring(one) }
 			elseif type(one) == "boolean" and value[name] ~= nil then own.properties[#own.properties + 1] = { is = "text", name = name, text = tostring(one) } end
@@ -52,27 +52,27 @@ local VALUES = { meta = "content", audio = "src", embed = "src", iframe = "src",
 local function from_microdata(element, depth)
 	--: is(element, xml.Element)
 	--: is(depth, Number)
-	--: returns(Fact)
-	local own = { kinds = {}, properties = {} } --: is(own, Fact)
+	--: returns(StructuredDataItem)
+	local own = { kinds = {}, properties = {} } --: is(own, StructuredDataItem)
 	for one in (element.attributes.itemtype or ""):gmatch("%S+") do own.kinds[#own.kinds + 1] = kind_of(one) end
-	html.each(element, function(inner)
+	html.visit_elements(element, function(inner)
 		local names, is_item = inner.attributes.itemprop, inner.attributes.itemscope ~= nil
 		if names then
 			local thing = is_item and depth < DEEPEST and from_microdata(inner, depth + 1) or nil
 			-- "content" only counts for some elements, but is used with all.
 			local text = inner.attributes.content or inner.attributes[VALUES[inner.name] or ""] or html.text(inner)
-			for name in names:gmatch("%S+") do own.properties[#own.properties + 1] = thing and { is = "thing", name = name, thing = thing } or { is = "text", name = name, text = text } end
+			for name in names:gmatch("%S+") do own.properties[#own.properties + 1] = thing and { is = "thing", name = name, nested_item = thing } or { is = "text", name = name, text = text } end
 		end
 		return is_item
 	end)
 	return own
 end
 
-function M.of(root)
+function M.extract_items(root)
 	--: is(root, xml.Element)
-	--: returns(List(Fact))
+	--: returns(List(StructuredDataItem))
 	local all, graph = {}, { kinds = {}, properties = {} }
-	--: is(all, List(Fact)); is(graph, Fact)
+	--: is(all, List(StructuredDataItem)); is(graph, StructuredDataItem)
 	local function add(value)
 		--: is(value, json.Json)
 		--: returns()
@@ -82,7 +82,7 @@ function M.of(root)
 			if inner ~= nil then add(inner) elseif fields then all[#all + 1] = from_json(fields, 1) end
 		end
 	end
-	html.each(root, function(element)
+	html.visit_elements(root, function(element)
 		local own = element.attributes
 		local name, content = own.property, own.content
 		if element.name == "script" and (own.type or ""):lower():find("^application/ld%+json") then
@@ -100,17 +100,17 @@ function M.of(root)
 end
 
 function M.text(fact, name)
-	--: is(fact, Fact)
+	--: is(fact, StructuredDataItem)
 	--: is(name, String)
 	--: returns(Optional(String))
 	for _, one in ipairs(fact.properties) do if one.is == "text" and one.name == name then return one.text end end
 	return nil
 end
-function M.thing(fact, name)
-	--: is(fact, Fact)
+function M.find_nested_item(fact, name)
+	--: is(fact, StructuredDataItem)
 	--: is(name, String)
-	--: returns(Optional(Fact))
-	for _, one in ipairs(fact.properties) do if one.is == "thing" and one.name == name then return one.thing end end
+	--: returns(Optional(StructuredDataItem))
+	for _, one in ipairs(fact.properties) do if one.is == "thing" and one.name == name then return one.nested_item end end
 	return nil
 end
 

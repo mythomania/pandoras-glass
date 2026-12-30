@@ -15,7 +15,7 @@ local function change(world, document, ...)
 	return world.value(function(told) return document.change(changes, told) end)
 end
 local function only(document, wanted)
-	local found = documents.find(document.blocks, wanted, false)
+	local found = documents.find_text(document.blocks, wanted, false)
 	assert(#found == 1, ("%q is there %d times"):format(wanted, #found))
 	return found[1]
 end
@@ -108,7 +108,7 @@ function CHECKS.signs_of_the_format_are_only_text(world, own, eq)
 		for _, where in ipairs({ "strong", "Last", "Pear", "First" }) do
 			local told = world.ask(function(told) return document.change({ new_text(only(document, where), text) }, told) end)
 			assert(told.is == "done", where .. ": " .. text .. ": " .. (told.why or told.is))
-			eq(#documents.find(told.value.value.blocks, text, false), 1, where .. ": " .. text)
+			eq(#documents.find_text(told.value.value.blocks, text, false), 1, where .. ": " .. text)
 		end
 	end
 end
@@ -136,7 +136,7 @@ function CHECKS.marks_come_and_go(world, own, eq)
 	eq(note.from_byte .. documents.plain(note.blocks), "6Another note.", "a new note")
 	eq(documents.plain(marks(only(noted, "Some world").block, "note")[1].blocks), "The note.", "the old one is as it was")
 	local gone = change(world, noted, { is = "unmarking", block = only(noted, "Quoted words.").block, mark = note }).value
-	eq(#documents.find(gone.blocks, "Another note", false), 0, "the note is gone with its text")
+	eq(#documents.find_text(gone.blocks, "Another note", false), 0, "the note is gone with its text")
 end
 
 function CHECKS.blocks_come_and_go(world, own, eq)
@@ -181,8 +181,8 @@ function CHECKS.what_cannot_be(world, own, eq)
 	eq(world.ask(function(told) return document.change({ new_text(passage, "x"), new_text(passage, "y") }, told) end).is, "failed", "twice the same place")
 	-- Several changes at once are all about the document as it was.
 	local both = change(world, document, new_text(only(document, "strong"), "very strong"), new_text(only(document, "Some"), "S"), new_text(only(document, "Pear"), "")).value
-	eq(#documents.find(both.blocks, "S world, a very strong word", false), 1, "several")
-	eq(#documents.find(both.blocks, "Pear", false), 0, "an empty cell")
+	eq(#documents.find_text(both.blocks, "S world, a very strong word", false), 1, "several")
+	eq(#documents.find_text(both.blocks, "Pear", false), 0, "an empty cell")
 end
 
 -- Whatever is changed where: either the text is exactly what it should be then, or it says that it can't.

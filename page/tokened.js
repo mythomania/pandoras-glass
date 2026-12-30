@@ -71,14 +71,14 @@ class TokenedField {
 	update(tokens) {
 		const node = this.#node, text = node.value;
 		put_behind(/** @type {HTMLTextAreaElement} */ (node), this.#over);
-		const all = tokens.between(0, new TextEncoder().encode(text).length);
-		const made = JSON.stringify([text, all.map((one) => [one.from, one.colon, one.to])]);
+		const all = tokens.list_tokens_in_range(0, new TextEncoder().encode(text).length);
+		const made = JSON.stringify([text, all.map((one) => [one.start_byte, one.colon, one.end_byte])]);
 		if (made !== this.#made) {
 			this.#made = made;
 			const place = places_in(text), parts = [];
 			let at = 0;
 			for (const one of all) {
-				const from = place(one.from), colon = place(one.colon), to = place(one.to);
+				const from = place(one.start_byte), colon = place(one.colon), to = place(one.end_byte);
 				// One that begins before the end of the last isn't shown: the letters can't be there twice.
 				if (from < at || colon < from || to < colon) continue;
 				const plate = document.createElement("span"), name = document.createElement("span");

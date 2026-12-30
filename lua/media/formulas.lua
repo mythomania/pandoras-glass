@@ -38,7 +38,7 @@ local CHANNELS = { red = 1, green = 2, blue = 3, opacity = 4 } --: is(CHANNELS, 
 -- Deeper ones would be refused by some program.
 local DEEPEST = 100
 
-function M.at(formula, seconds)
+function M.substitute_time(formula, seconds)
 	--: is(formula, Formula)
 	--: is(seconds, Number)
 	--: returns(Formula)
@@ -47,21 +47,21 @@ function M.at(formula, seconds)
 		--: is(list, List(Formula))
 		--: returns(List(Formula))
 		local out = {} --: is(out, List(Formula))
-		for i, one in ipairs(list) do out[i] = M.at(one, seconds) end
+		for i, one in ipairs(list) do out[i] = M.substitute_time(one, seconds) end
 		return out
 	end
-	if formula.is == "moving" then return values.at(formula, seconds)
+	if formula.is == "moving" then return values.evaluate_at(formula, seconds)
 	elseif formula.is == "seconds" then return seconds
 	elseif formula.is == "color of" or formula.is == "x px" or formula.is == "y px" then return formula
 	elseif formula.is == "sum" then return { is = "sum", of = all(formula.of) }
 	elseif formula.is == "product" then return { is = "product", of = all(formula.of) }
 	elseif formula.is == "least" then return { is = "least", of = all(formula.of) }
 	elseif formula.is == "greatest" then return { is = "greatest", of = all(formula.of) }
-	elseif formula.is == "difference" then return { is = "difference", a = M.at(formula.a, seconds), b = M.at(formula.b, seconds) }
-	elseif formula.is == "quotient" then return { is = "quotient", a = M.at(formula.a, seconds), b = M.at(formula.b, seconds) }
-	elseif formula.is == "power" then return { is = "power", base = M.at(formula.base, seconds), exponent = M.at(formula.exponent, seconds) }
-	elseif formula.is == "sine" then return { is = "sine", of_radians = M.at(formula.of_radians, seconds) }
-	else return { is = "if less", a = M.at(formula.a, seconds), b = M.at(formula.b, seconds), then_ = M.at(formula.then_, seconds), otherwise = M.at(formula.otherwise, seconds) } end
+	elseif formula.is == "difference" then return { is = "difference", a = M.substitute_time(formula.a, seconds), b = M.substitute_time(formula.b, seconds) }
+	elseif formula.is == "quotient" then return { is = "quotient", a = M.substitute_time(formula.a, seconds), b = M.substitute_time(formula.b, seconds) }
+	elseif formula.is == "power" then return { is = "power", base = M.substitute_time(formula.base, seconds), exponent = M.substitute_time(formula.exponent, seconds) }
+	elseif formula.is == "sine" then return { is = "sine", of_radians = M.substitute_time(formula.of_radians, seconds) }
+	else return { is = "if less", a = M.substitute_time(formula.a, seconds), b = M.substitute_time(formula.b, seconds), then_ = M.substitute_time(formula.then_, seconds), otherwise = M.substitute_time(formula.otherwise, seconds) } end
 end
 
 -- The formulas directly in one.

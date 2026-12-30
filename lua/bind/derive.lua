@@ -390,11 +390,11 @@ function Deriver:facts_of(name, params, is_open, tier, is_old)
 		end
 		if wrong or not word then
 			if not is_old then
-				self:lack("the claim " .. claims.show(claim) .. " isn't understood: " .. (wrong or ""), "", "", { claim })
+				self:lack("the claim " .. claims.serialize(claim) .. " isn't understood: " .. (wrong or ""), "", "", { claim })
 			end
 			continue
 		elseif UNBUILT[claim.name] and not is_old then
-			self:lack((UNBUILT[claim.name] or "") .. " isn't supported, but " .. claims.show(claim) .. " needs it", "", "", { claim })
+			self:lack((UNBUILT[claim.name] or "") .. " isn't supported, but " .. claims.serialize(claim) .. " needs it", "", "", { claim })
 		end
 		local rest, subject = {}, ""
 		--: is(rest, List(Argument))
@@ -470,8 +470,8 @@ function Deriver:answer(subject, question)
 	local found = choose(self.facts, self.old_facts, subject, question, function(claim)
 		self.used[claim] = true
 	end, function(one, other)
-		self:lack("the claims contradict each other about `" .. self:show(subject) .. "`: " .. claims.show(one.claim) .. " and "
-			.. claims.show(other.claim), "", subject, { one.claim, other.claim })
+		self:lack("the claims contradict each other about `" .. self:show(subject) .. "`: " .. claims.serialize(one.claim) .. " and "
+			.. claims.serialize(other.claim), "", subject, { one.claim, other.claim })
 	end)
 	if not found then
 		for _, fact in ipairs(self.old_facts) do
@@ -490,7 +490,7 @@ function Deriver:check_used()
 		-- These are used elsewhere, or apply to the function as a whole.
 		if not self.used[claim] and fact.question ~= "version" and fact.question ~= "always" then
 			self.used[claim] = true
-			self:lack("no rule uses the claim " .. claims.show(claim), "", fact.subject, { claim })
+			self:lack("no rule uses the claim " .. claims.serialize(claim), "", fact.subject, { claim })
 		end
 	end
 end
@@ -898,7 +898,7 @@ function Deriver:field(name, is_address)
 	for _, around in ipairs(found and found.is_set and found.within or {}) do
 		for _, decider in ipairs(self.deciders[around.record.tag] or {}) do
 			-- Changing the deciding field would make C interpret a number as an address, or the opposite.
-			local other = fields.inner(around.record, decider)
+			local other = fields.find_nested(around.record, decider)
 			if found and other and around.offset < other.offset + resolve(other.type).size
 				and other.offset < around.offset + resolve(found.type).size then
 				return nil, "`" .. decider .. "` decides what else is in the struct, so only the library can write it"
@@ -985,7 +985,7 @@ function Deriver:part(index, param, fact)
 		fits, plan.part = true, ("%s*%d=%s%s"):format(number, own.count or 0, larger, field.access)
 	end
 	if not fits or #field.indexes > 0 or field.is_optional or field.is_set or #field.conditions > 0 or field.is_shared then
-		self:unsupported(claims.show(fact.claim) .. " isn't about a field with the type of the parameter, in the object itself", subject)
+		self:unsupported(claims.serialize(fact.claim) .. " isn't about a field with the type of the parameter, in the object itself", subject)
 	end
 	plan.part, plan.type = is_copy and plan.part or field.access, "void *"
 	local first = self.part_plans[1]
@@ -1330,8 +1330,8 @@ function Deriver:add_field(shape, struct_name, path, type, offset, in_union, lev
 		return choose(facts, old, "", question, function(claim)
 			asked[claim] = true
 		end, function(one, other)
-			shape.trouble = "the claims contradict each other about `" .. full .. "`: " .. claims.show(one.claim) .. " and "
-				.. claims.show(other.claim)
+			shape.trouble = "the claims contradict each other about `" .. full .. "`: " .. claims.serialize(one.claim) .. " and "
+				.. claims.serialize(other.claim)
 		end)
 	end
 	-- These are used elsewhere: `is_fixed`, Deriver:shape_of.
@@ -1520,7 +1520,7 @@ function Deriver:add_field(shape, struct_name, path, type, offset, in_union, lev
 		-- The structs in a memory are checked like all others.
 		local is_known = fact.question == "checked" and field.how == "memory" or id and (fact.question == "id" or fact.question == "checked")
 		if not asked[fact.claim] and not is_known then
-			why = "no rule uses the claim " .. claims.show(fact.claim)
+			why = "no rule uses the claim " .. claims.serialize(fact.claim)
 		end
 	end
 	if is_fixed then
@@ -1707,7 +1707,7 @@ function Deriver:shape_of(record)
 		followed = claim.name == "is_followed_by" and claim or followed
 	end
 	for _, claim in ipairs(self.wrong_by_type[record.tag] or {}) do
-		shape.trouble = "the claim " .. claims.show(claim) .. " isn't understood"
+		shape.trouble = "the claim " .. claims.serialize(claim) .. " isn't understood"
 	end
 	local size_path, kind, ending = size and size.arguments[2], followed and followed.arguments[2], followed and followed.arguments[3]
 	if size_path and kind and ending then
@@ -1790,7 +1790,7 @@ function Deriver:keep(plan, subject, is_read, direction, is_result)
 	-- Only a type claim can make an argument live forever, because nothing created by Lua does.
 	local is_eternal = lives ~= nil and lives.word == "is_static" and lives.tier == 3 and plan.how == "handle"
 	if lives and not is_eternal and not is_result then
-		self:lack(claims.show(lives.claim) .. " is about something that is passed to C", "", subject, { lives.claim })
+		self:lack(claims.serialize(lives.claim) .. " is about something that is passed to C", "", subject, { lives.claim })
 	end
 	if not fact then
 		local only = is_read or direction ~= nil and direction.word == "only_writes"
@@ -1816,7 +1816,7 @@ function Deriver:keep(plan, subject, is_read, direction, is_result)
 			self:unsupported("only a string or bytes that C reads can be kept in a place until something replaces them, and `" .. self:show(subject) .. "` is something else",
 				subject)
 		elseif #fact.rest > 3 or at and plan.slot.index == 0 then
-			self:unsupported(claims.show(fact.claim) .. " can only have one parameter as the number of the place", subject)
+			self:unsupported(claims.serialize(fact.claim) .. " can only have one parameter as the number of the place", subject)
 		end
 	elseif fact.word == "is_kept_forever" then
 		plan.keep = "forever"
@@ -1828,7 +1828,7 @@ function Deriver:keep(plan, subject, is_read, direction, is_result)
 	elseif fact.word == "releases" or fact.word == "releases_at" then
 		plan.keep, plan.nullable = "release", false
 		if (fact.word == "releases_at") ~= plan.is_at then
-			self:unsupported(claims.show(fact.claim) .. " doesn't fit the type of `" .. self:show(subject) .. "`", subject)
+			self:unsupported(claims.serialize(fact.claim) .. " doesn't fit the type of `" .. self:show(subject) .. "`", subject)
 		end
 		if plan.how ~= "handle" then
 			self:unsupported("the call ends `" .. self:show(subject) .. "`, which isn't a handle", subject)
@@ -1903,7 +1903,7 @@ function Deriver:callback(type, subject, is_field)
 	if own.variadic then
 		self:unsupported("`" .. label .. "` has a variable number of arguments", subject)
 	end
-	local pieces_of, unused = passing.pieces(self.platform)
+	local pieces_of, unused = passing.create_argument_classifier(self.platform)
 	local stacked = {}
 	--: is(stacked, List(String))
 	for index, param in ipairs(params) do
@@ -2324,7 +2324,7 @@ function Deriver:pointer(param, subject)
 				local is_one_byte = memory and declarations.size(memory) == 1
 				local is_bytes = target ~= nil and target.word == "is_plain"
 				if not is_one_byte and is_bytes ~= (length.word == "is_size_at") then
-					self:unsupported("`" .. plan.label .. "` can't be the length that " .. claims.show(length.claim) .. " says", subject)
+					self:unsupported("`" .. plan.label .. "` can't be the length that " .. claims.serialize(length.claim) .. " says", subject)
 				end
 				local known = plan.sizes[1]
 				if known and known.of ~= of then
@@ -2560,7 +2560,7 @@ function Deriver:parameter(index, param)
 			end
 			if length.word == "is_length_at" or length.word == "is_length_of"
 				and (struct or is_bytes and memory and resolve(memory).kind == "record") then
-				self:unsupported("`" .. plan.label .. "` can't be the length that " .. claims.show(length.claim) .. " says", subject)
+				self:unsupported("`" .. plan.label .. "` can't be the length that " .. claims.serialize(length.claim) .. " says", subject)
 			end
 		end
 		return plan, ""
@@ -2617,7 +2617,7 @@ function Deriver:owned_by(result, type, params, subject)
 	local other = params[result.except]
 	if new and new.word == "is_new_or_kept_by" and not (other and other.how == "handle" and not other.nullable
 		and other.keep ~= "release" and type) then
-		self:unsupported(claims.show(new.claim) .. " isn't about an object that can't be NULL", subject)
+		self:unsupported(claims.serialize(new.claim) .. " isn't about an object that can't be NULL", subject)
 	end
 	for index, param in ipairs(params) do
 		if param.keep == "result" and subject == (param.keeper > 0 and "p" .. param.keeper or "result") then
@@ -2636,7 +2636,7 @@ function Deriver:owned_by(result, type, params, subject)
 	elseif lives and lives.word == "is_static" and type and #result.needs == 0 then
 		return
 	else
-		self:lack(lives and claims.show(lives.claim) .. " isn't enough for an object, which can't be copied"
+		self:lack(lives and claims.serialize(lives.claim) .. " isn't enough for an object, which can't be copied"
 			or "no claim says who releases what C returns in `" .. self:show(subject) .. "`",
 			"is_released_by(it, ...), points_into(it, ...), or is_static(it)", subject, nil)
 	end
@@ -2664,7 +2664,7 @@ function Deriver:returned_pointer(type, params, failure)
 	--: is(type, Type); is(params, List(Param)); is(failure, Failure)
 	--: returns(Result, String)
 	local subject = "result"
-	local result = make.result("window", 0)
+	local result = make.create_result("window", 0)
 	local target = resolve(type)
 	local to = target.to
 	result.type = "void *"
@@ -2742,14 +2742,14 @@ function Deriver:returned_pointer(type, params, failure)
 				local index = index_in(what, at)
 				local other, plan = self.params[index], params[index]
 				if not other or not plan or plan.how ~= "number" and plan.how ~= "choice" then
-					self:unsupported(claims.show(what.claim) .. " can only pass on numbers after the object", subject)
+					self:unsupported(claims.serialize(what.claim) .. " can only pass on numbers after the object", subject)
 				else
 					others[#others + 1], result.length_with[#result.length_with + 1] = other, index
 				end
 			end
 			result.length_call = self:asked(length.text, record, subject, others)
 			if not param or param.how ~= "handle" and param.how ~= "id" or param.nullable or param.keep == "release" or result.how ~= "copy" then
-				self:unsupported(claims.show(what.claim) .. " is only supported for an object that is a parameter, and a result that is copied", subject)
+				self:unsupported(claims.serialize(what.claim) .. " is only supported for an object that is a parameter, and a result that is copied", subject)
 			end
 			result.is_sealed = self:answer(subject, "sealed") ~= nil
 			if result.memory == "Bytes" and to.const and not result.is_sealed then
@@ -2765,7 +2765,7 @@ function Deriver:returned_pointer(type, params, failure)
 			result.length_call = self:asked(length.text, record, subject)
 			result.factor_call = self:asked((what.rest[2] or NO_ARGUMENT).text, record, subject)
 			if not param or param.how ~= "handle" or param.nullable or result.how ~= "window" then
-				self:unsupported(claims.show(what.claim) .. " is only supported for an object that is a parameter, and that the result lies in", subject)
+				self:unsupported(claims.serialize(what.claim) .. " is only supported for an object that is a parameter, and that the result lies in", subject)
 			end
 		elseif what.word ~= "is_one" then
 			self:unsupported("the length of the result isn't in an output parameter of its own", subject)
@@ -2837,7 +2837,7 @@ function Deriver:failure(type, has_places)
 	elseif target.kind == "pointer" then
 		failure.how = "null"
 		if argument.text ~= "NULL" then
-			self:unsupported("a failure that is an address, as " .. claims.show(fact.claim) .. " says, isn't supported", "result")
+			self:unsupported("a failure that is an address, as " .. claims.serialize(fact.claim) .. " says, isn't supported", "result")
 		end
 	else
 		failure.how, failure.value = "value", self:value_of(argument, "result")
@@ -2874,7 +2874,7 @@ function Deriver:returned_value(type, params, failure)
 	--: returns(Result, String)
 	local subject = "result"
 	local record = resolve(type).record
-	local result = make.result("value", 0)
+	local result = make.create_result("value", 0)
 	local id = record and self:id_of(record)
 	if not record then
 		return result, ""
@@ -2932,12 +2932,12 @@ function Deriver:results(type, params, failure)
 		local result, text = self:returned_value(type, params, failure)
 		results[1], texts[1] = result, result.nullable and "Optional(" .. text .. ")" or text
 	elseif is_number(type) and self:allow_bits(type, "result") then
-		results[1], texts[1] = make.result("bits", 0), "Number, Number"
+		results[1], texts[1] = make.create_result("bits", 0), "Number, Number"
 		if can_fail then
 			self:unsupported("a failure value in a 64-bit integer isn't supported", "result")
 		end
 	elseif is_number(type) then
-		local result = make.result("number", 0)
+		local result = make.create_result("number", 0)
 		local handle = self:answer("result", "handle")
 		local kind = handle and handle.rest[1]
 		local text = "Number"
@@ -2969,7 +2969,7 @@ function Deriver:results(type, params, failure)
 			or param.how == "place" and #self:lengths_for(subject) == 0) then
 			local handle = is_number(to) and self:answer(subject, "handle") or nil
 			local kind = handle and handle.rest[1]
-			local result = make.result("number", index)
+			local result = make.create_result("number", index)
 			local text = "Number"
 			result.type, result.count = param.type, param.how == "place" and math.max(param.least, 1) or 1
 			result.wide = declarations.size(to) == 8 and resolve(to).kind ~= "float"
@@ -3211,7 +3211,7 @@ function Deriver:call(name)
 				--: is(slot, Slot)
 			local index = plans[slot.index]
 			if #fact.rest > 2 or fact.rest[2] and not (index and index.how == "number") then
-				self:unsupported(claims.show(fact.claim) .. " can only have one number as the number of the place", fact.subject)
+				self:unsupported(claims.serialize(fact.claim) .. " can only have one number as the number of the place", fact.subject)
 			end
 			call.empties[#call.empties + 1] = slot
 		end
@@ -3326,7 +3326,7 @@ function Deriver:asks(plans, call)
 			local type = param and follow(param.type, path)
 			self.used[fact.claim] = true
 			if record or not type or not is_number(type) then
-				self:unsupported(claims.show(fact.claim) .. " isn't about a number", fact.subject)
+				self:unsupported(claims.serialize(fact.claim) .. " isn't about a number", fact.subject)
 			end
 			local ask = { how = "between", call = "", through = "", place = place, other = nothing, value = self:value_of(fact.rest[1] or NO_ARGUMENT,
 				fact.subject), high = self:value_of(fact.rest[2] or NO_ARGUMENT, fact.subject), message = "", type = "", fields = {}, values = {} }
@@ -3349,7 +3349,7 @@ function Deriver:asks(plans, call)
 			end
 			if not plan or plan.how ~= "memory" or plan.nullable or path and (plan.least ~= 1 or path:find(".", 1, true)) or #ask.fields == 0
 				or #ask.fields ~= #(record and record.fields or {}) then
-				self:unsupported(claims.show(fact.claim) .. " isn't about memory of structs of numbers", fact.subject)
+				self:unsupported(claims.serialize(fact.claim) .. " isn't about memory of structs of numbers", fact.subject)
 			end
 			call.asks[#call.asks + 1] = ask
 		elseif fact.question == "unfinished" then
@@ -3357,7 +3357,7 @@ function Deriver:asks(plans, call)
 			local index, by = tonumber(fact.subject:match("^p(%d+)$")) or 0, index_in(fact, 2)
 			local plan, keeper = plans[index], plans[by]
 			if not plan or plan.how ~= "handle" or plan.nullable or not keeper or keeper.how ~= "id" or keeper.nullable then
-				self:unsupported(claims.show(fact.claim) .. " isn't about an object and an id", fact.subject)
+				self:unsupported(claims.serialize(fact.claim) .. " isn't about an object and an id", fact.subject)
 			end
 			call.unfinished, call.until_, call.finisher = index, (fact.rest[1] or NO_ARGUMENT).text, by
 		elseif fact.question == "finished" then
@@ -3365,7 +3365,7 @@ function Deriver:asks(plans, call)
 			local index = tonumber(fact.subject:match("^p(%d+)$")) or 0
 			local plan = plans[index]
 			if not plan or plan.how ~= "handle" or plan.nullable then
-				self:unsupported(claims.show(fact.claim) .. " isn't about an object", fact.subject)
+				self:unsupported(claims.serialize(fact.claim) .. " isn't about an object", fact.subject)
 			end
 			local place = { of = index, path = "", kind = "" }
 			--: is(place, Place)
@@ -3389,12 +3389,12 @@ function Deriver:asks(plans, call)
 					is_there = is_there or field.how == "memory" and field.name == path and tonumber(of) == index
 				end
 				if not is_there or plan and plan.least ~= 1 then
-					self:unsupported(claims.show(fact.claim) .. " isn't about memories in one struct", fact.subject)
+					self:unsupported(claims.serialize(fact.claim) .. " isn't about memories in one struct", fact.subject)
 				end
 				ask.fields[#ask.fields + 1] = path or ""
 			end
 			if #ask.fields == 0 then
-				self:unsupported(claims.show(fact.claim) .. " names no memory", fact.subject)
+				self:unsupported(claims.serialize(fact.claim) .. " names no memory", fact.subject)
 			end
 			call.asks[#call.asks + 1] = ask
 		elseif fact.question == "each" then
@@ -3418,7 +3418,7 @@ function Deriver:asks(plans, call)
 			local type = param and path and follow(param.type, path)
 			local to = type and resolve(type).to
 			if tonumber(of) ~= index or ask.place.path == "" or ask.other.path == "" or not to or not is_number(to) or plan and plan.least ~= 1 then
-				self:unsupported(claims.show(fact.claim) .. " isn't about the lengths of two memories in one struct", fact.subject)
+				self:unsupported(claims.serialize(fact.claim) .. " isn't about the lengths of two memories in one struct", fact.subject)
 			end
 			call.asks[#call.asks + 1] = ask
 		elseif ASKED[fact.question] then
@@ -3451,7 +3451,7 @@ function Deriver:asks(plans, call)
 					ask.is_not = fact.word == "is_never_for" or nil
 					local is_address = ask.call:find("^void") ~= nil
 					if #names == 0 or #ask.values ~= (is_address and 0 or #names) then
-						self:unsupported(claims.show(fact.claim) .. " compares things of different types", fact.subject)
+						self:unsupported(claims.serialize(fact.claim) .. " compares things of different types", fact.subject)
 					end
 				end
 				ask.message = (ask.through ~= "" and second or first).text .. (ask.is_not and " mustn't return " or " has to return ") .. table.concat(names, " or ") .. " for "
@@ -3467,13 +3467,13 @@ function Deriver:asks(plans, call)
 				local gives = fn and fn.type.to and resolve(fn.type.to)
 				if not is_below and (other.kind == "" or not gives or gives.record ~= theirs) or is_below and (record or not gives
 					or not is_number(gives)) then
-					self:unsupported(claims.show(fact.claim) .. " compares things of different types", fact.subject)
+					self:unsupported(claims.serialize(fact.claim) .. " compares things of different types", fact.subject)
 				end
 			elseif fact.question == "after" then
 				ask.message = "it can't be used for this one any more, since " .. first.text .. " was called for it"
 				ask.call = first.text
 				if place.kind == "" or place.path ~= "" then
-					self:unsupported(claims.show(fact.claim) .. " isn't about an id", fact.subject)
+					self:unsupported(claims.serialize(fact.claim) .. " isn't about an id", fact.subject)
 				end
 			elseif fact.question == "truth" then
 				ask.value = fact.word == "is_true" and 1 or 0
@@ -3484,7 +3484,7 @@ function Deriver:asks(plans, call)
 					ask.fields[#ask.fields + 1] = resolve(field.type).kind == "float" and field.name or nil
 				end
 				if #ask.fields == 0 or #ask.fields ~= #(record and record.fields or {}) then
-					self:unsupported(claims.show(fact.claim) .. " isn't about a struct of numbers", fact.subject)
+					self:unsupported(claims.serialize(fact.claim) .. " isn't about a struct of numbers", fact.subject)
 				end
 			else
 				local other, theirs = place_of(first.text)
@@ -3495,14 +3495,14 @@ function Deriver:asks(plans, call)
 						ask.fields[#ask.fields + 1] = resolve(field.type).kind == "float" and field.name or nil
 					end
 					if #ask.fields == 0 or record ~= theirs or #ask.fields ~= #(record and record.fields or {}) then
-						self:unsupported(claims.show(fact.claim) .. " isn't about two structs of the same numbers", fact.subject)
+						self:unsupported(claims.serialize(fact.claim) .. " isn't about two structs of the same numbers", fact.subject)
 					end
 				end
 				ask.message = fact.question == "apart" and "it has to be farther than " .. second.text .. " from " .. self:show(first.text)
 					or fact.question == "most" and "it can't be larger than " .. self:show(first.text)
 					or "it can't be the same as " .. self:show(first.text)
 				if record ~= theirs or fact.question == "another" and other.kind == "" or fact.question == "most" and record then
-					self:unsupported(claims.show(fact.claim) .. " compares things of different types", fact.subject)
+					self:unsupported(claims.serialize(fact.claim) .. " compares things of different types", fact.subject)
 				end
 			end
 			for _, one in ipairs({ place.kind, ask.other.kind }) do
@@ -3638,7 +3638,7 @@ function Deriver:check_fit(call)
 			end
 		end
 		if wrong ~= "" and not is_overruled(self.facts, fact) then
-			self:lack("the claim " .. claims.show(fact.claim) .. " can't be about `" .. wrong .. "`", "", fact.subject, { fact.claim })
+			self:lack("the claim " .. claims.serialize(fact.claim) .. " can't be about `" .. wrong .. "`", "", fact.subject, { fact.claim })
 		end
 	end
 end

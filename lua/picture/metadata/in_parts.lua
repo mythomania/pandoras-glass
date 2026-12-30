@@ -28,9 +28,9 @@ local function after_pixels(s)
 		if found > 4 then
 			local all, ends = in_png.chunks(s, found - 4, function() end)
 			local final = all[#all]
-			if final and final.kind == "IEND" and ends <= #s + 1 then
+			if final and final.chunk_type == "IEND" and ends <= #s + 1 then
 				last = found - 4
-				for _, one in ipairs(all) do if one.kind == "IDAT" or one.kind == "fdAT" then last = one.at + 12 + one.size end end
+				for _, one in ipairs(all) do if one.chunk_type == "IDAT" or one.chunk_type == "fdAT" then last = one.at + 12 + one.size end end
 				return last
 			end
 		end
@@ -143,20 +143,20 @@ local function webp(size, need, finish)
 end
 
 return function(file, told)
-	--: is(file, files.File); is(told, results.Told(Optional(results.Content(String))))
-	local steps, size, from, window, is_over = results.steps(), file.size_bytes or 0, 0, "", false
+	--: is(file, files.File); is(told, results.ResultCallback(Optional(results.Content(String))))
+	local steps, size, from, window, is_over = results.create_operation_sequence(), file.size_bytes or 0, 0, "", false
 	local function finish(all)
 		--: is(all, Optional(String))
 		if is_over then return end
 		is_over = true
-		told(results.done(all))
+		told(results.success(all))
 	end
 	--: is(finish, End)
 	local function need(at, count, next_)
 		--: is(at, Number); is(count, Number); is(next_, Function({ String }, {}))
 		if is_over then return end
 		if at >= from and at + count <= from + #window then return next_(window:sub(at - from + 1, at - from + count)) end
-		steps.now(file.read_part({ from_byte = at, count_bytes = math.min(math.max(count, WINDOW), size - at) }, function(part)
+		steps.set_current_operation(file.read_part({ from_byte = at, count_bytes = math.min(math.max(count, WINDOW), size - at) }, function(part)
 			if is_over then return end
 			if part.is ~= "done" then
 				is_over = true
@@ -170,7 +170,7 @@ return function(file, told)
 	--: is(need, Need)
 	if size < 64 then
 		finish(nil)
-		return steps.running
+		return steps.operation
 	end
 	need(0, 64, function(begins)
 		local format = recognizing.picture(begins)
@@ -180,5 +180,5 @@ return function(file, told)
 		if not format or size > MOST_WHOLE then return finish(nil) end
 		return need(0, size, finish)
 	end)
-	return steps.running
+	return steps.operation
 end

@@ -36,11 +36,11 @@ function M.word(words)
 	--: is(words, List(Word))
 	--: returns(Optional(String))
 	local one = words[1]
-	if one and #words == 1 and one.kind == "ident" then return one.text:lower() end
+	if one and #words == 1 and one.token_type == "ident" then return one.text:lower() end
 	return nil
 end
 
-function M.parts(words)
+function M.split_by_spaces(words)
 	--: is(words, List(Word))
 	--: returns(List(List(Word)))
 	return css.split(words, "space")
@@ -85,13 +85,13 @@ local function value_at(words, at)
 	--: returns(Optional(Sum), Number)
 	local word = words[at]
 	if not word then return nil, at end
-	if word.kind == "number" then return { [""] = word.number }, at + 1
-	elseif word.kind == "percent" then return { ["%"] = word.number }, at + 1
-	elseif word.kind == "dimension" then
+	if word.token_type == "number" then return { [""] = word.number }, at + 1
+	elseif word.token_type == "percent" then return { ["%"] = word.number }, at + 1
+	elseif word.token_type == "dimension" then
 		local unit = UNITS[word.unit]
 		if not unit then return nil, at end
 		return { [unit[1]] = word.number * unit[2] }, at + 1
-	elseif word.kind == "(" or word.kind == "function" and (word.text == "calc" or word.text == "-webkit-calc") then
+	elseif word.token_type == "(" or word.token_type == "function" and (word.text == "calc" or word.text == "-webkit-calc") then
 		local inside, after = css.group(words, at)
 		return sum(css.trimmed(inside)), after
 	end
@@ -102,10 +102,10 @@ local function sign_at(words, at)
 	--: is(words, List(Word)); is(at, Number)
 	--: returns(String, Number, Boolean)
 	local word = words[at]
-	local is_spaced = word ~= nil and word.kind == "space"
+	local is_spaced = word ~= nil and word.token_type == "space"
 	if is_spaced then at = at + 1 end
 	word = words[at]
-	return word and word.kind or "", at, is_spaced
+	return word and word.token_type or "", at, is_spaced
 end
 
 function sum(words)
@@ -119,7 +119,7 @@ function sum(words)
 			local sign, sign_is_at = sign_at(words, next_at)
 			if sign ~= "*" and sign ~= "/" then break end
 			local after = words[sign_is_at + 1]
-			local right, past = value_at(words, after and after.kind == "space" and sign_is_at + 2 or sign_is_at + 1)
+			local right, past = value_at(words, after and after.token_type == "space" and sign_is_at + 2 or sign_is_at + 1)
 			if not right then return nil, at end
 			local a, b = plain(left), plain(right)
 			if sign == "*" and b then left = times(left, b) elseif sign == "*" and a then left = times(right, a) elseif sign == "/" and b and b ~= 0 then left = times(left, 1 / b) else return nil, at end
@@ -132,7 +132,7 @@ function sum(words)
 		local sign, sign_is_at, is_spaced = sign_at(words, at)
 		local after = words[sign_is_at + 1]
 		if sign == "" then break end
-		if sign ~= "+" and sign ~= "-" or not is_spaced or not after or after.kind ~= "space" then return nil end
+		if sign ~= "+" and sign ~= "-" or not is_spaced or not after or after.token_type ~= "space" then return nil end
 		local right, past = product(sign_is_at + 2)
 		if not right or not fits(all, right) then return nil end
 		all, at = added(all, right, sign == "+" and 1 or -1), past
@@ -144,26 +144,26 @@ function M.length(words, o)
 	--: is(words, List(Word)); is(o, Kinds)
 	--: returns(Optional(Sum))
 	local word = words[1]
-	if not word or #words > 1 and word.kind ~= "function" then return nil end
-	if word.kind == "(" then return nil end
+	if not word or #words > 1 and word.token_type ~= "function" then return nil end
+	if word.token_type == "(" then return nil end
 	local found, after = value_at(words, 1)
 	if not found or after <= #words then return nil end
 	local number = plain(found)
 	if number then
 		if o.number then return found end
 		-- Only 0 needs no unit; in old pages, other numbers are pixels.
-		if word.kind == "function" or number ~= 0 and not o.old then return nil end
+		if word.token_type == "function" or number ~= 0 and not o.old then return nil end
 		found = { px = number }
 		--: is(found, Sum)
 	end
 	if found["%"] and not o.percent then return nil end
-	if not o.negative and word.kind ~= "function" then
+	if not o.negative and word.token_type ~= "function" then
 		for _, value in pairs(found) do if value < 0 then return nil end end
 	end
 	return found
 end
 
-function M.at(all, scale)
+function M.resolve_length(all, scale)
 	--: is(all, Sum); is(scale, Scale)
 	--: returns(Length)
 	return { px = (all.px or 0) + (all.em or 0) * scale.font + (all.rem or 0) * scale.root + (all.ch or 0) * scale.font * scale.zero + (all.vw or 0) * scale.w / 100 + (all.vh or 0) * scale.h / 100,
@@ -224,7 +224,7 @@ local function of_function(name, words)
 	--: is(numbers, List(Number)); is(kinds, List(String))
 	local slash_after = 0
 	for _, word in ipairs(words) do
-		local kind = word.kind
+		local kind = word.token_type
 		if kind == "number" or kind == "percent" or kind == "dimension" then
 			local turn = TURNS[word.unit]
 			if kind == "dimension" and not turn then return nil end
@@ -258,14 +258,14 @@ function M.color(words)
 	--: returns(Optional(Color))
 	local word = words[1]
 	if not word then return nil end
-	if word.kind == "function" then
+	if word.token_type == "function" then
 		local inside, after = css.group(words, 1)
 		if after <= #words or not (word.text == "rgb" or word.text == "rgba" or word.text == "hsl" or word.text == "hsla") then return nil end
 		local argb = of_function(word.text, inside)
 		return argb and { argb = argb } or nil
 	end
 	if #words > 1 then return nil end
-	if word.kind == "hash" then
+	if word.token_type == "hash" then
 		local argb = of_hex(word.text)
 		return argb and { argb = argb } or nil
 	end
@@ -319,7 +319,7 @@ end
 local function kind_of(word)
 	--: is(word, Word)
 	--: returns(Optional(String))
-	local kind, number = word.kind, word.number
+	local kind, number = word.token_type, word.number
 	if kind == "ident" then return word.text:lower() end
 	if kind == "number" then return number == 0 and "<zero>" or number < 0 and "<negative-number>" or number == math.floor(number) and "<number>" or nil end
 	if kind == "percent" then return number < 0 and "<negative-percent>" or "<percent>" end
@@ -336,7 +336,7 @@ function M.is_wrong(name, words)
 	if not first then return true end
 	local depth = 0
 	for _, word in ipairs(words) do
-		local kind = word.kind
+		local kind = word.token_type
 		if kind == "function" or kind == "(" then depth = depth + 1
 		elseif kind == ")" then
 			depth = depth - 1
@@ -344,8 +344,8 @@ function M.is_wrong(name, words)
 		elseif kind == "bad" or kind == "=" or depth == 0 and (kind == ":" or kind == "!" or kind == "{" or kind == "}" or kind == "]") then return true
 		elseif kind == "dimension" and not UNITS[word.unit] and not OTHER_UNITS[word.unit] then return true end
 	end
-	local taken, own = known_values.taken[name], kind_of(first)
-	return #words == 1 and taken ~= nil and own ~= nil and known_values.asked[own] == true and not taken[own]
+	local taken, own = known_values.accepted_keywords_by_property[name], kind_of(first)
+	return #words == 1 and taken ~= nil and own ~= nil and known_values.tested_keywords[own] == true and not taken[own]
 end
 
 return M

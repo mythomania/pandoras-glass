@@ -10,8 +10,8 @@ local schema = require("net.schema")
 local streams = require("net.streams")
 
 --: local Json = json.Json
---: Options = { tools = http.Tools, reach = streams.Reach, path = String, headers = List(http.Header), token_header = Optional(String) }
---: Ask = Function({ String, Json, Boolean, results.Told(Json) }, { results.Running })
+--: Options = { tools = http.HttpClientDependencies, reach = streams.Connector, path = String, headers = List(http.Header), token_header = Optional(String) }
+--: CallMethod = Function({ String, Json, Boolean, results.ResultCallback(Json) }, { results.Operation })
 
 return function(options)
 	--: is(options, Options)
@@ -21,9 +21,9 @@ return function(options)
 		--: is(method, String)
 		--: is(params, Json)
 		--: is(is_change, Boolean)
-		--: is(told, results.Told(Json))
+		--: is(told, results.ResultCallback(Json))
 		local tools, name = options.tools, options.token_header
-		local steps, is_over = results.steps(), false
+		local steps, is_over = results.create_operation_sequence(), false
 		count = count + 1
 		local body = json.write({ is = "object", fields = { jsonrpc = "2.0", id = ("%d"):format(count), method = method, params = params } })
 		local function finish(result)
@@ -32,7 +32,7 @@ return function(options)
 			is_over = true
 			told(result)
 		end
-		--: is(finish, results.Told(Json))
+		--: is(finish, results.ResultCallback(Json))
 		local function go(is_again)
 			--: is(is_again, Boolean)
 			--: returns()
@@ -44,9 +44,9 @@ return function(options)
 			local stop = http.ask(tools, options.reach, { method = "POST", target = options.path, headers = headers, body = body }, { head = function(head)
 				status = head.status
 				fresh = name and head.headers[name:lower()] or nil
-			end, body = function(piece) parts[#parts + 1] = piece end, ended = function(ending)
-				if ending.is == "unreachable" then return finish({ is = "not now", why = ending.why }) end
-				if ending.is ~= "whole" then return finish(is_change and { is = "unclear", why = ending.why } or { is = "not now", why = ending.why }) end
+			end, body = function(piece) parts[#parts + 1] = piece end, on_ended = function(ending)
+				if ending.is == "unreachable" then return finish({ is = "not now", error_message = ending.error_message }) end
+				if ending.is ~= "whole" then return finish(is_change and { is = "unclear", error_message = ending.error_message } or { is = "not now", error_message = ending.error_message }) end
 				if status == 409 and fresh and not is_again then
 					token = fresh
 					return go(true)
@@ -62,16 +62,16 @@ return function(options)
 				end
 				local value = answer.result
 				if value == nil then return finish(results.failed("it answered without a result")) end
-				finish(results.done(value))
+				finish(results.success(value))
 			end })
-			steps.now({ stop = function()
+			steps.set_current_operation({ cancel = function()
 				stop()
-				tools.wake(function() finish(is_change and { is = "unclear", why = "it was stopped on the way" } or { is = "stopped" }) end, tools.now_ms())
+				tools.schedule(function() finish(is_change and { is = "unclear", error_message = "it was stopped on the way" } or { is = "stopped" }) end, tools.now_ms())
 			end })
 		end
 		go(false)
-		return steps.running
+		return steps.operation
 	end
-	--: is(ask, Ask)
+	--: is(ask, CallMethod)
 	return ask
 end

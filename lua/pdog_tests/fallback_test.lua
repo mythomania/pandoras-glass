@@ -30,7 +30,7 @@ local function itemize(list, text, lang)
 	local cps = cps_of(text)
 	local n = #cps
 	local scripts = {}
-	for _, r in ipairs(script.runs(cps, 1, n)) do
+	for _, r in ipairs(script.split_into_runs(cps, 1, n)) do
 		for k = r.first, r.last do scripts[k] = r.script end
 	end
 	local faces = {}

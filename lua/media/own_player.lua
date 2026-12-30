@@ -15,7 +15,7 @@ local sounds = require("media.sounds")
 
 local floor, max, min = math.floor, math.max, math.min
 
---: Options = { tools = results.Tools, memory = memories.Memory, painter = painting.Painter, mixer = mixing.Mixer, sound = outputs.Output, scale = Number }
+--: Options = { tools = results.EventLoop, memory = memories.Memory, painter = painting.Painter, mixer = mixing.Mixer, sound = outputs.Output, scale = Number }
 --: Shown = { at = Number, image = images.Image }
 --: Chunk = { from = Number, count = Number, samples = Optional(sounds.Samples) }
 
@@ -62,7 +62,7 @@ return function(options, film)
 		--: returns(Number)
 		local own = stream
 		if not is_playing then return at end
-		if own then return min(film.seconds, own:heard() / rate * speed) end
+		if own then return min(film.seconds, own:get_position_samples() / rate * speed) end
 		return min(film.seconds, at + (tools.now_ms() - since_ms) / 1000 * speed)
 	end
 
@@ -71,7 +71,7 @@ return function(options, film)
 	--: is(shown, Optional(Shown))
 	--: is(ahead, List(Shown))
 	--: is(last_at, Optional(Number))
-	--: is(painting_now, Optional(results.Running))
+	--: is(painting_now, Optional(results.Operation))
 	local took_ms = 0
 	-- While somebody drags: whether it plays on afterwards, and which picture was painted last.
 	local is_dragged, plays_on, dragged_at = false, false, nil
@@ -112,8 +112,8 @@ return function(options, film)
 				ahead[#ahead + 1] = next_one
 				failures = 0
 				-- Whoever waits looks once it's seen.
-				if is_playing then tools.wake(function() end, tools.now_ms() + max(0, wanted - position()) / speed * 1000) end
-			else problem, failures = results.why(result), failures + 1 end
+				if is_playing then tools.schedule(function() end, tools.now_ms() + max(0, wanted - position()) / speed * 1000) end
+			else problem, failures = results.error_message_from_result(result), failures + 1 end
 			advance()
 			want_pictures()
 		end)
@@ -121,7 +121,7 @@ return function(options, film)
 	local function forget_pictures()
 		--: returns()
 		picture_turn = picture_turn + 1
-		if painting_now then painting_now.stop() end
+		if painting_now then painting_now.cancel() end
 		painting_now, ahead, last_at, failures = nil, {}, nil, 0
 	end
 	-- One after the other, always where the hand is by then: if each began anew, none would be ready before it rests.
@@ -133,7 +133,7 @@ return function(options, film)
 		painting_now = own.read(min(wanted + 0.5 / rate_of_pictures, film.seconds), function(result)
 			if turn ~= picture_turn or is_closed then return end
 			painting_now = nil
-			if result.is == "done" then shown = { at = wanted, image = result.value } else problem = results.why(result) end
+			if result.is == "done" then shown = { at = wanted, image = result.value } else problem = results.error_message_from_result(result) end
 			drag()
 		end)
 	end
@@ -168,7 +168,7 @@ return function(options, film)
 				if turn ~= sound_turn then return end
 				mixing_now = false
 				local samples = nil --: is(samples, Optional(sounds.Samples))
-				if result.is == "done" then samples = result.value else problem = results.why(result) end
+				if result.is == "done" then samples = result.value else problem = results.error_message_from_result(result) end
 				chunks[#chunks + 1] = { from = from, count = count, samples = samples }
 				want()
 			end)
@@ -192,17 +192,17 @@ return function(options, film)
 				end
 			end
 			return got == count and out or nil
-		end }, { volume = volume, from = begin })
+		end }, { volume = volume, start_sample = begin })
 	end
 
 	-- Subtitles -----------------------------------------------------------------
 	local lines, lines_from, lines_to, reading = {}, 0, 0, nil
 	--: is(lines, List(films.Line))
-	--: is(reading, Optional(results.Running))
+	--: is(reading, Optional(results.Operation))
 	local function forget_lines()
 		--: returns()
 		line_turn = line_turn + 1
-		if reading then reading.stop() end
+		if reading then reading.cancel() end
 		lines, lines_from, lines_to, reading = {}, 0, 0, nil
 	end
 	local function want_lines()
@@ -214,7 +214,7 @@ return function(options, film)
 			reading = nil
 			-- What can't be read isn't asked for again and again.
 			lines_from, lines_to = now, now + LINES
-			if result.is == "done" then lines = result.value else problem = results.why(result) end
+			if result.is == "done" then lines = result.value else problem = results.error_message_from_result(result) end
 		end)
 	end
 
@@ -231,7 +231,7 @@ return function(options, film)
 		--: returns()
 		if is_due then return end
 		is_due = true
-		tools.wake(turn, tools.now_ms() + STEP)
+		tools.schedule(turn, tools.now_ms() + STEP)
 	end
 	function turn()
 		--: returns()

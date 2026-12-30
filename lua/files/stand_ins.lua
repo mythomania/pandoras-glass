@@ -24,12 +24,12 @@ local values = require("web.values")
 
 --: BeginsWith = Function({ String }, { OneOf("copy", "link", "nothing") })
 --: FolderChanges = { all_names = Function({}, { List(String) }), was_in_both = Function({ String }, { Boolean }), is_folder_changed = Function({ String }, { Boolean }), is_stand_in_changed = Function({ String }, { Boolean }),
---:     now_equal = Function({ String }, {}), comes = Function({ String, String }, {}), keep_marks = Function({}, {}) }
+--:     now_equal = Function({ String }, {}), record_incoming_file = Function({ String, String }, {}), keep_marks = Function({}, {}) }
 --: StandInMarks = { folder_mark = Optional(String), stand_in_mark = Optional(String), coming_mark = Optional(String) }
---: BeforeNaming = Function({ String }, {})
+--: BeforeRenameCallback = Function({ String }, {})
 --: StandIns = { fill_stand_in = Function({ String, String, BeginsWith }, {}), has_marks = Function({ String }, { Boolean }), changes_since = Function({ String, String }, { FolderChanges }),
---:     copy_safely = Function({ String, String, Optional(BeforeNaming) }, { Optional(Boolean), Optional(String) }), write_safely = Function({ String, String, Optional(BeforeNaming) }, { Optional(Boolean), Optional(String) }),
---:     mark_at = Function({ String }, { Optional(String) }), is_same_file = Function({ String, String }, { Boolean }), first_free = Function({ String }, { String }),
+--:     copy_safely = Function({ String, String, Optional(BeforeRenameCallback) }, { Optional(Boolean), Optional(String) }), write_safely = Function({ String, String, Optional(BeforeRenameCallback) }, { Optional(Boolean), Optional(String) }),
+--:     find_version_tag = Function({ String }, { Optional(String) }), is_same_file = Function({ String, String }, { Boolean }), first_free = Function({ String }, { String }),
 --:     take_files = Function({ String, String }, { Optional(Boolean), Optional(String) }), renamed_in = Function({ String }, { Map(String, String) }), remove_stand_in = Function({ String }, {}) }
 
 local M = {}
@@ -49,12 +49,12 @@ function M.new(files, view)
 		--: is(path, String)
 		--: returns(Optional(String))
 		local there = files.status(path)
-		if not there or there.kind ~= "file" and there.kind ~= "link" then return nil end
-		return ("%s %.0f %.0f.%09.0f %.0f"):format(there.kind, there.size, there.mtime, there.mtime_ns, there.number)
+		if not there or there.file_type ~= "file" and there.file_type ~= "link" then return nil end
+		return ("%s %.0f %.0f.%09.0f %.0f"):format(there.file_type, there.size, there.mtime, there.mtime_ns, there.number)
 	end
 	-- fill(file) -> why it can't be written, or nil
 	local function made(to, fill, coming)
-		--: is(to, String); is(fill, Function({ on_disk.File }, { Optional(String) })); is(coming, Optional(BeforeNaming))
+		--: is(to, String); is(fill, Function({ on_disk.File }, { Optional(String) })); is(coming, Optional(BeforeRenameCallback))
 		--: returns(Optional(Boolean), Optional(String))
 		local ok, trouble = files.make_private(paths.dirname(to))
 		if not ok then return nil, trouble end
@@ -79,7 +79,7 @@ function M.new(files, view)
 		return nil, reason or "it can't be written"
 	end
 	local function copied(from, to, coming)
-		--: is(from, String); is(to, String); is(coming, Optional(BeforeNaming))
+		--: is(from, String); is(to, String); is(coming, Optional(BeforeRenameCallback))
 		--: returns(Optional(Boolean), Optional(String))
 		local read, why = files.open(from)
 		if not read then return nil, why end
@@ -121,10 +121,10 @@ function M.new(files, view)
 			local name = inside .. one.name
 			local there = files.status(path .. "/" .. one.name)
 			if not there or one.name:sub(1, #TAKING) == TAKING or inside == "" and (one.name == NOTE or one.name == RENAMED) then continue end
-			if there.kind == "dir" then
+			if there.file_type == "dir" then
 				into(name)
 				walk(path .. "/" .. one.name, name .. "/", each, into)
-			elseif there.kind ~= "other" then each(name, there.kind) end
+			elseif there.file_type ~= "other" then each(name, there.file_type) end
 		end
 	end
 	local function write_marks(stand_in, marks)
@@ -155,7 +155,7 @@ function M.new(files, view)
 		for _, one in ipairs(files.list(path) or {}) do
 			local own = path .. "/" .. one.name
 			local there = files.status(own)
-			if there and there.kind == "dir" then remove_tree(own) else files.remove(own) end
+			if there and there.file_type == "dir" then remove_tree(own) else files.remove(own) end
 		end
 		files.remove_dir(path)
 	end
@@ -186,7 +186,7 @@ function M.new(files, view)
 		return out
 	end
 
-	local own = { copy_safely = copied, mark_at = mark_of, write_safely = function(bytes, to, coming)
+	local own = { copy_safely = copied, find_version_tag = mark_of, write_safely = function(bytes, to, coming)
 		return made(to, function(file)
 			local ok, why = file:write(view(bytes))
 			return not ok and (why or "it can't be written") or nil
@@ -196,7 +196,7 @@ function M.new(files, view)
 		-- Of a removal that was cut off.
 		remove_tree(gone)
 		if files.rename(stand_in, gone) then remove_tree(gone) end
-	end, has_marks = function(stand_in) return files.kind(stand_in .. "/" .. NOTE) ~= nil end, fill_stand_in = function(folder, stand_in, begins)
+	end, has_marks = function(stand_in) return files.find_file_type(stand_in .. "/" .. NOTE) ~= nil end, fill_stand_in = function(folder, stand_in, begins)
 		local marks = {} --: is(marks, Map(String, StandInMarks))
 		walk(folder, "", function(name, kind)
 			local how, source, target = begins(name), folder .. "/" .. name, stand_in .. "/" .. name
@@ -240,7 +240,7 @@ function M.new(files, view)
 		end, is_stand_in_changed = function(name) return (marks[name] and marks[name].stand_in_mark) ~= mark_of(stand_in .. "/" .. name) end, now_equal = function(name)
 			local now, mine = mark_of(folder .. "/" .. name), mark_of(stand_in .. "/" .. name)
 			marks[name] = (now or mine) and { folder_mark = now, stand_in_mark = mine, coming_mark = nil } or nil
-		end, comes = function(name, mark)
+		end, record_incoming_file = function(name, mark)
 			local one = marks[name] or { folder_mark = nil, stand_in_mark = nil, coming_mark = nil } --: is(one, StandInMarks)
 			marks[name], one.coming_mark = one, mark
 			write_marks(stand_in, marks)

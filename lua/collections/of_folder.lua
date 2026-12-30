@@ -13,16 +13,16 @@ local placing = require("collections.placing")
 local property = require("finding.property")
 local results = require("results")
 
---: Options = { tools = results.Tools, folder = folders.Folder, name_new_file = Optional(placing.NameNewFile) }
---: local Running = results.Running
+--: Options = { tools = results.EventLoop, folder = folders.Folder, name_new_file = Optional(placing.NameNewFile) }
+--: local Running = results.Operation
 -- What is known of files with several places. It only grows at its beginning, so that a Part can be asked for its next more than once.
 --: Seen = { file = files.File, before = Optional(Seen) }
 
 -- list_found: as finding.list_below tells it, and its further parts.
 local function list(list_found, seen, told)
-	--: is(list_found, Function({ results.Told(results.Part(finding.Found)) }, { Running }))
+	--: is(list_found, Function({ results.ResultCallback(results.ListPage(finding.FolderSearchResult)) }, { Running }))
 	--: is(seen, Optional(Seen))
-	--: is(told, results.Told(results.Part(files.File)))
+	--: is(told, results.ResultCallback(results.ListPage(files.File)))
 	--: returns(Running)
 	return list_found(function(listed)
 		if listed.is ~= "done" then return told(listed) end
@@ -41,7 +41,7 @@ local function list(list_found, seen, told)
 			else continue end
 		end
 		local now_seen = seen
-		told(results.part(found, list_more and function(more) return list(list_more, now_seen, more) end or nil, listed.value.losses))
+		told(results.list_page_result(found, list_more and function(more) return list(list_more, now_seen, more) end or nil, listed.value.losses))
 	end)
 end
 
@@ -49,15 +49,15 @@ return function(options)
 	--: is(options, Options)
 	local tools, folder = options.tools, options.folder
 	local function all(told)
-		--: is(told, results.Told(results.Part(files.File)))
+		--: is(told, results.ResultCallback(results.ListPage(files.File)))
 		--: returns(Running)
 		return list(finding.list_below(tools, folder), nil, told)
 	end
 	local function describe(steps, placed, properties, told)
-		--: is(steps, results.Steps)
+		--: is(steps, results.OperationSequence)
 		--: is(placed, folders.PlacedFile)
 		--: is(properties, List(property.Property))
-		--: is(told, results.Told(files.File))
+		--: is(told, results.ResultCallback(files.File))
 		--: returns()
 		local file, at, seen = placed.file, 0, {}
 		--: is(seen, Set(String))
@@ -65,19 +65,19 @@ return function(options)
 			--: returns()
 			at = at + 1
 			local this_property = properties[at]
-			if not this_property then return told(results.done(file)) end
+			if not this_property then return told(results.success(file)) end
 			local set = file.set_property
 			if seen[this_property.name] then set = file.add_another_property end
-			if not set then return steps.now(results.later(tools, told, results.failed("files there can't have properties"))) end
+			if not set then return steps.set_current_operation(results.deliver_later(tools, told, results.failed("files there can't have properties"))) end
 			seen[this_property.name] = true
-			steps.now(set(this_property, function(done)
+			steps.set_current_operation(set(this_property, function(done)
 				if done.is ~= "done" then return told(done) end
 				go_on()
 			end))
 		end
 		go_on()
 	end
-	local own = { find = function(conditions, told) return collections.filter(all, conditions, told) end,
+	local own = { find_items = function(conditions, told) return collections.filter(all, conditions, told) end,
 		list_property_names = function(told) return collections.list_names(all, told) end } --: is(own, collections.Collection)
 	local name_new_file = options.name_new_file
 	if name_new_file then own.add_file, own.add_file_in_pieces = placing.new({ tools = tools, folder = folder, name_new_file = name_new_file, describe = describe }) end

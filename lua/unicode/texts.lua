@@ -20,7 +20,7 @@ function M.starts(text, beginning)
 	return text:sub(1, #beginning) == beginning
 end
 
-function M.after(text, beginning)
+function M.strip_prefix(text, beginning)
 	--: is(text, String)
 	--: is(beginning, String)
 	--: returns(Optional(String))
@@ -39,7 +39,7 @@ function M.capital(text)
 	return text:upper()
 end
 
-function M.repeats(text, part)
+function M.is_repetition_of(text, part)
 	--: is(text, String)
 	--: is(part, String)
 	--: returns(Boolean)
@@ -53,7 +53,7 @@ function M.size(text)
 	return #text
 end
 
-function M.first(text, count)
+function M.first_characters(text, count)
 	--: is(text, String)
 	--: is(count, Number)
 	--: returns(String)
@@ -61,7 +61,7 @@ function M.first(text, count)
 	return text:sub(1, starts[count + 1] or #text)
 end
 
-function M.last(text, count)
+function M.last_characters(text, count)
 	--: is(text, String)
 	--: is(count, Number)
 	--: returns(String)

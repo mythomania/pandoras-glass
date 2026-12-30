@@ -19,30 +19,30 @@ local sources = require("finding.sources")
 
 local M = {}
 
---: local Running = results.Running
---: Card = { key = String, text = String, replace = Optional(Function({ String, results.Told(Card) }, { Running })), remove = Optional(Function({ results.Told(results.Nothing) }, { Running })) }
+--: local Running = results.Operation
+--: Card = { key = String, text = String, replace = Optional(Function({ String, results.ResultCallback(Card) }, { Running })), remove = Optional(Function({ results.ResultCallback(results.NoValue) }, { Running })) }
 --: NewCard = { uid = String, text = String }
 --: Wanted = { component = String, from_unix_seconds = Optional(Number), before_unix_seconds = Optional(Number) }
---: Cards = { list = Function({ Wanted, results.Told(List(Card)) }, { Running }), find_one = Function({ String, results.Told(Optional(Card)) }, { Running }), list_changes = Function({ changes.Known, results.Told(changes.Changes(Card)) }, { Running }), list_parts = Optional(Function({ String, results.Told(List(Card)) }, { Running })), add = Optional(Function({ NewCard, results.Told(Card) }, { Running })), remove_all = Optional(Function({ results.Told(results.Nothing) }, { Running })) }
+--: Cards = { list = Function({ Wanted, results.ResultCallback(List(Card)) }, { Running }), find_one = Function({ String, results.ResultCallback(Optional(Card)) }, { Running }), list_changes = Function({ changes.PreviousState, results.ResultCallback(changes.ChangeSet(Card)) }, { Running }), list_parts = Optional(Function({ String, results.ResultCallback(List(Card)) }, { Running })), add_card = Optional(Function({ NewCard, results.ResultCallback(Card) }, { Running })), remove_all = Optional(Function({ results.ResultCallback(results.NoValue) }, { Running })) }
 --: Changed = { is = OneOf("added", "changed", "removed"), card = Card }
 
---: function ToFind(T) return { tools = results.Tools, poll_ms = Number, cards = Cards, make = Function({ Card }, { Optional(T) }), find_one = Function({ String, results.Told(Optional(T)) }, { Running }), properties_of = Function({ T }, { List(property.Property) }) } end
+--: function ToFind(T) return { event_loop = results.EventLoop, poll_ms = Number, card_store = Cards, item_from_card = Function({ Card }, { Optional(T) }), find_one = Function({ String, results.ResultCallback(Optional(T)) }, { Running }), properties_of = Function({ T }, { List(property.Property) }) } end
 
 function M.source(options)
 	--: is(options, ToFind(T))
 	--: returns(sources.Source(T))
-	local tools, find_one, properties_of = options.tools, options.find_one, options.properties_of
+	local tools, find_one, properties_of = options.event_loop, options.find_one, options.properties_of
 	local function ask_for(_, thing, _, next_) return next_(properties_of(thing), nil) end
-	--: is(ask_for, sources.AskFor(T))
+	--: is(ask_for, sources.RequestProperties(T))
 	return { list_changes = function(known, told)
-		return options.cards.list_changes(known, function(new) if new.is == "done" then told(results.done(changes.changed(new.value, options.make))) else told(new) end end)
-	end, find_several = sources.one_by_one(function(key, told)
+		return options.card_store.list_changes(known, function(new) if new.is == "done" then told(results.success(changes.map_items(new.value, options.item_from_card))) else told(new) end end)
+	end, find_by_keys = sources.one_by_one(function(key, told)
 		return find_one(key, function(one)
 			if one.is ~= "done" then return told(one) end
 			local thing = one.value
-			if thing == nil then return told(results.done(nil)) end
-			local own = { key = key, stamp = "", thing = thing } --: is(own, changes.Changed(T))
-			told(results.done(own))
+			if thing == nil then return told(results.success(nil)) end
+			local own = { key = key, stamp = "", item = thing } --: is(own, changes.ChangedItem(T))
+			told(results.success(own))
 		end)
 	end), ask_for = ask_for, follow = function(tell)
 		local is_over = false
@@ -50,65 +50,65 @@ function M.source(options)
 			--: returns()
 			if is_over then return end
 			tell(nil, false)
-			tools.wake(again, tools.now_ms() + options.poll_ms)
+			tools.schedule(again, tools.now_ms() + options.poll_ms)
 		end
-		tools.wake(again, tools.now_ms() + options.poll_ms)
-		return { stop = function() is_over = true end }
-	end, is_heard = function() return false end, again_ms = options.poll_ms, is_tree = false, version = "1" }
+		tools.schedule(again, tools.now_ms() + options.poll_ms)
+		return { cancel = function() is_over = true end }
+	end, is_notified_immediately = function() return false end, again_ms = options.poll_ms, is_tree = false, version = "1" }
 end
 
-function M.followed(tools, poll_ms, cards, given)
-	--: is(tools, results.Tools)
+function M.subscribe_by_polling(tools, poll_ms, cards, given)
+	--: is(tools, results.EventLoop)
 	--: is(poll_ms, Number)
 	--: is(cards, Cards)
 	--: is(given, results.Follower(Changed))
 	--: returns(Running)
-	local steps, follower, is_over, known, stamps, token, is_first = results.steps(), results.steady(given), false, {}, {}, "", true
+	local steps, follower, is_over, known, stamps, token, is_first = results.create_operation_sequence(), results.steady(given), false, {}, {}, "", true
 	--: is(known, Map(String, Card)); is(stamps, Map(String, String)); is(token, String)
 	local look
 	local function again()
-		tools.wake(function() if not is_over then look() end end, tools.now_ms() + poll_ms)
+		tools.schedule(function() if not is_over then look() end end, tools.now_ms() + poll_ms)
 	end
 	look = function()
 		--: returns()
-		steps.now(cards.list_changes(changes.remembered(tools, token, stamps), function(listed)
+		steps.set_current_operation(cards.list_changes(changes.previous_state_from_stamps(tools, token, stamps), function(listed)
 			if is_over then return end
 			if listed.is ~= "done" then
-				follower.interrupted(results.why(listed))
+				follower.interrupted(results.error_message_from_result(listed))
 				return again()
 			end
 			local new, was_first = listed.value, is_first
 			token, is_first = new.token, false
 			-- Two changes of the same card since the last look are heard as one.
-			follower.started({ can_have_missed_some = false })
-			local gone = new.gone
-			if new.is_all then
+			follower.started({ can_have_missed_events = false })
+			local gone = new.deleted_keys
+			if new.is_complete then
 				local there = {}
 				--: is(there, Set(String))
-				for _, key in ipairs(new.same) do there[key] = true end
-				for _, one in ipairs(new.changed) do there[one.key] = true end
+				for _, key in ipairs(new.unchanged_keys) do there[key] = true end
+				for _, one in ipairs(new.changed_items) do there[one.key] = true end
 				gone = {}
 				for key in pairs(known) do if not there[key] then gone[#gone + 1] = key end end
 			end
-			for _, one in ipairs(new.changed) do
-				local old, thing = known[one.key], one.thing
+			for _, one in ipairs(new.changed_items) do
+				local old, thing = known[one.key], one.item
 				known[one.key], stamps[one.key] = thing, one.stamp
 				if was_first or not thing then continue end
 				if is_over then return end
-				if not old then follower.heard({ is = "added", card = thing }) elseif old.text ~= thing.text then follower.heard({ is = "changed", card = thing }) end
+				if not old then follower.on_event({ is = "added", card = thing }) elseif old.text ~= thing.text then follower.on_event({ is = "changed", card = thing }) end
 			end
 			for _, key in ipairs(gone) do
 				local old = known[key]
 				known[key], stamps[key] = nil, nil
-				if old and not is_over then follower.heard({ is = "removed", card = old }) end
+				if old and not is_over then follower.on_event({ is = "removed", card = old }) end
 			end
 			again()
 		end))
 	end
 	look()
-	return { stop = function()
+	return { cancel = function()
 		is_over = true
-		steps.running.stop()
+		steps.operation.cancel()
 	end }
 end
 

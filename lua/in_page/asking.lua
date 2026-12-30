@@ -14,14 +14,14 @@ local tolds = require("in_page.told")
 
 local M = {}
 
---: local Heard = carried.Heard
+--: local Heard = carried.DecodedResult
 --: local Hear = Function({ Heard }, {})
 --: local Follow = Function({ results.Progress }, {})
 --: Bytes = { text_of = Function({ browsers.TypedArray }, { String }), bytes_of = Function({ String }, { browsers.TypedArray }) }
 -- What becomes of an answer that is bytes, and no JSON.
 --: Content = Function({ browsers.ArrayBuffer }, { String })
---: Buffers = { side = carried.Side, take = Function({ String }, { Optional(browsers.ArrayBuffer) }) }
---: Asking = { side = carried.Side, buffers = Function({}, { Buffers }) }
+--: Buffers = { side = carried.Endpoint, take = Function({ String }, { Optional(browsers.ArrayBuffer) }) }
+--: Asking = { side = carried.Endpoint, buffers = Function({}, { Buffers }) }
 
 local NO_CONNECTION, NOT_CONNECTED, AGAIN_MS = "The computer can't be reached.", "This device is no longer connected. Open a new link from the computer.", 1000
 local UNKNOWN = "Unexpected response from the computer."
@@ -36,8 +36,8 @@ local LONGEST_MS, CLOCKS_MS = 60000, 5000
 
 local function not_now(why)
 	--: is(why, String)
-	--: returns(results.NotNow)
-	return { is = "not now", why = why, again_in_ms = nil }
+	--: returns(results.Unavailable)
+	return { is = "not now", error_message = why, again_in_ms = nil }
 end
 
 local DIGITS = { "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "a", "b", "c", "d", "e", "f" }
@@ -51,13 +51,13 @@ local function heard_of(answer)
 		local f = answer.fields
 		local is, said, kind, again = f.is, f.why, f.type, f.again_in_ms
 		local why = type(said) == "string" and said or ""
-		if is == "done" then return { is = "done", value = f.value, type = type(kind) == "string" and kind or nil } end
-		if is == "failed" then return { is = "failed", why = why } end
-		if is == "unclear" then return { is = "unclear", why = why } end
+		if is == "done" then return { is = "done", value = f.value, type_name = type(kind) == "string" and kind or nil } end
+		if is == "failed" then return { is = "failed", error_message = why } end
+		if is == "unclear" then return { is = "unclear", error_message = why } end
 		if is == "stopped" then return { is = "stopped" } end
-		if is == "not now" then return { is = "not now", why = why, again_in_ms = type(again) == "number" and again or nil } end
+		if is == "not now" then return { is = "not now", error_message = why, again_in_ms = type(again) == "number" and again or nil } end
 	else end
-	return { is = "failed", why = UNKNOWN }
+	return { is = "failed", error_message = UNKNOWN }
 end
 
 function M.new(browser, told, bytes, is_old_wanted)
@@ -84,8 +84,8 @@ function M.new(browser, told, bytes, is_old_wanted)
 				if type(call) == "string" then hear(nil, call) else hear(heard_of(said), nil) end
 			end, failed)
 		elseif kind == "application/octet-stream" then
-			answer.arrayBuffer()["then"](function(buffer) hear({ is = "done", value = content(buffer), type = nil }, nil) end, failed)
-		elseif answer.status == 403 then hear({ is = "failed", why = NOT_CONNECTED }, nil)
+			answer.arrayBuffer()["then"](function(buffer) hear({ is = "done", value = content(buffer), type_name = nil }, nil) end, failed)
+		elseif answer.status == 403 then hear({ is = "failed", error_message = NOT_CONNECTED }, nil)
 		else hear(not_now(NO_CONNECTION), nil) end
 	end
 
@@ -108,7 +108,7 @@ function M.new(browser, told, bytes, is_old_wanted)
 		local clock, wait = browser.performance, AGAIN_MS
 		local ends = clock.now() + LONGEST_MS
 		local go = function() end --: is(go, Function({}, {}))
-		local function unknown() hear({ is = "unclear", why = "Connection lost. This may not have been done." }) end
+		local function unknown() hear({ is = "unclear", error_message = "Connection lost. This may not have been done." }) end
 		local function failed()
 			browser.setTimeout(function() go() end, wait)
 			wait = math.min(2 * wait, 10 * AGAIN_MS)
@@ -142,7 +142,7 @@ function M.new(browser, told, bytes, is_old_wanted)
 		-- A text that is all of it goes as its bytes, like one that comes.
 		local is_text = type(value) == "string"
 		local body = bytes.bytes_of(type(value) == "string" and value or given or "")
-		if body.length > MOST_SENT then return hear({ is = "failed", why = "Too large to send at once." }) end
+		if body.length > MOST_SENT then return hear({ is = "failed", error_message = "Too large to send at once." }) end
 		if not browser.navigator.onLine and not HERE[browser.location.hostname] then return hear(not_now(NO_CONNECTION)) end
 		local sent, all = now_ms(), headers()
 		all.set("Idempotency-Key", key)
@@ -157,9 +157,9 @@ function M.new(browser, told, bytes, is_old_wanted)
 	end
 
 	local function ask(asked, hear, content)
-		--: is(asked, carried.Asked); is(hear, Hear); is(content, Content)
-		--: returns(results.Running)
-		local at, name, given, version = asked.at, asked.name, asked.given, asked.version
+		--: is(asked, carried.CallRequest); is(hear, Hear); is(content, Content)
+		--: returns(results.Operation)
+		local at, name, given, version = asked.address, asked.name, asked.argument_json, asked.version
 		local thing = "to/" .. browser.encodeURIComponent(at) .. (name ~= "" and "/" .. name or "")
 		local hearing = {} --: is(hearing, List(Follow))
 		local function tell_progress(progress)
@@ -177,17 +177,17 @@ function M.new(browser, told, bytes, is_old_wanted)
 			--: returns()
 			browser.fetch("calls/" .. key .. "/stop", { method = "POST" })["then"](nothing, nothing)
 		end
-		if asked.does ~= "reads" then
+		if asked.side_effects ~= "reads" then
 			local key = new_key()
 			change(thing, given, key, tell_progress, content, hear)
 			-- Hanging up doesn't mean it, as a phone does that when it loses its network.
-			return { stop = function() stop(key) end, follow_progress = follow_progress }
+			return { cancel = function() stop(key) end, follow_progress = follow_progress }
 		end
 		local aborting, address = browser.AbortController.new(), thing
 		local signal = aborting.signal
 		if version ~= "" then address = address .. "?as=" .. version end
 		if given then address = address .. (version ~= "" and "&" or "?") .. "with=" .. browser.encodeURIComponent(given) end
-		local running = { stop = function() aborting.abort() end, follow_progress = follow_progress } --: is(running, results.Running)
+		local running = { cancel = function() aborting.abort() end, follow_progress = follow_progress } --: is(running, results.Operation)
 		local none = not_now(NO_CONNECTION)
 		if texts.size(address) > MOST then
 			change(thing, given, new_key(), tell_progress, content, hear)
@@ -229,9 +229,9 @@ function M.new(browser, told, bytes, is_old_wanted)
 	end
 
 	local function side_with(own_ask)
-		--: is(own_ask, Function({ carried.Asked, Hear }, { results.Running }))
-		--: returns(carried.Side)
-		return { add = function() error("only the computer gives things out", 0) end, find = function() return nil end, step = function() return "" end, ask = own_ask, follow = told.follow }
+		--: is(own_ask, Function({ carried.CallRequest, Hear }, { results.Operation }))
+		--: returns(carried.Endpoint)
+		return { register_object = function() error("only the computer gives things out", 0) end, find_object = function() return nil end, create_item_path = function() return "" end, ask = own_ask, follow = told.follow }
 	end
 	return { side = side_with(function(asked, hear) return ask(asked, hear, function(buffer) return bytes.text_of(browser.Uint8Array.new(buffer)) end) end), buffers = function()
 		local all, count = {}, 0 --: is(all, Map(String, browsers.ArrayBuffer))

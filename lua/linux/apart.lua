@@ -11,21 +11,21 @@ local libc = require("c.libc")
 local memories = require("bind.memory")
 local results = require("results")
 
---: Start = Function({ String, List(String), List(String), String }, { Optional(Boolean), Optional(String) })
+--: StartDetachedProcess = Function({ String, List(String), List(String), String }, { Optional(Boolean), Optional(String) })
 
 -- How often it's looked whether one has ended, so that the system can forget it.
 local LOOK_MS = 5000
 
 local function apart(c, memory, tools)
-	--: is(c, libc.Library); is(memory, memories.Memory); is(tools, results.Tools)
-	--: returns(Start)
+	--: is(c, libc.Library); is(memory, memories.Memory); is(tools, results.EventLoop)
+	--: returns(StartDetachedProcess)
 	local files = files_of(c, memory)
 	local ending = require("linux.ending")(c)
 	local running = {} --: is(running, List(Number))
 	local function look()
 		--: returns()
 		for i = #running, 1, -1 do if c.waitpid(running[i] or 0, c.WNOHANG) ~= 0 then table.remove(running, i) end end
-		if #running > 0 then tools.wake(look, tools.now_ms() + LOOK_MS) end
+		if #running > 0 then tools.schedule(look, tools.now_ms() + LOOK_MS) end
 	end
 	local function start(path, words, environment, directory)
 		--: is(path, String); is(words, List(String)); is(environment, List(String)); is(directory, String)
@@ -48,10 +48,10 @@ local function apart(c, memory, tools)
 		c.posix_spawnattr_destroy(attributes)
 		if not id then return nil, why and c.strerror(why) or "unknown error" end
 		running[#running + 1] = id
-		tools.wake(look, tools.now_ms() + LOOK_MS)
+		tools.schedule(look, tools.now_ms() + LOOK_MS)
 		return true, nil
 	end
-	--: is(start, Start)
+	--: is(start, StartDetachedProcess)
 	return start
 end
 

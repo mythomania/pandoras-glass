@@ -2429,7 +2429,7 @@ end
 function M.getContentAuthed(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, GetContentAuthed_takes)
-	--: is(done, Function({ Optional(String), services.Outcome }, {}))
+	--: is(done, Function({ Optional(String), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
@@ -2438,7 +2438,7 @@ function M.getContentAuthed(connection, arguments, done, hearing)
 	own.mediaId = M.write_text(arguments.mediaId)
 	local v3 = arguments.timeout_ms
 	if v3 ~= nil then own.timeout_ms = M.write_number(v3) end
-	return connection.call("getContentAuthed", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("getContentAuthed", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_text(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -2446,7 +2446,7 @@ end
 function M.getRelatingEventsWithRelType(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, GetRelatingEventsWithRelType_takes)
-	--: is(done, Function({ Optional(GetRelatingEventsWithRelType_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(GetRelatingEventsWithRelType_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
@@ -2464,7 +2464,7 @@ function M.getRelatingEventsWithRelType(connection, arguments, done, hearing)
 	if v7 ~= nil then own.dir = M.write_text(v7) end
 	local v8 = arguments.recurse
 	if v8 ~= nil then own.recurse = M.write_boolean(v8) end
-	return connection.call("getRelatingEventsWithRelType", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("getRelatingEventsWithRelType", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_GetRelatingEventsWithRelType_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -2472,13 +2472,13 @@ end
 function M.createRoom(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, CreateRoom_takes)
-	--: is(done, Function({ Optional(CreateRoom_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(CreateRoom_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.body = M.write_CreateRoom_body(arguments.body)
-	return connection.call("createRoom", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("createRoom", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_CreateRoom_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -2486,7 +2486,7 @@ end
 function M.joinRoom(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, JoinRoom_takes)
-	--: is(done, Function({ Optional(JoinRoom_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(JoinRoom_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
@@ -2495,7 +2495,7 @@ function M.joinRoom(connection, arguments, done, hearing)
 	local v2 = arguments.server_name
 	if v2 ~= nil then own.server_name = M.write_List_of_text(v2) end
 	own.body = M.write_JoinRoom_body(arguments.body)
-	return connection.call("joinRoom", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("joinRoom", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_JoinRoom_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -2503,7 +2503,7 @@ end
 function M.register(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Register_takes)
-	--: is(done, Function({ Optional(Register_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(Register_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
@@ -2511,7 +2511,7 @@ function M.register(connection, arguments, done, hearing)
 	local v1 = arguments.kind
 	if v1 ~= nil then own.kind = M.write_text(v1) end
 	own.body = M.write_Register_body(arguments.body)
-	return connection.call("register", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("register", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_Register_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -2519,14 +2519,14 @@ end
 function M.getOneRoomEvent(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, GetOneRoomEvent_takes)
-	--: is(done, Function({ Optional(GetOneRoomEvent_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(GetOneRoomEvent_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.roomId = M.write_text(arguments.roomId)
 	own.eventId = M.write_text(arguments.eventId)
-	return connection.call("getOneRoomEvent", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("getOneRoomEvent", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_GetOneRoomEvent_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -2534,13 +2534,13 @@ end
 function M.getJoinedMembersByRoom(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, GetJoinedMembersByRoom_takes)
-	--: is(done, Function({ Optional(GetJoinedMembersByRoom_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(GetJoinedMembersByRoom_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.roomId = M.write_text(arguments.roomId)
-	return connection.call("getJoinedMembersByRoom", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("getJoinedMembersByRoom", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_GetJoinedMembersByRoom_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -2548,7 +2548,7 @@ end
 function M.getRoomEvents(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, GetRoomEvents_takes)
-	--: is(done, Function({ Optional(GetRoomEvents_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(GetRoomEvents_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
@@ -2563,7 +2563,7 @@ function M.getRoomEvents(connection, arguments, done, hearing)
 	if v5 ~= nil then own.limit = M.write_number(v5) end
 	local v6 = arguments.filter
 	if v6 ~= nil then own.filter = M.write_text(v6) end
-	return connection.call("getRoomEvents", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("getRoomEvents", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_GetRoomEvents_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -2571,7 +2571,7 @@ end
 function M.redactEvent(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, RedactEvent_takes)
-	--: is(done, Function({ Optional(RedactEvent_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(RedactEvent_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
@@ -2580,7 +2580,7 @@ function M.redactEvent(connection, arguments, done, hearing)
 	own.eventId = M.write_text(arguments.eventId)
 	own.txnId = M.write_text(arguments.txnId)
 	own.body = M.write_RedactEvent_body(arguments.body)
-	return connection.call("redactEvent", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("redactEvent", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_RedactEvent_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -2588,7 +2588,7 @@ end
 function M.sendMessage(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, SendMessage_takes)
-	--: is(done, Function({ Optional(SendMessage_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(SendMessage_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
@@ -2597,7 +2597,7 @@ function M.sendMessage(connection, arguments, done, hearing)
 	own.eventType = M.write_text(arguments.eventType)
 	own.txnId = M.write_text(arguments.txnId)
 	own.body = M.write_Map_of_any(arguments.body)
-	return connection.call("sendMessage", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("sendMessage", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_SendMessage_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -2605,7 +2605,7 @@ end
 function M.sync(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Sync_takes)
-	--: is(done, Function({ Optional(Sync_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(Sync_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
@@ -2620,7 +2620,7 @@ function M.sync(connection, arguments, done, hearing)
 	if v4 ~= nil then own.set_presence = M.write_text(v4) end
 	local v5 = arguments.timeout
 	if v5 ~= nil then own.timeout = M.write_number(v5) end
-	return connection.call("sync", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("sync", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_Sync_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -2628,7 +2628,7 @@ end
 function M.uploadContent(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, UploadContent_takes)
-	--: is(done, Function({ Optional(UploadContent_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(UploadContent_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
@@ -2636,7 +2636,7 @@ function M.uploadContent(connection, arguments, done, hearing)
 	local v1 = arguments.filename
 	if v1 ~= nil then own.filename = M.write_text(v1) end
 	own.body = M.write_text(arguments.body)
-	return connection.call("uploadContent", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("uploadContent", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_UploadContent_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end

@@ -17,16 +17,16 @@ local BRIGHTNESS, CONTRAST = "10", "12"
 
 return function(runner, look)
 	--: is(runner, running.Runner)
-	--: is(look, Function({ results.Told(List(Cable)) }, { results.Running }))
+	--: is(look, Function({ results.ResultCallback(List(Cable)) }, { results.Operation }))
 	-- next(level): fails if the monitor doesn't have that.
 	local function read(steps, cable, code, fail, next_)
-		--: is(steps, results.Steps)
+		--: is(steps, results.OperationSequence)
 		--: is(cable, Cable)
 		--: is(code, String)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ Level }, {}))
 		--: returns()
-		running.look(runner, steps, ddcutil.itself.call({ ddcutil.itself.terse(), ddcutil.itself.bus(tostring(cable.bus)), ddcutil.itself.raw("getvcp"), ddcutil.itself.raw(code) }), fail, function(output)
+		running.run_read_only(runner, steps, ddcutil.itself.call({ ddcutil.itself.terse(), ddcutil.itself.bus(tostring(cable.bus)), ddcutil.itself.raw("getvcp"), ddcutil.itself.raw(code) }), fail, function(output)
 			local now, most = output:match("VCP " .. code .. " C (%d+) (%d+)")
 			local own, all = tonumber(now), tonumber(most)
 			if not own or not all or all <= 0 then return fail(results.failed(cable.screen_name .. " doesn't have this")) end
@@ -41,25 +41,25 @@ return function(runner, look)
 		--: is(cable, Cable)
 		--: is(code, String)
 		return { find_share = function(told)
-			--: is(told, results.Told(Number))
+			--: is(told, results.ResultCallback(Number))
 			return running.queued(runner, function(steps, done)
-				--: is(done, results.Told(Number))
+				--: is(done, results.ResultCallback(Number))
 				read(steps, cable, code, done, function(level)
 					most = level.most
-					done(results.done(level.now / level.most))
+					done(results.success(level.now / level.most))
 				end)
 			end, told)
 		end, change = function(share, told)
 			--: is(share, Number)
-			--: is(told, results.Told(results.Nothing))
-			if not (share >= 0 and share <= 1) then return results.later(runner.tools, told, results.failed("this is from 0 to 1")) end
+			--: is(told, results.ResultCallback(results.NoValue))
+			if not (share >= 0 and share <= 1) then return results.deliver_later(runner.event_loop, told, results.failed("this is from 0 to 1")) end
 			return running.queued(runner, function(steps, done)
-				--: is(done, results.Told(results.Nothing))
+				--: is(done, results.ResultCallback(results.NoValue))
 				local function set(all)
 					--: is(all, Number)
 					--: returns()
 					running.run(runner, steps, ddcutil.itself.call({ ddcutil.itself.bus(tostring(cable.bus)), ddcutil.itself.raw("setvcp"), ddcutil.itself.raw(code), ddcutil.itself.raw(tostring(math.floor(share * all + 0.5))) }), done,
-						function() done(results.nothing) end)
+						function() done(results.success_without_value) end)
 				end
 				local known = most
 				if known then return set(known) end
@@ -72,7 +72,7 @@ return function(runner, look)
 	end
 
 	return { list = function(told)
-		--: is(told, results.Told(List(lights.ScreenLight)))
+		--: is(told, results.ResultCallback(List(lights.ScreenLight)))
 		return look(function(found)
 			--: is(found, results.Result(List(Cable)))
 			if found.is ~= "done" then return told(found) end
@@ -81,7 +81,7 @@ return function(runner, look)
 				local own = knob(cable, BRIGHTNESS)
 				all[i] = { screen_name = cable.screen_name, plug_name = cable.plug_name, find_brightness = own.find_share, change_brightness = own.change, contrast = knob(cable, CONTRAST), follow = nil }
 			end
-			told(results.done(all))
+			told(results.success(all))
 		end)
 	end }
 end

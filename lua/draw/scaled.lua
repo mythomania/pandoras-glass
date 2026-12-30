@@ -33,18 +33,18 @@ local HALVES, BITS, PAIR, SHARES = 0x400040, 7, 0xff00ff, scalings.SHARES
 --: local Scaling = scalings.Scaling
 --: local Taps = scalings.Taps
 --: Image = { px = Pixels, w = Number, h = Number }
---: Part = { tile = steps.Tile, image = Image, at = steps.Place, box = steps.Box }
+--: TileImage = { tile = steps.Tile, image = Image, tile_placement = steps.TilePlacement, box = steps.Box }
 -- A picture in steps, as implemented by picture.stepped's Viewer and Stepped. is_animated: it's soon replaced by another one, so it's drawn as requested at once, or it would flicker.
---: Steps = { is_animated = Boolean, width = Number, height = Number, last = Number, changes = changes.Changes, look = Function({ steps.Box, Number, Number, Boolean }, { List(Part), Boolean }), tile = Function({ steps.Tile }, { Optional(Image) }) }
+--: ImagePyramid = { is_animated = Boolean, width = Number, height = Number, last_level = Number, changes = changes.Changes, request_visible_tiles = Function({ steps.Box, Number, Number, Boolean }, { List(TileImage), Boolean }), tile = Function({ steps.Tile }, { Optional(Image) }) }
 -- x to h: the box of the whole picture. seen: the part of it that can be visible at any position, in its own pixels. number: the index if there are several pictures
---: Stepped = { kind = "steps", of = Steps, number = Number, x = Number, y = Number, w = Number, h = Number, seen = Optional(steps.Box), scaling = Optional(Scaling) }
+--: Stepped = { kind = "steps", image_pyramid = ImagePyramid, number = Number, x = Number, y = Number, w = Number, h = Number, visible_source_box = Optional(steps.Box), scaling = Optional(Scaling) }
 --: Whole = { kind = "picture", image = Image, is_on_card = Optional(Boolean), x = Number, y = Number, w = Number, h = Number, scaling = Optional(Scaling) }
 -- is_on_card: the image's pixels aren't here, so it can't be halved.
 -- What cells are cached for: an image or a picture in steps.
 --: Key = {}
---: extends(Image, Key); extends(Steps, Key)
---: Later = { x0 = Number, y0 = Number, x1 = Number, y1 = Number, make = Function({}, {}) }
---: Where = { x0 = Number, y0 = Number, x1 = Number, y1 = Number, left = Number, top = Number, right = Number, bottom = Number, is_going_on = Boolean, is_bending = Boolean, later = Optional(List(Later)) }
+--: extends(Image, Key); extends(ImagePyramid, Key)
+--: DeferredRenderTask = { x0 = Number, y0 = Number, x1 = Number, y1 = Number, run = Function({}, {}) }
+--: Where = { x0 = Number, y0 = Number, x1 = Number, y1 = Number, left = Number, top = Number, right = Number, bottom = Number, is_going_on = Boolean, is_bending = Boolean, later = Optional(List(DeferredRenderTask)) }
 -- x0 to y1: the half-open box in the original that this piece shows; x, y: where its image starts in the original; size: original
 -- pixels per pixel of the image. a to d: the box in device pixels, with a small margin
 --: Piece = { image = Image, x0 = Number, y0 = Number, x1 = Number, y1 = Number, x = Number, y = Number, size = Number, across = Taps, down = Taps, a = Number, b = Number, c = Number, d = Number }
@@ -122,8 +122,8 @@ end
 
 -- The tile with a margin of `edge` pixels, copied from its neighbors, or repeating its own outermost pixels where there are none.
 function Scaler:with_edges(of, part, edge)
-	--: is(of, Steps)
-	--: is(part, Part)
+	--: is(of, ImagePyramid)
+	--: is(part, TileImage)
 	--: is(edge, Number)
 	--: returns(Image, Number)
 	local image, tile = part.image, part.tile
@@ -132,7 +132,7 @@ function Scaler:with_edges(of, part, edge)
 	for index = 0, 8 do
 		local column, row = tile.column + index % 3 - 1, tile.row + floor(index / 3) - 1
 		if index ~= 4 and column >= 0 and row >= 0 then
-			local one = of.tile({ step = tile.step, column = column, row = row, number = tile.number })
+			local one = of.tile({ mipmap_level = tile.mipmap_level, column = column, row = row, number = tile.number })
 			if one then around[index], has = one, bor(has, lshift(1, index)) end
 		end
 	end
@@ -185,8 +185,8 @@ function Scaler:plan(paint, by, where)
 	--: is(where, Where)
 	--: returns(Optional(Plan))
 	local of, image, seen = nil, nil, nil
-	--: is(of, Optional(Steps)); is(image, Optional(Image)); is(seen, Optional(steps.Box))
-	if paint.kind == "steps" then of, seen = paint.of, paint.seen else image = paint.image end
+	--: is(of, Optional(ImagePyramid)); is(image, Optional(Image)); is(seen, Optional(steps.Box))
+	if paint.kind == "steps" then of, seen = paint.image_pyramid, paint.visible_source_box else image = paint.image end
 	local width, height = of and of.width or image and image.w or 0, of and of.height or image and image.h or 0
 	if width <= 0 or height <= 0 or paint.w <= 0 or paint.h <= 0 then return nil end
 	local across, down = width / paint.w, height / paint.h
@@ -208,7 +208,7 @@ function Scaler:plan(paint, by, where)
 		--: is(one, Image)
 		--: is(x0, Number); is(y0, Number); is(x1, Number); is(y1, Number); is(x, Number); is(y, Number); is(size, Number)
 		--: returns()
-		local a, b, c, d = affines.around(forth, x0, y0, x1, y1)
+		local a, b, c, d = affines.transform_bounds(forth, x0, y0, x1, y1)
 		a, b, c, d = floor(a) - 1, floor(b) - 1, ceil(c) + 1, ceil(d) + 1
 		-- Extends the picture beyond its own edges, for pixels that are only partly covered. Never less than its own box, even outside of the surface: cached cells are also used for other surfaces and positions.
 		local is_first, is_top, is_last, is_bottom = x0 <= 0, y0 <= 0, x1 >= width, y1 >= height
@@ -227,8 +227,8 @@ function Scaler:plan(paint, by, where)
 			if is_bottom then d = max(d, where.bottom) end
 		end
 		if a >= where.right or b >= where.bottom or c <= where.left or d <= where.top then return end
-		pieces[#pieces + 1] = { image = one, x0 = x0, y0 = y0, x1 = x1, y1 = y1, x = x, y = y, size = size, across = scalings.taps(self.memory, scaling, wide / size),
-			down = scalings.taps(self.memory, scaling, high / size), a = a, b = b, c = c, d = d }
+		pieces[#pieces + 1] = { image = one, x0 = x0, y0 = y0, x1 = x1, y1 = y1, x = x, y = y, size = size, across = scalings.get_taps(self.memory, scaling, wide / size),
+			down = scalings.get_taps(self.memory, scaling, high / size), a = a, b = b, c = c, d = d }
 	end
 	-- Halves the image until it has no more pixels than needed.
 	local function halved(one, size)
@@ -246,15 +246,15 @@ function Scaler:plan(paint, by, where)
 		end
 		add(one, 0, 0, width, height, 0, 0, size)
 	elseif of then
-		local x0, y0, x1, y1 = affines.around(map, where.left, where.top, where.right, where.bottom)
+		local x0, y0, x1, y1 = affines.transform_bounds(map, where.left, where.top, where.right, where.bottom)
 		if seen then x0, y0, x1, y1 = max(x0, seen.x), max(y0, seen.y), min(x1, seen.x + seen.w), min(y1, seen.y + seen.h) end
 		x0, y0, x1, y1 = max(0, x0), max(0, y0), min(width, x1), min(height, y1)
 		if x0 >= x1 or y0 >= y1 then return nil end
-		local parts = of.look({ x = x0, y = y0, w = x1 - x0, h = y1 - y0 }, finer / least, paint.kind == "steps" and paint.number or 0, where.is_bending)
+		local parts = of.request_visible_tiles({ x = x0, y = y0, w = x1 - x0, h = y1 - y0 }, finer / least, paint.kind == "steps" and paint.number or 0, where.is_bending)
 		for _, part in ipairs(parts) do
-			local at, box, size = part.at, part.box, 2 ^ part.tile.step
+			local at, box, size = part.tile_placement, part.box, 2 ^ part.tile.mipmap_level
 			local one, edge = part.image, 0
-			if part.tile.step == of.last then one, size = halved(one, size)
+			if part.tile.mipmap_level == of.last_level then one, size = halved(one, size)
 			else one, edge = self:with_edges(of, part, scaling.finer > 0 and scalings.HALF or 4) end
 			add(one, box.x, box.y, box.x + box.w, box.y + box.h, at.x - edge * size, at.y - edge * size, size)
 		end
@@ -669,8 +669,8 @@ function Cells:row(y, out, x0, x1)
 				cell = known
 			elseif make and instead and later then
 				cell = instead:cell(column, row)
-				local one = { x0 = left + column * CELL, y0 = self.y + row * CELL, x1 = left + (column + 1) * CELL, y1 = self.y + (row + 1) * CELL, make = function() self:cell(column, row) end }
-				--: is(one, Later)
+				local one = { x0 = left + column * CELL, y0 = self.y + row * CELL, x1 = left + (column + 1) * CELL, y1 = self.y + (row + 1) * CELL, run = function() self:cell(column, row) end }
+				--: is(one, DeferredRenderTask)
 				later[#later + 1] = one
 			elseif make then
 				cell = make()
@@ -700,7 +700,7 @@ function Scaler:cells(source, plan, later, quick)
 	--: is(quick, Optional(Scaling))
 	--: is(source, Key)
 	--: is(plan, Plan)
-	--: is(later, Optional(List(Later)))
+	--: is(later, Optional(List(DeferredRenderTask)))
 	--: returns(Cells)
 	local grid, x, y = self:grid(source, plan.by, plan.scaling)
 	local pieces, now, other = {}, {}, quick or plan.scaling.moving
@@ -717,8 +717,8 @@ function Scaler:cells(source, plan, later, quick)
 		--: is(those, List(Piece))
 		local wide, high = sqrt(by.a * by.a + by.c * by.c), sqrt(by.b * by.b + by.d * by.d)
 		for index, p in ipairs(plan.pieces) do
-			those[index] = { image = p.image, x0 = p.x0, y0 = p.y0, x1 = p.x1, y1 = p.y1, x = p.x, y = p.y, size = p.size, across = scalings.taps(self.memory, other, wide / p.size),
-				down = scalings.taps(self.memory, other, high / p.size), a = p.a, b = p.b, c = p.c, d = p.d }
+			those[index] = { image = p.image, x0 = p.x0, y0 = p.y0, x1 = p.x1, y1 = p.y1, x = p.x, y = p.y, size = p.size, across = scalings.get_taps(self.memory, other, wide / p.size),
+				down = scalings.get_taps(self.memory, other, high / p.size), a = p.a, b = p.b, c = p.c, d = p.d }
 		end
 		local simpler = { kind = "scaled", by = by, pieces = those, scaling = other, stands_in = true }
 		--: is(simpler, Plan)
@@ -758,7 +758,7 @@ function Scaler:rows(paint, by, where)
 	if self.count > CELLS then self:make_room() end
 	local source = nil --: is(source, Optional(Key))
 	local is_animated = false
-	if paint.kind == "steps" then source, is_animated = paint.of, paint.of.is_animated else source = paint.image end
+	if paint.kind == "steps" then source, is_animated = paint.image_pyramid, paint.image_pyramid.is_animated else source = paint.image end
 	if not source then return nil end
 	local quick = not is_animated and plan.scaling.quick or nil
 	if quick and self:missing(source, plan, where) < LARGE then quick = nil end

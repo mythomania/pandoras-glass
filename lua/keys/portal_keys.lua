@@ -15,14 +15,14 @@ local shortcuts_made = require("dbus.made.org_freedesktop_portal_GlobalShortcuts
 local values = require("dbus.values")
 
 local PATH = "/org/freedesktop/portal/desktop"
-local OPTIONS = { within = bus_outcomes.WITHIN_MS } --: is(OPTIONS, services.Options)
+local OPTIONS = { timeout_ms = bus_outcomes.WITHIN_MS } --: is(OPTIONS, services.CallOptions)
 -- The "XDG shortcuts" specification has the names of xkbcommon; these are the ones that differ.
 local NAMES = { tab = "Tab", enter = "Return", space = "space", escape = "Escape", backspace = "BackSpace", delete = "Delete", insert = "Insert", left = "Left", right = "Right", up = "Up", down = "Down",
 	page_up = "Page_Up", page_down = "Page_Down", home = "Home", ["end"] = "End", menu = "Menu", print = "Print" }
 --: is(NAMES, Map(String, String))
 
 --: local Heard = keys.Heard
---: local Wish = keys.Wish
+--: local Wish = keys.ShortcutRequest
 --: local Variants = Map(String, values.Variant)
 
 local function trigger(preferred)
@@ -45,7 +45,7 @@ local function variant_of(value)
 end
 
 return function(tools, service, app_id)
-	--: is(tools, results.Tools)
+	--: is(tools, results.EventLoop)
 	--: is(service, services.Service)
 	--: is(app_id, String)
 	local object = service.object(PATH)
@@ -61,7 +61,7 @@ return function(tools, service, app_id)
 		--: is(done, Function({ Optional(Variants), String }, {}))
 		--: returns(Function({}, {}))
 		local stop = nil --: is(stop, Optional(Function({}, {})))
-		stop = request_made.hear.Response(object.at(path), function(got)
+		stop = request_made.hear.Response(object.get_object(path), function(got)
 			if stop then stop() end
 			if not got then done(nil, "unreadable response from the desktop's portal")
 			elseif got.response == 0 then done(got.results, "")
@@ -73,7 +73,7 @@ return function(tools, service, app_id)
 	local function follow(wishes, follower)
 		--: is(wishes, List(Wish))
 		--: is(follower, results.Follower(Heard))
-		--: returns(results.Running)
+		--: returns(results.Operation)
 		local steady = results.steady(follower)
 		local is_over, was_there, session = false, false, nil
 		--: is(session, Optional(String))
@@ -83,7 +83,7 @@ return function(tools, service, app_id)
 			stops = {}
 			local path = session
 			session = nil
-			if path then session_made.call.Close(object.at(path), OPTIONS, function() end) end
+			if path then session_made.call.Close(object.get_object(path), OPTIONS, function() end) end
 		end
 		local function by_name(name)
 			--: is(name, String)
@@ -96,29 +96,29 @@ return function(tools, service, app_id)
 			--: returns()
 			for _, wish in ipairs(wishes) do
 				local how = nil --: is(how, Optional(String))
-				for _, one in ipairs(list) do if one.item1 == wish.name then how = values.as_text(values.get(one.item2, "trigger_description")) end end
+				for _, one in ipairs(list) do if one.item1 == wish.name then how = values.as_text(values.find_value(one.item2, "trigger_description")) end end
 				if how == "" then how = nil end
-				steady.heard({ is = "assigned", wish = wish, how = how })
+				steady.on_event({ is = "assigned", shortcut_request = wish, trigger_description = how })
 			end
 		end
 		local function why(problem)
 			--: is(problem, Optional(problems.Problem))
 			--: returns(String)
-			local trouble = bus_outcomes.trouble(problem, false)
-			return results.why(trouble)
+			local trouble = bus_outcomes.error_result_from_problem(problem, false)
+			return results.error_message_from_result(trouble)
 		end
 		local function bind(path)
 			--: is(path, String)
 			--: returns()
 			local wanted = {} --: is(wanted, List(shortcuts_made.Struct_saDsvE))
 			for i, wish in ipairs(wishes) do
-				local about = { description = text(wish.what) } --: is(about, Variants)
+				local about = { description = text(wish.description) } --: is(about, Variants)
 				if wish.preferred then about.preferred_trigger = text(trigger(wish.preferred)) end
 				wanted[i] = { item1 = wish.name, item2 = about }
 			end
 			stops[#stops + 1] = shortcuts_made.hear.Activated(object, function(got)
 				local wish = got and got.session_handle == path and by_name(got.shortcut_id)
-				if wish then steady.heard({ is = "pressed", wish = wish, time = nil }) end
+				if wish then steady.on_event({ is = "pressed", shortcut_request = wish, time = nil }) end
 			end)
 			stops[#stops + 1] = shortcuts_made.hear.ShortcutsChanged(object, function(got)
 				if got and got.session_handle == path then assigned(got.shortcuts) end
@@ -127,12 +127,12 @@ return function(tools, service, app_id)
 				if not answer then return steady.interrupted(why(problem)) end
 				stops[#stops + 1] = answered(answer.request_handle, function(got, refused)
 					if not got then return steady.interrupted(refused) end
-					steady.started({ can_have_missed_some = true })
+					steady.started({ can_have_missed_events = true })
 					-- What was assigned comes in there, too, but in another form each time; this asks for it.
 					stops[#stops + 1] = shortcuts_made.call.ListShortcuts(object, path, { handle_token = text(token()) }, OPTIONS, function(listed)
 						if not listed then return end
 						stops[#stops + 1] = answered(listed.request_handle, function(all)
-							local found = all and values.get(all, "shortcuts")
+							local found = all and values.find_value(all, "shortcuts")
 							if not found then return end
 							local list = {} --: is(list, List(shortcuts_made.Struct_saDsvE))
 							for _, one in ipairs(values.as_items(found) or {}) do
@@ -157,11 +157,11 @@ return function(tools, service, app_id)
 				stops[#stops + 1] = shortcuts_made.call.CreateSession(object, { handle_token = text(token()), session_handle_token = text(token()) }, OPTIONS, function(answer, problem)
 					if not answer then return steady.interrupted(why(problem)) end
 					stops[#stops + 1] = answered(answer.handle, function(got, refused)
-						local found = got and values.get(got, "session_handle")
+						local found = got and values.find_value(got, "session_handle")
 						local path = found and values.as_text(found)
 						if not path then return steady.interrupted(refused ~= "" and refused or "the desktop's portal returned no session") end
 						session = path
-						stops[#stops + 1] = session_made.hear.Closed(object.at(path), function()
+						stops[#stops + 1] = session_made.hear.Closed(object.get_object(path), function()
 							session = nil
 							steady.interrupted("the desktop doesn't listen for it any more")
 						end)
@@ -172,7 +172,7 @@ return function(tools, service, app_id)
 			-- Portals before 1.20 don't have it, and one may only say it once for each connection. Whether it matters shows in the next call.
 			stops[#stops + 1] = registry_made.call.Register(object, app_id, {}, OPTIONS, function() if not is_over then create() end end)
 		end
-		local watch = service.there(function(is_there, problem)
+		local watch = service.subscribe_to_availability(function(is_there, problem)
 			if is_over then return end
 			if is_there and not was_there then
 				was_there = true
@@ -186,7 +186,7 @@ return function(tools, service, app_id)
 			end
 			was_there = false
 		end)
-		return { stop = function()
+		return { cancel = function()
 			if is_over then return end
 			is_over = true
 			watch()

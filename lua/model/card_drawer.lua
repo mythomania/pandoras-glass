@@ -25,8 +25,8 @@ local solid = require("gpu.solid")
 local writers = require("model.card_writer")
 
 --: extends(on_card.Draw, pieces.Drawn)
---: Card = { writer = Function({}, { Optional(writers.Writer) }), send = Function({ Optional(Number), Function({ Boolean, Optional(memories.UInt32s) }, {}) }, {}) }
---: Options = { memory = memories.Memory, card = Card, wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), most_bytes = Function({}, { Number }),
+--: Card = { writer = Function({}, { Optional(writers.Writer) }), submit_commands = Function({ Optional(Number), Function({ Boolean, Optional(memories.UInt32s) }, {}) }, {}) }
+--: Options = { memory = memories.Memory, card = Card, schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), most_bytes = Function({}, { Number }),
 --:     longest_ms = Function({}, { Number }), most_textures = Function({}, { Number }) }
 
 -- How long a picture waits for the card's process to start (ms), and how often it looks.
@@ -62,7 +62,7 @@ return function(o)
 		--: is(scene, scenes.Scene); is(source, drawing.Source)
 		--: is(told, Function({ Optional(drawing.Shown), Optional(String) }, {}))
 		--: returns()
-		local layout, why = on_card.lay(scene)
+		local layout, why = on_card.calculate_layout(scene)
 		if not layout then return told(nil, why) end
 		local most_bytes = o.most_bytes()
 		if layout.words * 4 > most_bytes then
@@ -72,12 +72,12 @@ return function(o)
 		local bytes, views = words:bytes(), {}
 		--: is(views, Map(Number, memories.View))
 		local lacks, is_closed = {}, false
-		--: is(lacks, List(scenes.Lack))
+		--: is(lacks, List(scenes.SceneWarning))
 		for _, lack in ipairs(scene.lacks) do lacks[#lacks + 1] = lack end
 		local function lack(kind, text, details)
 			--: is(kind, String); is(text, String); is(details, List(String))
 			--: returns()
-			if #details > 0 then lacks[#lacks + 1] = { kind = kind, text = text, count = #details, is_minor = false, details = details } end
+			if #details > 0 then lacks[#lacks + 1] = { warning_category = kind, text = text, count = #details, is_minor = false, details = details } end
 		end
 		-- Until they're checked, none is sound.
 		local has = function() return false end
@@ -105,7 +105,7 @@ return function(o)
 			if records ~= 0 then orders.code.gone(own.steps, records) end
 			records = own:new_id()
 			orders.code.records(own.steps, records, own:give(words), layout.words)
-			o.card.send(nil, function() end)
+			o.card.submit_commands(nil, function() end)
 		end
 		local function send_pictures(own)
 			--: is(own, writers.Writer)
@@ -116,7 +116,7 @@ return function(o)
 					known.id = own:new_id()
 					orders.code.picture(own.steps, known.id, "color", pixels.w, pixels.h)
 					orders.code.upload(own.steps, known.id, own:give(pixels.px), 0, 0, pixels.w, pixels.h)
-					o.card.send(nil, function() end)
+					o.card.submit_commands(nil, function() end)
 				end
 			end
 		end
@@ -131,7 +131,7 @@ return function(o)
 			if is_closed then return done(nil, nil) end
 			if not own then
 				if o.now_ms() - since > STARTS_MS then return done(nil, "no GPU can draw it") end
-				return o.wake(function() draw_since(projection, w, h, done, since) end, o.now_ms() + LOOKS_MS)
+				return o.schedule(function() draw_since(projection, w, h, done, since) end, o.now_ms() + LOOKS_MS)
 			end
 			if own ~= process then
 				for _, known in pairs(pictures) do known.id = 0 end
@@ -165,7 +165,7 @@ return function(o)
 			local constants = o.memory.UInt32s(solid.CONSTANTS)
 			local reals = constants:floats()
 			local start = #solid.constants - 1
-			local to_screen, eye = on_card.folded(fold, projection.to_screen, projection.eye)
+			local to_screen, eye = on_card.folded(fold, projection.to_screen, projection.eye_position)
 			for i = 1, 16 do reals:set(start + i, to_screen[i] or 0) end
 			local light = projection.light or { LIGHT[1] or 0, LIGHT[2] or 0, LIGHT[3] or 0, LIGHT_MUCH, ABOVE, BELOW }
 			for i = 1, 3 do reals:set(start + 16 + i, eye[i] or 0) end
@@ -208,7 +208,7 @@ return function(o)
 				orders.code.shrink(now.steps, picture, small, by, 0, y, w, rows)
 				local is_last = y + rows >= h
 				if is_last then orders.code.read(now.steps, small, 0, 0, w, h, 0) end
-				o.card.send(is_last and w * h or nil, function(is_done, px)
+				o.card.submit_commands(is_last and w * h or nil, function(is_done, px)
 					if not is_done or is_last and not px then return done(nil, "the GPU returned no frame") end
 					if is_last and px then return done({ px = px, w = w, h = h }, nil) end
 					lessen(y + rows)
@@ -223,7 +223,7 @@ return function(o)
 				local longest = own.costs.longest
 				local most = longest > solid.ON_CARD and min(longest, following) or longest
 				local how = walk.fill(cost, most, BOXES, add)
-				if how == "more" then return o.wake(piece, 0) end
+				if how == "more" then return o.schedule(piece, 0) end
 				if how == "stuck" then return done(nil, "the GPU is too slow") end
 				local is_last = how == "done"
 				orders.code.solid(now.steps, picture, is_first, list)
@@ -237,7 +237,7 @@ return function(o)
 				end
 				if reads then orders.code.read(now.steps, by > 1 and small or picture, 0, 0, w, h, 0) end
 				is_first = false
-				o.card.send(reads and w * h or nil, function(is_done, px)
+				o.card.submit_commands(reads and w * h or nil, function(is_done, px)
 					if not is_done or reads and not px then return done(nil, "the GPU returned no frame") end
 					local took = max(1, o.now_ms() - sent)
 					-- An order that wasn't filled says nothing about a larger one, unless it was slow already.
@@ -254,7 +254,7 @@ return function(o)
 			--: is(done, Function({ Optional(raster.Image), Optional(String) }, {}))
 			--: returns()
 			if not (w >= 1 and h >= 1 and w * h <= MOST_PIXELS) then return done(nil, "unsupported view size") end
-			local how = pieces.check(function(index) return draws[index] end, (on_card.folded(fold, projection.to_screen, projection.eye)), fold.scale)
+			local how = pieces.check_float32_range(function(index) return draws[index] end, (on_card.folded(fold, projection.to_screen, projection.eye_position)), fold.scale)
 			if how == "large" then return done(nil, "its coordinates are too large for the GPU") end
 			if how == "small" then return done(nil, "its coordinates are too small for the GPU") end
 			if how == "far" then return done(nil, "the camera is too far away") end
@@ -271,7 +271,7 @@ return function(o)
 				for _, known in pairs(pictures) do
 					if known.id ~= 0 then orders.code.gone(own.steps, known.id) end
 				end
-				o.card.send(nil, function() end)
+				o.card.submit_commands(nil, function() end)
 			end
 		end
 
@@ -341,7 +341,7 @@ return function(o)
 					end
 					if #smaller > 0 then
 						-- Minor: the Way says it beside the name, not at every opening.
-						lacks[#lacks + 1] = { kind = "texture size", text = (#smaller == 1 and "1 texture" or #smaller .. " textures") .. " downscaled to " .. (least == largest and ("%d px"):format(largest) or ("%d–%d px"):format(least, largest)),
+						lacks[#lacks + 1] = { warning_category = "texture size", text = (#smaller == 1 and "1 texture" or #smaller .. " textures") .. " downscaled to " .. (least == largest and ("%d px"):format(largest) or ("%d–%d px"):format(least, largest)),
 							count = #smaller, is_minor = true, details = smaller }
 					end
 					for _, hear in ipairs(hears) do hear() end
@@ -357,11 +357,11 @@ return function(o)
 			rewrite()
 			if not least or not most or #draws == 0 then return told(nil, "it has no triangles") end
 			ask_pictures()
-			told({ least = least, most = most, lacks = lacks, draw = draw, changed = function(hear) hears[#hears + 1] = hear end, is_whole = function() return awaited == 0 end, close = close }, nil)
+			told({ bounds_min = least, bounds_max = most, warnings = lacks, draw = draw, subscribe_to_changes = function(hear) hears[#hears + 1] = hear end, is_whole = function() return awaited == 0 end, close = close }, nil)
 		end
 
 		local function check()
-			checking.run({ wake = o.wake, now_ms = o.now_ms }, scene, views, function() return is_closed end, function(found, damaged)
+			checking.run({ wake = o.schedule, now_ms = o.now_ms }, scene, views, function() return is_closed end, function(found, damaged)
 				has = found
 				lack("damaged", #damaged == 1 and "1 primitive skipped: invalid data." or #damaged .. " primitives skipped: invalid data.", damaged)
 				finish()
@@ -380,14 +380,14 @@ return function(o)
 			end
 			local place = layout.places[index] or 0
 			if buffer.size == 0 then return fill(index + 1) end
-			source.fill(index, bytes:part(place, buffer.size), function(trouble)
+			source.fill(index, bytes:subarray(place, buffer.size), function(trouble)
 				if trouble then
 					unread[#unread + 1] = (buffer.name and table.concat(buffer.name, "/") or "buffer " .. index) .. ": " .. trouble
 				else
 					views[index] = bytes:view(place, buffer.size)
 				end
 				-- Not from inside the answer, so that many buffers that answer at once don't nest.
-				o.wake(function() fill(index + 1) end, 0)
+				o.schedule(function() fill(index + 1) end, 0)
 			end)
 		end
 		fill(1)

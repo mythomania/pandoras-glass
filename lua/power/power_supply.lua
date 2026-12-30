@@ -11,17 +11,17 @@ local results = require("results")
 
 local M = {}
 
---: local Running = results.Running
+--: local Running = results.Operation
 --: Charging = OneOf("charging", "discharging", "full", "neither", "unknown")
---: Battery = { name = String, charge = Number, now = Charging, health = Optional(Number), seconds_left = Optional(Number) }
+--: Battery = { name = String, charge = Number, charging_state = Charging, health = Optional(Number), seconds_left = Optional(Number) }
 --: PowerState = { is_plugged_in = Optional(Boolean), batteries = List(Battery) }
---: PowerSupply = { find_state = results.ReadOnly(Function({ results.Told(PowerState) }, { Running })), follow = Optional(results.ReadOnly(Function({ results.Follower(PowerState) }, { Running }))) }
+--: PowerSupply = { find_state = results.ReadOnly(Function({ results.ResultCallback(PowerState) }, { Running })), follow = Optional(results.ReadOnly(Function({ results.Follower(PowerState) }, { Running }))) }
 
-function M.written(state)
+function M.comparison_key_from_state(state)
 	--: is(state, PowerState)
 	--: returns(String)
 	local all = { tostring(state.is_plugged_in) } --: is(all, List(String))
-	for _, one in ipairs(state.batteries) do all[#all + 1] = ("%s %.3f %s %d"):format(one.name, one.charge, one.now, math.floor((one.seconds_left or 0) / 60)) end
+	for _, one in ipairs(state.batteries) do all[#all + 1] = ("%s %.3f %s %d"):format(one.name, one.charge, one.charging_state, math.floor((one.seconds_left or 0) / 60)) end
 	return table.concat(all, "; ")
 end
 

@@ -53,20 +53,20 @@ local HELD = 262144
 
 -- A long text that only undoing or redoing needs. between(from, to): its bytes, or nil if they can't be read. At first it has the text itself; whoever writes the edits down (pdog.journal)
 -- puts one there that reads the file, so that memory doesn't have the text. All copies of an edit have the same one.
---: Held = { bytes = Number, between = Function({ Number, Number }, { Optional(String) }) }
+--: TextSource = { bytes = Number, read_text_range = Function({ Number, Number }, { Optional(String) }) }
 -- What is replaced in the text as it is: the bytes from `from` to before `to`.
 --: Going = { from = Number, to = Number, text = String }
 -- What an edit did in one place: at the byte pos of the text as it was before the edit. In what can be undone and redone, a text of HELD bytes or more is in removed_held or inserted_held, and "" here.
---: Part = { pos = Number, removed = String, inserted = String, removed_held = Optional(Held), inserted_held = Optional(Held) }
+--: TextReplacement = { pos = Number, removed = String, inserted = String, removed_held = Optional(TextSource), inserted_held = Optional(TextSource) }
 -- parts: at least one, in the order of the text. before, after: the selections, the main one last. at: when, in now_ms'.
 -- affinity: "down" if nothing is said. goal: the x that the caret keeps while it is moved up and down.
 --: Selection = { anchor = Number, caret = Number, affinity = Optional(String), goal = Optional(Number) }
---: Saved = { content = pieces.Pieces, anchor = Number, caret = Number, affinity = String, done = List(Edit), undone = List(Edit) }
---: State = { content = pieces.Pieces, anchor = Number, caret = Number, affinity = String, done = List(Edit), undone = List(Edit) }
---: Edit = { kind = String, parts = List(Part), before = List(Selection), after = List(Selection), at = Number }
+--: SavedTextState = { content = pieces.PieceTree, anchor = Number, caret = Number, affinity = String, undo_stack = List(Edit), redo_stack = List(Edit) }
+--: State = { content = pieces.PieceTree, anchor = Number, caret = Number, affinity = String, undo_stack = List(Edit), redo_stack = List(Edit) }
+--: Edit = { edit_category = String, replacements = List(TextReplacement), selections_before = List(Selection), selections_after = List(Selection), edited_at_ms = Number }
 --: Hearing = Function({ Number, Number, String }, {})
 -- shares(content): the text it has by now, but sharing more with others in memory.
---: Showing = { before = Function({}, {}), replaced = Function({ Number, Number, String }, {}), shares = Optional(Function({ pieces.Pieces }, {})) }
+--: Showing = { before = Function({}, {}), replaced = Function({ Number, Number, String }, {}), shares = Optional(Function({ pieces.PieceTree }, {})) }
 
 local function one_line(s)
 	--: is(s, String)
@@ -77,7 +77,7 @@ end
 M.one_line = one_line
 
 -- The text as one string, and what it was put together from.
---: Joined = { of = pieces.Pieces, text = String }
+--: Joined = { of = pieces.PieceTree, text = String }
 -- Edits are becoming one (together). edit: the one they have become so far, which is in `done`.
 --: Joining = { edit = Optional(Edit) }
 
@@ -94,17 +94,17 @@ local function copied_selections(all)
 end
 
 local function held(text, before)
-	--: is(text, String); is(before, Optional(Held))
-	--: returns(String, Optional(Held))
+	--: is(text, String); is(before, Optional(TextSource))
+	--: returns(String, Optional(TextSource))
 	if before or #text < HELD then return text, before end
-	local own = { bytes = #text, between = function(from, to) return text:sub(from + 1, to) end } --: is(own, Held)
+	local own = { bytes = #text, read_text_range = function(from, to) return text:sub(from + 1, to) end } --: is(own, TextSource)
 	return "", own
 end
 -- nil if it can't be read any more.
 local function whole(text, own)
-	--: is(text, String); is(own, Optional(Held))
+	--: is(text, String); is(own, Optional(TextSource))
 	--: returns(Optional(String))
-	if own then return own.between(0, own.bytes) end
+	if own then return own.read_text_range(0, own.bytes) end
 	return text
 end
 
@@ -115,21 +115,21 @@ local function copied(edits)
 	--: is(copy, List(Edit))
 	for i, e in ipairs(edits) do
 		local parts = {}
-		--: is(parts, List(Part))
-		for j, one in ipairs(e.parts) do parts[j] = { pos = one.pos, removed = one.removed, inserted = one.inserted, removed_held = one.removed_held, inserted_held = one.inserted_held } end
-		copy[i] = { kind = e.kind, parts = parts, at = e.at, before = copied_selections(e.before), after = copied_selections(e.after) }
+		--: is(parts, List(TextReplacement))
+		for j, one in ipairs(e.replacements) do parts[j] = { pos = one.pos, removed = one.removed, inserted = one.inserted, removed_held = one.removed_held, inserted_held = one.inserted_held } end
+		copy[i] = { edit_category = e.edit_category, replacements = parts, edited_at_ms = e.edited_at_ms, selections_before = copied_selections(e.selections_before), selections_after = copied_selections(e.selections_after) }
 	end
 	return copy
 end
 
 local function new_text(opts)
-	--: Options = { text = Optional(String), content = Optional(pieces.Pieces), multiline = Optional(Boolean), password = Optional(Boolean), can_change = Optional(Boolean), now_ms = Function({}, { Number }), saved = Optional(Saved) }
+	--: Options = { text = Optional(String), content = Optional(pieces.PieceTree), multiline = Optional(Boolean), password = Optional(Boolean), can_change = Optional(Boolean), now_ms = Function({}, { Number }), saved_state = Optional(SavedTextState) }
 	--: is(opts, Options)
 	--: returns(Text)
-	local saved = opts.saved
+	local saved = opts.saved_state
 	local multiline, password = opts.multiline or false, opts.password or false
-	local content = saved and saved.content or opts.content or pieces.of(opts.text or "")
-	if not multiline then content = pieces.of(one_line(pieces.whole(content))) end
+	local content = saved and saved.content or opts.content or pieces.from_text(opts.text or "")
+	if not multiline then content = pieces.from_text(one_line(pieces.get_text(content))) end
 	local shown = nil
 	--: is(shown, Optional(Showing))
 	local heard = nil
@@ -146,14 +146,14 @@ local function new_text(opts)
 	local selected = { { anchor = anchor, caret = caret, affinity = affinity } }
 	--: is(selected, List(Selection))
 	return setmetatable({ joining = joining, content = content, joined = joined, anchor = anchor, caret = caret, affinity = affinity, selected = selected, multiline = multiline, password = password, can_change = opts.can_change ~= false, is_fixed = opts.can_change == false, now_ms = opts.now_ms,
-		done = copied(saved and saved.done or {}), undone = copied(saved and saved.undone or {}), closed = true, shown = shown, heard = heard, stuck = stuck, following = following, twins = twins }, Text)
+		undo_stack = copied(saved and saved.undo_stack or {}), redo_stack = copied(saved and saved.redo_stack or {}), closed = true, shown = shown, on_edit_history_changed = heard, stuck = stuck, following = following, twins = twins }, Text)
 end
 
 -- `done` and `undone` are the same lists in all twins, so they're only ever changed in place.
 function Text:twin()
-	local new = new_text({ content = self.content, multiline = self.multiline, password = self.password, can_change = self.can_change, now_ms = self.now_ms, saved = nil })
+	local new = new_text({ content = self.content, multiline = self.multiline, password = self.password, can_change = self.can_change, now_ms = self.now_ms, saved_state = nil })
 	new.is_fixed = self.is_fixed
-	new.done, new.undone, new.known, new.joined = self.done, self.undone, self.known, self.joined
+	new.undo_stack, new.redo_stack, new.known, new.joined = self.undo_stack, self.redo_stack, self.known, self.joined
 	local all = self.twins
 	if #all == 0 then all[1] = self end
 	all[#all + 1] = new
@@ -162,14 +162,14 @@ function Text:twin()
 	return new
 end
 
-function Text:leave()
+function Text:detach()
 	for i, one in ipairs(self.twins) do if one == self then table.remove(self.twins, i) break end end
 	local alone = {} --: is(alone, List(Text))
-	self.twins, self.done, self.undone = alone, copied(self.done), copied(self.undone)
+	self.twins, self.undo_stack, self.redo_stack = alone, copied(self.undo_stack), copied(self.redo_stack)
 end
 
-function Text:hold(content)
-	--: is(content, pieces.Pieces)
+function Text:set_content(content)
+	--: is(content, pieces.PieceTree)
 	--: returns()
 	self.content = content
 	for _, one in ipairs(self.twins) do one.content = content end
@@ -185,12 +185,12 @@ M.new = new_text
 
 function Text:length() return self.content.bytes end
 
-function Text:between(from, to) return pieces.between(self.content, from, to) end
+function Text:get_text_range(from, to) return pieces.get_text_range(self.content, from, to) end
 
 function Text:text()
 	local known, content = self.joined, self.content
 	if known and known.of == content then return known.text end
-	local text = pieces.whole(content)
+	local text = pieces.get_text(content)
 	if #text <= KEPT then self.joined = { of = content, text = text } else self.joined = nil end
 	return text
 end
@@ -211,16 +211,16 @@ function Text:follow(hear)
 end
 
 function Text:state()
-	local state = { content = self.content, anchor = self.anchor, caret = self.caret, affinity = self.affinity, done = copied(self.done), undone = copied(self.undone) }
+	local state = { content = self.content, anchor = self.anchor, caret = self.caret, affinity = self.affinity, undo_stack = copied(self.undo_stack), redo_stack = copied(self.redo_stack) }
 	--: is(state, State)
 	return state
 end
 
-function Text:out()
+function Text:create_saved_state()
 	if self.password then return nil end
 	local saved = { content = self.content, anchor = self.anchor, caret = self.caret, affinity = self.affinity,
-		done = copied(self.done), undone = copied(self.undone) }
-	--: is(saved, Saved)
+		undo_stack = copied(self.undo_stack), redo_stack = copied(self.redo_stack) }
+	--: is(saved, SavedTextState)
 	return saved
 end
 
@@ -229,7 +229,7 @@ local function tell(self, how, e)
 	--: is(how, String)
 	--: is(e, Edit)
 	--: returns()
-	local heard = self.heard
+	local heard = self.on_edit_history_changed
 	if heard then heard(how, e) end
 end
 
@@ -322,7 +322,7 @@ function Text:selected_text()
 	local out = {}
 	--: is(out, List(String))
 	for _, one in ipairs(self:in_order()) do
-		if one.anchor ~= one.caret then out[#out + 1] = self:between(min(one.anchor, one.caret), max(one.anchor, one.caret)) end
+		if one.anchor ~= one.caret then out[#out + 1] = self:get_text_range(min(one.anchor, one.caret), max(one.anchor, one.caret)) end
 	end
 	if #out == 0 then return nil end
 	return table.concat(out, "\n")
@@ -358,19 +358,19 @@ local function continues(e, last)
 	--: is(e, Edit)
 	--: is(last, Edit)
 	--: returns(Boolean)
-	if e.kind ~= last.kind or e.at - last.at >= COALESCE_MS or #e.parts ~= #last.parts then return false end
-	for _, one in ipairs(last.parts) do if one.removed_held or one.inserted_held then return false end end
+	if e.edit_category ~= last.edit_category or e.edited_at_ms - last.edited_at_ms >= COALESCE_MS or #e.replacements ~= #last.replacements then return false end
+	for _, one in ipairs(last.replacements) do if one.removed_held or one.inserted_held then return false end end
 	-- How much further the text is by what last did before a place.
 	local shift = 0
-	for i, one in ipairs(e.parts) do
-		local own = last.parts[i]
+	for i, one in ipairs(e.replacements) do
+		local own = last.replacements[i]
 		if not own then return false end
 		local at = own.pos + shift
-		if e.kind == "type" then
+		if e.edit_category == "type" then
 			if one.pos ~= at + #own.inserted or is_space(own.inserted:sub(-1)) and not is_space(one.inserted) then return false end
-		elseif e.kind == "delete_before" then
+		elseif e.edit_category == "delete_before" then
 			if one.pos + #one.removed ~= at then return false end
-		elseif e.kind ~= "delete_after" or one.pos ~= at then return false end
+		elseif e.edit_category ~= "delete_after" or one.pos ~= at then return false end
 		shift = shift + #own.inserted - #own.removed
 	end
 	return true
@@ -380,12 +380,12 @@ end
 local function parts_with(last, e)
 	--: is(last, Edit)
 	--: is(e, Edit)
-	--: returns(Optional(List(Part)))
-	local own, out, i = last.parts, {}, 1 --: is(out, List(Part))
+	--: returns(Optional(List(TextReplacement)))
+	local own, out, i = last.replacements, {}, 1 --: is(out, List(TextReplacement))
 	for _, one in ipairs(own) do if one.removed_held or one.inserted_held then return nil end end
 	-- How much further the text is by what last did before a place.
 	local shift = 0
-	for _, one in ipairs(e.parts) do
+	for _, one in ipairs(e.replacements) do
 		if one.removed_held or one.inserted_held or #one.removed >= HELD or #one.inserted >= HELD then return nil end
 		local before = own[i]
 		while before and before.pos + shift + #before.inserted < one.pos do
@@ -403,36 +403,36 @@ local function record(self, e)
 	--: is(self, Text)
 	--: is(e, Edit)
 	--: returns()
-	clear(self.undone)
-	local done = self.done
+	clear(self.redo_stack)
+	local done = self.undo_stack
 	local last = done[#done]
 	local joining = self.joining
 	local both = joining and last and joining.edit == last and parts_with(last, e)
 	if joining and last and both then
-		last.parts, last.after, last.at = both, e.after, e.at
+		last.replacements, last.selections_after, last.edited_at_ms = both, e.selections_after, e.edited_at_ms
 		tell(self, "more", last)
 	elseif last and not joining and not self.closed and continues(e, last) then
-		for i, own in ipairs(last.parts) do
-			local one = e.parts[i]
-			if one and e.kind == "type" then
+		for i, own in ipairs(last.replacements) do
+			local one = e.replacements[i]
+			if one and e.edit_category == "type" then
 				own.inserted = own.inserted .. one.inserted
-			elseif one and e.kind == "delete_before" then
+			elseif one and e.edit_category == "delete_before" then
 				own.pos, own.removed = own.pos - #one.removed, one.removed .. own.removed
 			elseif one then
 				own.removed = own.removed .. one.removed
 			end
 		end
-		last.after, last.at = e.after, e.at
+		last.selections_after, last.edited_at_ms = e.selections_after, e.edited_at_ms
 		tell(self, "more", last)
 	else
 		-- Another list, as this one is that of whoever has made the edit.
-		local parts = {} --: is(parts, List(Part))
-		for i, one in ipairs(e.parts) do
+		local parts = {} --: is(parts, List(TextReplacement))
+		for i, one in ipairs(e.replacements) do
 			local removed, removed_held = held(one.removed, one.removed_held)
 			local inserted, inserted_held = held(one.inserted, one.inserted_held)
 			parts[i] = { pos = one.pos, removed = removed, inserted = inserted, removed_held = removed_held, inserted_held = inserted_held }
 		end
-		e.parts = parts
+		e.replacements = parts
 		done[#done + 1] = e
 		if #done > UNDO_LIMIT then table.remove(done, 1) end
 		if joining then joining.edit = e end
@@ -456,7 +456,7 @@ end
 -- Does what parts say, or takes it back, and selects the last of selected. Whether it could be done: not if a long text can't be read, and then nothing has changed.
 local function apply(self, parts, is_back, selected)
 	--: is(self, Text)
-	--: is(parts, List(Part))
+	--: is(parts, List(TextReplacement))
 	--: is(is_back, Boolean)
 	--: is(selected, List(Selection))
 	--: returns(Boolean)
@@ -481,7 +481,7 @@ local function apply(self, parts, is_back, selected)
 	-- What comes back is another string than the one that `known` may still have of the same text.
 	local known = self.known
 	if known and is_long then content = pieces.sharing(content, known) end
-	self:hold(content)
+	self:set_content(content)
 	choose(self, selected)
 	for _, one in ipairs(self.twins) do
 		if one ~= self then
@@ -517,19 +517,19 @@ end
 
 -- Whether the text has at `at` what is held.
 local function has(text, at, own)
-	--: is(text, pieces.Pieces); is(at, Number); is(own, Held)
+	--: is(text, pieces.PieceTree); is(at, Number); is(own, TextSource)
 	--: returns(Boolean)
 	if at + own.bytes > text.bytes then return false end
 	for from = 0, own.bytes - 1, KEPT do
 		local to = min(from + KEPT, own.bytes)
-		if own.between(from, to) ~= pieces.between(text, at + from, at + to) then return false end
+		if own.read_text_range(from, to) ~= pieces.get_text_range(text, at + from, at + to) then return false end
 	end
 	return true
 end
 -- Whether all parts are in the text, in its order, and remove what is there.
 local function fits(text, parts)
-	--: is(text, pieces.Pieces)
-	--: is(parts, List(Part))
+	--: is(text, pieces.PieceTree)
+	--: is(parts, List(TextReplacement))
 	--: returns(Boolean)
 	local at = 0
 	for _, one in ipairs(parts) do
@@ -537,18 +537,18 @@ local function fits(text, parts)
 		if one.pos < at then return false end
 		if own then
 			if not has(text, one.pos, own) then return false end
-		elseif one.pos + #removed > text.bytes or pieces.between(text, one.pos, one.pos + #removed) ~= removed then return false end
+		elseif one.pos + #removed > text.bytes or pieces.get_text_range(text, one.pos, one.pos + #removed) ~= removed then return false end
 		at = one.pos + (own and own.bytes or #removed)
 	end
 	return #parts > 0
 end
 
 function M.taken_back(content, e)
-	--: is(content, pieces.Pieces)
+	--: is(content, pieces.PieceTree)
 	--: is(e, Edit)
-	--: returns(pieces.Pieces)
+	--: returns(pieces.PieceTree)
 	-- From the first on, so that all before each is as it was already.
-	for _, one in ipairs(e.parts) do
+	for _, one in ipairs(e.replacements) do
 		local inserted = one.inserted_held
 		content = pieces.replaced(content, one.pos, one.pos + (inserted and inserted.bytes or #one.inserted), whole(one.removed, one.removed_held) or "")
 	end
@@ -564,7 +564,7 @@ function Text:replace(a, b, s, kind, anchor, caret)
 	--: is(caret, Optional(Number))
 	--: returns()
 	before(self)
-	local removed = self:between(a, b)
+	local removed = self:get_text_range(a, b)
 	local after = { anchor = anchor or a + #s, caret = caret or a + #s }
 	--: is(after, Selection)
 	if removed == s then
@@ -575,7 +575,7 @@ function Text:replace(a, b, s, kind, anchor, caret)
 end
 
 function Text:change(parts, kind, after)
-	--: is(parts, List(Part))
+	--: is(parts, List(TextReplacement))
 	--: is(kind, String)
 	--: is(after, List(Selection))
 	--: returns()
@@ -583,15 +583,15 @@ function Text:change(parts, kind, after)
 	before_all(self)
 	local was = copied_selections(self.selected)
 	apply(self, parts, false, after)
-	record(self, { parts = parts, before = was, after = copied_selections(self.selected), kind = kind, at = self.now_ms() })
+	record(self, { replacements = parts, selections_before = was, selections_after = copied_selections(self.selected), edit_category = kind, edited_at_ms = self.now_ms() })
 end
 
-function Text:again(e)
+function Text:replay_edit(e)
 	--: is(e, Edit)
 	--: returns()
-	if not fits(self.content, e.parts) then error("an edit of another text", 0) end
+	if not fits(self.content, e.replacements) then error("an edit of another text", 0) end
 	before_all(self)
-	if not apply(self, e.parts, false, e.after) then error("a text that can't be read", 0) end
+	if not apply(self, e.replacements, false, e.selections_after) then error("a text that can't be read", 0) end
 	self.closed = true
 	record(self, e)
 	self.closed = true
@@ -611,21 +611,21 @@ local function insert(self, text, kind)
 		for line in (text:gsub("\n$", "") .. "\n"):gmatch("(.-)\n") do lines[#lines + 1] = line end
 		if #lines == #self.selected then texts = lines end
 	end
-	self:put(texts, kind)
+	self:replace_selections(texts, kind)
 end
 
-function Text:put(texts, kind)
+function Text:replace_selections(texts, kind)
 	--: is(texts, List(String))
 	--: is(kind, String)
 	--: returns()
 	local parts, after, shift = {}, {}, 0
-	--: is(parts, List(Part))
+	--: is(parts, List(TextReplacement))
 	--: is(after, List(Selection))
 	local main, main_at = self.selected[#self.selected], 1
 	for i, one in ipairs(self:in_order()) do
 		local from, to = min(one.anchor, one.caret), max(one.anchor, one.caret)
 		local text = texts[i] or texts[1] or ""
-		if from < to or text ~= "" then parts[#parts + 1] = { pos = from, removed = self:between(from, to), inserted = text } end
+		if from < to or text ~= "" then parts[#parts + 1] = { pos = from, removed = self:get_text_range(from, to), inserted = text } end
 		local at = from + shift + #text
 		after[i], shift = { anchor = at, caret = at }, shift + #text - (to - from)
 		if one == main then main_at = i end
@@ -643,13 +643,13 @@ function Text:move(at)
 	--: returns()
 	local from, to = self:selection()
 	if not self.can_change or #self.selected > 1 or at >= from and at <= to then return end
-	local moved = self:between(from, to)
-	local out, into = { pos = from, removed = moved, inserted = "" }, { pos = at, removed = "", inserted = moved } --: is(out, Part); is(into, Part)
+	local moved = self:get_text_range(from, to)
+	local out, into = { pos = from, removed = moved, inserted = "" }, { pos = at, removed = "", inserted = moved } --: is(out, TextReplacement); is(into, TextReplacement)
 	local first = at < from and at or at - #moved
 	self:change(at < from and { into, out } or { out, into }, "paste", { { anchor = first, caret = first + #moved } })
 end
 
-function Text:type(text) insert(self, text, "type") end
+function Text:type_text(text) insert(self, text, "type") end
 
 function Text:paste(text) insert(self, text, "paste") end
 
@@ -665,15 +665,15 @@ function Text:start_over(text)
 	--: returns()
 	self:set_text(text)
 	self:select(0, 0)
-	local last = self.done[#self.done]
-	clear(self.done)
-	clear(self.undone)
+	local last = self.undo_stack[#self.undo_stack]
+	clear(self.undo_stack)
+	clear(self.redo_stack)
 	self.closed = true
 	if last then tell(self, "anew", last) end
 end
 
 function Text:know(content)
-	--: is(content, Optional(pieces.Pieces))
+	--: is(content, Optional(pieces.PieceTree))
 	--: returns()
 	self.known = content
 	for _, one in ipairs(self.twins) do one.known = content end
@@ -688,14 +688,14 @@ end
 
 function Text:undo()
 	before_all(self)
-	local e = table.remove(self.done)
+	local e = table.remove(self.undo_stack)
 	if not e then return end
-	if not apply(self, e.parts, true, e.before) then
-		self.done[#self.done + 1] = e
+	if not apply(self, e.replacements, true, e.selections_before) then
+		self.undo_stack[#self.undo_stack + 1] = e
 		return is_stuck(self, false)
 	end
 	self.closed = true
-	self.undone[#self.undone + 1] = e
+	self.redo_stack[#self.redo_stack + 1] = e
 	tell(self, "undo", e)
 end
 
@@ -707,19 +707,19 @@ function Text:together(is_on, is_back)
 	self.joining = now
 	for _, one in ipairs(self.twins) do one.joining = now end
 	local e = was and was.edit
-	if is_back and e and self.done[#self.done] == e then self:undo() end
+	if is_back and e and self.undo_stack[#self.undo_stack] == e then self:undo() end
 end
 
 function Text:redo()
 	before_all(self)
-	local e = table.remove(self.undone)
+	local e = table.remove(self.redo_stack)
 	if not e then return end
-	if not apply(self, e.parts, false, e.after) then
-		self.undone[#self.undone + 1] = e
+	if not apply(self, e.replacements, false, e.selections_after) then
+		self.redo_stack[#self.redo_stack + 1] = e
 		return is_stuck(self, true)
 	end
 	self.closed = true
-	self.done[#self.done + 1] = e
+	self.undo_stack[#self.undo_stack + 1] = e
 	tell(self, "redo", e)
 end
 

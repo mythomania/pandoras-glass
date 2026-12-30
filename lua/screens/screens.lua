@@ -24,56 +24,56 @@ local results = require("results")
 
 local M = {}
 
---: local Running = results.Running
---: local Nothing = results.Nothing
+--: local Running = results.Operation
+--: local Nothing = results.NoValue
 --: Turn = OneOf("not", "a quarter", "a half", "three quarters")
 --: Mode = { width_pixels = Number, height_pixels = Number, refreshes_per_second = Number }
 --: Shown = { mode = Mode, x = Number, y = Number, scale = Number, turned = Turn, is_mirrored = Boolean }
 --: Screen = { name = String, model = Optional(String), width_mm = Optional(Number), height_mm = Optional(Number), modes = List(Mode), shown = Optional(Shown), is_asleep = Optional(Boolean) }
 --: Placement = { screen = Screen, shown = Optional(Shown) }
---: Screens = { list = results.ReadOnly(Function({ results.Told(List(Screen)) }, { Running })), arrange = results.Idempotent(Function({ List(Placement), results.Told(Nothing) }, { Running })), check = Optional(results.ReadOnly(Function({ List(Placement), results.Told(Nothing) }, { Running }))), follow = Optional(results.ReadOnly(Function({ results.Follower(List(Screen)) }, { Running }))), change_whether_asleep = Optional(results.Idempotent(Function({ Boolean, results.Told(Nothing) }, { Running }))) }
---: Trial = { keep = results.Idempotent(Function({ results.Told(Nothing) }, { Running })), put_back = results.Idempotent(Function({ results.Told(Nothing) }, { Running })) }
+--: Screens = { list = results.ReadOnly(Function({ results.ResultCallback(List(Screen)) }, { Running })), arrange = results.Idempotent(Function({ List(Placement), results.ResultCallback(Nothing) }, { Running })), check = Optional(results.ReadOnly(Function({ List(Placement), results.ResultCallback(Nothing) }, { Running }))), follow = Optional(results.ReadOnly(Function({ results.Follower(List(Screen)) }, { Running }))), change_whether_asleep = Optional(results.Idempotent(Function({ Boolean, results.ResultCallback(Nothing) }, { Running }))) }
+--: Trial = { keep = results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running })), put_back = results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running })) }
 
 function M.arrange_for_now(tools, screens, placements, ms, told, put_back_told)
-	--: is(tools, results.Tools)
+	--: is(tools, results.EventLoop)
 	--: is(screens, Screens)
 	--: is(placements, List(Placement))
 	--: is(ms, Number)
-	--: is(told, results.Told(Trial))
-	--: is(put_back_told, results.Told(Nothing))
+	--: is(told, results.ResultCallback(Trial))
+	--: is(put_back_told, results.ResultCallback(Nothing))
 	--: returns(Running)
-	local steps = results.steps()
-	steps.now(screens.list(function(before)
+	local steps = results.create_operation_sequence()
+	steps.set_current_operation(screens.list(function(before)
 		--: is(before, results.Result(List(Screen)))
 		if before.is ~= "done" then return told(before) end
-		steps.now(screens.arrange(placements, function(arranged)
+		steps.set_current_operation(screens.arrange(placements, function(arranged)
 			--: is(arranged, results.Result(Nothing))
 			if arranged.is ~= "done" then return told(arranged) end
 			local is_settled = false
 			local function put_back(done)
-				--: is(done, results.Told(Nothing))
+				--: is(done, results.ResultCallback(Nothing))
 				--: returns(Running)
 				is_settled = true
-				return M.put_back(screens, before.value, done)
+				return M.restore_arrangement(screens, before.value, done)
 			end
-			tools.wake(function() if not is_settled then put_back(put_back_told) end end, tools.now_ms() + ms)
+			tools.schedule(function() if not is_settled then put_back(put_back_told) end end, tools.now_ms() + ms)
 			local trial = { keep = function(done)
 				is_settled = true
-				return results.later(tools, done, results.nothing)
+				return results.deliver_later(tools, done, results.success_without_value)
 			end, put_back = put_back } --: is(trial, Trial)
-			told(results.done(trial))
+			told(results.success(trial))
 		end))
 	end))
-	return steps.running
+	return steps.operation
 end
 
-function M.put_back(screens, before, told)
+function M.restore_arrangement(screens, before, told)
 	--: is(screens, Screens)
 	--: is(before, List(Screen))
-	--: is(told, results.Told(Nothing))
+	--: is(told, results.ResultCallback(Nothing))
 	--: returns(Running)
-	local steps = results.steps()
-	steps.now(screens.list(function(now)
+	local steps = results.create_operation_sequence()
+	steps.set_current_operation(screens.list(function(now)
 		--: is(now, results.Result(List(Screen)))
 		if now.is ~= "done" then return told(now) end
 		local placements = {} --: is(placements, List(Placement))
@@ -82,9 +82,9 @@ function M.put_back(screens, before, told)
 				if old.name == one.name and old.model == one.model then placements[#placements + 1] = { screen = one, shown = old.shown } end
 			end
 		end
-		steps.now(screens.arrange(placements, told))
+		steps.set_current_operation(screens.arrange(placements, told))
 	end))
-	return steps.running
+	return steps.operation
 end
 
 return M

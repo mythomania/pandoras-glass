@@ -45,7 +45,7 @@ function writing.aSssiaDsvEE(to, value)
 end
 
 function call.RequestRefTokens(object, handle_token, authenticator_options, remote, remote_uri, refs, options_, parent_window, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(handle_token, String)
 	--: is(authenticator_options, Map(String, values.Variant))
 	--: is(remote, String)
@@ -53,10 +53,10 @@ function call.RequestRefTokens(object, handle_token, authenticator_options, remo
 	--: is(refs, List(Struct_ssiaDsvE))
 	--: is(options_, Map(String, values.Variant))
 	--: is(parent_window, String)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(RequestRefTokensAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "RequestRefTokens", signature = "sa{sv}ssa(ssia{sv})a{sv}s", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "RequestRefTokens", signature = "sa{sv}ssa(ssia{sv})a{sv}s", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(handle_token)
@@ -75,11 +75,11 @@ function call.RequestRefTokens(object, handle_token, authenticator_options, remo
 end
 
 function read.version(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "version", "u", calls.reading.u, options, done)
+	return calls.read(object, NAME, "version", "u", calls.readers.u, options, done)
 end
 
 local ROWS = {
@@ -110,13 +110,13 @@ end
 
 -- All of its properties, now and whenever some change (dbus.live).
 local function follow(object, options, tell)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
-	--: returns(live.Live)
+	--: returns(live.MirrorSubscription)
 	local none = {}
 	--: is(none, Properties)
-	return live.kept(object, NAME, options, none, read_onto, tell)
+	return live.mirror_typed_properties(object, NAME, options, none, read_onto, tell)
 end
 
 return { call = call, read = read, NAME = NAME, follow = follow }

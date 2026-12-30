@@ -8,7 +8,7 @@ local services = require("dbus.service")
 local values = require("dbus.values")
 
 local PATH, NAMESPACE, KEY, DARK = "/org/freedesktop/portal/desktop", "org.freedesktop.appearance", "color-scheme", 1
-local OPTIONS = { within = bus_outcomes.WITHIN_MS } --: is(OPTIONS, services.Options)
+local OPTIONS = { timeout_ms = bus_outcomes.WITHIN_MS } --: is(OPTIONS, services.CallOptions)
 
 -- Before version 2 of the portal, the value was wrapped in an additional variant.
 local function number_in(value)

@@ -19,7 +19,7 @@ function M.path_in(files, folder)
 	--: is(files, on_disk.Files); is(folder, String)
 	--: returns(String)
 	local before, now = paths.join(folder, M.EARLIER), paths.join(folder, M.NAME)
-	return files.kind(before) and not files.kind(now) and before or now
+	return files.find_file_type(before) and not files.find_file_type(now) and before or now
 end
 
 function M.is_earlier(folder)
@@ -38,7 +38,7 @@ function M.move_store(files, folder)
 	--: is(files, on_disk.Files); is(folder, String)
 	--: returns(Optional(String))
 	local before = folder .. "/" .. M.EARLIER
-	if not files.kind(before) then return nil end
+	if not files.find_file_type(before) then return nil end
 	if not files.is_free(folder .. "/" .. M.NAME) then return folder .. "/" .. M.NAME .. " exists already" end
 	-- The database itself last: until then all of it is still under the earlier name for whoever looks, and what was cut off is gone on with.
 	local names, moved = {}, {} --: is(names, List(String)); is(moved, List({ String, String }))

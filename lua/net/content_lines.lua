@@ -42,10 +42,10 @@ local WIDTH = 75
 local function type_of(property)
 	--: is(property, Property)
 	--: returns(Type)
-	local own = property.kind == "number" and { is = "number", is_whole = false } or property.kind == "pairs" and { is = "record", fields = {}, others = { is = "text" } } or { is = "text" }
+	local own = property.kind == "number" and { is = "number", is_integer = false } or property.kind == "pairs" and { is = "record", fields = {}, additional_fields_type = { is = "text" } } or { is = "text" }
 	--: is(own, Type)
-	if property.has_list then own = { is = "list", of = own } end
-	if property.has_parts then return { is = "list", of = own } end
+	if property.has_list then own = { is = "list", element_type = own } end
+	if property.has_parts then return { is = "list", element_type = own } end
 	return own
 end
 
@@ -224,26 +224,26 @@ function M.read(text)
 
 	local names = {}
 	--: is(names, types.Names)
-	local PARAMETERS = { is = "record", fields = {}, others = { is = "either", types = { { is = "text" }, { is = "list", of = { is = "text" } } } } }
+	local PARAMETERS = { is = "record", fields = {}, additional_fields_type = { is = "either", types = { { is = "text" }, { is = "list", element_type = { is = "text" } } } } }
 	--: is(PARAMETERS, Type)
 	names.parameters = PARAMETERS
 	for called, component in pairs(components) do
 		local fields = {}
 		--: is(fields, List(types.Field))
 		for property, often in pairs(component.properties) do
-			local own = { is = "record", fields = { { name = "value", type = type_of(properties[property] or OTHER), is_required = true }, { name = "parameters", type = { is = "named", name = "parameters" }, is_required = false } }, others = nil }
+			local own = { is = "record", fields = { { name = "value", data_type = type_of(properties[property] or OTHER), is_required = true }, { name = "parameters", data_type = { is = "named", name = "parameters" }, is_required = false } }, additional_fields_type = nil }
 			--: is(own, Type)
-			local listed = { is = "list", of = own }
+			local listed = { is = "list", element_type = own }
 			--: is(listed, Type)
-			fields[#fields + 1] = { name = property, type = often.is_many and listed or own, is_required = often.is_required }
+			fields[#fields + 1] = { name = property, data_type = often.is_many and listed or own, is_required = often.is_required }
 		end
 		for inner in pairs(component.inner) do
 			local own = { is = "named", name = inner }
 			--: is(own, Type)
-			fields[#fields + 1] = { name = inner, type = { is = "list", of = own }, is_required = false }
+			fields[#fields + 1] = { name = inner, data_type = { is = "list", element_type = own }, is_required = false }
 		end
 		table.sort(fields, function(a, b) return a.name < b.name end)
-		names[called] = { is = "record", fields = fields, others = types.anything("properties that no RFC has") }
+		names[called] = { is = "record", fields = fields, additional_fields_type = types.anything("properties that no RFC has") }
 	end
 	return { top = top, properties = properties, components = components, names = names }
 end

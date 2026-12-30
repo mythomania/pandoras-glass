@@ -16,7 +16,7 @@ local nearby = require("nearby.nearby_device")
 local results = require("results")
 local services = require("dbus.service")
 
---: local Nothing = results.Nothing
+--: local Nothing = results.NoValue
 -- A pairing that goes on. tell: who waits for the next step, if anybody does. ended: what became of it, if nobody did then
 --: Going = { tell = Optional(Function({ results.Result(nearby.Pairing) }, {})), ended = Optional(results.Result(nearby.Pairing)), stop = Function({}, {}) }
 
@@ -24,8 +24,8 @@ local AGENT, AGENT_PATH = "org.bluez.Agent1", "/agent"
 local REJECTED = "org.bluez.Error.Rejected"
 local OPTIONS = bus_objects.OPTIONS
 -- Somebody has to read a code and type it in. BlueZ and the other device give up before.
-local PAIRING = { within = 180000 } --: is(PAIRING, services.Options)
-local CONNECTING = { within = 60000 } --: is(CONNECTING, services.Options)
+local PAIRING = { timeout_ms = 180000 } --: is(PAIRING, services.CallOptions)
+local CONNECTING = { timeout_ms = 60000 } --: is(CONNECTING, services.CallOptions)
 local AGAIN_MS = 1000
 -- Names of icons (src/dbus-common.c, class_to_icon and gap_appearance_to_icon).
 local WHAT = { ["audio-headset"] = "headset", ["audio-headphones"] = "headphones", ["audio-card"] = "loudspeaker", ["input-mouse"] = "mouse", ["input-keyboard"] = "keyboard", ["input-gaming"] = "game controller",
@@ -33,7 +33,7 @@ local WHAT = { ["audio-headset"] = "headset", ["audio-headphones"] = "headphones
 --: is(WHAT, Map(String, String))
 
 return function(tools, bus, radio)
-	--: is(tools, results.Tools)
+	--: is(tools, results.EventLoop)
 	--: is(bus, services.Bus)
 	--: is(radio, String)
 	local service = bus.service("org.bluez")
@@ -44,20 +44,20 @@ return function(tools, bus, radio)
 	local function go_on(own, answer, told)
 		--: is(own, Going)
 		--: is(answer, Function({}, {}))
-		--: is(told, results.Told(nearby.Pairing))
-		--: returns(results.Running)
+		--: is(told, results.ResultCallback(nearby.Pairing))
+		--: returns(results.Operation)
 		local ended = own.ended
-		if ended then return results.later(tools, told, ended) end
+		if ended then return results.deliver_later(tools, told, ended) end
 		own.tell = told
 		answer()
-		return { stop = function() own.stop() end }
+		return { cancel = function() own.stop() end }
 	end
 
-	bus.answer(function(call)
+	bus.set_call_handler(function(call)
 		--: is(call, connections.Call)
 		local member, body = call.message.member, call.body
 		if call.message.interface ~= AGENT then return call.refuse("org.freedesktop.DBus.Error.UnknownMethod", "") end
-		if member == "Release" or member == "Cancel" then return call.answer("", calls.write_nothing) end
+		if member == "Release" or member == "Cancel" then return call.reply("", calls.write_nothing) end
 		local own = going[body:o()]
 		-- Another device wants something, and nobody here asked for that.
 		if not own then return call.refuse(REJECTED, "nobody asked for this") end
@@ -66,11 +66,11 @@ return function(tools, bus, radio)
 		if member == "RequestConfirmation" then
 			step = { is = "compare", code = ("%06d"):format(body:u()), go_on = function(whether, told)
 				return go_on(own, function()
-					if whether then call.answer("", calls.write_nothing) else call.refuse(REJECTED, "it isn't the same") end
+					if whether then call.reply("", calls.write_nothing) else call.refuse(REJECTED, "it isn't the same") end
 				end, told)
 			end }
 		elseif member == "DisplayPasskey" or member == "DisplayPinCode" then
-			call.answer("", calls.write_nothing)
+			call.reply("", calls.write_nothing)
 			local code = member == "DisplayPasskey" and ("%06d"):format(body:u()) or body:s()
 			-- It's called again for each digit that is typed.
 			if tell then step = { is = "type there", code = code, go_on = function(told) return go_on(own, function() end, told) end } end
@@ -78,25 +78,25 @@ return function(tools, bus, radio)
 			step = { is = "type here", go_on = function(code, told)
 				return go_on(own, function()
 					local number = tonumber(code)
-					if member == "RequestPinCode" then return call.answer("s", function(to) to:s(code) end) end
+					if member == "RequestPinCode" then return call.reply("s", function(to) to:s(code) end) end
 					if not number or number < 0 or number > 999999 or number % 1 ~= 0 then return call.refuse(REJECTED, "this code has only digits, six at most") end
-					call.answer("u", function(to) to:u(number) end)
+					call.reply("u", function(to) to:u(number) end)
 				end, told)
 			end }
-		else return call.answer("", calls.write_nothing) end
+		else return call.reply("", calls.write_nothing) end
 		own.tell = nil
-		if tell and step then tell(results.done(step)) end
+		if tell and step then tell(results.success(step)) end
 	end)
 	-- Again each time it starts, as it forgets who that was. Only what is paired from here is asked here: the desktop's own agent stays the one for all else.
-	root.there(function(is_there)
+	root.subscribe_to_availability(function(is_there)
 		if is_there then agents.call.RegisterAgent(service.object("/org/bluez"), AGENT_PATH, "KeyboardDisplay", OPTIONS, function() end) end
 	end)
 
 	local function pair(path, told)
 		--: is(path, String)
-		--: is(told, results.Told(nearby.Pairing))
-		--: returns(results.Running)
-		if going[path] then return results.later(tools, told, { is = "not now", why = "it's being paired already", again_in_ms = nil }) end
+		--: is(told, results.ResultCallback(nearby.Pairing))
+		--: returns(results.Operation)
+		if going[path] then return results.deliver_later(tools, told, { is = "not now", error_message = "it's being paired already", again_in_ms = nil }) end
 		local device, stop_call = service.object(path), function() end
 		local own = { tell = told, ended = nil, stop = function() end } --: is(own, Going)
 		local function finish(result)
@@ -112,17 +112,17 @@ return function(tools, bus, radio)
 			if own.ended then return end
 			stop_call()
 			device_made.call.CancelPairing(device, OPTIONS, function() end)
-			finish({ is = "unclear", why = "it was stopped on the way" })
+			finish({ is = "unclear", error_message = "it was stopped on the way" })
 		end
 		going[path] = own
 		stop_call = device_made.call.Pair(device, PAIRING, function(answer, problem)
-			if not answer then return finish(bus_outcomes.trouble(problem, true)) end
+			if not answer then return finish(bus_outcomes.error_result_from_problem(problem, true)) end
 			device_made.write.Trusted(device, true, OPTIONS, function()
 				local paired = { is = "paired" } --: is(paired, nearby.Paired)
-				finish(results.done(paired))
+				finish(results.success(paired))
 			end)
 		end)
-		return { stop = function() own.stop() end }
+		return { cancel = function() own.stop() end }
 	end
 
 	local function device_of(path, all)
@@ -145,20 +145,20 @@ return function(tools, bus, radio)
 	end
 
 	local function list(told)
-		--: is(told, results.Told(List(nearby.NearbyDevice)))
-		--: returns(results.Running)
-		local steps = results.steps()
-		bus_objects.find(steps, root, told, function(objects)
+		--: is(told, results.ResultCallback(List(nearby.NearbyDevice)))
+		--: returns(results.Operation)
+		local steps = results.create_operation_sequence()
+		bus_objects.get_managed_objects(steps, root, told, function(objects)
 			if not objects[adapter.path] then return told(results.failed("there is no Bluetooth radio " .. radio)) end
 			local all = {} --: is(all, List(nearby.NearbyDevice))
-			for _, one in ipairs(bus_objects.each(objects, device_made.NAME)) do if is_ours(one.own) then all[#all + 1] = device_of(one.path, one.all) end end
+			for _, one in ipairs(bus_objects.list_objects_with_interface(objects, device_made.NAME)) do if is_ours(one.interface_properties) then all[#all + 1] = device_of(one.path, one.properties_by_interface) end end
 			table.sort(all, function(a, b)
 				if a.belongs_here ~= b.belongs_here then return a.belongs_here end
 				return a.name < b.name
 			end)
-			told(results.done(all))
+			told(results.success(all))
 		end)
-		return steps.running
+		return steps.operation
 	end
 
 	local function look_around(follower)
@@ -170,15 +170,15 @@ return function(tools, bus, radio)
 		local function tell_new()
 			local objects = objects_now
 			if not is_looking or not objects then return end
-			for _, one in ipairs(bus_objects.each(objects, device_made.NAME)) do
+			for _, one in ipairs(bus_objects.list_objects_with_interface(objects, device_made.NAME)) do
 				-- Without a strength, it's only remembered and wasn't heard now.
-				if is_ours(one.own) and (bus_objects.number(one.own, "RSSI") or bus_objects.flag(one.own, "Connected")) then
-					local own = device_of(one.path, one.all)
+				if is_ours(one.interface_properties) and (bus_objects.number(one.interface_properties, "RSSI") or bus_objects.flag(one.interface_properties, "Connected")) then
+					local own = device_of(one.path, one.properties_by_interface)
 					-- A name often comes after the device itself. How strong it is changes all the time, and isn't told.
 					local now = ("%s %s %s %s"):format(own.name, tostring(own.what), tostring(own.belongs_here), tostring(own.is_connected))
 					if known[one.path] ~= now then
 						known[one.path] = now
-						steady.heard(own)
+						steady.on_event(own)
 					end
 				end
 			end
@@ -189,7 +189,7 @@ return function(tools, bus, radio)
 			if is_stopped then return end
 			is_looking = false
 			steady.interrupted(why)
-			tools.wake(begin, tools.now_ms() + AGAIN_MS)
+			tools.schedule(begin, tools.now_ms() + AGAIN_MS)
 		end
 		begin = function()
 			if is_stopped or is_looking then return end
@@ -198,9 +198,9 @@ return function(tools, bus, radio)
 					if answer then adapter_made.call.StopDiscovery(adapter, OPTIONS, function() end) end
 					return
 				end
-				if not answer then return fail(results.why(bus_outcomes.trouble(problem, false))) end
+				if not answer then return fail(results.error_message_from_result(bus_outcomes.error_result_from_problem(problem, false))) end
 				is_looking = true
-				steady.started({ can_have_missed_some = not is_first })
+				steady.started({ can_have_missed_events = not is_first })
 				is_first = false
 				tell_new()
 			end)
@@ -217,13 +217,13 @@ return function(tools, bus, radio)
 			if is_stopped then return end
 			is_stopped = true
 			following.stop()
-			tools.wake(begin, nil)
+			tools.schedule(begin, nil)
 			if is_looking then adapter_made.call.StopDiscovery(adapter, OPTIONS, function() end) end
 		end }
 	end
 
 	return { list = list, look_around = look_around, radio = { find_whether_on = function(told)
-		return bus_outcomes.tell(false, function(done) return adapter_made.read.Powered(adapter, OPTIONS, done) end, told)
+		return bus_outcomes.start_call(false, function(done) return adapter_made.read.Powered(adapter, OPTIONS, done) end, told)
 	end, change = function(whether, told)
 		return bus_outcomes.tell_done(function(done) return adapter_made.write.Powered(adapter, whether, OPTIONS, done) end, told)
 	end } }

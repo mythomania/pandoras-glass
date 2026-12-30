@@ -28,24 +28,24 @@ local sources = require("finding.sources")
 
 local M = {}
 
---: local Running = results.Running
---: local Nothing = results.Nothing
+--: local Running = results.Operation
+--: local Nothing = results.NoValue
 --: local Day = days.Day
 --: DueDay = { is = "day", day = Day }
 --: DueTime = { is = "time", unix_seconds = Number, zone_name = Optional(String) }
---: Due = OneOf(DueDay, DueTime)
+--: DueDateOrTime = OneOf(DueDay, DueTime)
 --: Priority = OneOf("high", "normal", "low")
---: Task = { key = results.Key(String), title = results.Content(String), notes = results.Content(String), due = Optional(Due), priority = Optional(Priority), labels = List(String), is_done = Boolean, done_at_unix_seconds = Optional(Number), comes_back = Boolean, parts = List(Task), finish = Optional(Function({ results.Told(Task) }, { Running })), reopen = Optional(results.Idempotent(Function({ results.Told(Task) }, { Running }))), change = Optional(results.Idempotent(Function({ TaskChanges, results.Told(Task) }, { Running }))), add_part = Optional(Function({ NewTask, results.Told(Task) }, { Running })), remove = Optional(results.Idempotent(results.Destructive(Function({ results.Told(Nothing) }, { Running })))) }
---: TaskChanges = { title = Optional(results.Content(String)), notes = Optional(results.Content(String)), due = Optional(Due), is_without_due = Optional(Boolean), priority = Optional(Priority), is_without_priority = Optional(Boolean), labels = Optional(List(String)) }
---: NewTask = { title = results.Content(String), notes = results.Content(String), due = Optional(Due), priority = Optional(Priority), labels = List(String), comes_back_after = Optional(ComesBack) }
+--: Task = { key = results.Key(String), title = results.Content(String), notes = results.Content(String), due = Optional(DueDateOrTime), priority = Optional(Priority), labels = List(String), is_done = Boolean, done_at_unix_seconds = Optional(Number), is_recurring = Boolean, subtasks = List(Task), finish = Optional(Function({ results.ResultCallback(Task) }, { Running })), reopen = Optional(results.Idempotent(Function({ results.ResultCallback(Task) }, { Running }))), change = Optional(results.Idempotent(Function({ TaskChanges, results.ResultCallback(Task) }, { Running }))), add_part = Optional(Function({ NewTask, results.ResultCallback(Task) }, { Running })), remove = Optional(results.Idempotent(results.Destructive(Function({ results.ResultCallback(Nothing) }, { Running })))) }
+--: TaskChanges = { title = Optional(results.Content(String)), notes = Optional(results.Content(String)), due = Optional(DueDateOrTime), is_without_due = Optional(Boolean), priority = Optional(Priority), is_without_priority = Optional(Boolean), labels = Optional(List(String)) }
+--: NewTask = { title = results.Content(String), notes = results.Content(String), due = Optional(DueDateOrTime), priority = Optional(Priority), labels = List(String), comes_back_after = Optional(ComesBack) }
 --: TimeUnit = OneOf("day", "week", "month", "year")
 --: ComesBack = { unit = TimeUnit, every = Number }
 --: TaskAdded = { is = "added", task = Task }
 --: TaskChanged = { is = "changed", task = Task }
 --: TaskRemoved = { is = "removed", task = Task }
 --: TaskHappening = OneOf(TaskAdded, TaskChanged, TaskRemoved)
---: TaskList = { name = String, list_tasks = results.ReadOnly(Function({ results.Told(results.WithLosses(List(Task))) }, { Running })), find_one = results.ReadOnly(Function({ String, results.Told(Optional(Task)) }, { Running })), add_task = Optional(Function({ NewTask, results.Told(Task) }, { Running })), follow_changes = Optional(results.ReadOnly(Function({ results.Follower(TaskHappening) }, { Running }))), remove_with_all_tasks = Optional(results.Idempotent(results.Destructive(Function({ results.Told(Nothing) }, { Running })))) }
---: TaskAccount = { list_task_lists = results.ReadOnly(Function({ results.Told(List(TaskList)) }, { Running })), add_task_list = Optional(Function({ String, results.Told(TaskList) }, { Running })) }
+--: TaskList = { name = String, list_tasks = results.ReadOnly(Function({ results.ResultCallback(results.WithDataLosses(List(Task))) }, { Running })), find_one = results.ReadOnly(Function({ String, results.ResultCallback(Optional(Task)) }, { Running })), add_task = Optional(Function({ NewTask, results.ResultCallback(Task) }, { Running })), follow_changes = Optional(results.ReadOnly(Function({ results.Follower(TaskHappening) }, { Running }))), remove_with_all_tasks = Optional(results.Idempotent(results.Destructive(Function({ results.ResultCallback(Nothing) }, { Running })))) }
+--: TaskAccount = { list_task_lists = results.ReadOnly(Function({ results.ResultCallback(List(TaskList)) }, { Running })), add_task_list = Optional(Function({ String, results.ResultCallback(TaskList) }, { Running })) }
 
 -- What only has a title.
 function M.new(title)
@@ -58,10 +58,10 @@ function M.properties_of(task, unix_of)
 	--: is(task, Task)
 	--: is(unix_of, Function({ Number }, { Number }))
 	--: returns(List(property.Property))
-	local all = { property.title(task.title), { is = "yes or no", name = "is_done", is_so = task.is_done } }
+	local all = { property.title(task.title), { is = "yes or no", name = "is_done", is_true = task.is_done } }
 	--: is(all, List(property.Property))
 	local due, priority, done_at = task.due, task.priority, task.done_at_unix_seconds
-	if task.notes ~= "" then all[#all + 1] = property.note(task.notes) end
+	if task.notes ~= "" then all[#all + 1] = property.create_note_property(task.notes) end
 	for _, one in ipairs(task.labels) do all[#all + 1] = property.tag(one) end
 	if priority then all[#all + 1] = { is = "text", name = "priority", text = priority } end
 	if done_at then all[#all + 1] = { is = "time", name = "done_at", unix_seconds = done_at } end
@@ -75,21 +75,21 @@ local function add_with_parts(all, tasks)
 	--: returns()
 	for _, one in ipairs(tasks) do
 		all[#all + 1] = one
-		add_with_parts(all, one.parts)
+		add_with_parts(all, one.subtasks)
 	end
 end
 
 local function listing(list)
 	--: is(list, TaskList)
-	--: returns(Function({ results.Told(results.Part(Task)) }, { results.Running }))
+	--: returns(Function({ results.ResultCallback(results.ListPage(Task)) }, { results.Operation }))
 	return function(told)
-		--: is(told, results.Told(results.Part(Task)))
+		--: is(told, results.ResultCallback(results.ListPage(Task)))
 		return list.list_tasks(function(listed)
 			if listed.is ~= "done" then return told(listed) end
 			local all = {}
 			--: is(all, List(Task))
 			add_with_parts(all, listed.value.value)
-			told(results.part(all, nil, listed.value.losses))
+			told(results.list_page_result(all, nil, listed.value.losses))
 		end)
 	end
 end
@@ -97,7 +97,7 @@ end
 function M.findable(list, unix_of)
 	--: is(list, TaskList)
 	--: is(unix_of, Function({ Number }, { Number }))
-	--: returns(finding.Findable(Task))
+	--: returns(finding.SearchableSource(Task))
 	return finding.by_looking(listing(list), function(task)
 		--: is(task, Task)
 		return M.properties_of(task, unix_of)
@@ -108,14 +108,14 @@ end
 M.sources = weak_map() --: is(M.sources, Map(TaskList, sources.Source(Task)))
 
 function M.source(tools, list, unix_of)
-	--: is(tools, results.Tools); is(list, TaskList); is(unix_of, Function({ Number }, { Number }))
+	--: is(tools, results.EventLoop); is(list, TaskList); is(unix_of, Function({ Number }, { Number }))
 	--: returns(sources.Source(Task))
 	local known, follow_changes, follow, is_heard = M.sources[list], list.follow_changes, nil, nil
-	--: is(follow, Optional(sources.Follow)); is(is_heard, Optional(Function({}, { Boolean })))
+	--: is(follow, Optional(sources.SubscribeToChanges)); is(is_heard, Optional(Function({}, { Boolean })))
 	if known then return known end
 	if follow_changes then follow, is_heard = sources.following(follow_changes, function(happening) return happening.task.key end) end
-	return sources.listed({ tools = tools, list = listing(list), key_of = function(task) return task.key end, find_one = list.find_one, properties_of = function(task) return M.properties_of(task, unix_of) end,
-		follow = follow, is_heard = is_heard, again_ms = sources.AGAIN_MS })
+	return sources.create_source_from_list({ event_loop = tools, list = listing(list), get_key = function(task) return task.key end, find_one = list.find_one, properties_of = function(task) return M.properties_of(task, unix_of) end,
+		follow = follow, is_notified_immediately = is_heard, again_ms = sources.AGAIN_MS })
 end
 
 return M

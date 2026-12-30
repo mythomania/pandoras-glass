@@ -17,14 +17,14 @@ local function values_watcher(watcher)
 end
 local function kind_values_Moving(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(values.Moving, values.Moving))
+	--: returns(watching.ValueWrapper(values.Moving, values.Moving))
 	return values_watched.kinds.Moving(values_watcher(watcher))
 end
 
 function kinds.Channel(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(formulas.Channel, formulas.Channel))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(formulas.Channel, formulas.Channel))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Channel(value)
 	--: is(value, formulas.Channel)
@@ -34,8 +34,8 @@ end
 
 function kinds.ColorOf(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(formulas.ColorOf, formulas.ColorOf))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(formulas.ColorOf, formulas.ColorOf))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.ColorOf(value)
 	--: is(value, formulas.ColorOf)
@@ -45,8 +45,8 @@ end
 
 function kinds.Across(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(formulas.Across, formulas.Across))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(formulas.Across, formulas.Across))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Across(_)
 	--: is(_, formulas.Across)
@@ -56,8 +56,8 @@ end
 
 function kinds.Down(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(formulas.Down, formulas.Down))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(formulas.Down, formulas.Down))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Down(_)
 	--: is(_, formulas.Down)
@@ -67,8 +67,8 @@ end
 
 function kinds.Seconds(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(formulas.Seconds, formulas.Seconds))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(formulas.Seconds, formulas.Seconds))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Seconds(_)
 	--: is(_, formulas.Seconds)
@@ -78,8 +78,8 @@ end
 
 function kinds.Sum(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(formulas.Sum, formulas.Sum))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(formulas.Sum, formulas.Sum))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Sum(value)
 	--: is(value, formulas.Sum)
@@ -89,8 +89,8 @@ end
 
 function kinds.Product(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(formulas.Product, formulas.Product))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(formulas.Product, formulas.Product))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Product(value)
 	--: is(value, formulas.Product)
@@ -100,8 +100,8 @@ end
 
 function kinds.Least(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(formulas.Least, formulas.Least))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(formulas.Least, formulas.Least))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Least(value)
 	--: is(value, formulas.Least)
@@ -111,8 +111,8 @@ end
 
 function kinds.Greatest(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(formulas.Greatest, formulas.Greatest))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(formulas.Greatest, formulas.Greatest))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Greatest(value)
 	--: is(value, formulas.Greatest)
@@ -122,8 +122,8 @@ end
 
 function kinds.Difference(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(formulas.Difference, formulas.Difference))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(formulas.Difference, formulas.Difference))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Difference(value)
 	--: is(value, formulas.Difference)
@@ -133,8 +133,8 @@ end
 
 function kinds.Quotient(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(formulas.Quotient, formulas.Quotient))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(formulas.Quotient, formulas.Quotient))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Quotient(value)
 	--: is(value, formulas.Quotient)
@@ -144,8 +144,8 @@ end
 
 function kinds.Power(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(formulas.Power, formulas.Power))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(formulas.Power, formulas.Power))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Power(value)
 	--: is(value, formulas.Power)
@@ -155,8 +155,8 @@ end
 
 function kinds.Sine(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(formulas.Sine, formulas.Sine))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(formulas.Sine, formulas.Sine))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Sine(value)
 	--: is(value, formulas.Sine)
@@ -166,8 +166,8 @@ end
 
 function kinds.IfLess(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(formulas.IfLess, formulas.IfLess))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(formulas.IfLess, formulas.IfLess))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.IfLess(value)
 	--: is(value, formulas.IfLess)
@@ -177,8 +177,8 @@ end
 
 function kinds.Formula(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(formulas.Formula, formulas.Formula))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(formulas.Formula, formulas.Formula))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Formula(value)
 	--: is(value, formulas.Formula)

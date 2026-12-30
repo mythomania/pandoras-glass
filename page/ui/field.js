@@ -9,7 +9,7 @@ import { difference } from "../differences.js";
 /** @param {string} text */
 export const version = (text) => text;
 /** @param {string} one */
-export const text_of = (one) => one;
+export const get_version_text = (one) => one;
 /** @param {string} one @param {number} most */
 export const text_within = (one, most) => one.length <= most ? one : undefined;
 /** @param {string} a @param {string} b */
@@ -17,16 +17,16 @@ export const is_same = (a, b) => a === b;
 /** Strings are shared by themselves. @param {string} one @param {string} _other */
 export const sharing = (one, _other) => one;
 
-/** Of lua/text/edit.lua. @typedef {{ kind: string, parts: { pos: number, removed: string, inserted: string }[], before: Selection[], after: Selection[], at: number }} Edit */
+/** Of lua/text/edit.lua. @typedef {{ edit_category: string, replacements: { pos: number, removed: string, inserted: string }[], selections_before: Selection[], selections_after: Selection[], edited_at_ms: number }} Edit */
 /**
  * As the window keeps it. Taking back is the browser's, so there is nothing of it here, and what a window has there isn't used.
- * @typedef {object} Saved
+ * @typedef {object} SavedFieldState
  * @property {string} content a Version
  * @property {number} anchor
  * @property {number} caret
  * @property {string} affinity
- * @property {Edit[]} done
- * @property {Edit[]} undone
+ * @property {Edit[]} undo_stack
+ * @property {Edit[]} redo_stack
  */
 
 /**
@@ -38,15 +38,15 @@ export const sharing = (one, _other) => one;
  * @property {boolean} [multiline]
  * @property {boolean} [can_change]
  * @property {boolean} [password]
- * @property {((text: () => string) => void) | undefined} [changed] told of another text, but not of the one that it begins with
+ * @property {((text: () => string) => void) | undefined} [on_text_changed] told of another text, but not of the one that it begins with
  */
 
-/** blocks: indenting by them is only there in windows. @typedef {{ line?: string | undefined, around?: string[] | undefined, indent?: string | undefined, blocks?: unknown }} Code */
-/** @typedef {{ from_byte: number, to_byte: number, text: string }} Place */
-/** @typedef {{ place: Place, line: number }} Spot */
+/** blocks: indenting by them is only there in windows. @typedef {{ line?: string | undefined, block_comment_markers?: string[] | undefined, indent?: string | undefined, blocks?: unknown }} Code */
+/** @typedef {{ from_byte: number, to_byte: number, text: string }} QuotedTextRange */
+/** @typedef {{ text_range: QuotedTextRange, line: number }} Spot */
 /** @typedef {(told: (marks: Mark[]) => void) => (() => void) | undefined} Outline */
-/** A part of the text that is one thing, in bytes. @typedef {{ from: number, colon: number, to: number }} Token */
-/** @typedef {{ between: (from: number, to: number) => Token[] }} Tokens */
+/** A part of the text that is one thing, in bytes. @typedef {{ start_byte: number, colon: number, end_byte: number }} Token */
+/** @typedef {{ list_tokens_in_range: (from: number, to: number) => Token[] }} Tokens */
 
 const encoder = new TextEncoder(), decoder = new TextDecoder();
 /** The bytes of the text that was asked for last. @type {{ text: string, bytes: Uint8Array }} */
@@ -58,7 +58,7 @@ function bytes_of(text) {
 }
 
 /**
- * What a field has as `on`: in a window lua/text/edit.lua's Text, of which this has what code that a page gets uses. Places are bytes
+ * What a field has as `edited_text`: in a window lua/text/edit.lua's Text, of which this has what code that a page gets uses. Places are bytes
  * of UTF-8, as there. The steps that can be taken back are the browser's, so it has none.
  */
 class Text {
@@ -76,13 +76,13 @@ class Text {
 		/** All of it is to be selected when it gets the focus. */
 		this.is_selected = false;
 		/** For whom keeps what is typed. @type {((how: string, edit: undefined) => void) | undefined} */
-		this.heard = undefined;
+		this.on_edit_history_changed = undefined;
 		/** Told of a step that can't be taken back: never here. @type {((is_forth: boolean) => void) | undefined} */
 		this.stuck = undefined;
 		/** @type {Edit[]} */
-		this.done = [];
+		this.undo_stack = [];
 		/** @type {Edit[]} */
-		this.undone = [];
+		this.redo_stack = [];
 		/** What was selected when the element was asked the last time (Field.note). */
 		this.anchor = 0;
 		this.caret = 0;
@@ -100,7 +100,7 @@ class Text {
 	}
 
 	/** @param {number} from @param {number} to */
-	between(from, to) {
+	get_text_range(from, to) {
 		return decoder.decode(bytes_of(this.text).slice(from, to));
 	}
 
@@ -123,7 +123,7 @@ class Text {
 	}
 
 	/** From now on its text is its own. */
-	leave() {
+	detach() {
 		this.#shared = { text: this.#shared.text };
 	}
 }
@@ -144,7 +144,7 @@ export class Field {
 	/** Lines are only folded in windows. @type {undefined} */
 	folding = undefined;
 	/** Where a window is to be scrolled to when it's first shown; a page's element keeps its place itself. @type {unknown} */
-	begins = undefined;
+	initial_scroll_position = undefined;
 	#can_change;
 	/** @type {string | undefined} */
 	#base;
@@ -153,15 +153,15 @@ export class Field {
 
 	/**
 	 * @param {Options} options
-	 * @param {Saved | undefined} saved
+	 * @param {SavedFieldState | undefined} saved
 	 * @param {Field} [beside] another field, whose text this one shows, too
 	 */
 	constructor(options, saved, beside) {
 		this.#has_lines = beside ? beside.has_lines() : options.multiline ?? false;
 		this.#can_change = options.can_change ?? true;
 		this.changes = new Changes();
-		this.changed = options.changed;
-		this.on = new Text(saved?.content ?? options.content ?? options.text ?? "", this.#has_lines, beside?.on);
+		this.changed = options.on_text_changed;
+		this.edited_text = new Text(saved?.content ?? options.content ?? options.text ?? "", this.#has_lines, beside?.edited_text);
 		if (beside) this.together = beside.together;
 		if (beside && this.together.length === 0) this.together.push(beside);
 		if (beside) this.together.push(this);
@@ -176,11 +176,11 @@ export class Field {
 		/** What says what is wrong in the text and how it goes on. @type {import("../helped.js").Helping | undefined} */
 		this.help = undefined;
 		/** Begins editing where it can't be changed, and returns whether it has: for a double click. @type {(() => boolean) | undefined} */
-		this.opens = undefined;
+		this.try_begin_editing = undefined;
 		/** Opens the search bar for it, where there is one. @type {((what: string) => void) | undefined} */
 		this.finds = undefined;
 		/** It wants the focus; until it has it. */
-		this.asks = false;
+		this.is_focus_requested = false;
 		/** The parts of the text that are each one thing (mark_tokens). @type {Tokens | undefined} */
 		this.tokens = undefined;
 		/** What differs from the text of mark_changes, in lines as page/differences.js counts them. @type {{ readonly regions: Region[] } | undefined} */
@@ -188,24 +188,24 @@ export class Field {
 		/** Another number after each change of the text, and of what is around its letters. */
 		this.stamp = 0;
 		this.color_stamp = 0;
-		this.before = this.on.text;
-		if (saved) [this.on.anchor, this.on.caret] = [saved.anchor, saved.caret];
+		this.before = this.edited_text.text;
+		if (saved) [this.edited_text.anchor, this.edited_text.caret] = [saved.anchor, saved.caret];
 		/** Whether the element has got back what was selected when it was noted. */
 		this.is_back = !saved;
 	}
 
 	/** This one isn't shown any more. */
-	leave() {
-		this.on.leave();
+	detach() {
+		this.edited_text.detach();
 		const at = this.together.indexOf(this);
 		if (at >= 0) this.together.splice(at, 1);
 		this.together = [];
 	}
 
-	/** @returns {Saved} */
+	/** @returns {SavedFieldState} */
 	out() {
-		const [anchor, caret] = this.on.selection();
-		return { content: this.on.text, anchor, caret, affinity: "down", done: [], undone: [] };
+		const [anchor, caret] = this.edited_text.selection();
+		return { content: this.edited_text.text, anchor, caret, affinity: "down", undo_stack: [], redo_stack: [] };
 	}
 
 	/**
@@ -216,7 +216,7 @@ export class Field {
 		/** @param {number | null} at in UTF-16; a window counts the bytes of UTF-8 */
 		const bytes = (at) => new TextEncoder().encode(value.slice(0, at ?? 0)).length;
 		const from = bytes(selectionStart), to = bytes(selectionEnd);
-		[this.on.anchor, this.on.caret] = selectionDirection === "backward" ? [to, from] : [from, to];
+		[this.edited_text.anchor, this.edited_text.caret] = selectionDirection === "backward" ? [to, from] : [from, to];
 	}
 
 	/**
@@ -227,7 +227,7 @@ export class Field {
 		if (this.is_back) return;
 		this.is_back = true;
 		const bytes = new TextEncoder().encode(node.value);
-		const [anchor, caret] = this.on.selection().map((at) => new TextDecoder().decode(bytes.slice(0, at)).length);
+		const [anchor, caret] = this.edited_text.selection().map((at) => new TextDecoder().decode(bytes.slice(0, at)).length);
 		if (anchor === undefined || caret === undefined) return;
 		node.setSelectionRange(Math.min(anchor, caret), Math.max(anchor, caret), caret < anchor ? "backward" : "forward");
 	}
@@ -238,9 +238,9 @@ export class Field {
 	 * @param {number} caret
 	 */
 	select(anchor, caret) {
-		const bytes = new TextEncoder().encode(this.on.text);
+		const bytes = new TextEncoder().encode(this.edited_text.text);
 		if (![anchor, caret].every((at) => Number.isInteger(at) && at >= 0 && at <= bytes.length && ((bytes[at] ?? 0) & 0xc0) !== 0x80)) return false;
-		[this.on.anchor, this.on.caret] = [anchor, caret];
+		[this.edited_text.anchor, this.edited_text.caret] = [anchor, caret];
 		this.is_back = false;
 		return true;
 	}
@@ -253,14 +253,14 @@ export class Field {
 
 	/** @returns {[number, number]} */
 	selection() {
-		return this.on.selection();
+		return this.edited_text.selection();
 	}
 
 	/** What is selected, for the clipboard; cut: it's removed from the text if it can be changed. @param {boolean} cut */
 	lift(cut) {
 		const [anchor, caret] = this.selection(), from = Math.min(anchor, caret), to = Math.max(anchor, caret);
 		if (from === to) return undefined;
-		const bytes = new TextEncoder().encode(this.on.text), decoder = new TextDecoder(), text = decoder.decode(bytes.slice(from, to));
+		const bytes = new TextEncoder().encode(this.edited_text.text), decoder = new TextDecoder(), text = decoder.decode(bytes.slice(from, to));
 		if (cut && this.#can_change) {
 			this.replace_with(decoder.decode(bytes.slice(0, from)) + decoder.decode(bytes.slice(to)));
 			this.select(from, from);
@@ -272,8 +272,8 @@ export class Field {
 
 	/** @param {string} text */
 	replace_with(text) {
-		if (text === this.on.text) return;
-		this.on.set_text(text);
+		if (text === this.edited_text.text) return;
+		this.edited_text.set_text(text);
 		this.touched();
 	}
 
@@ -293,18 +293,18 @@ export class Field {
 	}
 
 	/** @param {boolean} _is_forth */
-	step(_is_forth) {
+	undo_or_redo(_is_forth) {
 		return false;
 	}
 
 	text() {
 		this.changes.read("");
-		return this.on.text;
+		return this.edited_text.text;
 	}
 
 	/** In bytes, as in a window. */
 	size() {
-		return new TextEncoder().encode(this.on.text).length;
+		return new TextEncoder().encode(this.edited_text.text).length;
 	}
 
 	has_lines() {
@@ -313,7 +313,7 @@ export class Field {
 
 	/** @param {Options} options */
 	adopt(options) {
-		this.changed = options.changed;
+		this.changed = options.on_text_changed;
 		if (options.can_change !== undefined) this.let_change(options.can_change);
 	}
 
@@ -345,11 +345,11 @@ export class Field {
 	/** What is around its letters is shown anew. */
 	recolored() {
 		this.color_stamp++;
-		this.changes.wrote("");
+		this.changes.record_change("");
 	}
 
 	/** A number that is another one after each edit. */
-	shown() {
+	get_edit_revision() {
 		this.changes.read("");
 		return this.stamp;
 	}
@@ -357,7 +357,7 @@ export class Field {
 	/** @param {import("../helped.js").Helping | undefined} help */
 	help_with(help) {
 		this.help = help;
-		this.changes.wrote("");
+		this.changes.record_change("");
 	}
 
 	/**
@@ -368,7 +368,7 @@ export class Field {
 	 */
 	compare(base, _how, _colored) {
 		this.#base = base;
-		this.changes.wrote("");
+		this.changes.record_change("");
 	}
 
 	/**
@@ -379,7 +379,7 @@ export class Field {
 	mark_changes(base, _later) {
 		/** @type {{ text: string, regions: Region[] } | undefined} */
 		let last;
-		const on = this.on;
+		const on = this.edited_text;
 		if (base === undefined) this.marks = undefined;
 		else {
 			this.marks = {
@@ -399,11 +399,11 @@ export class Field {
 	 * @param {string} text
 	 */
 	replace(from, to, text) {
-		const bytes = bytes_of(this.on.text);
+		const bytes = bytes_of(this.edited_text.text);
 		if (!this.#can_change || from < 0 || to < from || to > bytes.length) return false;
-		this.on.set_text(decoder.decode(bytes.slice(0, from)) + text + decoder.decode(bytes.slice(to)));
+		this.edited_text.set_text(decoder.decode(bytes.slice(0, from)) + text + decoder.decode(bytes.slice(to)));
 		const after = from + encoder.encode(text).length;
-		[this.on.anchor, this.on.caret] = [after, after];
+		[this.edited_text.anchor, this.edited_text.caret] = [after, after];
 		this.is_back = false;
 		this.touched();
 		return true;
@@ -416,13 +416,13 @@ export class Field {
 	mark_tokens(read) {
 		/** @type {{ text: string, tokens: Token[] } | undefined} */
 		let last;
-		const on = this.on;
+		const on = this.edited_text;
 		if (!read) this.tokens = undefined;
 		else {
 			this.tokens = {
-				between(from, to) {
+				list_tokens_in_range(from, to) {
 					if (last?.text !== on.text) last = { text: on.text, tokens: read(on.text) };
-					return last.tokens.filter((one) => one.from <= to && one.to >= from);
+					return last.tokens.filter((one) => one.start_byte <= to && one.end_byte >= from);
 				},
 			};
 		}
@@ -452,17 +452,17 @@ export class Field {
 	 * @param {Mark[]} marks
 	 * @param {number} most
 	 */
-	spots(marks, most) {
-		const bytes = new TextEncoder().encode(this.on.text), decoder = new TextDecoder();
+	list_mark_locations(marks, most) {
+		const bytes = new TextEncoder().encode(this.edited_text.text), decoder = new TextDecoder();
 		let at = 0, line = 1;
 		return marks.map(({ from_byte, to_byte }) => {
 			for (; at < from_byte; at++) if (bytes[at] === 10) line++;
 			const text = decoder.decode(bytes.slice(from_byte, Math.min(to_byte, from_byte + most))).trimEnd();
-			return { line, place: { from_byte, to_byte: from_byte + new TextEncoder().encode(text).length, text } };
+			return { line, text_range: { from_byte, to_byte: from_byte + new TextEncoder().encode(text).length, text } };
 		});
 	}
 
-	/** Selects it, and has it seen. @param {Place} place */
+	/** Selects it, and has it seen. @param {QuotedTextRange} place */
 	show_place({ from_byte, to_byte }) {
 		if (!this.select(from_byte, to_byte)) return;
 		this.sought = true;
@@ -470,11 +470,11 @@ export class Field {
 	}
 
 	version() {
-		return this.on.text;
+		return this.edited_text.text;
 	}
 	/** @param {string} version */
 	is_at(version) {
-		return this.on.text === version;
+		return this.edited_text.text === version;
 	}
 	/** @param {string} _version */
 	share(_version) {}
@@ -483,22 +483,22 @@ export class Field {
 
 	#touched_alone() {
 		this.stamp++;
-		this.changes.wrote("");
-		const { text } = this.on;
+		this.changes.record_change("");
+		const { text } = this.edited_text;
 		if (text === this.before) return;
 		this.before = text;
-		this.on.heard?.("typed", undefined);
+		this.edited_text.on_edit_history_changed?.("typed", undefined);
 		this.changed?.(() => text);
 	}
 
-	/** Whoever does something to `on` calls it afterwards. The others that show the text learn of it, too. */
+	/** Whoever does something to `edited_text` calls it afterwards. The others that show the text learn of it, too. */
 	touched() {
 		this.#touched_alone();
-		for (const one of this.together.filter((one) => one !== this && one.on.text !== one.before)) one.#touched_alone();
+		for (const one of this.together.filter((one) => one !== this && one.edited_text.text !== one.before)) one.#touched_alone();
 	}
 
 	ask() {
-		this.asks = true;
+		this.is_focus_requested = true;
 		this.touched();
 	}
 }

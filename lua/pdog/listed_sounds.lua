@@ -16,13 +16,13 @@ local sound_graph = require("sounds.sound_graph")
 
 local M = {}
 
---: local Running = results.Running
---: local Nothing = results.Nothing
+--: local Running = results.Operation
+--: local Nothing = results.NoValue
 --: local Row = sound_rows.Row
 --: local Changes = sound_rows.Changes
 --: local Listing = sound_rows.Listing
 --: Options = {
---:   tools = results.Tools,
+--:   tools = results.EventLoop,
 --:   graph = sound_graph.SoundGraph,
 --:   windows = Function({ Function({ Optional(List(other_windows.Window)) }, {}) }, {}),
 --:   called = Function({ icon_files.Names }, { Optional(String) }),
@@ -80,50 +80,50 @@ function M.listing(options)
 
 	local function disconnect(members, name)
 		--: is(members, Set(String)); is(name, String)
-		--: returns(Function({ results.Told(Nothing) }, { Running }))
+		--: returns(Function({ results.ResultCallback(Nothing) }, { Running }))
 		return function(told)
-			--: is(told, results.Told(Nothing))
+			--: is(told, results.ResultCallback(Nothing))
 			local running, is_over = nil, false --: is(running, Optional(Running))
 			local function fail(why)
 				--: is(why, String)
 				--: returns()
 				told(results.failed("Can't disconnect “" .. name .. "”: " .. (why:gsub("%.$", "")) .. "."))
 			end
-			running = views.look(function(looked)
+			running = views.read_graph(function(looked)
 				if is_over then return end
 				if looked.is ~= "done" then
 					is_over = true
-					return fail(results.why(looked))
+					return fail(results.error_message_from_result(looked))
 				end
 				local lines = others_of(sound_connections.graph_of(looked.value)).lines
 				local at = 0
-				local go = function(_) end --: is(go, results.Told(Nothing))
+				local go = function(_) end --: is(go, results.ResultCallback(Nothing))
 				go = function(result)
 					if is_over then return end
 					if result.is ~= "done" then
 						is_over = true
-						return fail(results.why(result))
+						return fail(results.error_message_from_result(result))
 					end
 					while true do
 						at = at + 1
 						local line = lines[at]
 						if not line then
 							is_over = true
-							return told(results.nothing)
+							return told(results.success_without_value)
 						end
 						if members[line.from] or members[line.to] then
-							running = views.disconnect({ from = line.from, to = line.to }, go)
+							running = views.disconnect({ source_key = line.from, destination_key = line.to }, go)
 							return
 						end
 					end
 				end
-				go(results.nothing)
+				go(results.success_without_value)
 			end)
-			return { stop = function()
+			return { cancel = function()
 				if is_over then return end
 				is_over = true
 				local now = running
-				if now then now.stop() end
+				if now then now.cancel() end
 				told({ is = "stopped" })
 			end }
 		end
@@ -132,7 +132,7 @@ function M.listing(options)
 	local function rows_of(graph, windows)
 		--: is(graph, sound_connections.Graph); is(windows, List(other_windows.Window))
 		--: returns(List(Known))
-		local laid = sound_connections.lay(sound_connections.shown(sound_connections.called(others_of(graph), options.called), true, {}), {}, windows)
+		local laid = sound_connections.layout_graph(sound_connections.filter_visible_graph(sound_connections.replace_program_names(others_of(graph), options.called), true, {}), {}, windows)
 		local is_busy = {} --: is(is_busy, Map(String, Boolean))
 		for _, one in ipairs(graph.things) do is_busy[one.key] = one.is_busy end
 		-- By the key of a tile, what the tiles at the other ends of its lines are called.
@@ -164,9 +164,9 @@ function M.listing(options)
 			end
 			local members, is_active = {}, false --: is(members, Set(String))
 			for _, key in ipairs(tile.members) do members[key], is_active = true, is_active or is_busy[key] == true end
-			all[#all + 1] = { is = "yes or no", name = "is_active", is_so = is_active }
+			all[#all + 1] = { is = "yes or no", name = "is_active", is_true = is_active }
 			local signs = { name, table.concat(tile.members, "\n") } --: is(signs, List(String))
-			for _, one in ipairs(all) do signs[#signs + 1] = one.name .. "=" .. (one.is == "text" and one.text or one.is == "yes or no" and tostring(one.is_so) or "") end
+			for _, one in ipairs(all) do signs[#signs + 1] = one.name .. "=" .. (one.is == "text" and one.text or one.is == "yes or no" and tostring(one.is_true) or "") end
 			local row = { key = key_of(tile.key), name = name, properties = all, disconnect_all_audio = others and disconnect(members, name) or nil } --: is(row, Row)
 			found[#found + 1] = { row = row, sign = table.concat(signs, "\n\n") }
 		end
@@ -178,11 +178,11 @@ function M.listing(options)
 		--: is(done, Function({ Optional(List(Row)), Optional(String) }, {}))
 		--: returns(Running)
 		local is_over = false
-		local running = views.look(function(looked)
+		local running = views.read_graph(function(looked)
 			if is_over then return end
 			if looked.is ~= "done" then
 				is_over = true
-				return done(nil, results.why(looked))
+				return done(nil, results.error_message_from_result(looked))
 			end
 			options.windows(function(windows)
 				if is_over then return end
@@ -201,21 +201,21 @@ function M.listing(options)
 					for from = 1, math.max(#changes.rows, 1), PART do
 						local part = { rows = {}, gone = from == 1 and changes.gone or {} } --: is(part, Changes)
 						for i = from, math.min(from + PART - 1, #changes.rows) do part.rows[#part.rows + 1] = changes.rows[i] end
-						for _, follower in ipairs({ unpack(followers) }) do follower.heard(part) end
+						for _, follower in ipairs({ unpack(followers) }) do follower.on_event(part) end
 					end
 				end
 				done(rows, nil)
 			end)
 		end)
-		return { stop = function()
+		return { cancel = function()
 			if is_over then return end
 			is_over = true
-			running.stop()
+			running.cancel()
 		end }
 	end
 
 	local own = { list = function(told)
-		--: is(told, results.Told(results.Part(Row)))
+		--: is(told, results.ResultCallback(results.ListPage(Row)))
 		local is_over = false
 		local running = look(function(found, why)
 			if is_over then return end
@@ -223,59 +223,59 @@ function M.listing(options)
 			if not found then return told(results.failed("Can't list audio apps and devices: " .. ((why or "unknown"):gsub("%.$", "")) .. ".")) end
 			local function part(from)
 				--: is(from, Number)
-				--: returns(results.Done(results.Part(Row)))
+				--: returns(results.Success(results.ListPage(Row)))
 				local items = {} --: is(items, List(Row))
 				for i = from, math.min(from + PART - 1, #found) do items[#items + 1] = found[i] end
-				local more = nil --: is(more, Optional(Function({ results.Told(results.Part(Row)) }, { Running })))
-				if from + PART <= #found then more = function(hear) return results.later(tools, hear, part(from + PART)) end end
-				return results.part(items, more, {})
+				local more = nil --: is(more, Optional(Function({ results.ResultCallback(results.ListPage(Row)) }, { Running })))
+				if from + PART <= #found then more = function(hear) return results.deliver_later(tools, hear, part(from + PART)) end end
+				return results.list_page_result(items, more, {})
 			end
 			told(part(1))
 		end)
-		return { stop = function()
+		return { cancel = function()
 			if is_over then return end
 			is_over = true
-			running.stop()
+			running.cancel()
 			told({ is = "stopped" })
 		end }
 	end, find_one = function(key, told)
 		--: is(key, String)
-		--: is(told, results.Told(Optional(Row)))
+		--: is(told, results.ResultCallback(Optional(Row)))
 		local function answer()
-			--: returns(results.Done(Optional(Row)))
+			--: returns(results.Success(Optional(Row)))
 			local one = known[key]
-			return results.done(one and one.row or nil)
+			return results.success(one and one.row or nil)
 		end
 		-- While it's followed, what is known is what there is.
-		if is_listed and following then return results.later(tools, told, answer()) end
+		if is_listed and following then return results.deliver_later(tools, told, answer()) end
 		local is_over = false
 		local running = look(function()
 			if is_over then return end
 			is_over = true
 			told(answer())
 		end)
-		return { stop = function()
+		return { cancel = function()
 			if is_over then return end
 			is_over = true
-			running.stop()
+			running.cancel()
 			told({ is = "stopped" })
 		end }
 	end, follow_changes = function(follower)
 		--: is(follower, results.Follower(Changes))
 		followers[#followers + 1] = follower
-		follower.started({ can_have_missed_some = false })
+		follower.started({ can_have_missed_events = false })
 		if not following then
 			following = views.follow({ started = function(gap)
-				if not gap.can_have_missed_some then return end
+				if not gap.can_have_missed_events then return end
 				for _, one in ipairs({ unpack(followers) }) do
 					one.interrupted("the sound server was away")
-					one.started({ can_have_missed_some = true })
+					one.started({ can_have_missed_events = true })
 				end
-			end, interrupted = function() end, heard = function()
+			end, interrupted = function() end, on_event = function()
 				look(function() end)
 			end })
 		end
-		return { stop = function()
+		return { cancel = function()
 			for i, one in ipairs(followers) do
 				if one == follower then
 					table.remove(followers, i)
@@ -285,7 +285,7 @@ function M.listing(options)
 			if #followers > 0 then return end
 			local now = following
 			following = nil
-			if now then now.stop() end
+			if now then now.cancel() end
 		end }
 	end } --: is(own, Listing)
 	return own

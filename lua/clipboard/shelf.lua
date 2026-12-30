@@ -20,8 +20,8 @@ local M = {}
 M.MOST_TEXT = 256 * 1024
 M.MOST = 300
 
---: Format = { type = String, size = Number, read = Function({ Number, Number }, { Optional(String), Optional(String) }) }
---: Copy = { id = String, name = String, title = String, text = Optional(String), formats = List(Format), copied = Number, program = Optional(String), is_guess = Boolean, origin = String, left_out = Optional(String), bytes = Number, is_on_shelf = Boolean, is_dropped = Boolean, only_copies = Boolean }
+--: Format = { media_type = String, size = Number, read = Function({ Number, Number }, { Optional(String), Optional(String) }) }
+--: Copy = { id = String, name = String, title = String, text = Optional(String), formats = List(Format), copied_at_unix_seconds = Number, program = Optional(String), is_guess = Boolean, origin = String, left_out = Optional(String), bytes = Number, is_on_shelf = Boolean, is_dropped = Boolean, only_copies = Boolean }
 --: NewFormat = { type = String, bytes = String }
 --: New = { key = String, name = String, title = String, text = Optional(String), formats = List(NewFormat), copied = Number, expires = Optional(Number), program = Optional(String), is_guess = Boolean, origin = String, left_out = Optional(String), is_on_shelf = Boolean, only_copies = Boolean }
 --: Kept = Function({ Optional(Copy), Optional(String) }, {})

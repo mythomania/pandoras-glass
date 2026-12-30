@@ -21,10 +21,10 @@ local thing_windows = require("pdog.thing_window")
 
 local M = {}
 
---: local Own = thing_windows.Own
+--: local Own = thing_windows.ResourceWindow
 --: Found = { at = String, name = String, is_folder = Boolean, note = String }
---: Options = { windows = Function({}, { List(Own) }), recent = Function({}, { List(String) }), closed = recently_closed.Closed, reopen = Function({ recently_closed.Entry }, {}), unix_time = Function({}, { Number }), begins = String, known = Function({ String }, { Found }), small_of = Function({ String }, { Optional(palettes.Small) }), go = Function({ String, Optional(Own) }, {}), look = look_here.Look, show = Function({ presentations.PaletteOptions }, { Optional(presentations.PaletteWindow), Optional(String) }), seen = Function({}, { seens.Seen }), blank = paints.Image, now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), log = Function({ String }, {}) }
---: Search = { find = Function({ Optional(Own), Optional(Function({ Optional(String) }, {})), Optional(finders.Listed), Optional(Function({ String }, {})) }, {}), set_there = Function({ searches.Search }, {}) }
+--: Options = { windows = Function({}, { List(Own) }), recent = Function({}, { List(String) }), closed = recently_closed.ClosedWindowHistory, reopen = Function({ recently_closed.Entry }, {}), unix_time = Function({}, { Number }), begins = String, known = Function({ String }, { Found }), small_of = Function({ String }, { Optional(palettes.ItemThumbnail) }), go = Function({ String, Optional(Own) }, {}), look = look_here.Look, show = Function({ presentations.PaletteOptions }, { Optional(presentations.PaletteWindow), Optional(String) }), seen = Function({}, { seens.Theme }), blank = paints.Image, now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), log = Function({ String }, {}) }
+--: Search = { find = Function({ Optional(Own), Optional(Function({ Optional(String) }, {})), Optional(finders.SearchableList), Optional(Function({ String }, {})) }, {}), set_there = Function({ searches.Search }, {}) }
 
 function M.new(o)
 	--: is(o, Options)
@@ -33,55 +33,55 @@ function M.new(o)
 	-- As pdog.looking does on the computer. ended(whether there are contents that "all" would search besides)
 	local function look_for(words, add, ended, reads)
 		--: is(words, String); is(add, Function({ List(searches.Match) }, {})); is(ended, Function({ Boolean }, {})); is(reads, String)
-		--: returns(results.Running)
-		local steps = results.steps()
+		--: returns(results.Operation)
+		local steps = results.create_operation_sequence()
 		local function hear(result)
-			--: is(result, results.Result(results.Part(searches.Match)))
+			--: is(result, results.Result(results.ListPage(searches.Match)))
 			if result.is ~= "done" then return ended(false) end
 			local is_left_out, list_more = false, result.value.list_more
 			add(result.value.items)
-			if list_more then return steps.now(list_more(hear)) end
-			for _, loss in ipairs(result.value.losses) do is_left_out = is_left_out or loss.what == "contents" end
+			if list_more then return steps.set_current_operation(list_more(hear)) end
+			for _, loss in ipairs(result.value.losses) do is_left_out = is_left_out or loss.lost_item_description == "contents" end
 			ended(is_left_out)
 		end
-		--: is(hear, results.Told(results.Part(searches.Match)))
-		if search then steps.now(search.find({ words = words, reads = reads }, hear)) else ended(false) end
-		return steps.running
+		--: is(hear, results.ResultCallback(results.ListPage(searches.Match)))
+		if search then steps.set_current_operation(search.search_files({ query = words, content_search_mode = reads }, hear)) else ended(false) end
+		return steps.operation
 	end
 
 	-- Asks a source of the search window that only the computer has.
 	local function ask_there(source, words, copy, add, ended)
 		--: is(source, String); is(words, String); is(copy, Function({ String }, {})); is(add, Function({ List(sources.Entry) }, {})); is(ended, Function({ Optional(String) }, {}))
-		--: returns(Optional(results.Running))
+		--: returns(Optional(results.Operation))
 		local there = search
 		if not there or not words:find("%S") then
 			ended(nil)
 			return nil
 		end
-		local steps = results.steps()
+		local steps = results.create_operation_sequence()
 		local function hear(result)
-			--: is(result, results.Result(results.Part(searches.Row)))
-			if result.is ~= "done" then return ended(results.why(result)) end
+			--: is(result, results.Result(results.ListPage(searches.Row)))
+			if result.is ~= "done" then return ended(results.error_message_from_result(result)) end
 			local rows, list_more = {}, result.value.list_more --: is(rows, List(sources.Entry))
 			for _, row in ipairs(result.value.items) do
-				local opens, copies, small = row.opens, row.copies, nil --: is(small, Optional(Function({}, { Optional(palettes.Small) })))
+				local opens, copies, small = row.address_to_open, row.copies, nil --: is(small, Optional(Function({}, { Optional(palettes.ItemThumbnail) })))
 				if opens then small = function() return o.small_of(opens) end end
 				-- A note is the file it opens, so it and that file among the files are one row: here a file is known by its address.
-				rows[#rows + 1] = { fit = row.fit, item = { key = source == "notes" and opens or row.key, label = row.label, note = row.note, is_first = row.is_first or nil, small = small, run = function()
+				rows[#rows + 1] = { fit = row.fit, item = { key = source == "notes" and opens or row.key, label = row.label, secondary_text = row.secondary_text, is_first = row.is_first or nil, get_thumbnail = small, run = function()
 					if opens then o.go(opens) elseif copies then copy(copies) end
 				end } }
 			end
 			if #rows > 0 then add(rows) end
-			if list_more then steps.now(list_more(hear)) else ended(nil) end
+			if list_more then steps.set_current_operation(list_more(hear)) else ended(nil) end
 		end
-		--: is(hear, results.Told(results.Part(searches.Row)))
-		steps.now(there.ask({ source = source, words = words }, hear))
-		return steps.running
+		--: is(hear, results.ResultCallback(results.ListPage(searches.Row)))
+		steps.set_current_operation(there.ask({ source = source, query = words }, hear))
+		return steps.operation
 	end
 
 	-- got(address): a folder is wanted. list: only what is in it.
 	local function find(from, got, list, into)
-		--: is(from, Optional(Own)); is(got, Optional(Function({ Optional(String) }, {}))); is(list, Optional(finders.Listed)); is(into, Optional(Function({ String }, {})))
+		--: is(from, Optional(Own)); is(got, Optional(Function({ Optional(String) }, {}))); is(list, Optional(finders.SearchableList)); is(into, Optional(Function({ String }, {})))
 		--: returns()
 		-- Opens what was picked.
 		local function go(at)
@@ -93,17 +93,17 @@ function M.new(o)
 		local function item_of(one, is_first)
 			--: is(one, Found); is(is_first, Boolean)
 			--: returns(palettes.Item)
-			return { is_first = is_first, key = one.at, label = one.name, note = one.note, small = function() return o.small_of(one.at) end, run = function()
+			return { is_first = is_first, key = one.at, label = one.name, secondary_text = one.note, get_thumbnail = function() return o.small_of(one.at) end, run = function()
 				if got then got(one.at) else go(one.at) end
 			end }
 		end
 		-- As pdog.program has them on the computer.
 		local searched = {} --: is(searched, List(sources.Source))
 		local function add_source(id, is_at_once, begin)
-			--: is(id, String); is(is_at_once, Boolean); is(begin, Function({ sources.Tools }, { sources.Ask }))
+			--: is(id, String); is(is_at_once, Boolean); is(begin, Function({ sources.SearchSourceDependencies }, { sources.SearchFunction }))
 			--: returns()
 			local said = shipped.sources[id]
-			searched[#searched + 1] = { id = id, label = said and said.label or id, scope = said and said.scope or {}, asked = "always", is_at_once = is_at_once, open = function(tools) return { ask = begin(tools) }, nil end }
+			searched[#searched + 1] = { id = id, label = said and said.label or id, scope = said and said.scope or {}, activation_condition = "always", is_at_once = is_at_once, open = function(tools) return { ask = begin(tools) }, nil end }
 		end
 		if not got then
 			add_source("actions", true, function() return function(typed, add, ended)
@@ -111,12 +111,12 @@ function M.new(o)
 				local function offer(one)
 					--: is(one, palettes.Item)
 					--: returns()
-					if not finders.begins(one.label .. " " .. (one.words or ""), typed) then return end
+					if not finders.matches_word_prefixes(one.label .. " " .. (one.search_terms or ""), typed) then return end
 					if typed == "" then one.is_first = not one.is_last else one.is_last = nil end
 					out[#out + 1] = { item = one }
 				end
 				for _, one in ipairs(from and from.actions() or {}) do offer(one) end
-				if o.look.has_any() then offer({ key = "do reset_look", label = "Reset appearance in this browser", words = "look colors dark light opacity sort default", note = "", run = o.look.reset }) end
+				if o.look.has_any() then offer({ key = "do reset_look", label = "Reset appearance in this browser", search_terms = "look colors dark light opacity sort default", secondary_text = "", run = o.look.reset }) end
 				add(out)
 				ended(nil)
 				return nil
@@ -126,10 +126,10 @@ function M.new(o)
 				local windows = o.windows()
 				for i = #windows, 1, -1 do
 					local own = windows[i]
-					if own and typed:find("%S") and own ~= from and finders.matches(own.thing.name, typed) then
-						local at, name = own.thing.at, own.thing.name
+					if own and typed:find("%S") and own ~= from and finders.matches(own.resource.name, typed) then
+						local at, name = own.resource.address, own.resource.name
 						local note = o.known(at).note
-						out[#out + 1] = { item = { key = at, label = name, note = (note ~= "" and note .. " · " or "") .. "Open window" .. (own.is_unsaved() and " · Unsaved" or ""), run = function() o.go(at) end } }
+						out[#out + 1] = { item = { key = at, label = name, secondary_text = (note ~= "" and note .. " · " or "") .. "Open window" .. (own.is_unsaved() and " · Unsaved" or ""), run = function() o.go(at) end } }
 					end
 				end
 				add(out)
@@ -138,10 +138,10 @@ function M.new(o)
 			end end)
 			add_source("closed", true, function() return function(typed, add, ended)
 				local out = {} --: is(out, List(sources.Entry))
-				for i, one in ipairs(o.closed.all()) do
+				for i, one in ipairs(o.closed.list_entries()) do
 					if finders.matches(one.name, typed) then
-						local note = o.known(one.at).note
-						out[#out + 1] = { item = { key = "closed " .. i, label = one.name, note = (note ~= "" and note .. " · " or "") .. "Closed " .. recently_closed.since(one, o.unix_time()), small = function() return o.small_of(one.at) end, run = function() o.reopen(one) end } }
+						local note = o.known(one.address).note
+						out[#out + 1] = { item = { key = "closed " .. i, label = one.name, secondary_text = (note ~= "" and note .. " · " or "") .. "Closed " .. recently_closed.format_elapsed_time(one, o.unix_time()), get_thumbnail = function() return o.small_of(one.address) end, run = function() o.reopen(one) end } }
 					end
 				end
 				add(out)
@@ -161,7 +161,7 @@ function M.new(o)
 			end
 			for _, at in ipairs(o.recent()) do offer(at) end
 			local home = o.known(o.begins)
-			if finders.begins(home.name, typed) then out[#out + 1] = { item = item_of(home, typed == "") } end
+			if finders.matches_word_prefixes(home.name, typed) then out[#out + 1] = { item = item_of(home, typed == "") } end
 			add(out)
 			ended(nil)
 			return nil
@@ -177,13 +177,13 @@ function M.new(o)
 				local out = {} --: is(out, List(sources.Entry))
 				for _, one in ipairs(found) do
 					if one.is_folder or not got then
-						out[#out + 1] = { item = item_of({ at = one.at, name = one.name, is_folder = one.is_folder, note = table.concat(one.places, " / ") .. (one.line and " · " .. one.line or "") }, false), fit = one.rank >= 4 and one.rank or nil }
+						out[#out + 1] = { item = item_of({ at = one.address, name = one.name, is_folder = one.is_folder, note = table.concat(one.parent_folder_names, " / ") .. (one.line and " · " .. one.line or "") }, false), fit = one.rank >= 4 and one.rank or nil }
 					end
 				end
 				add(out)
 			end, function(is_left_out)
 				if is_left_out and not got then
-					add({ { item = { is_offer = true, stays = true, key = "contents", label = "Search file contents for “" .. (typed:match("^%s*(.-)%s*$") or typed) .. "”", note = "", run = function()
+					add({ { item = { is_offer = true, should_keep_palette_open = true, key = "contents", label = "Search file contents for “" .. (typed:match("^%s*(.-)%s*$") or typed) .. "”", secondary_text = "", run = function()
 						reads_all = true
 						again()
 					end } } })
@@ -194,8 +194,8 @@ function M.new(o)
 		for _, id in ipairs(search and not got and search.sources or {}) do
 			add_source(id, false, function(tools) return function(typed, add, ended) return ask_there(id, typed, tools.copy, add, ended) end end)
 		end
-		local mine, why = finders.open({ list = list, show = o.show, wants = got and "folder" or "all", words = "", sources = searched, open = go, picked = function(at) if got then got(at) end end, small = o.small_of,
-			seen = o.seen, blank = o.blank, now_ms = o.now_ms, wake = o.wake, takes = function() return nil end, take = function() end, closed = function() finder = nil end })
+		local mine, why = finders.open({ list = list, open_palette = o.show, result_filter = got and "folder" or "all", initial_text = "", sources = searched, open = go, picked = function(at) if got then got(at) end end, find_thumbnail_by_address = o.small_of,
+			get_theme = o.seen, blank = o.blank, now_ms = o.now_ms, schedule = o.wake, find_accepted_media_type = function() return nil end, on_drop_or_paste = function() end, on_closed = function() finder = nil end })
 		if not mine then o.log(why or "") end
 		finder = mine
 	end

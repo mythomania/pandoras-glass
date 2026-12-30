@@ -208,7 +208,7 @@ end
 function M.JOIN(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, JOIN_takes)
-	--: is(done, Function({ Optional(List(JOIN_gives_item)), services.Outcome }, {}))
+	--: is(done, Function({ Optional(List(JOIN_gives_item)), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
@@ -216,7 +216,7 @@ function M.JOIN(connection, arguments, done, hearing)
 	own.channel = M.write_List_of_text(arguments.channel)
 	local v2 = arguments.key
 	if v2 ~= nil then own.key = M.write_List_of_text(v2) end
-	return connection.call("JOIN", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("JOIN", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_List_of_JOIN_gives_item(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -225,7 +225,7 @@ end
 function M.NAMES(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, NAMES_takes)
-	--: is(done, Function({ Optional(List(NAMES_gives_item)), services.Outcome }, {}))
+	--: is(done, Function({ Optional(List(NAMES_gives_item)), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
@@ -234,7 +234,7 @@ function M.NAMES(connection, arguments, done, hearing)
 	if v1 ~= nil then own.channel = M.write_List_of_text(v1) end
 	local v2 = arguments.target
 	if v2 ~= nil then own.target = M.write_text(v2) end
-	return connection.call("NAMES", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("NAMES", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_List_of_NAMES_gives_item(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -243,14 +243,14 @@ end
 function M.PRIVMSG(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, PRIVMSG_takes)
-	--: is(done, Function({ Optional(List(PRIVMSG_gives_item)), services.Outcome }, {}))
+	--: is(done, Function({ Optional(List(PRIVMSG_gives_item)), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.msgtarget = M.write_text(arguments.msgtarget)
 	own["text to be sent"] = M.write_text(arguments["text to be sent"])
-	return connection.call("PRIVMSG", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("PRIVMSG", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_List_of_PRIVMSG_gives_item(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end

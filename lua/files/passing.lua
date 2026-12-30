@@ -14,7 +14,7 @@ local PLACES, OLD = 64, 86400
 local M = {}
 
 -- Removes characters that names can't have, and anything that would lead to another directory. ext4 and others allow 255 bytes.
-function M.name_for(name)
+function M.sanitize_file_name(name)
 	--: is(name, String)
 	--: returns(String)
 	local out = name:gsub("[/%c]", " "):gsub("^[%s.]+", ""):gsub("%s+$", "")
@@ -62,7 +62,7 @@ function M.new(o)
 			end
 			last = place
 			empty(place)
-			local file = path.join(at(place), M.name_for(name))
+			local file = path.join(at(place), M.sanitize_file_name(name))
 			local ok, why = files.replace_file(file, bytes, true)
 			if not ok then return nil, why end
 			return file

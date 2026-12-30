@@ -33,9 +33,9 @@ local M = {}
 
 local cos, exp, floor, max, min, rad, sin = math.cos, math.exp, math.floor, math.max, math.min, math.rad, math.sin
 
---: Amount = { first = Number, least = Number, most = Number, step = Optional(Number) }
---: Own = { fonts = layouts.Fonts, amount = Optional(Amount) }
---: Kind = { id = String, label = String, words = String, clicks = String, amount = Amount, plain = Optional(Function({ Number }, { Number })), draw = Optional(Function({ display.DisplayList, Number, Number, Number, Number }, {})), at = Function({ Number, Number, Number, Number }, { Number, Number }) }
+--: Amount = { default_amount = Number, min_amount = Number, max_amount = Number, step_factor = Optional(Number) }
+--: LensOptions = { fonts = layouts.Fonts, amount_range = Optional(Amount) }
+--: LensType = { id = String, label = String, keywords = String, clicks = String, amount_range = Amount, plain = Optional(Function({ Number }, { Number })), draw = Optional(Function({ display.DisplayList, Number, Number, Number, Number }, {})), map_to_content = Function({ Number, Number, Number, Number }, { Number, Number }) }
 --: extends(layouts.Layout, display.Layout)
 --: Button = { name = String, angle = Number }
 
@@ -55,10 +55,10 @@ local Lens = {}
 Lens.__index = Lens
 
 function M.new(kind, x, y, r, own)
-	--: is(kind, Kind); is(x, Number); is(y, Number); is(r, Number); is(own, Own)
+	--: is(kind, LensType); is(x, Number); is(y, Number); is(r, Number); is(own, LensOptions)
 	--: returns(Lens)
-	local range = own.amount or kind.amount
-	return setmetatable({ kind = kind, x = x, y = y, r = r, amount = max(range.least, min(range.most, range.first)), range = range, fonts = own.fonts, said = nil, laid = nil, is_held = false, count = 0 }, Lens)
+	local range = own.amount_range or kind.amount_range
+	return setmetatable({ kind = kind, x = x, y = y, r = r, amount = max(range.min_amount, min(range.max_amount, range.default_amount)), range = range, fonts = own.fonts, said = nil, laid = nil, is_held = false, count = 0 }, Lens)
 end
 
 function Lens:say(scale)
@@ -103,7 +103,7 @@ function Lens:strengthen(steps)
 	--: is(steps, Number)
 	--: returns()
 	local range = self.range
-	local now = max(range.least, min(range.most, self.amount * (range.step or STEP) ^ steps))
+	local now = max(range.min_amount, min(range.max_amount, self.amount * (range.step_factor or STEP) ^ steps))
 	if now ~= self.amount then self.amount, self.count = now, self.count + 1 end
 end
 
@@ -131,7 +131,7 @@ end
 function Lens:content_at(x, y)
 	--: is(x, Number); is(y, Number)
 	--: returns(Number, Number)
-	local u, v = self.kind.at(x - self.x, y - self.y, self.r, self.amount)
+	local u, v = self.kind.map_to_content(x - self.x, y - self.y, self.r, self.amount)
 	return self.x + u, self.y + v
 end
 
@@ -157,14 +157,14 @@ end
 local function circle(x, y, r)
 	--: is(x, Number); is(y, Number); is(r, Number)
 	--: returns(shapes.Shape)
-	return { x = x - r, y = y - r, w = 2 * r, h = 2 * r, round = r, corners = nil, blur = nil, path = nil, border = nil, hole = nil }
+	return { x = x - r, y = y - r, w = 2 * r, h = 2 * r, corner_radius = r, corners = nil, blur = nil, path = nil, border = nil, hole = nil }
 end
 
 -- What of list lies in it, unchanged.
 function Lens:cut_to(on, list)
 	--: is(on, display.DisplayList); is(list, display.DisplayList)
 	--: returns()
-	on:group(list, { cut = circle(self.x, self.y, self.r) })
+	on:group(list, { clip_shape = circle(self.x, self.y, self.r) })
 end
 
 -- Two surfaces are never sure to change in the same frame. Near the inner edge of the ring, the hole can be behind by almost the whole width of that before it shows outside.
@@ -174,13 +174,13 @@ function Lens:covers() return self.r + 2 end
 local function shadow_of(x, y, r)
 	--: is(x, Number); is(y, Number); is(r, Number)
 	--: returns(paints.Paint)
-	local far, stops = r + SHADOW * 2, {} --: is(stops, paints.Stops)
+	local far, stops = r + SHADOW * 2, {} --: is(stops, paints.ColorStops)
 	for i = -4, 8 do
 		local at = i * SHADOW / 4
 		-- Close to the integral of a Gaussian with a deviation of half of that.
 		stops[#stops + 1] = { (r + at) / far, floor(DARK / 2 ^ 24 / (1 + exp(3.4 * at / SHADOW)) + 0.5) * 2 ^ 24 }
 	end
-	return { kind = "radial", x = x, y = y, rx = far, ry = far, stops = stops }
+	return { kind = "radial", x = x, y = y, rx = far, ry = far, color_stops = stops }
 end
 
 -- The ring and what is on it.
@@ -192,13 +192,13 @@ function Lens:draw_frame(on)
 	local shadow = circle(x, y + 2, out + SHADOW * 2)
 	shadow.hole = circle(x, y, out - 1)
 	on:shape(shadow, shadow_of(x, y + 2, out))
-	on:shape({ x = x - out, y = y - out, w = 2 * out, h = 2 * out, round = out, border = RIM }, RING)
-	on:shape({ x = x - out, y = y - out, w = 2 * out, h = 2 * out, round = out, border = 1 }, EDGE)
-	on:shape({ x = x - r - 1, y = y - r - 1, w = 2 * r + 2, h = 2 * r + 2, round = r + 1, border = 1 }, EDGE)
+	on:shape({ x = x - out, y = y - out, w = 2 * out, h = 2 * out, corner_radius = out, border = RIM }, RING)
+	on:shape({ x = x - out, y = y - out, w = 2 * out, h = 2 * out, corner_radius = out, border = 1 }, EDGE)
+	on:shape({ x = x - r - 1, y = y - r - 1, w = 2 * r + 2, h = 2 * r + 2, corner_radius = r + 1, border = 1 }, EDGE)
 	for _, one in ipairs(BUTTONS) do
 		local bx, by = button_at(self, one.angle)
 		on:shape(circle(bx, by, BUTTON), RING)
-		on:shape({ x = bx - BUTTON, y = by - BUTTON, w = 2 * BUTTON, h = 2 * BUTTON, round = BUTTON, border = 1 }, EDGE)
+		on:shape({ x = bx - BUTTON, y = by - BUTTON, w = 2 * BUTTON, h = 2 * BUTTON, corner_radius = BUTTON, border = 1 }, EDGE)
 		if one.name == "close" then
 			on:stroke({ bx - 3.5, by - 3.5, bx + 3.5, by + 3.5 }, 1.5, SIGN)
 			on:stroke({ bx + 3.5, by - 3.5, bx - 3.5, by + 3.5 }, 1.5, SIGN)
@@ -210,8 +210,8 @@ function Lens:draw_frame(on)
 	local left, top, wide = said_at(self)
 	local laid = self.laid --: is(laid, Optional(layouts.Layout))
 	if left and laid then
-		on:shape({ x = left, y = top, w = wide, h = HIGH, round = HIGH / 2 }, RING)
-		on:shape({ x = left, y = top, w = wide, h = HIGH, round = HIGH / 2, border = 1 }, EDGE)
+		on:shape({ x = left, y = top, w = wide, h = HIGH, corner_radius = HIGH / 2 }, RING)
+		on:shape({ x = left, y = top, w = wide, h = HIGH, corner_radius = HIGH / 2, border = 1 }, EDGE)
 		on:text(laid, left + PAD, top + (HIGH - laid.height) / 2, SIGN)
 	end
 end
@@ -223,14 +223,14 @@ function Lens:draw_through(on, content)
 	local plain, own = kind.plain, kind.draw
 	if plain then
 		local by = plain(self.amount)
-		on:group(content, { map = { by, 0, 0, by, x - by * x, y - by * y }, cut = circle(x, y, r / by) })
+		on:group(content, { map = { by, 0, 0, by, x - by * x, y - by * y }, clip_shape = circle(x, y, r / by) })
 	else
 		local bent = display.new()
 		bent:bend(content, { x = x - r, y = y - r, w = 2 * r, h = 2 * r }, function(px, py)
-			local u, v = kind.at(px - x, py - y, r, amount)
+			local u, v = kind.map_to_content(px - x, py - y, r, amount)
 			return x + u, y + v
 		end, self.is_held)
-		on:group(bent, { cut = circle(x, y, r) })
+		on:group(bent, { clip_shape = circle(x, y, r) })
 	end
 	if own then own(on, x, y, r, amount) end
 end
@@ -239,7 +239,7 @@ function Lens:draw(on, content, w, h)
 	--: is(on, display.DisplayList); is(content, display.DisplayList); is(w, Number); is(h, Number)
 	--: returns()
 	-- Without the hole, content that isn't opaque would be seen twice.
-	on:group(content, { cut = { x = 0, y = 0, w = w, h = h, hole = circle(self.x, self.y, self.r) } })
+	on:group(content, { clip_shape = { x = 0, y = 0, w = w, h = h, hole = circle(self.x, self.y, self.r) } })
 	self:draw_through(on, content)
 	self:draw_frame(on)
 end

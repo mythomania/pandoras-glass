@@ -27,23 +27,23 @@ local function plug_of(name)
 end
 
 function M.lights(tools, machine, files, events)
-	--: is(tools, results.Tools)
+	--: is(tools, results.EventLoop)
 	--: is(machine, Machine)
 	--: is(files, Files)
 	--: is(events, Function({ Function({ String, String, Map(String, String) }, {}) }, { Optional(Function({}, {})), Optional(String) }))
-	--: returns({ look = Function({ results.Told(List(panel_lights.Panel)) }, { results.Running }), listen = Function({ Function({}, {}) }, { Function({}, {}) }) })
+	--: returns({ look = Function({ results.ResultCallback(List(panel_lights.Panel)) }, { results.Operation }), listen = Function({ Function({}, {}) }, { Function({}, {}) }) })
 	return { look = function(told)
-		--: is(told, results.Told(List(panel_lights.Panel)))
+		--: is(told, results.ResultCallback(List(panel_lights.Panel)))
 		local all = {} --: is(all, List(panel_lights.Panel))
 		for _, name in ipairs(machine.devices("backlight")) do
 			local path = "/sys/class/backlight/" .. name
 			local read = machine.look(path)
 			local level, most = read.brightness and read.brightness.value, read.max_brightness and read.max_brightness.value
 			if level and most and most > 0 then
-				all[#all + 1] = { name = name, plug_name = plug_of(last_of((files.read_link(path .. "/device")))), level = level, most = most }
+				all[#all + 1] = { name = name, plug_name = plug_of(last_of((files.read_link(path .. "/device")))), level = level, max_level = most }
 			end
 		end
-		return results.later(tools, told, results.done(all))
+		return results.deliver_later(tools, told, results.success(all))
 	end, listen = function(changed)
 		--: is(changed, Function({}, {}))
 		return events(function(action, _, facts) if action == "lost" or facts.SUBSYSTEM == "backlight" then changed() end end) or function() end
@@ -62,12 +62,12 @@ local function name_in(edid)
 end
 
 function M.cables(tools, machine, files)
-	--: is(tools, results.Tools)
+	--: is(tools, results.EventLoop)
 	--: is(machine, Machine)
 	--: is(files, Files)
-	--: returns(Function({ results.Told(List(cable_lights.Cable)) }, { results.Running }))
+	--: returns(Function({ results.ResultCallback(List(cable_lights.Cable)) }, { results.Operation }))
 	return function(told)
-		--: is(told, results.Told(List(cable_lights.Cable)))
+		--: is(told, results.ResultCallback(List(cable_lights.Cable)))
 		local all = {} --: is(all, List(cable_lights.Cable))
 		for _, name in ipairs(machine.devices("drm")) do
 			local path, plug = "/sys/class/drm/" .. name, plug_of(name)
@@ -82,7 +82,7 @@ function M.cables(tools, machine, files)
 				if number then all[#all + 1] = { plug_name = plug, screen_name = name_in(edid) or plug, bus = number } end
 			end
 		end
-		return results.later(tools, told, results.done(all))
+		return results.deliver_later(tools, told, results.success(all))
 	end
 end
 

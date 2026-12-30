@@ -51,7 +51,7 @@ function kept.header(text, word)
 	return text:match("\n" .. word .. " ([^\n]*)") or ""
 end
 
-function kept.is_for(text, digest)
+function kept.matches_library(text, digest)
 	--: is(text, String); is(digest, String)
 	--: returns(Boolean)
 	return digest ~= "" and (kept.header(text, "file") == digest or (" " .. kept.header(text, "also") .. " "):find(" " .. digest .. " ", 1, true) ~= nil)

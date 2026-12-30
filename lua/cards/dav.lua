@@ -18,9 +18,9 @@ local services = require("net.service")
 local M = {}
 
 --: local Card = card.Card
---: local Running = results.Running
+--: local Running = results.Operation
 --: Kind = OneOf("calendar", "contacts")
---: Options = { tools = results.Tools, connection = services.Connection, path = String, kind = Kind }
+--: Options = { tools = results.EventLoop, connection = services.Connection, path = String, kind = Kind }
 --: Place = { connection = services.Connection, path = String, kind = Kind }
 --: Collection = { path = String, name = String, components = Optional(Set(String)) }
 --: NewCollection = { connection = services.Connection, path = String, kind = Kind, component = String, name = String, folder_name = String }
@@ -42,11 +42,11 @@ end
 local function utc(unix_seconds)
 	--: is(unix_seconds, Number)
 	--: returns(String)
-	local day, hour, minute, second = days.parts(math.floor(unix_seconds))
+	local day, hour, minute, second = days.date_and_time_from_clock(math.floor(unix_seconds))
 	return ("%04d%02d%02dT%02d%02d%02dZ"):format(day.year, day.month, day.day, hour, minute, second)
 end
 
-function M.cards(options)
+function M.create_card_store(options)
 	--: is(options, Options)
 	--: returns(card.Cards)
 	local connection, kind = options.connection, options.kind
@@ -58,22 +58,22 @@ function M.cards(options)
 		--: is(path, String)
 		--: is(text, String)
 		--: is(before, Optional(String))
-		--: is(told, results.Told(Card))
+		--: is(told, results.ResultCallback(Card))
 		--: returns(Running)
-		local steps = results.steps()
-		steps.now(dav.put(connection, { href = href(path), content = text, ["content-type"] = media, ["if-match"] = before, ["if-none-match"] = not before and "*" or nil }, function(answer, outcome)
+		local steps = results.create_operation_sequence()
+		steps.set_current_operation(dav.put(connection, { href = href(path), content = text, ["content-type"] = media, ["if-match"] = before, ["if-none-match"] = not before and "*" or nil }, function(answer, outcome)
 			if outcome.is == "refused" and outcome.code == "412" then return told(results.failed(before and "it has changed since it was loaded" or "it already exists")) end
-			if outcome.is ~= "answer" then return told(outcomes.trouble(outcome, true)) end
+			if outcome.is ~= "answer" then return told(outcomes.error_result_from_outcome(outcome, true)) end
 			local tag = answer and answer.etag
-			if tag then return told(results.done(make(path, text, tag))) end
-			steps.now(dav.get(connection, { href = href(path) }, function(got)
+			if tag then return told(results.success(make(path, text, tag))) end
+			steps.set_current_operation(dav.get(connection, { href = href(path) }, function(got)
 				local now = got and got.content
 				local own = got and got.etag
-				if now and own then return told(results.done(make(path, now, own))) end
-				told({ is = "unclear", why = "it was written, but can't be read" })
+				if now and own then return told(results.success(make(path, now, own))) end
+				told({ is = "unclear", error_message = "it was written, but can't be read" })
 			end))
 		end))
-		return steps.running
+		return steps.operation
 	end
 
 	make = function(path, text, tag)
@@ -83,21 +83,21 @@ function M.cards(options)
 		--: returns(Card)
 		return { key = path, text = text, replace = function(new, told) return put(path, new, tag, told) end, remove = function(told)
 			return dav.delete(connection, { href = href(path), ["if-match"] = tag }, function(_, outcome)
-				if outcome.is == "answer" then return told(results.nothing) end
+				if outcome.is == "answer" then return told(results.success_without_value) end
 				if outcome.is == "refused" and (outcome.code == "412" or outcome.code == "404") then return told(results.failed("it has changed since it was loaded")) end
-				told(outcomes.trouble(outcome, true))
+				told(outcomes.error_result_from_outcome(outcome, true))
 			end)
 		end }
 	end
 
 	-- next_(each card with its ETag)
 	local function hearing_tags(fail, next_)
-		--: is(fail, Function({ results.Trouble }, {})); is(next_, Function({ List(changes.Changed(Card)) }, {}))
-		--: returns(Function({ Optional(dav.DAV_multistatus), services.Outcome }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {})); is(next_, Function({ List(changes.ChangedItem(Card)) }, {}))
+		--: returns(Function({ Optional(dav.DAV_multistatus), services.CallOutcome }, {}))
 		return outcomes.expect(false, fail, function(answer)
 			--: is(answer, dav.DAV_multistatus)
 			local all = {}
-			--: is(all, List(changes.Changed(Card)))
+			--: is(all, List(changes.ChangedItem(Card)))
 			for _, response in ipairs(answer.response or {}) do
 				local own = response.href and response.href[1]
 				for _, some in ipairs(response.propstat or {}) do
@@ -106,7 +106,7 @@ function M.cards(options)
 					local text, tag = calendar and calendar[""] or contacts and contacts[""], prop.getetag
 					if own and text and tag and some.status:find(" 2%d%d") then
 						local key = path_of(own)
-						all[#all + 1] = { key = key, stamp = tag, thing = make(key, text, tag) }
+						all[#all + 1] = { key = key, stamp = tag, item = make(key, text, tag) }
 					end
 				end
 			end
@@ -114,17 +114,17 @@ function M.cards(options)
 		end)
 	end
 	local function hearing(told)
-		--: is(told, results.Told(List(Card)))
-		--: returns(Function({ Optional(dav.DAV_multistatus), services.Outcome }, {}))
+		--: is(told, results.ResultCallback(List(Card)))
+		--: returns(Function({ Optional(dav.DAV_multistatus), services.CallOutcome }, {}))
 		return hearing_tags(told, function(tagged)
 			local all = {}
 			--: is(all, List(Card))
-			for _, one in ipairs(tagged) do all[#all + 1] = one.thing end
-			told(results.done(all))
+			for _, one in ipairs(tagged) do all[#all + 1] = one.item end
+			told(results.success(all))
 		end)
 	end
 	local function query(filter, told)
-		--: is(filter, dav.Urn_ietf_params_xml_ns_caldav_comp_filter); is(told, results.Told(List(Card)))
+		--: is(filter, dav.Urn_ietf_params_xml_ns_caldav_comp_filter); is(told, results.ResultCallback(List(Card)))
 		--: returns(Running)
 		return dav.calendar_query(connection, { href = href(options.path), depth = "1", ["calendar-query"] = { prop = { "getetag", "calendar-data" },
 			filter = { ["comp-filter"] = { name = "VCALENDAR", ["comp-filter"] = { filter } } } } }, hearing(told))
@@ -132,10 +132,10 @@ function M.cards(options)
 
 	-- Those with these paths, as many as there still are.
 	local function read_all(steps, paths, fail, next_)
-		--: is(steps, results.Steps); is(paths, List(String)); is(fail, Function({ results.Trouble }, {})); is(next_, Function({ List(changes.Changed(Card)) }, {}))
+		--: is(steps, results.OperationSequence); is(paths, List(String)); is(fail, Function({ results.ErrorResult }, {})); is(next_, Function({ List(changes.ChangedItem(Card)) }, {}))
 		--: returns()
 		local all, at = {}, 0
-		--: is(all, List(changes.Changed(Card)))
+		--: is(all, List(changes.ChangedItem(Card)))
 		local function go_on()
 			--: returns()
 			if at >= #paths then return next_(all) end
@@ -147,8 +147,8 @@ function M.cards(options)
 				for _, one in ipairs(tagged) do all[#all + 1] = one end
 				go_on()
 			end)
-			if kind == "contacts" then steps.now(dav.addressbook_multiget(connection, { href = href(options.path), ["addressbook-multiget"] = { prop = { "getetag", "address-data" }, href = some } }, hear))
-			else steps.now(dav.calendar_multiget(connection, { href = href(options.path), ["calendar-multiget"] = { prop = { "getetag", "calendar-data" }, href = some } }, hear)) end
+			if kind == "contacts" then steps.set_current_operation(dav.addressbook_multiget(connection, { href = href(options.path), ["addressbook-multiget"] = { prop = { "getetag", "address-data" }, href = some } }, hear))
+			else steps.set_current_operation(dav.calendar_multiget(connection, { href = href(options.path), ["calendar-multiget"] = { prop = { "getetag", "calendar-data" }, href = some } }, hear)) end
 		end
 		go_on()
 	end
@@ -156,10 +156,10 @@ function M.cards(options)
 	-- Not every server has RFC 6578.
 	local can_sync = true
 	local function list_changes(known, told)
-		--: is(known, changes.Known); is(told, results.Told(changes.Changes(Card)))
+		--: is(known, changes.PreviousState); is(told, results.ResultCallback(changes.ChangeSet(Card)))
 		--: returns(Running)
-		local steps, new, listed = results.steps(), changes.none(true), {}
-		--: is(new, changes.Changes(Card)); is(listed, List(changes.Listed))
+		local steps, new, listed = results.create_operation_sequence(), changes.none(true), {}
+		--: is(new, changes.ChangeSet(Card)); is(listed, List(changes.StampedKey))
 		-- Whether that was only a part of it (RFC 6578, section 3.6).
 		local function take(answer)
 			--: is(answer, dav.DAV_multistatus)
@@ -169,12 +169,12 @@ function M.cards(options)
 				local own = response.href and response.href[1]
 				local path, status = path_of(own or ""), response.status or ""
 				if path == options.path or path .. "/" == options.path then is_part = is_part or status:find(" 507") ~= nil
-				elseif status:find(" 404") then new.gone[#new.gone + 1] = path
+				elseif status:find(" 404") then new.deleted_keys[#new.deleted_keys + 1] = path
 				else
 					for _, some in ipairs(response.propstat or {}) do
 						local tag = some.prop.getetag
 						if tag and some.status:find(" 2%d%d") then
-							local one = { key = path, stamp = tag } --: is(one, changes.Listed)
+							local one = { key = path, stamp = tag } --: is(one, changes.StampedKey)
 							listed[#listed + 1] = one
 						end
 					end
@@ -183,19 +183,19 @@ function M.cards(options)
 			return is_part
 		end
 		local function read()
-			steps.now(changes.compare(known, listed, told, function(same, others)
+			steps.set_current_operation(changes.compare(known, listed, told, function(same, others)
 				local paths = {}
 				--: is(paths, List(String))
 				for i, one in ipairs(others) do paths[i] = one.key end
-				new.same = same
+				new.unchanged_keys = same
 				read_all(steps, paths, told, function(all)
-					new.changed = all
-					told(results.done(new))
+					new.changed_items = all
+					told(results.success(new))
 				end)
 			end))
 		end
 		local function compare()
-			steps.now(dav.propfind(connection, { href = href(options.path), depth = "1", propfind = { prop = { "getetag" } } }, outcomes.expect(false, told, function(answer)
+			steps.set_current_operation(dav.propfind(connection, { href = href(options.path), depth = "1", propfind = { prop = { "getetag" } } }, outcomes.expect(false, told, function(answer)
 				--: is(answer, dav.DAV_multistatus)
 				take(answer)
 				read()
@@ -205,7 +205,7 @@ function M.cards(options)
 		local function ask(token, is_more)
 			--: is(token, String); is(is_more, Boolean)
 			--: returns()
-			steps.now(dav.sync_collection(connection, { href = href(options.path), ["sync-collection"] = { ["sync-token"] = token, ["sync-level"] = "1", prop = { "getetag" } } }, function(answer, outcome)
+			steps.set_current_operation(dav.sync_collection(connection, { href = href(options.path), ["sync-collection"] = { ["sync-token"] = token, ["sync-level"] = "1", prop = { "getetag" } } }, function(answer, outcome)
 				if outcome.is == "refused" then
 					-- A server may forget what it said long ago.
 					if token ~= "" then
@@ -215,14 +215,14 @@ function M.cards(options)
 					can_sync = false
 					return compare()
 				end
-				if not answer then return told(outcomes.trouble(outcome, false)) end
-				if not is_more then new.is_all = token == "" end
+				if not answer then return told(outcomes.error_result_from_outcome(outcome, false)) end
+				if not is_more then new.is_complete = token == "" end
 				new.token = answer["sync-token"] or ""
 				if take(answer) and new.token ~= "" and new.token ~= token then ask(new.token, true) else read() end
 			end))
 		end
 		if can_sync then ask(known.token, false) else compare() end
-		return steps.running
+		return steps.operation
 	end
 
 	return { list_changes = list_changes, list = function(wanted, told)
@@ -236,28 +236,28 @@ function M.cards(options)
 		return query({ name = wanted.component, ["time-range"] = range }, told)
 	end, find_one = function(key, told)
 		-- Another path would be none of these cards.
-		if key:sub(1, #options.path) ~= options.path or not key:find("^[^/]+$", #options.path + 1) then return results.later(options.tools, told, results.done(nil)) end
+		if key:sub(1, #options.path) ~= options.path or not key:find("^[^/]+$", #options.path + 1) then return results.deliver_later(options.tools, told, results.success(nil)) end
 		return dav.get(connection, { href = href(key) }, function(got, outcome)
-			if outcome.is == "refused" and (outcome.code == "404" or outcome.code == "410") then return told(results.done(nil)) end
-			if outcome.is ~= "answer" then return told(outcomes.trouble(outcome, false)) end
+			if outcome.is == "refused" and (outcome.code == "404" or outcome.code == "410") then return told(results.success(nil)) end
+			if outcome.is ~= "answer" then return told(outcomes.error_result_from_outcome(outcome, false)) end
 			local text, tag = got and got.content, got and got.etag
-			if text and tag then told(results.done(make(key, text, tag))) else told(results.failed("the server doesn't say which version it is")) end
+			if text and tag then told(results.success(make(key, text, tag))) else told(results.failed("the server doesn't say which version it is")) end
 		end)
 	end, list_parts = kind == "calendar" and function(uid, told)
 		return query({ name = "VTODO", ["prop-filter"] = { { name = "RELATED-TO", ["text-match"] = { [""] = uid } } } }, told)
-	end or nil, add = function(new, told)
+	end or nil, add_card = function(new, told)
 		-- What others called it can have anything in it.
 		return put(options.path .. new.uid:gsub("[^%w@._-]", "-"):sub(1, 200) .. ending, new.text, nil, told)
 	end, remove_all = function(told)
 		return dav.delete(connection, { href = href(options.path) }, function(_, outcome)
-			if outcome.is == "answer" then told(results.nothing) else told(outcomes.trouble(outcome, true)) end
+			if outcome.is == "answer" then told(results.success_without_value) else told(outcomes.error_result_from_outcome(outcome, true)) end
 		end)
 	end }
 end
 
 function M.collections(place, told)
 	--: is(place, Place)
-	--: is(told, results.Told(List(Collection)))
+	--: is(told, results.ResultCallback(List(Collection)))
 	--: returns(Running)
 	return dav.propfind(place.connection, { href = href(place.path), depth = "1", propfind = { prop = { "resourcetype", "displayname", "supported-calendar-component-set" } } }, outcomes.expect(false, told, function(answer)
 		--: is(answer, dav.DAV_multistatus)
@@ -280,16 +280,16 @@ function M.collections(place, told)
 				end
 			end
 		end
-		told(results.done(all))
+		told(results.success(all))
 	end))
 end
 
 -- Asks along the way that RFC 6764, section 6 says.
-function M.home(place, told)
+function M.find_home_set_path(place, told)
 	--: is(place, Place)
-	--: is(told, results.Told(String))
+	--: is(told, results.ResultCallback(String))
 	--: returns(Running)
-	local steps = results.steps()
+	local steps = results.create_operation_sequence()
 	local function ask(path, prop, next_)
 		--: is(path, String)
 		--: is(prop, String)
@@ -297,7 +297,7 @@ function M.home(place, told)
 		--: returns(Function({ Function({ Optional(String) }, {}) }, {}))
 		return function(found)
 			--: is(found, Function({ Optional(String) }, {}))
-			steps.now(dav.propfind(place.connection, { href = href(path), depth = "0", propfind = { prop = { prop } } }, outcomes.expect(false, told, function(answer)
+			steps.set_current_operation(dav.propfind(place.connection, { href = href(path), depth = "0", propfind = { prop = { prop } } }, outcomes.expect(false, told, function(answer)
 				--: is(answer, dav.DAV_multistatus)
 				for _, response in ipairs(answer.response or {}) do
 					for _, some in ipairs(response.propstat or {}) do
@@ -318,22 +318,22 @@ function M.home(place, told)
 			local all = own and own.href
 			return all and all[1]
 		end)(function(home)
-			if home then told(results.done(home)) else told(results.failed("the server doesn't say where its " .. (place.kind == "calendar" and "calendars" or "address books") .. " are")) end
+			if home then told(results.success(home)) else told(results.failed("the server doesn't say where its " .. (place.kind == "calendar" and "calendars" or "address books") .. " are")) end
 		end)
 	end)
-	return steps.running
+	return steps.operation
 end
 
 function M.add_collection(new, told)
 	--: is(new, NewCollection)
-	--: is(told, results.Told(String))
+	--: is(told, results.ResultCallback(String))
 	--: returns(Running)
 	local path = new.path .. new.folder_name .. "/"
 	local function hear(_, outcome)
-		--: is(outcome, services.Outcome)
+		--: is(outcome, services.CallOutcome)
 		--: returns()
-		if outcome.is == "answer" then return told(results.done(path)) end
-		told(outcomes.trouble(outcome, true))
+		if outcome.is == "answer" then return told(results.success(path)) end
+		told(outcomes.error_result_from_outcome(outcome, true))
 	end
 	if new.kind == "calendar" then
 		return dav.mkcalendar(new.connection, { href = href(path), mkcalendar = { set = { prop = { displayname = new.name, ["supported-calendar-component-set"] = { comp = { { name = new.component } } } } } } }, hear)

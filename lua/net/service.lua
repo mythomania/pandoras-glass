@@ -39,23 +39,23 @@ local M = {}
 --: Operation = { name = String, about = String, takes = types.Record, gives = types.Type, effect = OneOf("none", "once", "each", "unknown"), is_in_parts = Boolean, is_old = Boolean }
 -- gaps: what couldn't be understood of the description, or is missing in it.
 --: local Gap = schema.Gap
---: Service = { name = String, about = String, operations = List(Operation), names = types.Names, gaps = List(Gap) }
+--: Service = { name = String, description = String, operations = List(Operation), names = types.Names, gaps = List(Gap) }
 --: Answer = { is = "answer", value = Json, notes = List(String), more = Optional(Arguments) }
---: Refused = { is = "refused", code = String, why = String, value = Json }
---: NotNow = { is = "not now", why = String, after_ms = Optional(Number) }
---: Unclear = { is = "unclear", why = String }
---: Broken = { is = "broken", why = String }
+--: Refused = { is = "refused", code = String, error_message = String, value = Json }
+--: NotNow = { is = "not now", error_message = String, after_ms = Optional(Number) }
+--: Unclear = { is = "unclear", error_message = String }
+--: Broken = { is = "broken", error_message = String }
 --: Wrong = { is = "wrong", problems = List(String) }
 --: Stopped = { is = "stopped", was_sent = Boolean }
---: Outcome = OneOf(Answer, Refused, NotNow, Unclear, Broken, Wrong, Stopped)
---: Hearing = { ended = Function({ Outcome }, {}), part = Optional(Function({ Json }, {})), progress = Optional(Function({ Number, Optional(Number) }, {})) }
+--: CallOutcome = OneOf(Answer, Refused, NotNow, Unclear, Broken, Wrong, Stopped)
+--: Hearing = { on_ended = Function({ CallOutcome }, {}), on_partial_result = Optional(Function({ Json }, {})), progress = Optional(Function({ Number, Optional(Number) }, {})) }
 -- follow_progress: never there, as `progress` of Hearing tells it. So that a Call is a Running.
---: Call = { stop = Function({}, {}), follow_progress = Optional(Function({ Function({ results.Progress }, {}) }, {})) }
+--: Call = { cancel = Function({}, {}), follow_progress = Optional(Function({ Function({ results.Progress }, {}) }, {})) }
 --: There = { is = "there" }
---: Away = { is = "away", why = String, again_ms = Optional(Number) }
---: Changed = { is = "changed", what = String, value = Json }
---: Happening = OneOf(There, Away, Changed)
---: Connection = { about = Service, call = Function({ String, Arguments, Hearing }, { Call }), follow = Optional(Function({ Function({ Happening }, {}) }, { Function({}, {}) })), close = Optional(Function({}, {})) }
+--: Away = { is = "away", error_message = String, again_ms = Optional(Number) }
+--: Changed = { is = "changed", event_name = String, value = Json }
+--: ServiceEvent = OneOf(There, Away, Changed)
+--: Connection = { service_description = Service, call = Function({ String, Arguments, Hearing }, { Call }), follow = Optional(Function({ Function({ ServiceEvent }, {}) }, { Function({}, {}) })), close = Optional(Function({}, {})) }
 
 function M.operation(service, name)
 	--: is(service, Service)
@@ -67,14 +67,14 @@ function M.operation(service, name)
 	return nil
 end
 
-function M.checked(service, name, arguments)
+function M.check_arguments(service, name, arguments)
 	--: is(service, Service)
 	--: is(name, String)
 	--: is(arguments, Arguments)
 	--: returns(Optional(List(String)))
 	local operation = M.operation(service, name)
 	if not operation then return { "there is no " .. name } end
-	local problems = types.check({ is = "object", fields = arguments }, operation.takes, service.names)
+	local problems = types.validate_value({ is = "object", fields = arguments }, operation.takes, service.names)
 	return #problems > 0 and problems or nil
 end
 
@@ -82,7 +82,7 @@ function M.only(connection, names)
 	--: is(connection, Connection)
 	--: is(names, List(String))
 	--: returns(Connection)
-	local whole = connection.about
+	local whole = connection.service_description
 	local allowed, operations = {}, {}
 	--: is(allowed, Set(String))
 	--: is(operations, List(Operation))
@@ -93,7 +93,7 @@ function M.only(connection, names)
 		operations[#operations + 1] = operation
 	end
 	return {
-		about = { name = whole.name, about = whole.about, operations = operations, names = whole.names, gaps = whole.gaps },
+		service_description = { name = whole.name, description = whole.description, operations = operations, names = whole.names, gaps = whole.gaps },
 		call = function(name, arguments, hearing)
 			if not allowed[name] then error("this connection doesn't have " .. name) end
 			return connection.call(name, arguments, hearing)

@@ -28,8 +28,8 @@ return function(workshop, memory)
 			--: is(waiting, Map(Number, String))
 			--: is(asked, Optional(Function({ Optional(String) }, {})))
 			local bytes, ending, gave_up, result = 0, nil, nil, nil
-			--: is(ending, Optional(results.Told(files.File)))
-			--: is(gave_up, Optional(results.Told(results.Nothing)))
+			--: is(ending, Optional(results.ResultCallback(files.File)))
+			--: is(gave_up, Optional(results.ResultCallback(results.NoValue)))
 			--: is(result, Optional(results.Result(files.File)))
 			local function hand_over()
 				--: returns()
@@ -61,7 +61,7 @@ return function(workshop, memory)
 					finished(there)
 				elseif left then
 					gave_up = nil
-					left(results.nothing)
+					left(results.success_without_value)
 				end
 			end
 
@@ -94,9 +94,9 @@ return function(workshop, memory)
 				end, function()
 					if gave_up then return bench.tell({ is = "stopped" }) end
 					bench.find(name, function(file)
-						bench.steps.now(folders.add_copy(file, piece.place, function(copied)
+						bench.steps.set_current_operation(folders.add_copy(file, piece.place, function(copied)
 							if copied.is ~= "done" then return bench.tell(copied) end
-							bench.tell(results.done(copied.value.value.file))
+							bench.tell(results.success(copied.value.value.file))
 						end))
 					end)
 				end)
@@ -119,18 +119,18 @@ return function(workshop, memory)
 			end, is_full = function() return bytes > MOST_WAITING end, finish = function(finished)
 				is_done, ending = true, finished
 				hand_over()
-				if result then workshop.tools.wake(look_for_end, workshop.tools.now_ms()) end
+				if result then workshop.tools.schedule(look_for_end, workshop.tools.now_ms()) end
 			end, give_up = function(left)
 				is_done, gave_up = true, left
-				running.stop()
-				if result then workshop.tools.wake(look_for_end, workshop.tools.now_ms()) end
+				running.cancel()
+				if result then workshop.tools.schedule(look_for_end, workshop.tools.now_ms()) end
 			end }
 		end }, function(recorded)
 			if recorded.is ~= "done" then return told(recorded) end
 			if not is_clear then return told(recorded) end
-			local losses = {} --: is(losses, List(results.Loss))
+			local losses = {} --: is(losses, List(results.DataLoss))
 			for i, one in ipairs(recorded.value.losses) do losses[i] = one end
-			losses[#losses + 1] = { what = "what could be seen through its pictures", why = "H.264 has no opacity here. There's black behind them now" }
+			losses[#losses + 1] = { lost_item_description = "what could be seen through its pictures", reason = "H.264 has no opacity here. There's black behind them now" }
 			told(results.with_losses(recorded.value.value, losses))
 		end)
 	end }

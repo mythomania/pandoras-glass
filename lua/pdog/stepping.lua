@@ -70,7 +70,7 @@ local function written(n)
 	return ("%d"):format(n) .. groups
 end
 
-function M.says(steps, from, position)
+function M.format_position(steps, from, position)
 	--: is(steps, Stepping); is(from, Known); is(position, Optional(Number))
 	--: returns(String)
 	local at = position or steps.position and steps.position(from) or nil
@@ -96,10 +96,10 @@ function M.toolbar(steps, label, key, from, go, changed)
 		local new = { is = "button", id = id, sign = sign, label = bound and text .. " (" .. bound .. ")" or text } --: is(new, toolbars.Button)
 		return new
 	end
-	local out = { id = "items", label = "Items", is_idle_hidden = function() return false end, parts = function()
-		local parts = { button("previous_item", "step_back"), button("next_item", "step_forward") } --: is(parts, List(toolbars.Part))
+	local out = { id = "items", label = "Items", is_idle_hidden = function() return false end, list_items = function()
+		local parts = { button("previous_item", "step_back"), button("next_item", "step_forward") } --: is(parts, List(toolbars.ToolbarItem))
 		local now = from()
-		local says = M.says(steps, now, dragged)
+		local says = M.format_position(steps, now, dragged)
 		local count, grows = nil, false --: is(count, Optional(Number))
 		if steps.count then count, grows = steps.count() end
 		local go_to, position = steps.go, steps.position
@@ -113,7 +113,7 @@ function M.toolbar(steps, label, key, from, go, changed)
 				return max(1, min(total, floor(value * last + 0.5) + 1))
 			end
 			local glance = steps.glance
-			parts[#parts + 1] = { is = "slider", id = "item_position", label = "Position", value = function() return ((dragged or position(from()) or 1) - 1) / last end, text = function() return M.says(steps, from(), dragged) end, set = function(value, is_dragged)
+			parts[#parts + 1] = { is = "slider", id = "item_position", label = "Position", value = function() return ((dragged or position(from()) or 1) - 1) / last end, text = function() return M.format_position(steps, from(), dragged) end, set = function(value, is_dragged)
 				local to = at_of(value)
 				local before = dragged
 				dragged = is_dragged and to or nil
@@ -123,7 +123,7 @@ function M.toolbar(steps, label, key, from, go, changed)
 				if to ~= position(from()) then go_to(to, function(one) if one then go(one) end end) end
 			end, tip = glance and function(value) return { text = glance(at_of(value)) or "" } end or nil }
 		end
-		if says ~= "" then parts[#parts + 1] = { is = "text", id = "item_count", text = says, widest = count and M.says(steps, now, count) or says } end
+		if says ~= "" then parts[#parts + 1] = { is = "text", id = "item_count", text = says, widest = count and M.format_position(steps, now, count) or says } end
 		return parts
 	end } --: is(out, toolbars.Toolbar)
 	return out

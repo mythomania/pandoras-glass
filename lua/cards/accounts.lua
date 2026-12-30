@@ -20,20 +20,20 @@ local zones = require("times.zones")
 
 local M = {}
 
---: local Running = results.Running
---: extends(kept_calendars.Tools, kept_tasks.Tools)
---: Options = { tools = kept_calendars.Tools, connection = services.Connection, path = String, format = content_lines.Format, zones_of = fields.ZonesOf, here = zones.Zone, poll_ms = Number, my_addresses = List(String) }
---: BookOptions = { tools = kept_books.Tools, connection = services.Connection, path = String, format = content_lines.Format, poll_ms = Number }
+--: local Running = results.Operation
+--: extends(kept_calendars.CalendarDependencies, kept_tasks.TaskListDependencies)
+--: Options = { tools = kept_calendars.CalendarDependencies, connection = services.Connection, path = String, format = content_lines.Format, zones_of = fields.ZonesOf, here = zones.Zone, poll_ms = Number, my_addresses = List(String) }
+--: BookOptions = { tools = kept_books.AddressBookDependencies, connection = services.Connection, path = String, format = content_lines.Format, poll_ms = Number }
 
 local function list(place, component, told)
 	--: is(place, dav_cards.Place)
 	--: is(component, String)
-	--: is(told, results.Told(List(dav_cards.Collection)))
+	--: is(told, results.ResultCallback(List(dav_cards.Collection)))
 	--: returns(Running)
-	local steps = results.steps()
-	steps.now(dav_cards.home(place, function(home)
+	local steps = results.create_operation_sequence()
+	steps.set_current_operation(dav_cards.find_home_set_path(place, function(home)
 		if home.is ~= "done" then return told(home) end
-		steps.now(dav_cards.collections({ connection = place.connection, path = home.value, kind = place.kind }, function(listed)
+		steps.set_current_operation(dav_cards.collections({ connection = place.connection, path = home.value, kind = place.kind }, function(listed)
 			if listed.is ~= "done" then return told(listed) end
 			local some = {}
 			--: is(some, List(dav_cards.Collection))
@@ -42,24 +42,24 @@ local function list(place, component, told)
 				-- A server that says nothing takes all (RFC 4791, section 5.2.3).
 				if not components or not next(components) or components[component] then some[#some + 1] = one end
 			end
-			told(results.done(some))
+			told(results.success(some))
 		end))
 	end))
-	return steps.running
+	return steps.operation
 end
 local function add(place, random, component, name, told)
 	--: is(place, dav_cards.Place)
 	--: is(random, Function({ Number }, { String }))
 	--: is(component, String)
 	--: is(name, String)
-	--: is(told, results.Told(String))
+	--: is(told, results.ResultCallback(String))
 	--: returns(Running)
-	local steps = results.steps()
-	steps.now(dav_cards.home(place, function(home)
+	local steps = results.create_operation_sequence()
+	steps.set_current_operation(dav_cards.find_home_set_path(place, function(home)
 		if home.is ~= "done" then return told(home) end
-		steps.now(dav_cards.add_collection({ connection = place.connection, path = home.value, kind = place.kind, component = component, name = name, folder_name = hash.hex(random(8)) }, told))
+		steps.set_current_operation(dav_cards.add_collection({ connection = place.connection, path = home.value, kind = place.kind, component = component, name = name, folder_name = hash.hex(random(8)) }, told))
 	end))
-	return steps.running
+	return steps.operation
 end
 
 function M.calendars(options)
@@ -70,8 +70,8 @@ function M.calendars(options)
 		--: is(path, String)
 		--: is(name, String)
 		--: returns(calendars.Calendar)
-		return kept_calendars.calendar({ tools = options.tools, cards = dav_cards.cards({ tools = options.tools, connection = options.connection, path = path, kind = "calendar" }), format = options.format, zones_of = options.zones_of,
-			here = options.here, name = name, poll_ms = options.poll_ms, my_addresses = options.my_addresses })
+		return kept_calendars.calendar({ dependencies = options.tools, card_store = dav_cards.create_card_store({ tools = options.tools, connection = options.connection, path = path, kind = "calendar" }), format = options.format, zones_of = options.zones_of,
+			local_time_zone = options.here, name = name, poll_ms = options.poll_ms, my_addresses = options.my_addresses })
 	end
 	return { list_calendars = function(told)
 		return list(place, "VEVENT", function(listed)
@@ -79,10 +79,10 @@ function M.calendars(options)
 			local all = {}
 			--: is(all, List(calendars.Calendar))
 			for i, one in ipairs(listed.value) do all[i] = make(one.path, one.name) end
-			told(results.done(all))
+			told(results.success(all))
 		end)
 	end, add_calendar = function(name, told)
-		return add(place, options.tools.random, "VEVENT", name, function(added) if added.is == "done" then told(results.done(make(added.value, name))) else told(added) end end)
+		return add(place, options.tools.random, "VEVENT", name, function(added) if added.is == "done" then told(results.success(make(added.value, name))) else told(added) end end)
 	end }
 end
 
@@ -94,8 +94,8 @@ function M.tasks(options)
 		--: is(path, String)
 		--: is(name, String)
 		--: returns(tasks.TaskList)
-		return kept_tasks.task_list({ tools = options.tools, cards = dav_cards.cards({ tools = options.tools, connection = options.connection, path = path, kind = "calendar" }), format = options.format, zones_of = options.zones_of,
-			here = options.here, name = name, poll_ms = options.poll_ms })
+		return kept_tasks.task_list({ dependencies = options.tools, cards = dav_cards.create_card_store({ tools = options.tools, connection = options.connection, path = path, kind = "calendar" }), format = options.format, zones_of = options.zones_of,
+			local_time_zone = options.here, name = name, poll_ms = options.poll_ms })
 	end
 	return { list_task_lists = function(told)
 		return list(place, "VTODO", function(listed)
@@ -103,10 +103,10 @@ function M.tasks(options)
 			local all = {}
 			--: is(all, List(tasks.TaskList))
 			for i, one in ipairs(listed.value) do all[i] = make(one.path, one.name) end
-			told(results.done(all))
+			told(results.success(all))
 		end)
 	end, add_task_list = function(name, told)
-		return add(place, options.tools.random, "VTODO", name, function(added) if added.is == "done" then told(results.done(make(added.value, name))) else told(added) end end)
+		return add(place, options.tools.random, "VTODO", name, function(added) if added.is == "done" then told(results.success(make(added.value, name))) else told(added) end end)
 	end }
 end
 
@@ -118,7 +118,7 @@ function M.address_books(options)
 		--: is(path, String)
 		--: is(name, String)
 		--: returns(people.AddressBook)
-		return kept_books.address_book({ tools = options.tools, cards = dav_cards.cards({ tools = options.tools, connection = options.connection, path = path, kind = "contacts" }), format = options.format, name = name, poll_ms = options.poll_ms })
+		return kept_books.address_book({ dependencies = options.tools, card_store = dav_cards.create_card_store({ tools = options.tools, connection = options.connection, path = path, kind = "contacts" }), format = options.format, name = name, poll_ms = options.poll_ms })
 	end
 	return { list_address_books = function(told)
 		return list(place, "", function(listed)
@@ -126,10 +126,10 @@ function M.address_books(options)
 			local all = {}
 			--: is(all, List(people.AddressBook))
 			for i, one in ipairs(listed.value) do all[i] = make(one.path, one.name) end
-			told(results.done(all))
+			told(results.success(all))
 		end)
 	end, add_address_book = function(name, told)
-		return add(place, options.tools.random, "", name, function(added) if added.is == "done" then told(results.done(make(added.value, name))) else told(added) end end)
+		return add(place, options.tools.random, "", name, function(added) if added.is == "done" then told(results.success(make(added.value, name))) else told(added) end end)
 	end }
 end
 

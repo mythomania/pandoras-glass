@@ -7,7 +7,7 @@ local one_content = require("files.one_content")
 local results = require("results")
 
 --: Kind = OneOf("zstd", "xz", "bzip2")
---: Options = { tools = results.Tools, libarchive = libarchives.Libarchive }
+--: Options = { event_loop = results.EventLoop, libarchive = libarchives.Libarchive }
 
 -- Of RFC 8878, the .xz file format 1.2.1, and bzip2. What zstd lets anybody skip isn't looked for.
 local BEGINNINGS = { zstd = "\40\181\47\253", xz = "\253\55zXZ\0", bzip2 = "BZh" }
@@ -16,11 +16,11 @@ local BEGINNINGS = { zstd = "\40\181\47\253", xz = "\253\55zXZ\0", bzip2 = "BZh"
 return function(options, kind)
 	--: is(options, Options)
 	--: is(kind, Kind)
-	local tools, beginning = options.tools, BEGINNINGS[kind] or ""
+	local tools, beginning = options.event_loop, BEGINNINGS[kind] or ""
 	return one_content({ tools = tools, name = kind, recognize = function(file, told)
-		return file.read_part({ from_byte = 0, count_bytes = #beginning }, function(got) if got.is == "done" then told(results.done(got.value == beginning)) else told(got) end end)
+		return file.read_part({ from_byte = 0, count_bytes = #beginning }, function(got) if got.is == "done" then told(results.success(got.value == beginning)) else told(got) end end)
 	end, look = function(steps, file, fail, next_)
-		steps.now(file.read_part({ from_byte = 0, count_bytes = #beginning }, function(got)
+		steps.set_current_operation(file.read_part({ from_byte = 0, count_bytes = #beginning }, function(got)
 			if got.is ~= "done" then return fail(got) end
 			if got.value ~= beginning then return fail(results.failed("it isn't " .. kind .. " data")) end
 			local stream = entries(tools, function() return options.libarchive.read(file, nil, { "raw" }, { kind }) end)

@@ -30,7 +30,7 @@ local MOST = 256
 
 --: local Json = json.Json
 --: local Answer = reaching.Answer
---: local Running = results.Running
+--: local Running = results.Operation
 --: local Progress = results.Progress
 --: Hear = Function({ Answer }, {})
 --: Waiting = { ready = Function({}, {}), progress = Function({ Progress }, {}) }
@@ -82,7 +82,7 @@ local function look_after(self, call)
 	if call.question and not call.is_late and not call.answer then
 		self.all[call.key] = nil
 		local running = call.running
-		if running then running.stop() end
+		if running then running.cancel() end
 		return
 	end
 	if call.question or call.answer then
@@ -201,7 +201,7 @@ function Calls:stop(key)
 	--: returns()
 	local call = self.all[key]
 	local running = call and call.running
-	if running then running.stop() end
+	if running then running.cancel() end
 end
 
 function Calls:wait(key, waiting)
@@ -251,7 +251,7 @@ function Calls:turn()
 		if forgets_at and forgets_at <= now then
 			self.all[call.key] = nil
 			local running = call.running
-			if running then running.stop() end
+			if running then running.cancel() end
 		elseif forgets_at then next_time = next_time and math.min(next_time, forgets_at) or forgets_at end
 	end
 	local gone_at = self.used_at + KNOWN_MS
@@ -269,7 +269,7 @@ end
 function Calls:close()
 	for _, one in pairs(self.all) do
 		local running = one.running
-		if one.question and running then running.stop() end
+		if one.question and running then running.cancel() end
 	end
 	self.all = {}
 	self.reached:close()

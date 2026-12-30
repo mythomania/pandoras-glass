@@ -22,10 +22,10 @@ local things = require("ui.things")
 
 local M = {}
 
---: extends(drawings.Shown, shown.Large)
+--: extends(drawings.Shown, shown.LargeImage)
 --: Kind = OneOf("placed", "unplaced")
---: Reader = { kind_of = Function({ language.Doc, language.Inside }, { Optional(Kind) }), read = Function({ String }, { Optional(graphs.Found), Optional(String) }) }
-local readers = { { kind_of = comfyui.kind_of, read = comfyui.read } } --: is(readers, List(Reader))
+--: Reader = { kind_of = Function({ language.Doc, language.ContainerContent }, { Optional(Kind) }), read = Function({ String }, { Optional(graphs.ParsedGraph), Optional(String) }) }
+local readers = { { kind_of = comfyui.detect_format, read = comfyui.read } } --: is(readers, List(Reader))
 
 -- How deep a graph is looked for, and in how many entries.
 local DEEPEST, MOST = 4, 200
@@ -34,38 +34,38 @@ local LEVEL, ARROW = 1, 1.5
 -- Values with more bytes are below their name instead of beside it.
 local LONG = 24
 
---: Options = { around = around_.Around, graph = graphs.Graph, name = String, wrote = Function({}, {}) }
+--: Options = { around = around_.ViewerContext, graph = graphs.Graph, name = String, wrote = Function({}, {}) }
 -- part: of the node: "input", "output" or "value", with this index; nil: the node itself.
 --: Line = { key = String, node = graphs.Node, part = Optional(OneOf("input", "output", "value")), index = Number }
---: GraphView = { page = Function({ looks.Sheet, drawings.Colors, List(things.Thing) }, { things.Page }), large = Function({}, { Optional(shown.Large) }), plane = planes.Plane, ask = Function({}, {}), search = Function({}, {}), end_search = Function({}, { Boolean }), copy_value = Function({}, {}) }
+--: GraphView = { page = Function({ looks.Sheet, drawings.Colors, List(things.PageElement) }, { things.Page }), large = Function({}, { Optional(shown.LargeImage) }), plane = planes.Plane, ask = Function({}, {}), search = Function({}, {}), end_search = Function({}, { Boolean }), copy_value = Function({}, {}) }
 
 local function kind_at(doc, one)
 	--: is(doc, language.Doc); is(one, language.Entry)
 	--: returns(Optional(Kind))
-	if one.kind ~= "record" then return nil end
+	if one.node_type ~= "record" then return nil end
 	for _, reader in ipairs(readers) do
-		local kind = reader.kind_of(doc, doc.inside(one.value_from, one.key))
+		local kind = reader.kind_of(doc, doc.get_container_content(one.value_from, one.key))
 		if kind then return kind end
 	end
 	return nil
 end
 
-function M.find(doc, chain)
+function M.find_graph(doc, chain)
 	--: is(doc, language.Doc); is(chain, List(language.Entry))
 	--: returns(Optional(language.Entry))
 	for _, one in ipairs(chain) do if kind_at(doc, one) then return one end end
 	-- Breadth first, only through records.
-	local level, unplaced, left = { doc.inside(language.WHOLE, "") }, nil, MOST --: is(level, List(language.Inside)); is(unplaced, Optional(language.Entry))
+	local level, unplaced, left = { doc.get_container_content(language.WHOLE, "") }, nil, MOST --: is(level, List(language.ContainerContent)); is(unplaced, Optional(language.Entry))
 	for _ = 1, DEEPEST do
-		local next_level = {} --: is(next_level, List(language.Inside))
+		local next_level = {} --: is(next_level, List(language.ContainerContent))
 		for _, inside in ipairs(level) do
 			for i = 1, math.min(left, inside.count) do
 				local one = inside.entry(i)
 				left = left - 1
-				if not one or one.kind ~= "record" then continue end
+				if not one or one.node_type ~= "record" then continue end
 				local kind = kind_at(doc, one)
 				if kind == "placed" then return one end
-				if kind then unplaced = unplaced or one else next_level[#next_level + 1] = doc.inside(one.value_from, one.key) end
+				if kind then unplaced = unplaced or one else next_level[#next_level + 1] = doc.get_container_content(one.value_from, one.key) end
 			end
 		end
 		level = next_level
@@ -77,8 +77,8 @@ function M.read(doc, one)
 	--: is(doc, language.Doc); is(one, language.Entry)
 	--: returns(Optional(graphs.Graph), Optional(String))
 	for _, reader in ipairs(readers) do
-		if not reader.kind_of(doc, doc.inside(one.value_from, one.key)) then continue end
-		local found, why = reader.read(doc.between(one.value_from, one.value_to))
+		if not reader.kind_of(doc, doc.get_container_content(one.value_from, one.key)) then continue end
+		local found, why = reader.read(doc.get_text_range(one.value_from, one.value_to))
 		if not found then return nil, why end
 		return graphs.new(found), nil
 	end
@@ -93,7 +93,7 @@ local function rule_of(name, before, color)
 	--: is(name, String); is(before, Optional(Number)); is(color, Optional(looks.Color))
 	--: returns(looks.Rule)
 	local text = ("%s %s %s"):format(name, before or "", color and color.value or "")
-	local known = rules[text] or { name = name, before = before, color = color } --: is(known, looks.Rule)
+	local known = rules[text] or { name = name, padding_inline_start_rem = before, color = color } --: is(known, looks.Rule)
 	rules[text] = known
 	return known
 end
@@ -115,8 +115,8 @@ function M.new(o)
 		all[#all + 1], ports[port], linked[node] = link, all, ports
 	end
 	for _, link in ipairs(graph.links) do
-		link_at(link.from, "o" .. link.from_port, link)
-		link_at(link.to, "i" .. link.to_port, link)
+		link_at(link.source_node, "o" .. link.from_port, link)
+		link_at(link.target_node, "i" .. link.to_port, link)
 	end
 	local function links_of(line)
 		--: is(line, Line)
@@ -145,7 +145,7 @@ function M.new(o)
 			end
 			for i in ipairs(node.outputs) do add(node, "output", i) end
 		end
-		noted:wrote("lines")
+		noted:record_change("lines")
 	end
 	-- What was open when it was saved.
 	local active = choice.active
@@ -169,7 +169,7 @@ function M.new(o)
 	local function go_to(node, key)
 		--: is(node, graphs.Node); is(key, Optional(String))
 		--: returns()
-		choice:only({ key or "n" .. node.index })
+		choice:select_only({ key or "n" .. node.index })
 		plane:bring({ x = node.x, y = node.y, w = node.w, h = node.h })
 	end
 	-- Opens it so that as much as possible of what is in it is visible: a view scrolls to its active line, so first the last one is that, and then the node.
@@ -179,7 +179,7 @@ function M.new(o)
 		if open[node] then return end
 		toggle(node, true)
 		local key = "n" .. node.index
-		around.timers:after(0, function()
+		around.timers:schedule_after(0, function()
 			local last = index_of[key]
 			local line = last and lines[last]
 			while last do
@@ -190,7 +190,7 @@ function M.new(o)
 			if choice.active ~= key or not line or line.key == key then return end
 			local below = line.key
 			choice:activate(below)
-			around.timers:after(0, function() if choice.active == below then choice:activate(key) end end)
+			around.timers:schedule_after(0, function() if choice.active == below then choice:activate(key) end end)
 		end)
 	end
 	local function has_more(node)
@@ -221,7 +221,7 @@ function M.new(o)
 		--: returns(Optional(String), String)
 		local out, said = {}, nil --: is(out, List(String)); is(said, Optional(String))
 		for _, line in ipairs(lines) do
-			if not choice:has(line.key) then continue end
+			if not choice:is_key_selected(line.key) then continue end
 			local node, value = line.node, line.part == "value" and line.node.values[line.index] or nil
 			if value then
 				out[#out + 1], said = value.text, value.name or "value"
@@ -240,7 +240,7 @@ function M.new(o)
 
 	local list = nil --: is(list, Optional(lists.ListBox))
 	local function ask() if list then list:ask() end end
-	list = lists.new({ name = "Nodes", source = source, asked = around.kept:asking():of(source), choice = choice, open = function(keys)
+	list = lists.new({ name = "Nodes", source = source, source_queries = around.kept:get_item_queries():create_queries_for_source(source), choice = choice, open = function(keys)
 		local line = line_of(keys[1])
 		if not line then return end
 		if not line.part then
@@ -248,14 +248,14 @@ function M.new(o)
 			return open_whole(line.node)
 		end
 		local link = line.part ~= "value" and links_of(line)[1]
-		if link then go_to(line.part == "input" and link.from or link.to, nil) end
-	end, first = function(e)
+		if link then go_to(line.part == "input" and link.source_node or link.target_node, nil) end
+	end, on_key_before_list = function(e)
 		local line = line_of(choice.active)
 		if not line or e.ctrl or e.shift or e.alt then return false end
 		if e.key == "right" and not line.part and has_more(line.node) then
 			if not open[line.node] then open_whole(line.node) else
 				local below = lines[(index_of[line.key] or 0) + 1]
-				if below then choice:only({ below.key }) end
+				if below then choice:select_only({ below.key }) end
 			end
 		elseif e.key == "left" then
 			if line.part then go_to(line.node, nil) else toggle(line.node, false) end
@@ -263,19 +263,19 @@ function M.new(o)
 		return true
 	end, copy = function()
 		local text, said = copied()
-		if text then around.say("Copied: " .. said) end
+		if text then around.show_message("Copied: " .. said) end
 		return text
 	end, level = function(key)
 		local line = line_of(key)
 		if not line then return nil, nil end
 		local level = { level = line.part and 2 or 1, index = line.index, count = line.part and #line.node.values + #line.node.inputs + #line.node.outputs or #graph.nodes } --: is(level, controls.Level)
 		return level, not line.part and has_more(line.node) and open[line.node] == true or nil
-	end, pressed = function(key, p)
+	end, on_press_before_list = function(key, p)
 		local line = line_of(key)
 		if not line or line.part or p.shift or p.ctrl then return false end
-		if plane.pressed == key then
+		if plane.pressed_mark_key == key then
 			-- Pressed in the graph: show what is in it.
-			around.timers:after(0, function() open_whole(line.node) end)
+			around.timers:schedule_after(0, function() open_whole(line.node) end)
 			-- So that keys, such as those for copying, are about the node.
 			ask()
 			return false
@@ -298,7 +298,7 @@ function M.new(o)
 		for step = 0, count do
 			local node = graph.nodes[(from + step - 1) % count + 1]
 			if not node then break end
-			if (step > 0 or after < 0) and (node.title .. "\n" .. node.type):lower():find(wanted, 1, true) then return go_to(node, nil) end
+			if (step > 0 or after < 0) and (node.title .. "\n" .. node.node_type):lower():find(wanted, 1, true) then return go_to(node, nil) end
 			for i, value in ipairs(node.values) do
 				if step == 0 and i <= after or not ((value.name or "") .. "\n" .. value.text):lower():find(wanted, 1, true) then continue end
 				toggle(node, true)
@@ -306,8 +306,8 @@ function M.new(o)
 				return go_to(node, index_of["n" .. node.index .. "/value" .. i] and "n" .. node.index .. "/value" .. i or nil)
 			end
 		end
-		if now and not now.part and (now.node.title .. "\n" .. now.node.type):lower():find(wanted, 1, true) then return end
-		around.say("Not found")
+		if now and not now.part and (now.node.title .. "\n" .. now.node.node_type):lower():find(wanted, 1, true) then return end
+		around.show_message("Not found")
 	end
 	local function end_search()
 		--: returns(Boolean)
@@ -318,9 +318,9 @@ function M.new(o)
 		return true
 	end
 
-	local drawing, drawn_with, large, large_of = nil, nil, nil, nil --: is(drawing, Optional(drawings.Drawing)); is(drawn_with, Optional(drawings.Colors)); is(large, Optional(shown.Large)); is(large_of, Optional(graphs.Node))
-	local marks = {} --: is(marks, List(planes.Mark))
-	for i, node in ipairs(graph.nodes) do marks[i] = { key = "n" .. i, look = nil, states = nil, x = node.x, y = node.y, w = node.w, h = node.h } end
+	local drawing, drawn_with, large, large_of = nil, nil, nil, nil --: is(drawing, Optional(drawings.Drawing)); is(drawn_with, Optional(drawings.Colors)); is(large, Optional(shown.LargeImage)); is(large_of, Optional(graphs.Node))
+	local marks = {} --: is(marks, List(planes.PlaneMark))
+	for i, node in ipairs(graph.nodes) do marks[i] = { key = "n" .. i, style_rule = nil, states = nil, x = node.x, y = node.y, w = node.w, h = node.h } end
 
 	local function row_in(sheet)
 		--: is(sheet, looks.Sheet)
@@ -337,31 +337,31 @@ function M.new(o)
 			if not line then return out end
 			local node, part = line.node, line.part
 			if not part then
-				local children = {} --: is(children, List(things.Thing))
-				if has_more(node) then children[1] = { kind = "group", key = "mark", look = MARKED, children = { { kind = "text", key = "sign", look = sheet[open[node] and "open" or "closed"] or NONE, text = "" } } } end
-				children[#children + 1] = { kind = "text", key = "said", look = rule_of("said", nil, nil), text = node.title }
-				out[1] = { look = rule_of("name", nil, nil), thing = { kind = "group", key = "in", look = sheet["in"], children = children } }
+				local children = {} --: is(children, List(things.PageElement))
+				if has_more(node) then children[1] = { kind = "group", key = "mark", style_rule = MARKED, children = { { kind = "text", key = "sign", style_rule = sheet[open[node] and "open" or "closed"] or NONE, text = "" } } } end
+				children[#children + 1] = { kind = "text", key = "said", style_rule = rule_of("said", nil, nil), text = node.title }
+				out[1] = { style_rule = rule_of("name", nil, nil), page_element = { kind = "group", key = "in", style_rule = sheet["in"], children = children } }
 				local about = {} --: is(about, List(String))
-				if node.type ~= node.title then about[1] = node.type end
+				if node.node_type ~= node.title then about[1] = node.node_type end
 				if node.state then about[#about + 1] = node.state end
-				if #about > 0 then out[2] = { look = pale("value"), text = table.concat(about, " · ") } end
+				if #about > 0 then out[2] = { style_rule = pale("value"), text = table.concat(about, " · ") } end
 				return out
 			end
 			local name = rule_of("name", LEVEL + ARROW, nil)
 			if part == "value" then
 				local value = node.values[line.index]
 				if not value then return out end
-				local is_long = #value.text > LONG or graphs.long(value)
-				out[1] = { look = name, text = value.name or is_long and "" or tostring(line.index) }
-				if is_long and not value.name then out[1] = { look = rule_of("comment", LEVEL + ARROW, nil), text = value.text }
-				else out[2] = { look = is_long and rule_of("comment", LEVEL + ARROW + 0.75, nil) or rule_of("value", 0.75, nil), text = value.text } end
+				local is_long = #value.text > LONG or graphs.is_multiline(value)
+				out[1] = { style_rule = name, text = value.name or is_long and "" or tostring(line.index) }
+				if is_long and not value.name then out[1] = { style_rule = rule_of("comment", LEVEL + ARROW, nil), text = value.text }
+				else out[2] = { style_rule = is_long and rule_of("comment", LEVEL + ARROW + 0.75, nil) or rule_of("value", 0.75, nil), text = value.text } end
 				return out
 			end
 			local port, others = (part == "input" and node.inputs or node.outputs)[line.index], {} --: is(others, List(String))
-			for _, link in ipairs(links_of(line)) do others[#others + 1] = (part == "input" and link.from or link.to).title end
-			local type = port and port.type
-			out[1] = { look = rule_of("name", LEVEL + ARROW, (sheet.much or NONE).color), text = port and port.name or "" }
-			out[2] = { look = pale("value"), text = (#others > 0 and (part == "input" and "from " or "to ") .. table.concat(others, ", ") or "Not connected") .. (type and " · " .. type or "") }
+			for _, link in ipairs(links_of(line)) do others[#others + 1] = (part == "input" and link.source_node or link.target_node).title end
+			local type = port and port.data_type
+			out[1] = { style_rule = rule_of("name", LEVEL + ARROW, (sheet.much or NONE).color), text = port and port.name or "" }
+			out[2] = { style_rule = pale("value"), text = (#others > 0 and (part == "input" and "from " or "to ") .. table.concat(others, ", ") or "Not connected") .. (type and " · " .. type or "") }
 			return out
 		end
 	end
@@ -371,14 +371,14 @@ function M.new(o)
 	return { plane = plane, ask = ask, search = function()
 		local own = searched or fields.new({ text = "", now_ms = around.now_ms }, nil)
 		searched = own
-		own.on:select_all()
+		own.edited_text:select_all()
 		own:ask()
 		o.wrote()
 	end, end_search = end_search, copy_value = function()
 		local text, said = copied()
 		if not text then return end
 		around.copy(selections.text(text))
-		around.say("Copied: " .. said)
+		around.show_message("Copied: " .. said)
 	end, large = function()
 		local colors = drawn_with
 		if not colors then return nil end
@@ -390,13 +390,13 @@ function M.new(o)
 		if not large or large_of ~= node then large, large_of = own:showing(node), node end
 		return large
 	end, page = function(sheet, colors, top)
-		--: is(sheet, looks.Sheet); is(colors, drawings.Colors); is(top, List(things.Thing))
+		--: is(sheet, looks.Sheet); is(colors, drawings.Colors); is(top, List(things.PageElement))
 		if colors ~= drawn_with then drawing, large, drawn_with = nil, nil, colors end
-		local now, all = searched, {} --: is(all, List(things.Thing))
+		local now, all = searched, {} --: is(all, List(things.PageElement))
 		for i, one in ipairs(top) do all[i] = one end
-		if graph.left_out then all[#all + 1] = { kind = "text", key = "left_out", look = sheet.trouble, text = "Too large to show everything. Left out: " .. graph.left_out } end
+		if graph.omitted_content then all[#all + 1] = { kind = "text", key = "left_out", style_rule = sheet.trouble, text = "Too large to show everything. Left out: " .. graph.omitted_content } end
 		if now then
-			all[#all + 1] = { kind = "field", key = "search", label = "Find", field = now, search = true, done = function(how)
+			all[#all + 1] = { kind = "field", key = "search", label = "Find", field = now, search = true, on_editing_ended = function(how)
 				if how == "enter" then
 					find(now:text())
 					now:ask()
@@ -406,8 +406,8 @@ function M.new(o)
 		end
 		if not row or row_with ~= sheet then row, row_with = row_in(sheet), sheet end
 		local rows = row
-		return { title = o.name, look = sheet, top = all, main = { kind = "plane", key = "graph", label = o.name, w = graph.w, h = graph.h, picture = "graph", plane = plane, marks = marks, list = list },
-			side = { kind = "group", key = "outline", label = "Nodes", children = { { kind = "table", key = "nodes", look = sheet.table, row_look = sheet.row, name = "Nodes", columns = { { name = "Name" }, { name = "Value" } }, source = source, row = rows, list = list } } } }
+		return { title = o.name, style_sheet = sheet, top = all, main = { kind = "plane", key = "graph", label = o.name, w = graph.w, h = graph.h, picture = "graph", plane = plane, marks = marks, list = list },
+			sidebar = { kind = "group", key = "outline", label = "Nodes", children = { { kind = "table", key = "nodes", style_rule = sheet.table, row_look = sheet.row, name = "Nodes", columns = { { name = "Name" }, { name = "Value" } }, source = source, row = rows, list = list } } } }
 	end }
 end
 

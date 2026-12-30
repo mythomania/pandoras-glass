@@ -6,7 +6,7 @@ local founds = require("picture.metadata.found")
 local in_png = require("picture.metadata.in_png")
 local tiffs = require("picture.metadata.tiff")
 
-local number, part = bytes.number, bytes.part
+local number, part = bytes.number, bytes.read_byte_range
 local NEEDED = { VP8X = true, ["VP8 "] = true, VP8L = true, ALPH = true, ANIM = true, ANMF = true, ICCP = true } --: is(NEEDED, Set(String))
 -- Bits in the first byte of VP8X: which chunks there are.
 local HAS_XMP, HAS_EXIF, IS_ANIMATED = 4, 8, 2
@@ -49,16 +49,16 @@ return function(read_png_chunks)
 					found.width, found.height = found.width or size % 2 ^ 14 + 1, found.height or math.floor(size / 2 ^ 14) % 2 ^ 14 + 1
 				elseif kind == "VP8 " then
 					found.width, found.height = found.width or number(s, from + 6, 2, true) % 2 ^ 14, found.height or number(s, from + 8, 2, true) % 2 ^ 14
-				elseif kind == "ICCP" then founds.add(found, "icc", "Color profile", part(s, from, one.size))
-				elseif kind == "EXIF" then founds.add(found, "exif", "EXIF", (part(s, from, one.size):gsub("^Exif%z%z", "")))
-				elseif kind == "XMP " then founds.add(found, "xmp", "XMP", part(s, from, one.size))
+				elseif kind == "ICCP" then founds.add_block(found, "icc", "Color profile", part(s, from, one.size))
+				elseif kind == "EXIF" then founds.add_block(found, "exif", "EXIF", (part(s, from, one.size):gsub("^Exif%z%z", "")))
+				elseif kind == "XMP " then founds.add_block(found, "xmp", "XMP", part(s, from, one.size))
 				elseif kind == "PNGC" then
 					local inside = part(s, from, one.size)
 					read_png_chunks(found, inside, (in_png.chunks(inside, 1, function(why) founds.fail(found, "PNGC", why) end)))
-				elseif not NEEDED[kind] then founds.add(found, "other", "Chunk " .. bytes.text(kind), part(s, from, one.size)) end
+				elseif not NEEDED[kind] then founds.add_block(found, "other", "Chunk " .. bytes.text(kind), part(s, from, one.size)) end
 			end)
 		end
-		if ends <= #s then founds.add(found, "other", "Data after the image", s:sub(ends)) end
+		if ends <= #s then founds.add_block(found, "other", "Data after the image", s:sub(ends)) end
 	end, without = function(s, way)
 		--: is(s, String); is(way, Number)
 		local out = {} --: is(out, List(String))

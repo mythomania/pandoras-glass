@@ -10,8 +10,8 @@ local kinds, texts, walks, M = {}, {}, {}, {}
 
 function kinds.SaidText(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(facts.SaidText, facts.SaidText))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(facts.SaidText, facts.SaidText))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.SaidText(value)
 	--: is(value, facts.SaidText)
@@ -21,19 +21,19 @@ end
 
 function kinds.SaidThing(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(facts.SaidThing, facts.SaidThing))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(facts.SaidThing, facts.SaidThing))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.SaidThing(value)
 	--: is(value, facts.SaidThing)
 	--: returns(String)
-	return watching.fields("SaidThing", watching.field("name", watching.quoted(value.name)) .. watching.field("thing", texts.Fact(value.thing)))
+	return watching.fields("SaidThing", watching.field("name", watching.quoted(value.name)) .. watching.field("thing", texts.Fact(value.nested_item)))
 end
 
 function kinds.Said(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(facts.Said, facts.Said))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(facts.Said, facts.Said))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Said(value)
 	--: is(value, facts.Said)
@@ -44,11 +44,11 @@ end
 
 function kinds.Fact(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(facts.Fact, facts.Fact))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(facts.StructuredDataItem, facts.StructuredDataItem))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Fact(value)
-	--: is(value, facts.Fact)
+	--: is(value, facts.StructuredDataItem)
 	--: returns(String)
 	return watching.fields("Fact", watching.field("kinds", watching.list_text(watching.quoted)(value.kinds)) .. watching.field("properties", watching.list_text(texts.Said)(value.properties)))
 end

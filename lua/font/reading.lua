@@ -59,13 +59,13 @@ local WRONG = "its reader answered wrongly"
 --:   color = Function({ Number, Number, Number, Function({ Optional(Colored) }, {}) }, {}),
 --:   close = Function({}, {}),
 --: }
---: Reader = { open = Function({ String, Function({ Optional(Font), Optional(String) }, {}) }, {}) }
+--: FontReader = { open = Function({ String, Function({ Optional(Font), Optional(String) }, {}) }, {}) }
 --: Options = {
---:   start = Function({ processes.Work }, { Optional(processes.Process), Optional(String) }),
+--:   start = Function({ processes.SandboxedProcessOptions }, { Optional(processes.Process), Optional(String) }),
 --:   files = files.Files,
 --:   memory = memories.Memory,
 --:   root = String,
---:   wake = Function({ Function({}, {}), Optional(Number) }, {}),
+--:   schedule = Function({ Function({}, {}), Optional(Number) }, {}),
 --:   now_ms = Function({}, { Number }),
 --: }
 
@@ -108,7 +108,7 @@ local function new_font(o, process, file, count)
 		--: returns(memories.Doubles)
 		if not (size >= 0 and size <= MOST_DOUBLES) then error(WRONG, 0) end
 		local out = memory.Doubles(math.max(1, size))
-		if size > 0 and not process:read(0, out:part(0, size):bytes()) then error(WRONG, 0) end
+		if size > 0 and not process:read(0, out:subarray(0, size):bytes()) then error(WRONG, 0) end
 		return out
 	end
 
@@ -251,14 +251,14 @@ end
 
 function M.new(o)
 	--: is(o, Options)
-	--: returns(Reader)
+	--: returns(FontReader)
 	local reader = { open = function(path, told)
 		local file, why = o.files.open(path)
 		if not file then return told(nil, why or "it can't be read") end
 		local own = file
 		local size = own:size()
 		local work = { directory = o.root .. "/lua/", module = "font/work", libraries = { "harfbuzz" }, film = own, readable = { o.root .. "/data/brotli/dictionary.bin.gz" }, limits = { memory = MOST_MEMORY, file = MOST_FILE }, start_ms = START_MS }
-		--: is(work, processes.Work)
+		--: is(work, processes.SandboxedProcessOptions)
 		local process, cause = nil, nil --: is(process, Optional(processes.Process)); is(cause, Optional(String))
 		if size then process, cause = o.start(work) end
 		if not process then
@@ -277,7 +277,7 @@ function M.new(o)
 			told(nil, "it isn't a font file, or it's damaged")
 		end)
 	end }
-	--: is(reader, Reader)
+	--: is(reader, FontReader)
 	return reader
 end
 

@@ -18,7 +18,7 @@ local thing = require("pdog.thing")
 local timers = require("ui.timer")
 local controls = require("ui.control")
 
---: local Thing = thing.Thing
+--: local Thing = thing.Resource
 
 -- What is chosen has to stay so for this long until it's opened (ms), so that moving through a folder with the arrow keys opens nothing on the way.
 local SETTLED_MS = 120
@@ -46,47 +46,47 @@ local MOST_BELOW = 0.5
 local function line(list, w, h, args, status) list:fill(status.hovered and w / 2 - 1.5 or w / 2 - 0.5, 0, status.hovered and 3 or 1, h, args[1] or 0) end
 --: is(line, elements.Draw)
 
-local FULL = { widths = function() return 0, 0 end, place = function(children, room)
+local FULL = { measure_intrinsic_widths = function() return 0, 0 end, place_children = function(children, room)
 	for i = 1, children.count do
-		children.at(i):measure(room.w, room.h)
-		children.at(i):put(0, 0)
+		children.get_child(i):measure(room.w, room.h)
+		children.get_child(i):set_position(0, 0)
 	end
 	return room.w, room.h or 0
-end } --: is(FULL, elements.Arrange)
+end } --: is(FULL, elements.LayoutManager)
 -- The last child is at the lower edge: as high as it needs if is_tight is false, and MOST_BELOW of the height if it's true or if it needs more, which too_high() is then told.
 -- The others share the rest in a grid of cells that are as near to square as it goes.
 local function split(is_tight, too_high)
 	--: is(is_tight, Boolean); is(too_high, Function({}, {}))
-	--: returns(elements.Arrange)
-	local own = { widths = function() return 0, 0 end, place = function(children, room)
+	--: returns(elements.LayoutManager)
+	local own = { measure_intrinsic_widths = function() return 0, 0 end, place_children = function(children, room)
 		local w, h, count = room.w, room.h or 0, children.count - 1
-		local below, most = children.at(children.count), math.floor((room.h or 0) * MOST_BELOW)
+		local below, most = children.get_child(children.count), math.floor((room.h or 0) * MOST_BELOW)
 		local low = most
 		if not is_tight then
 			local _, needed = below:measure(w, nil)
 			if needed > most then too_high() else low = needed end
 		end
 		below:measure(w, low)
-		below:put(0, h - low)
+		below:set_position(0, h - low)
 		local high = math.max(0, h - low)
 		local columns = math.max(1, math.min(count, math.floor(math.sqrt(count * w / math.max(high, 1)) + 0.5)))
 		local lines = math.ceil(count / columns)
 		local cell_w, cell_h = math.floor(w / columns), math.floor(high / lines)
 		for i = 1, count do
 			local column = (i - 1) % columns
-			children.at(i):measure(cell_w, cell_h)
-			children.at(i):put((room.rtl and columns - 1 - column or column) * cell_w, math.floor((i - 1) / columns) * cell_h)
+			children.get_child(i):measure(cell_w, cell_h)
+			children.get_child(i):set_position((room.rtl and columns - 1 - column or column) * cell_w, math.floor((i - 1) / columns) * cell_h)
 		end
 		return w, h
-	end } --: is(own, elements.Arrange)
+	end } --: is(own, elements.LayoutManager)
 	return own
 end
 local EMPTY = { kind = "group", arrange = FULL, children = {} } --: is(EMPTY, elements.Element)
 
 return function(o)
-	--: is(o, presentations.Beside)
-	local options, side, noted = o.options, o.side, changes.new()
-	local all_timers = options.kept:timers()
+	--: is(o, presentations.SidePreviewContext)
+	local options, side, noted = o.main_window_options, o.preview_panel, changes.new()
+	local all_timers = options.ui_state:timers()
 	local dragged = nil --: is(dragged, Optional(Number))
 	-- currents: those that are shown, in the order of what is chosen. currents_at: their addresses, each followed by a line break.
 	local currents, currents_at = {}, "" --: is(currents, List(Current))
@@ -100,7 +100,7 @@ return function(o)
 		--: returns()
 		if text == says then return end
 		says = text
-		noted:wrote("says")
+		noted:record_change("says")
 	end
 	local function follow()
 		waiting = nil
@@ -110,23 +110,23 @@ return function(o)
 		for _, each in ipairs(currents) do before[each.at] = each end
 		local new = {} --: is(new, List({ thing = Thing, own = Current }))
 		for _, one in ipairs(wanted) do
-			local there = before[one.at]
+			local there = before[one.address]
 			if there then
-				before[one.at], all[#all + 1] = nil, there
+				before[one.address], all[#all + 1] = nil, there
 			else
-				local own = { at = one.at, one = nested.new({ person = o.person, is_quiet = true, window = o.window, close = o.close }), why = nil } --: is(own, Current)
+				local own = { at = one.address, one = nested.new({ person = o.person, is_quiet = true, window = o.window, close = o.close }), why = nil } --: is(own, Current)
 				new[#new + 1], all[#all + 1] = { thing = one, own = own }, own
 			end
 		end
 		currents, currents_at = all, wanted_at
 		for _, gone in pairs(before) do gone.one.close(false) end
-		noted:wrote("current")
+		noted:record_change("current")
 		for _, each in ipairs(new) do
 			local own = each.own
 			o.open(each.thing, own.one.presentation, function(is_open, why)
 				if is_open then return end
 				own.why = why
-				noted:wrote("current")
+				noted:record_change("current")
 			end)
 		end
 	end
@@ -134,17 +134,17 @@ return function(o)
 		--: is(all, List(Thing))
 		--: returns()
 		local ats = {} --: is(ats, List(String))
-		for i, one in ipairs(all) do ats[i] = one.at .. "\n" end
+		for i, one in ipairs(all) do ats[i] = one.address .. "\n" end
 		local at = table.concat(ats)
 		wanted = all
 		if at == wanted_at then return end
 		wanted_at = at
 		if is_tight then
 			is_tight = false
-			noted:wrote("tight")
+			noted:record_change("tight")
 		end
-		if waiting then all_timers:stop(waiting) end
-		waiting = all_timers:after(SETTLED_MS, follow)
+		if waiting then all_timers:cancel_timer(waiting) end
+		waiting = all_timers:schedule_after(SETTLED_MS, follow)
 	end
 	-- What is said of several: made again SETTLED_MS after anything of it was different, as moving through a folder with Shift and the arrow keys changes it at each step.
 	local facts, facts_due = nil, nil --: is(facts, Optional(Facts)); is(facts_due, Optional(timers.Timer))
@@ -152,23 +152,23 @@ return function(o)
 	local several_shown = nil --: is(several_shown, Optional(way.Several))
 	local function gather()
 		facts_due = nil
-		local ask = side.wide() and side.several
+		local ask = side.get_width_px() and side.several
 		local several = ask and ask()
 		facts = several and { count = several.count, summed = several.summed(), actions = o.actions() } or nil
-		noted:wrote("facts")
+		noted:record_change("facts")
 	end
 	local function gather_soon()
-		if facts_due then all_timers:stop(facts_due) end
-		facts_due = all_timers:after(SETTLED_MS, gather)
+		if facts_due then all_timers:cancel_timer(facts_due) end
+		facts_due = all_timers:schedule_after(SETTLED_MS, gather)
 	end
 
 	-- The window grows by the width of the preview, and gives that back afterwards if nobody has changed its size.
 	-- What it grew by is the window's (GREW in options.remembered: w: how wide it was then; by: of that, what it grew by; false: nothing), not this folder's: the next folder
 	-- that is shown in the window has it too, so that a preview there takes that room instead of more, and hiding one gives it back.
-	local was_shown = side.wide() ~= nil
+	local was_shown = side.get_width_px() ~= nil
 	local function grown()
 		--: returns(Optional({ w = Number, by = Number }))
-		local kept = options.remembered[GREW]
+		local kept = options.saved_presentation_state[GREW]
 		if type(kept) == "table" and kept.is == "object" then
 			local w, by = kept.fields.w, kept.fields.by
 			if type(w) == "number" and type(by) == "number" then return { w = w, by = by } end
@@ -189,7 +189,7 @@ return function(o)
 			if not last or not has_room then return end
 			by = -last.by
 		end
-		window.reshape(function(room)
+		window.move_and_resize(function(room)
 			local w = by < 0 and before_w + by or math.max(before_w, math.min(before_w + by, room.w))
 			if w == before_w then return nil end
 			if by > 0 then options.remember(GREW, { is = "object", fields = { w = w, by = w - before_w } }) end
@@ -203,54 +203,54 @@ return function(o)
 		--: returns(things.Page)
 		noted:read("says")
 		noted:read("facts")
-		local ask = side.wide() and side.several
+		local ask = side.get_width_px() and side.several
 		local several = ask and ask() or nil
 		if not is_whole then several_shown = several end
-		if not several then return { title = "", look = options.seen().unknown, top = {}, main = { kind = "text", key = "says", text = says } } end
+		if not several then return { title = "", style_sheet = options.get_theme().unknown, top = {}, main = { kind = "text", key = "says", text = says } } end
 		local look, now = several.look, facts
-		local children = {} --: is(children, List(things.Thing))
+		local children = {} --: is(children, List(things.PageElement))
 		local function whole()
 			--: returns(things.Page)
-			local all = { kind = "group", key = "several", look = look.several, children = children } --: is(all, things.Thing)
-			return { title = "", look = look, top = is_whole and { all } or {}, main = is_whole and { kind = "text", key = "nothing", text = "" } or all }
+			local all = { kind = "group", key = "several", style_rule = look.several, children = children } --: is(all, things.PageElement)
+			return { title = "", style_sheet = look, top = is_whole and { all } or {}, main = is_whole and { kind = "text", key = "nothing", text = "" } or all }
 		end
 		if not is_whole and several.count > MOST then children[1] = several.tiles() end
-		local said = { { kind = "text", key = "count", look = look.count, text = json.number(several.count) .. " items" } } --: is(said, List(things.Thing))
+		local said = { { kind = "text", key = "count", style_rule = look.count, text = json.number(several.count) .. " items" } } --: is(said, List(things.PageElement))
 		-- Until it has stayed the same for a moment, only how many they are is said.
 		if not now or now.count ~= several.count then
-			children[#children + 1] = { kind = "group", key = "facts", look = look.facts, children = said }
+			children[#children + 1] = { kind = "group", key = "facts", style_rule = look.facts, children = said }
 			return whole()
 		end
 		local summed = now.summed
-		if summed.kinds ~= "" then said[#said + 1] = { kind = "text", key = "kinds", look = look.kinds, text = summed.kinds } end
+		if summed.kinds ~= "" then said[#said + 1] = { kind = "text", key = "kinds", style_rule = look.kinds, text = summed.kinds } end
 		for i, line in ipairs(summed.lines) do
-			said[#said + 1] = { kind = "group", key = "fact " .. i, look = look.fact, children = { { kind = "text", key = "label", look = look.fact_label, text = line.label }, { kind = "text", key = "text", look = look.fact_text, text = line.text } } }
+			said[#said + 1] = { kind = "group", key = "fact " .. i, style_rule = look.fact, children = { { kind = "text", key = "label", style_rule = look.fact_label, text = line.label }, { kind = "text", key = "text", style_rule = look.fact_text, text = line.text } } }
 		end
-		children[#children + 1] = { kind = "group", key = "facts", look = look.facts, children = said }
+		children[#children + 1] = { kind = "group", key = "facts", style_rule = look.facts, children = said }
 		local unread = summed.unread
 		if #unread > 0 then
-			children[#children + 1] = { kind = "group", key = "unread", look = look.unread, children = { { kind = "text", key = "count", look = look.fact_label, text = #unread == 1 and "1 file not read" or json.number(#unread) .. " files not read" },
-				{ kind = "button", key = "read", look = look.action, text = "Read all", press = function() several.read(unread) end } } }
+			children[#children + 1] = { kind = "group", key = "unread", style_rule = look.unread, children = { { kind = "text", key = "count", style_rule = look.fact_label, text = #unread == 1 and "1 file not read" or json.number(#unread) .. " files not read" },
+				{ kind = "button", key = "read", style_rule = look.action, text = "Read all", press = function() several.read(unread) end } } }
 		end
-		local buttons = {} --: is(buttons, List(things.Thing))
+		local buttons = {} --: is(buttons, List(things.PageElement))
 		for i, one in ipairs(now.actions) do
 			local id = one.id
-			buttons[i] = { kind = "button", key = "do " .. id, look = look.action, states = one.is_destructive and { "destructive" } or nil, text = one.label, press = function() o.run(id) end }
+			buttons[i] = { kind = "button", key = "do " .. id, style_rule = look.action, states = one.is_destructive and { "destructive" } or nil, text = one.label, press = function() o.run(id) end }
 		end
-		if #buttons > 0 then children[#children + 1] = { kind = "group", key = "actions", look = look.actions, label = "Actions", children = buttons } end
+		if #buttons > 0 then children[#children + 1] = { kind = "group", key = "actions", style_rule = look.actions, label = "Actions", children = buttons } end
 		return whole()
 	end
 	-- Below several previews, where all of it has room. Another one than what scrolls, as that is never asked how high it would be.
-	local ground_whole = shown.new({ person = o.person, kept = keeping.new(nil), page = function() return page(true) end })
+	local ground_whole = shown.new({ person = o.person, ui_state = keeping.new(nil), page = function() return page(true) end })
 	local NEEDED = split(false, function()
-		all_timers:after(0, function()
+		all_timers:schedule_after(0, function()
 			if is_tight then return end
 			is_tight = true
-			noted:wrote("tight")
+			noted:record_change("tight")
 		end)
 	end)
 	local TIGHT = split(true, function() end)
-	local ground = shown.new({ person = o.person, kept = keeping.new(nil), page = function() return page(false) end, pictures = function(name)
+	local ground = shown.new({ person = o.person, ui_state = keeping.new(nil), page = function() return page(false) end, pictures = function(name)
 		local several = several_shown
 		return several and several.pictures(name)
 	end, documents = function(name)
@@ -262,51 +262,51 @@ return function(o)
 		--: returns(elements.Element)
 		noted:read("current")
 		noted:read("tight")
-		local chosen = o.things.chosen()
+		local chosen = o.contained_items.list_selected_resources()
 		-- Asked also for what it reads: this is described again when something of the chosen things is different.
 		local several = side.several and side.several() or nil
 		local count = several and several.count or many.count(chosen)
 		want(count <= MOST and chosen or {})
 		if count ~= 1 then tell(count == 0 and "Select an item to preview it" or json.number(count) .. " items") end
 		if count > 1 or facts then gather_soon() end
-		local says_part = elements.part("says", ground)
-		if #currents == 0 then return { kind = "group", arrange = FULL, clip = { border = 0, round = 0 }, children = { says_part } } end
+		local says_part = elements.create_part("says", ground)
+		if #currents == 0 then return { kind = "group", arrange = FULL, clip = { border = 0, corner_radius = 0 }, children = { says_part } } end
 		local children = {} --: is(children, List(elements.Element))
 		for i, each in ipairs(currents) do
 			local inside = each.one.element()
 			if #currents == 1 then
 				if each.why then tell(each.why) elseif count == 1 then tell("") end
-				return { kind = "group", arrange = FULL, clip = { border = 0, round = 0 }, children = { inside or says_part } }
+				return { kind = "group", arrange = FULL, clip = { border = 0, corner_radius = 0 }, children = { inside or says_part } }
 			end
-			children[i] = { kind = "group", arrange = FULL, clip = { border = 0, round = 0 }, children = { inside or EMPTY } }
+			children[i] = { kind = "group", arrange = FULL, clip = { border = 0, corner_radius = 0 }, children = { inside or EMPTY } }
 		end
-		children[#children + 1] = is_tight and says_part or elements.part("says_whole", ground_whole)
+		children[#children + 1] = is_tight and says_part or elements.create_part("says_whole", ground_whole)
 		return { kind = "group", arrange = is_tight and TIGHT or NEEDED, children = children }
 	end
 	local function width_in(w)
 		--: is(w, Number)
 		--: returns(Number)
-		return math.floor(math.max(math.min(LEAST, w / 2), math.min(dragged or side.wide() or 0, w - EDGE - math.min(LEAST, w / 2))))
+		return math.floor(math.max(math.min(LEAST, w / 2), math.min(dragged or side.get_width_px() or 0, w - EDGE - math.min(LEAST, w / 2))))
 	end
-	local arrange = { widths = function() return 0, 0 end, place = function(children, room)
+	local arrange = { measure_intrinsic_widths = function() return 0, 0 end, place_children = function(children, room)
 		local w, h, wide = room.w, room.h or 0, 0
-		local content, edge, preview = children.at(1), children.count > 1 and children.at(2) or nil, children.count > 2 and children.at(3) or nil
+		local content, edge, preview = children.get_child(1), children.count > 1 and children.get_child(2) or nil, children.count > 2 and children.get_child(3) or nil
 		if edge and preview then
 			wide = width_in(w)
 			preview:measure(wide, h)
-			preview:put(room.rtl and 0 or w - wide, 0)
+			preview:set_position(room.rtl and 0 or w - wide, 0)
 			edge:measure(EDGE, h)
-			edge:put(room.rtl and wide or w - wide - EDGE, 0)
+			edge:set_position(room.rtl and wide or w - wide - EDGE, 0)
 			wide = wide + EDGE
 		end
 		content:measure(w - wide, h)
-		content:put(room.rtl and wide or 0, 0)
+		content:set_position(room.rtl and wide or 0, 0)
 		return w, h
-	end } --: is(arrange, elements.Arrange)
+	end } --: is(arrange, elements.LayoutManager)
 	-- Another one for another width, as only that has it arranged again.
 	local function arrange_now()
-		--: returns(elements.Arrange)
-		return { widths = arrange.widths, place = arrange.place }
+		--: returns(elements.LayoutManager)
+		return { measure_intrinsic_widths = arrange.measure_intrinsic_widths, place_children = arrange.place_children }
 	end
 	local held_x = 0
 	-- Its own box moves along while it's dragged, so the pointer is where that is now, and as far from its left edge as it was pressed.
@@ -320,32 +320,32 @@ return function(o)
 		if not box then return end
 		local w, x = (window.size()), box.x + d.x - held_x
 		local wide = math.floor(math.max(LEAST, math.min(w - EDGE - LEAST, o.person.rtl and x or w - x - EDGE)) + 0.5)
-		if d.ends then
+		if d.is_end then
 			dragged = nil
 			if not d.start then side.set_wide(wide) end
 		else dragged = wide end
-		noted:wrote("wide")
+		noted:record_change("wide")
 	end
 	local function around(root)
 		--: is(root, Function({ String }, { elements.Element }))
 		--: returns(Function({ String }, { elements.Element }))
-		local content = elements.part("content", root)
+		local content = elements.create_part("content", root)
 		content.key = nil
 		return function()
 			noted:read("wide")
-			local wide = side.wide()
+			local wide = side.get_width_px()
 			if (wide ~= nil) ~= was_shown then
 				was_shown = wide ~= nil
-				all_timers:after(0, function() resize(wide or -1) end)
+				all_timers:schedule_after(0, function() resize(wide or -1) end)
 			end
 			local children = { content } --: is(children, List(elements.Element))
 			if wide then
-				children[2] = { kind = "group", key = "side_preview_edge", arrange = FULL, is = { role = "separator", name = "Width of the preview", cursor = "col_resize", stays = true, drag = drag }, children = { { kind = "drawing", w = 0, h = 0, draw = line, args = { options.seen().colors.line } } } }
-				children[3] = elements.part("side_preview", pane)
+				children[2] = { kind = "group", key = "side_preview_edge", arrange = FULL, is = { role = "separator", name = "Width of the preview", cursor = "col_resize", should_preserve_focus = true, drag = drag }, children = { { kind = "drawing", w = 0, h = 0, draw = line, args = { options.get_theme().colors.line } } } }
+				children[3] = elements.create_part("side_preview", pane)
 			elseif #currents > 0 or wanted_at ~= "" then
 				wanted, wanted_at = {}, ""
-				if waiting then all_timers:stop(waiting) end
-				waiting = all_timers:after(0, follow)
+				if waiting then all_timers:cancel_timer(waiting) end
+				waiting = all_timers:schedule_after(0, follow)
 			end
 			return { kind = "group", arrange = arrange_now(), children = children }
 		end

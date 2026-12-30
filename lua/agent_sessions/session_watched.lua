@@ -23,7 +23,7 @@ local watching = require("watching")
 --: Question = { text = watching.Content, choices = List(Choice), can_choose_several = Boolean }
 --: Chosen = {  }
 --: WaitForPermission = { is = "permission", does = Doing }
---: WaitForAnswer = { is = "question", questions = List(Question), answer = Optional(Function({ List(List(session.Chosen)), results.Told(results.Nothing) }, { results.Running })), decline_to_answer = Optional(Function({ results.Told(results.Nothing) }, { results.Running })) }
+--: WaitForAnswer = { is = "question", questions = List(Question), answer = Optional(Function({ List(List(session.Chosen)), results.ResultCallback(results.NoValue) }, { results.Operation })), decline_to_answer = Optional(Function({ results.ResultCallback(results.NoValue) }, { results.Operation })) }
 --: Wait = OneOf(WaitForPermission, WaitForAnswer)
 --: Waiting = { is = "waiting", waits_for = List(Wait) }
 --: State = OneOf(session.Idle, session.Working, Waiting, session.Ended)
@@ -33,31 +33,31 @@ local watching = require("watching")
 --: StateChanged = { is = "state", state = State }
 --: Happening = OneOf(Added, EntryChanged, Writing, StateChanged)
 --: About = { program_name = String, title = Optional(watching.Content), directory = Optional(String), model_name = Optional(String), started_at_unix_seconds = Optional(Number), changed_at_unix_seconds = Optional(Number) }
---: Session = { key = String, about = About, list_entries = Function({ results.Told(results.Part(session.Entry)) }, { results.Running }), find_usage = Optional(Function({ results.Told(session.Usage) }, { results.Running })), follow = Optional(Function({ results.Follower(session.Happening) }, { results.Running })), talk = Optional(session.Talk) }
---: Request = { does = Doing, why = Optional(watching.Content), who_asks = Optional(String), is_same_as = Function({ session.Request }, { Boolean }), hears_reason = Boolean, ways_to_allow = List(session.WayToAllow), refuse = Function({ results.Content(String), results.Told(results.Nothing) }, { results.Running }) }
+--: Session = { key = String, about = About, list_entries = Function({ results.ResultCallback(results.ListPage(session.Entry)) }, { results.Operation }), find_usage = Optional(Function({ results.ResultCallback(session.Usage) }, { results.Operation })), follow = Optional(Function({ results.Follower(session.Happening) }, { results.Operation })), talk = Optional(session.Talk) }
+--: Request = { does = Doing, why = Optional(watching.Content), who_asks = Optional(String), is_same_as = Function({ session.Request }, { Boolean }), hears_reason = Boolean, ways_to_allow = List(session.WayToAllow), refuse = Function({ results.Content(String), results.ResultCallback(results.NoValue) }, { results.Operation }) }
 --: Asked = { is = "asked", request = Request }
 --: Settled = { is = "settled", request = Request }
 --: Asking = OneOf(Asked, Settled)
 --: Started = { session = Session, permissions = session.Permissions }
---: WaitForAnswer_answer = { does = "session.WaitForAnswer.answer", on = WaitForAnswer, given = List(List(Chosen)), result = Optional(results.Result(results.Nothing)) }
---: WaitForAnswer_decline_to_answer = { does = "session.WaitForAnswer.decline_to_answer", on = WaitForAnswer, result = Optional(results.Result(results.Nothing)) }
+--: WaitForAnswer_answer = { does = "session.WaitForAnswer.answer", on = WaitForAnswer, given = List(List(Chosen)), result = Optional(results.Result(results.NoValue)) }
+--: WaitForAnswer_decline_to_answer = { does = "session.WaitForAnswer.decline_to_answer", on = WaitForAnswer, result = Optional(results.Result(results.NoValue)) }
 --: Talk_send_text = { does = "session.Talk.send_text", on = session.Talk, given = watching.Content, result = Optional(results.Result(Entry)) }
---: Talk_stop_working = { does = "session.Talk.stop_working", on = session.Talk, result = Optional(results.Result(results.Nothing)) }
---: Talk_end_session = { does = "session.Talk.end_session", on = session.Talk, result = Optional(results.Result(results.Nothing)) }
---: Session_list_entries = { does = "session.Session.list_entries", on = Session, part = Number, result = Optional(results.Result(watching.SomeOf(Entry))) }
+--: Talk_stop_working = { does = "session.Talk.stop_working", on = session.Talk, result = Optional(results.Result(results.NoValue)) }
+--: Talk_end_session = { does = "session.Talk.end_session", on = session.Talk, result = Optional(results.Result(results.NoValue)) }
+--: Session_list_entries = { does = "session.Session.list_entries", on = Session, part = Number, result = Optional(results.Result(watching.ObservedListPage(Entry))) }
 --: Session_find_usage = { does = "session.Session.find_usage", on = Session, result = Optional(results.Result(session.Usage)) }
---: Session_follow = { does = "session.Session.follow", on = Session, heard = Optional(watching.Heard(Happening)) }
---: WayToAllow_allow_it = { does = "session.WayToAllow.allow_it", on = session.WayToAllow, result = Optional(results.Result(results.Nothing)) }
---: Request_refuse = { does = "session.Request.refuse", on = Request, given = watching.Content, result = Optional(results.Result(results.Nothing)) }
---: Permissions_follow_requests = { does = "session.Permissions.follow_requests", on = session.Permissions, heard = Optional(watching.Heard(Asking)) }
---: SavedSessions_list_sessions = { does = "session.SavedSessions.list_sessions", on = session.SavedSessions, part = Number, result = Optional(results.Result(watching.SomeOf(Session))) }
+--: Session_follow = { does = "session.Session.follow", on = Session, heard = Optional(watching.SubscriptionEvent(Happening)) }
+--: WayToAllow_allow_it = { does = "session.WayToAllow.allow_it", on = session.WayToAllow, result = Optional(results.Result(results.NoValue)) }
+--: Request_refuse = { does = "session.Request.refuse", on = Request, given = watching.Content, result = Optional(results.Result(results.NoValue)) }
+--: Permissions_follow_requests = { does = "session.Permissions.follow_requests", on = session.Permissions, heard = Optional(watching.SubscriptionEvent(Asking)) }
+--: SavedSessions_list_sessions = { does = "session.SavedSessions.list_sessions", on = session.SavedSessions, part = Number, result = Optional(results.Result(watching.ObservedListPage(Session))) }
 --: SavedSessions_find_one = { does = "session.SavedSessions.find_one", on = session.SavedSessions, given = String, result = Optional(results.Result(Optional(Session))) }
 --: Agent_start_session = { does = "session.Agent.start_session", on = session.Agent, result = Optional(results.Result(Started)) }
---: Agent_list_running = { does = "session.Agent.list_running", on = session.Agent, part = Number, result = Optional(results.Result(watching.SomeOf(Started))) }
+--: Agent_list_running = { does = "session.Agent.list_running", on = session.Agent, part = Number, result = Optional(results.Result(watching.ObservedListPage(Started))) }
 --: Agent_go_on = { does = "session.Agent.go_on", on = session.Agent, given = Session, result = Optional(results.Result(Started)) }
 --: Agent_go_on_from = { does = "session.Agent.go_on_from", on = session.Agent, given = Entry, result = Optional(results.Result(Started)) }
 --: Call = OneOf(WaitForAnswer_answer, WaitForAnswer_decline_to_answer, Talk_send_text, Talk_stop_working, Talk_end_session, Session_list_entries, Session_find_usage, Session_follow, WayToAllow_allow_it, Request_refuse, Permissions_follow_requests, SavedSessions_list_sessions, SavedSessions_find_one, Agent_start_session, Agent_list_running, Agent_go_on, Agent_go_on_from)
---: Watcher = { began = watching.Began(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
+--: Watcher = { began = watching.CallStartedCallback(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
 --: Visitor = { Text = Optional(Function({ Text }, {})), Thought = Optional(Function({ Thought }, {})), Action = Optional(Function({ Action }, {})), Notice = Optional(Function({ Notice }, {})), Unknown = Optional(Function({ Unknown }, {})), WaitForAnswer = Optional(Function({ WaitForAnswer }, {})), Talk = Optional(Function({ session.Talk }, {})), Session = Optional(Function({ Session }, {})), WayToAllow = Optional(Function({ session.WayToAllow }, {})), Request = Optional(Function({ Request }, {})), Permissions = Optional(Function({ session.Permissions }, {})), SavedSessions = Optional(Function({ session.SavedSessions }, {})), Agent = Optional(Function({ session.Agent }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
@@ -94,14 +94,14 @@ end
 
 function kinds.Written(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(session.Written, Written))
+	--: returns(watching.ValueWrapper(session.Written, Written))
 	local function note(value)
 		--: is(value, session.Written)
 		--: returns(Written)
-		local own = { is = "written", path = value.path, content = watching.content(keeps(watcher, "Written.content")).note(value.content) } --: is(own, Written)
+		local own = { is = "written", path = value.path, content = watching.content(keeps(watcher, "Written.content")).create_observed_value(value.content) } --: is(own, Written)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.Written(value)
 	--: is(value, Written)
@@ -111,14 +111,14 @@ end
 
 function kinds.Part(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(session.Part, Part))
+	--: returns(watching.ValueWrapper(session.Part, Part))
 	local function note(value)
 		--: is(value, session.Part)
 		--: returns(Part)
-		local own = { old_text = watching.content(keeps(watcher, "Part.old_text")).note(value.old_text), new_text = watching.content(keeps(watcher, "Part.new_text")).note(value.new_text) } --: is(own, Part)
+		local own = { old_text = watching.content(keeps(watcher, "Part.old_text")).create_observed_value(value.old_text), new_text = watching.content(keeps(watcher, "Part.new_text")).create_observed_value(value.new_text) } --: is(own, Part)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.Part(value)
 	--: is(value, Part)
@@ -128,14 +128,14 @@ end
 
 function kinds.FileEdited(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(session.FileEdited, FileEdited))
+	--: returns(watching.ValueWrapper(session.FileEdited, FileEdited))
 	local function note(value)
 		--: is(value, session.FileEdited)
 		--: returns(FileEdited)
-		local own = { is = "edited", path = value.path, parts = watching.list(kinds.Part(watcher)).note(value.parts) } --: is(own, FileEdited)
+		local own = { is = "edited", path = value.path, parts = watching.list(kinds.Part(watcher)).create_observed_value(value.parts) } --: is(own, FileEdited)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.FileEdited(value)
 	--: is(value, FileEdited)
@@ -145,8 +145,8 @@ end
 
 function kinds.FileRemoved(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(session.FileRemoved, session.FileRemoved))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(session.FileRemoved, session.FileRemoved))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.FileRemoved(value)
 	--: is(value, session.FileRemoved)
@@ -156,8 +156,8 @@ end
 
 function kinds.FileMoved(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(session.FileMoved, session.FileMoved))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(session.FileMoved, session.FileMoved))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.FileMoved(value)
 	--: is(value, session.FileMoved)
@@ -167,16 +167,16 @@ end
 
 function kinds.FileChange(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(session.FileChange, FileChange))
+	--: returns(watching.ValueWrapper(session.FileChange, FileChange))
 	local function note(value)
 		--: is(value, session.FileChange)
 		--: returns(FileChange)
-		if value.is == "written" then return kinds.Written(watcher).note(value)
-		elseif value.is == "edited" then return kinds.FileEdited(watcher).note(value)
-		elseif value.is == "removed" then return kinds.FileRemoved(watcher).note(value)
-		else return kinds.FileMoved(watcher).note(value) end
+		if value.is == "written" then return kinds.Written(watcher).create_observed_value(value)
+		elseif value.is == "edited" then return kinds.FileEdited(watcher).create_observed_value(value)
+		elseif value.is == "removed" then return kinds.FileRemoved(watcher).create_observed_value(value)
+		else return kinds.FileMoved(watcher).create_observed_value(value) end
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.FileChange(value)
 	--: is(value, FileChange)
@@ -189,14 +189,14 @@ end
 
 function kinds.Runs(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(session.Runs, Runs))
+	--: returns(watching.ValueWrapper(session.Runs, Runs))
 	local function note(value)
 		--: is(value, session.Runs)
 		--: returns(Runs)
-		local own = { is = "runs", command = watching.content(keeps(watcher, "Runs.command")).note(value.command), directory = value.directory } --: is(own, Runs)
+		local own = { is = "runs", command = watching.content(keeps(watcher, "Runs.command")).create_observed_value(value.command), directory = value.directory } --: is(own, Runs)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.Runs(value)
 	--: is(value, Runs)
@@ -206,14 +206,14 @@ end
 
 function kinds.Changes(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(session.Changes, Changes))
+	--: returns(watching.ValueWrapper(session.Changes, Changes))
 	local function note(value)
 		--: is(value, session.Changes)
 		--: returns(Changes)
-		local own = { is = "changes", files = watching.list(kinds.FileChange(watcher)).note(value.files) } --: is(own, Changes)
+		local own = { is = "changes", files = watching.list(kinds.FileChange(watcher)).create_observed_value(value.files) } --: is(own, Changes)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.Changes(value)
 	--: is(value, Changes)
@@ -223,11 +223,11 @@ end
 
 function kinds.Delegates(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(session.Delegates, Delegates))
+	--: returns(watching.ValueWrapper(session.Delegates, Delegates))
 	local function note(value)
 		--: is(value, session.Delegates)
 		--: returns(Delegates)
-		local own = { is = "delegates", task = watching.content(keeps(watcher, "Delegates.task")).note(value.task), session = watching.optional(kinds.Session(watcher)).note(value.session) } --: is(own, Delegates)
+		local own = { is = "delegates", task = watching.content(keeps(watcher, "Delegates.task")).create_observed_value(value.task), session = watching.optional(kinds.Session(watcher)).create_observed_value(value.session) } --: is(own, Delegates)
 		return own
 	end
 	local function unwrap(value)
@@ -244,7 +244,7 @@ function kinds.Delegates(watcher)
 			session = watching.optional(kinds.Session(watcher)).wrap(value.session),
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, note = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
 end
 function texts.Delegates(value)
 	--: is(value, Delegates)
@@ -260,14 +260,14 @@ end
 
 function kinds.OtherDoing(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(session.OtherDoing, OtherDoing))
+	--: returns(watching.ValueWrapper(session.OtherDoing, OtherDoing))
 	local function note(value)
 		--: is(value, session.OtherDoing)
 		--: returns(OtherDoing)
-		local own = { is = "other", name = value.name, given = watching.content(keeps(watcher, "OtherDoing.given")).note(value.given) } --: is(own, OtherDoing)
+		local own = { is = "other", name = value.name, given = watching.content(keeps(watcher, "OtherDoing.given")).create_observed_value(value.given) } --: is(own, OtherDoing)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.OtherDoing(value)
 	--: is(value, OtherDoing)
@@ -277,14 +277,14 @@ end
 
 function kinds.Doing(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(session.Doing, Doing))
+	--: returns(watching.ValueWrapper(session.Doing, Doing))
 	local function note(value)
 		--: is(value, session.Doing)
 		--: returns(Doing)
-		if value.is == "runs" then return kinds.Runs(watcher).note(value)
-		elseif value.is == "changes" then return kinds.Changes(watcher).note(value)
-		elseif value.is == "delegates" then return kinds.Delegates(watcher).note(value)
-		else return kinds.OtherDoing(watcher).note(value) end
+		if value.is == "runs" then return kinds.Runs(watcher).create_observed_value(value)
+		elseif value.is == "changes" then return kinds.Changes(watcher).create_observed_value(value)
+		elseif value.is == "delegates" then return kinds.Delegates(watcher).create_observed_value(value)
+		else return kinds.OtherDoing(watcher).create_observed_value(value) end
 	end
 	local function unwrap(value)
 		--: is(value, session.Doing)
@@ -302,7 +302,7 @@ function kinds.Doing(watcher)
 		elseif value.is == "delegates" then return kinds.Delegates(watcher).wrap(value)
 		else return kinds.OtherDoing(watcher).wrap(value) end
 	end
-	return { wrap = wrap, unwrap = unwrap, note = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
 end
 function texts.Doing(value)
 	--: is(value, Doing)
@@ -324,8 +324,8 @@ end
 
 function kinds.Speaker(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(session.Speaker, session.Speaker))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(session.Speaker, session.Speaker))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Speaker(value)
 	--: is(value, session.Speaker)
@@ -335,8 +335,8 @@ end
 
 function kinds.How(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(session.How, session.How))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(session.How, session.How))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.How(value)
 	--: is(value, session.How)
@@ -346,11 +346,11 @@ end
 
 function kinds.Text(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(session.Text, Text))
+	--: returns(watching.ValueWrapper(session.Text, Text))
 	local function note(value)
 		--: is(value, session.Text)
 		--: returns(Text)
-		local own = { is = "text", by = value.by, text = watching.content(keeps(watcher, "Text.text")).note(value.text), at_unix_seconds = value.at_unix_seconds, can_go_on_from = value.can_go_on_from, is_same_as = value.is_same_as } --: is(own, Text)
+		local own = { is = "text", by = value.by, text = watching.content(keeps(watcher, "Text.text")).create_observed_value(value.text), at_unix_seconds = value.at_unix_seconds, can_go_on_from = value.can_go_on_from, is_same_as = value.is_same_as } --: is(own, Text)
 		if keeps(watcher, "Text.text") then Text_whole[own] = value end
 		return own
 	end
@@ -376,7 +376,7 @@ function kinds.Text(watcher)
 		Text_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
 end
 function texts.Text(value)
 	--: is(value, Text)
@@ -393,11 +393,11 @@ end
 
 function kinds.Thought(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(session.Thought, Thought))
+	--: returns(watching.ValueWrapper(session.Thought, Thought))
 	local function note(value)
 		--: is(value, session.Thought)
 		--: returns(Thought)
-		local own = { is = "thought", text = watching.content(keeps(watcher, "Thought.text")).note(value.text), at_unix_seconds = value.at_unix_seconds, can_go_on_from = value.can_go_on_from, is_same_as = value.is_same_as } --: is(own, Thought)
+		local own = { is = "thought", text = watching.content(keeps(watcher, "Thought.text")).create_observed_value(value.text), at_unix_seconds = value.at_unix_seconds, can_go_on_from = value.can_go_on_from, is_same_as = value.is_same_as } --: is(own, Thought)
 		if keeps(watcher, "Thought.text") then Thought_whole[own] = value end
 		return own
 	end
@@ -422,7 +422,7 @@ function kinds.Thought(watcher)
 		Thought_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
 end
 function texts.Thought(value)
 	--: is(value, Thought)
@@ -439,11 +439,11 @@ end
 
 function kinds.Action(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(session.Action, Action))
+	--: returns(watching.ValueWrapper(session.Action, Action))
 	local function note(value)
 		--: is(value, session.Action)
 		--: returns(Action)
-		local own = { is = "action", does = kinds.Doing(watcher).note(value.does), how = value.how, result = watching.optional(watching.content(keeps(watcher, "Action.result"))).note(value.result), at_unix_seconds = value.at_unix_seconds, can_go_on_from = value.can_go_on_from, is_same_as = value.is_same_as } --: is(own, Action)
+		local own = { is = "action", does = kinds.Doing(watcher).create_observed_value(value.does), how = value.how, result = watching.optional(watching.content(keeps(watcher, "Action.result"))).create_observed_value(value.result), at_unix_seconds = value.at_unix_seconds, can_go_on_from = value.can_go_on_from, is_same_as = value.is_same_as } --: is(own, Action)
 		if keeps(watcher, "About.title") and keeps(watcher, "Action.result") and keeps(watcher, "Delegates.task") and keeps(watcher, "OtherDoing.given") and keeps(watcher, "Part.new_text") and keeps(watcher, "Part.old_text") and keeps(watcher, "Runs.command") and keeps(watcher, "Written.content") then Action_whole[own] = value end
 		return own
 	end
@@ -470,7 +470,7 @@ function kinds.Action(watcher)
 		Action_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
 end
 function texts.Action(value)
 	--: is(value, Action)
@@ -488,11 +488,11 @@ end
 
 function kinds.Notice(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(session.Notice, Notice))
+	--: returns(watching.ValueWrapper(session.Notice, Notice))
 	local function note(value)
 		--: is(value, session.Notice)
 		--: returns(Notice)
-		local own = { is = "notice", text = watching.content(keeps(watcher, "Notice.text")).note(value.text), is_trouble = value.is_trouble, at_unix_seconds = value.at_unix_seconds, can_go_on_from = value.can_go_on_from, is_same_as = value.is_same_as } --: is(own, Notice)
+		local own = { is = "notice", text = watching.content(keeps(watcher, "Notice.text")).create_observed_value(value.text), is_trouble = value.is_trouble, at_unix_seconds = value.at_unix_seconds, can_go_on_from = value.can_go_on_from, is_same_as = value.is_same_as } --: is(own, Notice)
 		if keeps(watcher, "Notice.text") then Notice_whole[own] = value end
 		return own
 	end
@@ -518,7 +518,7 @@ function kinds.Notice(watcher)
 		Notice_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
 end
 function texts.Notice(value)
 	--: is(value, Notice)
@@ -535,11 +535,11 @@ end
 
 function kinds.Unknown(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(session.Unknown, Unknown))
+	--: returns(watching.ValueWrapper(session.Unknown, Unknown))
 	local function note(value)
 		--: is(value, session.Unknown)
 		--: returns(Unknown)
-		local own = { is = "unknown", called = value.called, text = watching.content(keeps(watcher, "Unknown.text")).note(value.text), at_unix_seconds = value.at_unix_seconds, can_go_on_from = value.can_go_on_from, is_same_as = value.is_same_as } --: is(own, Unknown)
+		local own = { is = "unknown", called = value.called, text = watching.content(keeps(watcher, "Unknown.text")).create_observed_value(value.text), at_unix_seconds = value.at_unix_seconds, can_go_on_from = value.can_go_on_from, is_same_as = value.is_same_as } --: is(own, Unknown)
 		if keeps(watcher, "Unknown.text") then Unknown_whole[own] = value end
 		return own
 	end
@@ -565,7 +565,7 @@ function kinds.Unknown(watcher)
 		Unknown_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
 end
 function texts.Unknown(value)
 	--: is(value, Unknown)
@@ -582,15 +582,15 @@ end
 
 function kinds.Entry(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(session.Entry, Entry))
+	--: returns(watching.ValueWrapper(session.Entry, Entry))
 	local function note(value)
 		--: is(value, session.Entry)
 		--: returns(Entry)
-		if value.is == "text" then return kinds.Text(watcher).note(value)
-		elseif value.is == "thought" then return kinds.Thought(watcher).note(value)
-		elseif value.is == "action" then return kinds.Action(watcher).note(value)
-		elseif value.is == "notice" then return kinds.Notice(watcher).note(value)
-		else return kinds.Unknown(watcher).note(value) end
+		if value.is == "text" then return kinds.Text(watcher).create_observed_value(value)
+		elseif value.is == "thought" then return kinds.Thought(watcher).create_observed_value(value)
+		elseif value.is == "action" then return kinds.Action(watcher).create_observed_value(value)
+		elseif value.is == "notice" then return kinds.Notice(watcher).create_observed_value(value)
+		else return kinds.Unknown(watcher).create_observed_value(value) end
 	end
 	local function unwrap(value)
 		--: is(value, session.Entry)
@@ -610,7 +610,7 @@ function kinds.Entry(watcher)
 		elseif value.is == "notice" then return kinds.Notice(watcher).wrap(value)
 		else return kinds.Unknown(watcher).wrap(value) end
 	end
-	return { wrap = wrap, unwrap = unwrap, note = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
 end
 function texts.Entry(value)
 	--: is(value, Entry)
@@ -634,14 +634,14 @@ end
 
 function kinds.Choice(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(session.Choice, Choice))
+	--: returns(watching.ValueWrapper(session.Choice, Choice))
 	local function note(value)
 		--: is(value, session.Choice)
 		--: returns(Choice)
-		local own = { text = watching.content(keeps(watcher, "Choice.text")).note(value.text), description = watching.content(keeps(watcher, "Choice.description")).note(value.description) } --: is(own, Choice)
+		local own = { text = watching.content(keeps(watcher, "Choice.text")).create_observed_value(value.text), description = watching.content(keeps(watcher, "Choice.description")).create_observed_value(value.description) } --: is(own, Choice)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.Choice(value)
 	--: is(value, Choice)
@@ -651,14 +651,14 @@ end
 
 function kinds.Question(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(session.Question, Question))
+	--: returns(watching.ValueWrapper(session.Question, Question))
 	local function note(value)
 		--: is(value, session.Question)
 		--: returns(Question)
-		local own = { text = watching.content(keeps(watcher, "Question.text")).note(value.text), choices = watching.list(kinds.Choice(watcher)).note(value.choices), can_choose_several = value.can_choose_several } --: is(own, Question)
+		local own = { text = watching.content(keeps(watcher, "Question.text")).create_observed_value(value.text), choices = watching.list(kinds.Choice(watcher)).create_observed_value(value.choices), can_choose_several = value.can_choose_several } --: is(own, Question)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.Question(value)
 	--: is(value, Question)
@@ -668,14 +668,14 @@ end
 
 function kinds.Chosen(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(session.Chosen, Chosen))
+	--: returns(watching.ValueWrapper(session.Chosen, Chosen))
 	local function note(value)
 		--: is(value, session.Chosen)
 		--: returns(Chosen)
 		local own = {  } --: is(own, Chosen)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.Chosen(_)
 	--: is(_, Chosen)
@@ -685,11 +685,11 @@ end
 
 function kinds.WaitForPermission(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(session.WaitForPermission, WaitForPermission))
+	--: returns(watching.ValueWrapper(session.WaitForPermission, WaitForPermission))
 	local function note(value)
 		--: is(value, session.WaitForPermission)
 		--: returns(WaitForPermission)
-		local own = { is = "permission", does = kinds.Doing(watcher).note(value.does) } --: is(own, WaitForPermission)
+		local own = { is = "permission", does = kinds.Doing(watcher).create_observed_value(value.does) } --: is(own, WaitForPermission)
 		return own
 	end
 	local function unwrap(value)
@@ -705,7 +705,7 @@ function kinds.WaitForPermission(watcher)
 			does = kinds.Doing(watcher).wrap(value.does),
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, note = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
 end
 function texts.WaitForPermission(value)
 	--: is(value, WaitForPermission)
@@ -721,11 +721,11 @@ end
 
 function kinds.WaitForAnswer(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(session.WaitForAnswer, WaitForAnswer))
+	--: returns(watching.ValueWrapper(session.WaitForAnswer, WaitForAnswer))
 	local function note(value)
 		--: is(value, session.WaitForAnswer)
 		--: returns(WaitForAnswer)
-		local own = { is = "question", questions = watching.list(kinds.Question(watcher)).note(value.questions), answer = value.answer, decline_to_answer = value.decline_to_answer } --: is(own, WaitForAnswer)
+		local own = { is = "question", questions = watching.list(kinds.Question(watcher)).create_observed_value(value.questions), answer = value.answer, decline_to_answer = value.decline_to_answer } --: is(own, WaitForAnswer)
 		if keeps(watcher, "Choice.description") and keeps(watcher, "Choice.text") and keeps(watcher, "Question.text") then WaitForAnswer_whole[own] = value end
 		return own
 	end
@@ -745,13 +745,13 @@ function kinds.WaitForAnswer(watcher)
 			is = "question",
 			questions = value.questions,
 			answer = own_answer and function(given, told)
-			local given_noted = watching.list(watching.list(kinds.Chosen(watcher))).note(given)
-			return watching.called(function(own_told) return own_answer(watching.list(watching.list(kinds.Chosen(watcher))).unwrap(given), own_told) end, watching.nothing, watcher.began, function(result)
+			local given_noted = watching.list(watching.list(kinds.Chosen(watcher))).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_answer(watching.list(watching.list(kinds.Chosen(watcher))).unwrap(given), own_told) end, watching.no_value, watcher.began, function(result)
 				local call = { does = "session.WaitForAnswer.answer", on = on(), given = given_noted, result = result } --: is(call, WaitForAnswer_answer)
 				return call
 			end)(told)
 		end or nil,
-			decline_to_answer = own_decline_to_answer and watching.called(own_decline_to_answer, watching.nothing, watcher.began, function(result)
+			decline_to_answer = own_decline_to_answer and watching.wrap_async_function(own_decline_to_answer, watching.no_value, watcher.began, function(result)
 				local call = { does = "session.WaitForAnswer.decline_to_answer", on = on(), result = result } --: is(call, WaitForAnswer_decline_to_answer)
 				return call
 			end) or nil,
@@ -760,7 +760,7 @@ function kinds.WaitForAnswer(watcher)
 		WaitForAnswer_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
 end
 function texts.WaitForAnswer(value)
 	--: is(value, WaitForAnswer)
@@ -777,12 +777,12 @@ end
 
 function kinds.Wait(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(session.Wait, Wait))
+	--: returns(watching.ValueWrapper(session.Wait, Wait))
 	local function note(value)
 		--: is(value, session.Wait)
 		--: returns(Wait)
-		if value.is == "permission" then return kinds.WaitForPermission(watcher).note(value)
-		else return kinds.WaitForAnswer(watcher).note(value) end
+		if value.is == "permission" then return kinds.WaitForPermission(watcher).create_observed_value(value)
+		else return kinds.WaitForAnswer(watcher).create_observed_value(value) end
 	end
 	local function unwrap(value)
 		--: is(value, session.Wait)
@@ -796,7 +796,7 @@ function kinds.Wait(watcher)
 		if value.is == "permission" then return kinds.WaitForPermission(watcher).wrap(value)
 		else return kinds.WaitForAnswer(watcher).wrap(value) end
 	end
-	return { wrap = wrap, unwrap = unwrap, note = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
 end
 function texts.Wait(value)
 	--: is(value, Wait)
@@ -814,8 +814,8 @@ end
 
 function kinds.Idle(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(session.Idle, session.Idle))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(session.Idle, session.Idle))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Idle(_)
 	--: is(_, session.Idle)
@@ -825,8 +825,8 @@ end
 
 function kinds.Working(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(session.Working, session.Working))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(session.Working, session.Working))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Working(_)
 	--: is(_, session.Working)
@@ -836,11 +836,11 @@ end
 
 function kinds.Waiting(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(session.Waiting, Waiting))
+	--: returns(watching.ValueWrapper(session.Waiting, Waiting))
 	local function note(value)
 		--: is(value, session.Waiting)
 		--: returns(Waiting)
-		local own = { is = "waiting", waits_for = watching.list(kinds.Wait(watcher)).note(value.waits_for) } --: is(own, Waiting)
+		local own = { is = "waiting", waits_for = watching.list(kinds.Wait(watcher)).create_observed_value(value.waits_for) } --: is(own, Waiting)
 		return own
 	end
 	local function unwrap(value)
@@ -856,7 +856,7 @@ function kinds.Waiting(watcher)
 			waits_for = watching.list(kinds.Wait(watcher)).wrap(value.waits_for),
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, note = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
 end
 function texts.Waiting(value)
 	--: is(value, Waiting)
@@ -872,8 +872,8 @@ end
 
 function kinds.Ended(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(session.Ended, session.Ended))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(session.Ended, session.Ended))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Ended(value)
 	--: is(value, session.Ended)
@@ -883,14 +883,14 @@ end
 
 function kinds.State(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(session.State, State))
+	--: returns(watching.ValueWrapper(session.State, State))
 	local function note(value)
 		--: is(value, session.State)
 		--: returns(State)
-		if value.is == "idle" then return kinds.Idle(watcher).note(value)
-		elseif value.is == "working" then return kinds.Working(watcher).note(value)
-		elseif value.is == "waiting" then return kinds.Waiting(watcher).note(value)
-		else return kinds.Ended(watcher).note(value) end
+		if value.is == "idle" then return kinds.Idle(watcher).create_observed_value(value)
+		elseif value.is == "working" then return kinds.Working(watcher).create_observed_value(value)
+		elseif value.is == "waiting" then return kinds.Waiting(watcher).create_observed_value(value)
+		else return kinds.Ended(watcher).create_observed_value(value) end
 	end
 	local function unwrap(value)
 		--: is(value, session.State)
@@ -908,7 +908,7 @@ function kinds.State(watcher)
 		elseif value.is == "waiting" then return kinds.Waiting(watcher).wrap(value)
 		else return kinds.Ended(watcher).wrap(value) end
 	end
-	return { wrap = wrap, unwrap = unwrap, note = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
 end
 function texts.State(value)
 	--: is(value, State)
@@ -930,11 +930,11 @@ end
 
 function kinds.Added(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(session.Added, Added))
+	--: returns(watching.ValueWrapper(session.Added, Added))
 	local function note(value)
 		--: is(value, session.Added)
 		--: returns(Added)
-		local own = { is = "added", entry = kinds.Entry(watcher).note(value.entry) } --: is(own, Added)
+		local own = { is = "added", entry = kinds.Entry(watcher).create_observed_value(value.entry) } --: is(own, Added)
 		return own
 	end
 	local function unwrap(value)
@@ -950,7 +950,7 @@ function kinds.Added(watcher)
 			entry = kinds.Entry(watcher).wrap(value.entry),
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, note = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
 end
 function texts.Added(value)
 	--: is(value, Added)
@@ -966,11 +966,11 @@ end
 
 function kinds.EntryChanged(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(session.EntryChanged, EntryChanged))
+	--: returns(watching.ValueWrapper(session.EntryChanged, EntryChanged))
 	local function note(value)
 		--: is(value, session.EntryChanged)
 		--: returns(EntryChanged)
-		local own = { is = "changed", entry = kinds.Entry(watcher).note(value.entry) } --: is(own, EntryChanged)
+		local own = { is = "changed", entry = kinds.Entry(watcher).create_observed_value(value.entry) } --: is(own, EntryChanged)
 		return own
 	end
 	local function unwrap(value)
@@ -986,7 +986,7 @@ function kinds.EntryChanged(watcher)
 			entry = kinds.Entry(watcher).wrap(value.entry),
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, note = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
 end
 function texts.EntryChanged(value)
 	--: is(value, EntryChanged)
@@ -1002,14 +1002,14 @@ end
 
 function kinds.Writing(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(session.Writing, Writing))
+	--: returns(watching.ValueWrapper(session.Writing, Writing))
 	local function note(value)
 		--: is(value, session.Writing)
 		--: returns(Writing)
-		local own = { is = "writing", is_thought = value.is_thought, piece = watching.content(keeps(watcher, "Writing.piece")).note(value.piece) } --: is(own, Writing)
+		local own = { is = "writing", is_thought = value.is_thought, piece = watching.content(keeps(watcher, "Writing.piece")).create_observed_value(value.piece) } --: is(own, Writing)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.Writing(value)
 	--: is(value, Writing)
@@ -1019,11 +1019,11 @@ end
 
 function kinds.StateChanged(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(session.StateChanged, StateChanged))
+	--: returns(watching.ValueWrapper(session.StateChanged, StateChanged))
 	local function note(value)
 		--: is(value, session.StateChanged)
 		--: returns(StateChanged)
-		local own = { is = "state", state = kinds.State(watcher).note(value.state) } --: is(own, StateChanged)
+		local own = { is = "state", state = kinds.State(watcher).create_observed_value(value.state) } --: is(own, StateChanged)
 		return own
 	end
 	local function unwrap(value)
@@ -1039,7 +1039,7 @@ function kinds.StateChanged(watcher)
 			state = kinds.State(watcher).wrap(value.state),
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, note = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
 end
 function texts.StateChanged(value)
 	--: is(value, StateChanged)
@@ -1055,14 +1055,14 @@ end
 
 function kinds.Happening(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(session.Happening, Happening))
+	--: returns(watching.ValueWrapper(session.Happening, Happening))
 	local function note(value)
 		--: is(value, session.Happening)
 		--: returns(Happening)
-		if value.is == "added" then return kinds.Added(watcher).note(value)
-		elseif value.is == "changed" then return kinds.EntryChanged(watcher).note(value)
-		elseif value.is == "writing" then return kinds.Writing(watcher).note(value)
-		else return kinds.StateChanged(watcher).note(value) end
+		if value.is == "added" then return kinds.Added(watcher).create_observed_value(value)
+		elseif value.is == "changed" then return kinds.EntryChanged(watcher).create_observed_value(value)
+		elseif value.is == "writing" then return kinds.Writing(watcher).create_observed_value(value)
+		else return kinds.StateChanged(watcher).create_observed_value(value) end
 	end
 	local function unwrap(value)
 		--: is(value, session.Happening)
@@ -1080,7 +1080,7 @@ function kinds.Happening(watcher)
 		elseif value.is == "writing" then return kinds.Writing(watcher).wrap(value)
 		else return kinds.StateChanged(watcher).wrap(value) end
 	end
-	return { wrap = wrap, unwrap = unwrap, note = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
 end
 function texts.Happening(value)
 	--: is(value, Happening)
@@ -1102,14 +1102,14 @@ end
 
 function kinds.About(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(session.About, About))
+	--: returns(watching.ValueWrapper(session.About, About))
 	local function note(value)
 		--: is(value, session.About)
 		--: returns(About)
-		local own = { program_name = value.program_name, title = watching.optional(watching.content(keeps(watcher, "About.title"))).note(value.title), directory = value.directory, model_name = value.model_name, started_at_unix_seconds = value.started_at_unix_seconds, changed_at_unix_seconds = value.changed_at_unix_seconds } --: is(own, About)
+		local own = { program_name = value.program_name, title = watching.optional(watching.content(keeps(watcher, "About.title"))).create_observed_value(value.title), directory = value.directory, model_name = value.model_name, started_at_unix_seconds = value.started_at_unix_seconds, changed_at_unix_seconds = value.changed_at_unix_seconds } --: is(own, About)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.About(value)
 	--: is(value, About)
@@ -1119,8 +1119,8 @@ end
 
 function kinds.Usage(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(session.Usage, session.Usage))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(session.Usage, session.Usage))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Usage(value)
 	--: is(value, session.Usage)
@@ -1130,7 +1130,7 @@ end
 
 function kinds.Talk(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(session.Talk, session.Talk))
+	--: returns(watching.ValueWrapper(session.Talk, session.Talk))
 	local function unwrap(value)
 		--: is(value, session.Talk)
 		--: returns(session.Talk)
@@ -1147,17 +1147,17 @@ function kinds.Talk(watcher)
 		local wrapped = {
 			hears_while_working = value.hears_while_working,
 			send_text = function(given, told)
-			local given_noted = watching.content(keeps(watcher, "Talk.send_text")).note(given)
-			return watching.called(function(own_told) return own_send_text(watching.content(keeps(watcher, "Talk.send_text")).unwrap(given), own_told) end, kinds.Entry(watcher), watcher.began, function(result)
+			local given_noted = watching.content(keeps(watcher, "Talk.send_text")).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_send_text(watching.content(keeps(watcher, "Talk.send_text")).unwrap(given), own_told) end, kinds.Entry(watcher), watcher.began, function(result)
 				local call = { does = "session.Talk.send_text", on = on(), given = given_noted, result = result } --: is(call, Talk_send_text)
 				return call
 			end)(told)
 		end,
-			stop_working = watching.called(own_stop_working, watching.nothing, watcher.began, function(result)
+			stop_working = watching.wrap_async_function(own_stop_working, watching.no_value, watcher.began, function(result)
 				local call = { does = "session.Talk.stop_working", on = on(), result = result } --: is(call, Talk_stop_working)
 				return call
 			end),
-			end_session = watching.called(own_end_session, watching.nothing, watcher.began, function(result)
+			end_session = watching.wrap_async_function(own_end_session, watching.no_value, watcher.began, function(result)
 				local call = { does = "session.Talk.end_session", on = on(), result = result } --: is(call, Talk_end_session)
 				return call
 			end),
@@ -1166,7 +1166,7 @@ function kinds.Talk(watcher)
 		Talk_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Talk(value)
 	--: is(value, session.Talk)
@@ -1183,11 +1183,11 @@ end
 
 function kinds.Session(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(session.Session, Session))
+	--: returns(watching.ValueWrapper(session.Session, Session))
 	local function note(value)
 		--: is(value, session.Session)
 		--: returns(Session)
-		local own = { key = value.key, about = kinds.About(watcher).note(value.about), list_entries = value.list_entries, find_usage = value.find_usage, follow = value.follow, talk = value.talk } --: is(own, Session)
+		local own = { key = value.key, about = kinds.About(watcher).create_observed_value(value.about), list_entries = value.list_entries, find_usage = value.find_usage, follow = value.follow, talk = value.talk } --: is(own, Session)
 		if keeps(watcher, "About.title") then Session_whole[own] = value end
 		return own
 	end
@@ -1207,15 +1207,15 @@ function kinds.Session(watcher)
 		local wrapped = {
 			key = value.key,
 			about = value.about,
-			list_entries = watching.listed(own_list_entries, kinds.Entry(watcher), watcher.began, function(part, result)
+			list_entries = watching.wrap_list_function(own_list_entries, kinds.Entry(watcher), watcher.began, function(part, result)
 				local call = { does = "session.Session.list_entries", on = on(), part = part, result = result } --: is(call, Session_list_entries)
 				return call
 			end, 1),
-			find_usage = own_find_usage and watching.called(own_find_usage, kinds.Usage(watcher), watcher.began, function(result)
+			find_usage = own_find_usage and watching.wrap_async_function(own_find_usage, kinds.Usage(watcher), watcher.began, function(result)
 				local call = { does = "session.Session.find_usage", on = on(), result = result } --: is(call, Session_find_usage)
 				return call
 			end) or nil,
-			follow = own_follow and watching.followed(own_follow, kinds.Happening(watcher), watcher.began, function(heard)
+			follow = own_follow and watching.observe_subscription(own_follow, kinds.Happening(watcher), watcher.began, function(heard)
 				local call = { does = "session.Session.follow", on = on(), heard = heard } --: is(call, Session_follow)
 				return call
 			end) or nil,
@@ -1225,7 +1225,7 @@ function kinds.Session(watcher)
 		Session_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
 end
 function texts.Session(value)
 	--: is(value, Session)
@@ -1243,7 +1243,7 @@ end
 
 function kinds.WayToAllow(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(session.WayToAllow, session.WayToAllow))
+	--: returns(watching.ValueWrapper(session.WayToAllow, session.WayToAllow))
 	local function unwrap(value)
 		--: is(value, session.WayToAllow)
 		--: returns(session.WayToAllow)
@@ -1258,7 +1258,7 @@ function kinds.WayToAllow(watcher)
 		local wrapped = {
 			allows_what = value.allows_what,
 			is_only_once = value.is_only_once,
-			allow_it = watching.called(own_allow_it, watching.nothing, watcher.began, function(result)
+			allow_it = watching.wrap_async_function(own_allow_it, watching.no_value, watcher.began, function(result)
 				local call = { does = "session.WayToAllow.allow_it", on = on(), result = result } --: is(call, WayToAllow_allow_it)
 				return call
 			end),
@@ -1267,7 +1267,7 @@ function kinds.WayToAllow(watcher)
 		WayToAllow_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.WayToAllow(value)
 	--: is(value, session.WayToAllow)
@@ -1284,11 +1284,11 @@ end
 
 function kinds.Request(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(session.Request, Request))
+	--: returns(watching.ValueWrapper(session.Request, Request))
 	local function note(value)
 		--: is(value, session.Request)
 		--: returns(Request)
-		local own = { does = kinds.Doing(watcher).note(value.does), why = watching.optional(watching.content(keeps(watcher, "Request.why"))).note(value.why), who_asks = value.who_asks, is_same_as = value.is_same_as, hears_reason = value.hears_reason, ways_to_allow = value.ways_to_allow, refuse = value.refuse } --: is(own, Request)
+		local own = { does = kinds.Doing(watcher).create_observed_value(value.does), why = watching.optional(watching.content(keeps(watcher, "Request.why"))).create_observed_value(value.why), who_asks = value.who_asks, is_same_as = value.is_same_as, hears_reason = value.hears_reason, ways_to_allow = value.ways_to_allow, refuse = value.refuse } --: is(own, Request)
 		if keeps(watcher, "About.title") and keeps(watcher, "Delegates.task") and keeps(watcher, "OtherDoing.given") and keeps(watcher, "Part.new_text") and keeps(watcher, "Part.old_text") and keeps(watcher, "Request.why") and keeps(watcher, "Runs.command") and keeps(watcher, "Written.content") then Request_whole[own] = value end
 		return own
 	end
@@ -1311,8 +1311,8 @@ function kinds.Request(watcher)
 			hears_reason = value.hears_reason,
 			ways_to_allow = watching.list(kinds.WayToAllow(watcher)).wrap(value.ways_to_allow),
 			refuse = function(given, told)
-			local given_noted = watching.content(keeps(watcher, "Request.refuse")).note(given)
-			return watching.called(function(own_told) return own_refuse(watching.content(keeps(watcher, "Request.refuse")).unwrap(given), own_told) end, watching.nothing, watcher.began, function(result)
+			local given_noted = watching.content(keeps(watcher, "Request.refuse")).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_refuse(watching.content(keeps(watcher, "Request.refuse")).unwrap(given), own_told) end, watching.no_value, watcher.began, function(result)
 				local call = { does = "session.Request.refuse", on = on(), given = given_noted, result = result } --: is(call, Request_refuse)
 				return call
 			end)(told)
@@ -1322,7 +1322,7 @@ function kinds.Request(watcher)
 		Request_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
 end
 function texts.Request(value)
 	--: is(value, Request)
@@ -1341,11 +1341,11 @@ end
 
 function kinds.Asked(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(session.Asked, Asked))
+	--: returns(watching.ValueWrapper(session.Asked, Asked))
 	local function note(value)
 		--: is(value, session.Asked)
 		--: returns(Asked)
-		local own = { is = "asked", request = kinds.Request(watcher).note(value.request) } --: is(own, Asked)
+		local own = { is = "asked", request = kinds.Request(watcher).create_observed_value(value.request) } --: is(own, Asked)
 		return own
 	end
 	local function unwrap(value)
@@ -1361,7 +1361,7 @@ function kinds.Asked(watcher)
 			request = kinds.Request(watcher).wrap(value.request),
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, note = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
 end
 function texts.Asked(value)
 	--: is(value, Asked)
@@ -1377,11 +1377,11 @@ end
 
 function kinds.Settled(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(session.Settled, Settled))
+	--: returns(watching.ValueWrapper(session.Settled, Settled))
 	local function note(value)
 		--: is(value, session.Settled)
 		--: returns(Settled)
-		local own = { is = "settled", request = kinds.Request(watcher).note(value.request) } --: is(own, Settled)
+		local own = { is = "settled", request = kinds.Request(watcher).create_observed_value(value.request) } --: is(own, Settled)
 		return own
 	end
 	local function unwrap(value)
@@ -1397,7 +1397,7 @@ function kinds.Settled(watcher)
 			request = kinds.Request(watcher).wrap(value.request),
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, note = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
 end
 function texts.Settled(value)
 	--: is(value, Settled)
@@ -1413,12 +1413,12 @@ end
 
 function kinds.Asking(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(session.Asking, Asking))
+	--: returns(watching.ValueWrapper(session.Asking, Asking))
 	local function note(value)
 		--: is(value, session.Asking)
 		--: returns(Asking)
-		if value.is == "asked" then return kinds.Asked(watcher).note(value)
-		else return kinds.Settled(watcher).note(value) end
+		if value.is == "asked" then return kinds.Asked(watcher).create_observed_value(value)
+		else return kinds.Settled(watcher).create_observed_value(value) end
 	end
 	local function unwrap(value)
 		--: is(value, session.Asking)
@@ -1432,7 +1432,7 @@ function kinds.Asking(watcher)
 		if value.is == "asked" then return kinds.Asked(watcher).wrap(value)
 		else return kinds.Settled(watcher).wrap(value) end
 	end
-	return { wrap = wrap, unwrap = unwrap, note = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
 end
 function texts.Asking(value)
 	--: is(value, Asking)
@@ -1450,7 +1450,7 @@ end
 
 function kinds.Permissions(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(session.Permissions, session.Permissions))
+	--: returns(watching.ValueWrapper(session.Permissions, session.Permissions))
 	local function unwrap(value)
 		--: is(value, session.Permissions)
 		--: returns(session.Permissions)
@@ -1463,7 +1463,7 @@ function kinds.Permissions(watcher)
 		local kept = {} --: is(kept, List(session.Permissions))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			follow_requests = watching.followed(own_follow_requests, kinds.Asking(watcher), watcher.began, function(heard)
+			follow_requests = watching.observe_subscription(own_follow_requests, kinds.Asking(watcher), watcher.began, function(heard)
 				local call = { does = "session.Permissions.follow_requests", on = on(), heard = heard } --: is(call, Permissions_follow_requests)
 				return call
 			end),
@@ -1472,7 +1472,7 @@ function kinds.Permissions(watcher)
 		Permissions_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Permissions(_)
 	--: is(_, session.Permissions)
@@ -1489,7 +1489,7 @@ end
 
 function kinds.SavedSessions(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(session.SavedSessions, session.SavedSessions))
+	--: returns(watching.ValueWrapper(session.SavedSessions, session.SavedSessions))
 	local function unwrap(value)
 		--: is(value, session.SavedSessions)
 		--: returns(session.SavedSessions)
@@ -1503,13 +1503,13 @@ function kinds.SavedSessions(watcher)
 		local kept = {} --: is(kept, List(session.SavedSessions))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			list_sessions = watching.listed(own_list_sessions, kinds.Session(watcher), watcher.began, function(part, result)
+			list_sessions = watching.wrap_list_function(own_list_sessions, kinds.Session(watcher), watcher.began, function(part, result)
 				local call = { does = "session.SavedSessions.list_sessions", on = on(), part = part, result = result } --: is(call, SavedSessions_list_sessions)
 				return call
 			end, 1),
 			find_one = function(given, told)
-			local given_noted = watching.text.note(given)
-			return watching.called(function(own_told) return own_find_one(watching.text.unwrap(given), own_told) end, watching.optional(kinds.Session(watcher)), watcher.began, function(result)
+			local given_noted = watching.text.create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_find_one(watching.text.unwrap(given), own_told) end, watching.optional(kinds.Session(watcher)), watcher.began, function(result)
 				local call = { does = "session.SavedSessions.find_one", on = on(), given = given_noted, result = result } --: is(call, SavedSessions_find_one)
 				return call
 			end)(told)
@@ -1519,7 +1519,7 @@ function kinds.SavedSessions(watcher)
 		SavedSessions_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.SavedSessions(_)
 	--: is(_, session.SavedSessions)
@@ -1536,11 +1536,11 @@ end
 
 function kinds.Started(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(session.Started, Started))
+	--: returns(watching.ValueWrapper(session.Started, Started))
 	local function note(value)
 		--: is(value, session.Started)
 		--: returns(Started)
-		local own = { session = kinds.Session(watcher).note(value.session), permissions = value.permissions } --: is(own, Started)
+		local own = { session = kinds.Session(watcher).create_observed_value(value.session), permissions = value.permissions } --: is(own, Started)
 		return own
 	end
 	local function unwrap(value)
@@ -1556,7 +1556,7 @@ function kinds.Started(watcher)
 			permissions = kinds.Permissions(watcher).wrap(value.permissions),
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, note = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
 end
 function texts.Started(value)
 	--: is(value, Started)
@@ -1573,7 +1573,7 @@ end
 
 function kinds.Agent(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(session.Agent, session.Agent))
+	--: returns(watching.ValueWrapper(session.Agent, session.Agent))
 	local function unwrap(value)
 		--: is(value, session.Agent)
 		--: returns(session.Agent)
@@ -1589,24 +1589,24 @@ function kinds.Agent(watcher)
 		local kept = {} --: is(kept, List(session.Agent))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			start_session = watching.called(own_start_session, kinds.Started(watcher), watcher.began, function(result)
+			start_session = watching.wrap_async_function(own_start_session, kinds.Started(watcher), watcher.began, function(result)
 				local call = { does = "session.Agent.start_session", on = on(), result = result } --: is(call, Agent_start_session)
 				return call
 			end),
-			list_running = watching.listed(own_list_running, kinds.Started(watcher), watcher.began, function(part, result)
+			list_running = watching.wrap_list_function(own_list_running, kinds.Started(watcher), watcher.began, function(part, result)
 				local call = { does = "session.Agent.list_running", on = on(), part = part, result = result } --: is(call, Agent_list_running)
 				return call
 			end, 1),
 			go_on = own_go_on and function(given, told)
-			local given_noted = kinds.Session(watcher).note(given)
-			return watching.called(function(own_told) return own_go_on(kinds.Session(watcher).unwrap(given), own_told) end, kinds.Started(watcher), watcher.began, function(result)
+			local given_noted = kinds.Session(watcher).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_go_on(kinds.Session(watcher).unwrap(given), own_told) end, kinds.Started(watcher), watcher.began, function(result)
 				local call = { does = "session.Agent.go_on", on = on(), given = given_noted, result = result } --: is(call, Agent_go_on)
 				return call
 			end)(told)
 		end or nil,
 			go_on_from = own_go_on_from and function(given, told)
-			local given_noted = kinds.Entry(watcher).note(given)
-			return watching.called(function(own_told) return own_go_on_from(kinds.Entry(watcher).unwrap(given), own_told) end, kinds.Started(watcher), watcher.began, function(result)
+			local given_noted = kinds.Entry(watcher).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_go_on_from(kinds.Entry(watcher).unwrap(given), own_told) end, kinds.Started(watcher), watcher.began, function(result)
 				local call = { does = "session.Agent.go_on_from", on = on(), given = given_noted, result = result } --: is(call, Agent_go_on_from)
 				return call
 			end)(told)
@@ -1616,7 +1616,7 @@ function kinds.Agent(watcher)
 		Agent_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Agent(_)
 	--: is(_, session.Agent)

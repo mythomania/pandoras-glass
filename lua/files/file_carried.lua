@@ -10,23 +10,23 @@ local property_carried = require("finding.property_carried")
 local VERSION = "09a960d0"
 local M = {}
 -- What each thing is that was given out, by its Entry; and in the page, where each came from.
-local Writing_of = weak.create() --: is(Writing_of, weak.Weak(carried.Entry, file.Writing))
-local Writing_at = weak.create() --: is(Writing_at, weak.Weak(file.Writing, String))
-local File_of = weak.create() --: is(File_of, weak.Weak(carried.Entry, file.File))
-local File_at = weak.create() --: is(File_at, weak.Weak(file.File, String))
+local Writing_of = weak.create() --: is(Writing_of, weak.WeakTable(carried.Entry, file.Writing))
+local Writing_at = weak.create() --: is(Writing_at, weak.WeakTable(file.Writing, String))
+local File_of = weak.create() --: is(File_of, weak.WeakTable(carried.Entry, file.File))
+local File_at = weak.create() --: is(File_at, weak.WeakTable(file.File, String))
 
 function M.Coming(_)
-	--: is(_, carried.Side)
-	--: returns(carried.Carried(file.Coming))
+	--: is(_, carried.Endpoint)
+	--: returns(carried.JsonCodec(file.ExpectedContentSize))
 	local function write(value, way)
-		--: is(value, file.Coming)
+		--: is(value, file.ExpectedContentSize)
 		--: is(way, String)
 		--: returns(String)
 		return "{" .. carried.join({ carried.field("size_bytes", carried.optional(carried.number).write(value.size_bytes, way .. "/size_bytes")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
-		--: returns(file.Coming)
+		--: returns(file.ExpectedContentSize)
 		local f = values.fields(value)
 		return { size_bytes = carried.optional(carried.number).read(f.size_bytes) }
 	end
@@ -38,8 +38,8 @@ function M.Coming(_)
 end
 
 function M.Range(_)
-	--: is(_, carried.Side)
-	--: returns(carried.Carried(file.Range))
+	--: is(_, carried.Endpoint)
+	--: returns(carried.JsonCodec(file.Range))
 	local function write(value, way)
 		--: is(value, file.Range)
 		--: is(way, String)
@@ -60,29 +60,29 @@ function M.Range(_)
 end
 
 function M.Writing(side)
-	--: is(side, carried.Side)
-	--: returns(carried.Carried(file.Writing))
+	--: is(side, carried.Endpoint)
+	--: returns(carried.JsonCodec(file.Writing))
 	local function write(value, way)
 		--: is(value, file.Writing)
 		--: is(way, String)
 		--: returns(String)
 		local at = Writing_at.get(value)
 		if at then return carried.reference(at, {  }) end
-		local calls = {} --: is(calls, Map(String, carried.Callable))
+		local calls = {} --: is(calls, Map(String, carried.RemoteMethod))
 		local own_write = value.write
-		calls["write"] = { does = "changes", call = function(given, own_way, hear)
+		calls["write"] = { side_effects = "changes", call = function(given, own_way, hear)
 			local own_given = carried.content.read(given)
-			return carried.give(function(told) return own_write(own_given, told) end, carried.nothing, own_way, hear)
+			return carried.give(function(told) return own_write(own_given, told) end, carried.no_value, own_way, hear)
 		end }
 		local own_finish = value.finish
-		calls["finish"] = { does = "changes", call = function(_, own_way, hear)
+		calls["finish"] = { side_effects = "changes", call = function(_, own_way, hear)
 			return carried.give(own_finish, M.File(side), own_way, hear)
 		end }
-		local own_give_up = value.give_up
-		calls["give_up"] = { does = "changes", call = function(_, own_way, hear)
-			return carried.give(own_give_up, carried.nothing, own_way, hear)
+		local own_give_up = value.cancel
+		calls["give_up"] = { side_effects = "changes", call = function(_, own_way, hear)
+			return carried.give(own_give_up, carried.no_value, own_way, hear)
 		end }
-		local entry = side.add(way, "files.file.Writing", carried.join({  }), calls)
+		local entry = side.register_object(way, "files.file.Writing", carried.join({  }), calls)
 		Writing_of.set(entry, value)
 		return entry.text
 	end
@@ -92,13 +92,13 @@ function M.Writing(side)
 		local f = values.fields(value)
 		local at = values.text(f.at)
 		if values.is_nil(f.can) then
-			local entry = side.find(at)
+			local entry = side.find_object(at)
 			return entry and Writing_of.get(entry) or values.wrong("Writing")
 		end
 		local own = {
-			write = function(given, told) return carried.ask(side, at, "write", "changes", carried.content.write(given, ""), carried.nothing, told) end,
+			write = function(given, told) return carried.ask(side, at, "write", "changes", carried.content.write(given, ""), carried.no_value, told) end,
 			finish = function(told) return carried.ask(side, at, "finish", "changes", nil, M.File(side), told) end,
-			give_up = function(told) return carried.ask(side, at, "give_up", "changes", nil, carried.nothing, told) end,
+			cancel = function(told) return carried.ask(side, at, "give_up", "changes", nil, carried.no_value, told) end,
 		} --: is(own, file.Writing)
 		Writing_at.set(own, at)
 		return own
@@ -111,86 +111,86 @@ function M.Writing(side)
 end
 
 function M.File(side)
-	--: is(side, carried.Side)
-	--: returns(carried.Carried(file.File))
+	--: is(side, carried.Endpoint)
+	--: returns(carried.JsonCodec(file.File))
 	local function write(value, way)
 		--: is(value, file.File)
 		--: is(way, String)
 		--: returns(String)
 		local at = File_at.get(value)
 		if at then return carried.reference(at, {  }) end
-		local calls = {} --: is(calls, Map(String, carried.Callable))
+		local calls = {} --: is(calls, Map(String, carried.RemoteMethod))
 		local own_read = value.read
-		calls["read"] = { does = "reads", lasts = true, call = function(_, own_way, hear)
+		calls["read"] = { side_effects = "reads", is_immutable = true, call = function(_, own_way, hear)
 			return carried.give(own_read, carried.content, own_way, hear)
 		end }
 		local own_read_part = value.read_part
-		calls["read_part"] = { does = "reads", call = function(given, own_way, hear)
+		calls["read_part"] = { side_effects = "reads", call = function(given, own_way, hear)
 			local own_given = M.Range(side).read(given)
 			return carried.give(function(told) return own_read_part(own_given, told) end, carried.content, own_way, hear)
 		end }
 		local own_replace = value.replace
 		if own_replace then
-			calls["replace"] = { does = "can repeat", destroys = true, call = function(given, own_way, hear)
+			calls["replace"] = { side_effects = "can repeat", destroys = true, call = function(given, own_way, hear)
 				local own_given = carried.content.read(given)
 				return carried.give(function(told) return own_replace(own_given, told) end, M.File(side), own_way, hear)
 			end }
 		end
 		local own_replace_in_pieces = value.replace_in_pieces
 		if own_replace_in_pieces then
-			calls["replace_in_pieces"] = { does = "changes", call = function(given, own_way, hear)
+			calls["replace_in_pieces"] = { side_effects = "changes", call = function(given, own_way, hear)
 				local own_given = M.Coming(side).read(given)
 				return carried.give(function(told) return own_replace_in_pieces(own_given, told) end, M.Writing(side), own_way, hear)
 			end }
 		end
 		local own_set_is_program = value.set_is_program
 		if own_set_is_program then
-			calls["set_is_program"] = { does = "can repeat", call = function(given, own_way, hear)
+			calls["set_is_program"] = { side_effects = "can repeat", call = function(given, own_way, hear)
 				local own_given = carried.boolean.read(given)
 				return carried.give(function(told) return own_set_is_program(own_given, told) end, M.File(side), own_way, hear)
 			end }
 		end
 		local own_set_changed_at = value.set_changed_at
 		if own_set_changed_at then
-			calls["set_changed_at"] = { does = "can repeat", call = function(given, own_way, hear)
+			calls["set_changed_at"] = { side_effects = "can repeat", call = function(given, own_way, hear)
 				local own_given = carried.number.read(given)
 				return carried.give(function(told) return own_set_changed_at(own_given, told) end, M.File(side), own_way, hear)
 			end }
 		end
 		local own_delete_everywhere = value.delete_everywhere
 		if own_delete_everywhere then
-			calls["delete_everywhere"] = { does = "can repeat", destroys = true, call = function(_, own_way, hear)
-				return carried.give(own_delete_everywhere, carried.nothing, own_way, hear)
+			calls["delete_everywhere"] = { side_effects = "can repeat", destroys = true, call = function(_, own_way, hear)
+				return carried.give(own_delete_everywhere, carried.no_value, own_way, hear)
 			end }
 		end
 		local own_list_properties = value.list_properties
 		if own_list_properties then
-			calls["list_properties"] = { does = "reads", call = function(_, own_way, hear)
+			calls["list_properties"] = { side_effects = "reads", call = function(_, own_way, hear)
 				return carried.give(own_list_properties, carried.list(property_carried.Property(side), side), own_way, hear)
 			end }
 		end
 		local own_set_property = value.set_property
 		if own_set_property then
-			calls["set_property"] = { does = "can repeat", call = function(given, own_way, hear)
+			calls["set_property"] = { side_effects = "can repeat", call = function(given, own_way, hear)
 				local own_given = property_carried.Property(side).read(given)
-				return carried.give(function(told) return own_set_property(own_given, told) end, carried.nothing, own_way, hear)
+				return carried.give(function(told) return own_set_property(own_given, told) end, carried.no_value, own_way, hear)
 			end }
 		end
 		local own_add_another_property = value.add_another_property
 		if own_add_another_property then
-			calls["add_another_property"] = { does = "can repeat", call = function(given, own_way, hear)
+			calls["add_another_property"] = { side_effects = "can repeat", call = function(given, own_way, hear)
 				local own_given = property_carried.Property(side).read(given)
-				return carried.give(function(told) return own_add_another_property(own_given, told) end, carried.nothing, own_way, hear)
+				return carried.give(function(told) return own_add_another_property(own_given, told) end, carried.no_value, own_way, hear)
 			end }
 		end
 		local own_remove_property = value.remove_property
 		if own_remove_property then
-			calls["remove_property"] = { does = "can repeat", destroys = true, call = function(given, own_way, hear)
+			calls["remove_property"] = { side_effects = "can repeat", destroys = true, call = function(given, own_way, hear)
 				local own_given = property_carried.Property(side).read(given)
-				return carried.give(function(told) return own_remove_property(own_given, told) end, carried.nothing, own_way, hear)
+				return carried.give(function(told) return own_remove_property(own_given, told) end, carried.no_value, own_way, hear)
 			end }
 		end
-		local entry = side.add(way, "files.file.File", carried.join({ carried.field("size_bytes", carried.optional(carried.number).write(value.size_bytes, way .. "/size_bytes")), carried.field("changed_at_unix_seconds", carried.optional(carried.number).write(value.changed_at_unix_seconds, way .. "/changed_at_unix_seconds")), carried.field("version", carried.optional(carried.text).write(value.version, way .. "/version")), carried.field("is_program", carried.optional(carried.boolean).write(value.is_program, way .. "/is_program")), carried.field("unpacks_before_bytes", carried.optional(carried.number).write(value.unpacks_before_bytes, way .. "/unpacks_before_bytes")), carried.field("loses_if_changed", carried.list(carried.loss, side).write(value.loses_if_changed, way .. "/loses_if_changed")), carried.field("is_size_needed_first", carried.optional(carried.boolean).write(value.is_size_needed_first, way .. "/is_size_needed_first")) }), calls)
+		local entry = side.register_object(way, "files.file.File", carried.join({ carried.field("size_bytes", carried.optional(carried.number).write(value.size_bytes, way .. "/size_bytes")), carried.field("changed_at_unix_seconds", carried.optional(carried.number).write(value.changed_at_unix_seconds, way .. "/changed_at_unix_seconds")), carried.field("version", carried.optional(carried.text).write(value.version, way .. "/version")), carried.field("is_program", carried.optional(carried.boolean).write(value.is_program, way .. "/is_program")), carried.field("unpacks_before_bytes", carried.optional(carried.number).write(value.unpacks_before_bytes, way .. "/unpacks_before_bytes")), carried.field("loses_if_changed", carried.list(carried.loss, side).write(value.data_losses_on_change, way .. "/loses_if_changed")), carried.field("is_size_needed_first", carried.optional(carried.boolean).write(value.is_size_needed_first, way .. "/is_size_needed_first")) }), calls)
 		File_of.set(entry, value)
 		return entry.text
 	end
@@ -200,7 +200,7 @@ function M.File(side)
 		local f = values.fields(value)
 		local at = values.text(f.at)
 		if values.is_nil(f.can) then
-			local entry = side.find(at)
+			local entry = side.find_object(at)
 			return entry and File_of.get(entry) or values.wrong("File")
 		end
 		local can = carried.names(f.can)
@@ -211,7 +211,7 @@ function M.File(side)
 			version = carried.optional(carried.text).read(f.version),
 			is_program = carried.optional(carried.boolean).read(f.is_program),
 			unpacks_before_bytes = carried.optional(carried.number).read(f.unpacks_before_bytes),
-			loses_if_changed = carried.list(carried.loss, side).read(f.loses_if_changed),
+			data_losses_on_change = carried.list(carried.loss, side).read(f.loses_if_changed),
 			read = function(told) return carried.ask(side, at, "read", "reads", nil, carried.content, told) end,
 			read_part = function(given, told) return carried.ask(side, at, "read_part", "reads", M.Range(side).write(given, ""), carried.content, told) end,
 			replace = can["replace"] and function(given, told) return carried.ask(side, at, "replace", "can repeat", carried.content.write(given, ""), M.File(side), told) end or nil,
@@ -219,11 +219,11 @@ function M.File(side)
 			is_size_needed_first = carried.optional(carried.boolean).read(f.is_size_needed_first),
 			set_is_program = can["set_is_program"] and function(given, told) return carried.ask(side, at, "set_is_program", "can repeat", carried.boolean.write(given, ""), M.File(side), told) end or nil,
 			set_changed_at = can["set_changed_at"] and function(given, told) return carried.ask(side, at, "set_changed_at", "can repeat", carried.number.write(given, ""), M.File(side), told) end or nil,
-			delete_everywhere = can["delete_everywhere"] and function(told) return carried.ask(side, at, "delete_everywhere", "can repeat", nil, carried.nothing, told) end or nil,
+			delete_everywhere = can["delete_everywhere"] and function(told) return carried.ask(side, at, "delete_everywhere", "can repeat", nil, carried.no_value, told) end or nil,
 			list_properties = can["list_properties"] and function(told) return carried.ask(side, at, "list_properties", "reads", nil, carried.list(property_carried.Property(side), side), told) end or nil,
-			set_property = can["set_property"] and function(given, told) return carried.ask(side, at, "set_property", "can repeat", property_carried.Property(side).write(given, ""), carried.nothing, told) end or nil,
-			add_another_property = can["add_another_property"] and function(given, told) return carried.ask(side, at, "add_another_property", "can repeat", property_carried.Property(side).write(given, ""), carried.nothing, told) end or nil,
-			remove_property = can["remove_property"] and function(given, told) return carried.ask(side, at, "remove_property", "can repeat", property_carried.Property(side).write(given, ""), carried.nothing, told) end or nil,
+			set_property = can["set_property"] and function(given, told) return carried.ask(side, at, "set_property", "can repeat", property_carried.Property(side).write(given, ""), carried.no_value, told) end or nil,
+			add_another_property = can["add_another_property"] and function(given, told) return carried.ask(side, at, "add_another_property", "can repeat", property_carried.Property(side).write(given, ""), carried.no_value, told) end or nil,
+			remove_property = can["remove_property"] and function(given, told) return carried.ask(side, at, "remove_property", "can repeat", property_carried.Property(side).write(given, ""), carried.no_value, told) end or nil,
 		} --: is(own, file.File)
 		File_at.set(own, at)
 		return own

@@ -30,7 +30,7 @@ local M = {}
 local Named = {}
 Named.__index = Named
 function Named:names()
-	--: returns(List(font_names.Name))
+	--: returns(List(font_names.NameRecord))
 	return self.all
 end
 function Named:meta(_)
@@ -90,8 +90,8 @@ end
 
 function M.names(bytes)
 	--: is(bytes, String)
-	--: returns(List(font_names.Name))
-	local out, count, texts_at = {}, u16(bytes, 2), u16(bytes, 4) --: is(out, List(font_names.Name))
+	--: returns(List(font_names.NameRecord))
+	local out, count, texts_at = {}, u16(bytes, 2), u16(bytes, 4) --: is(out, List(font_names.NameRecord))
 	if not count or not texts_at then return out end
 	for i = 0, count - 1 do
 		local at = 6 + i * 12
@@ -133,15 +133,15 @@ function M.find_by(o, others)
 	--: returns(file_finding.ReadProperties)
 	local inflater = inflate(o.memory)
 	local function read(file, name, told)
-		--: is(file, files.File); is(name, Optional(String)); is(told, results.Told(Optional(List(property.Property))))
-		if not name or kinds.of(name) ~= "font" then return others.read(file, name, told) end
-		local steps = results.steps()
-		local nothing = results.done(nil) --: is(nothing, results.Result(Optional(List(property.Property))))
+		--: is(file, files.File); is(name, Optional(String)); is(told, results.ResultCallback(Optional(List(property.Property))))
+		if not name or kinds.category_id_from_file_name(name) ~= "font" then return others.read(file, name, told) end
+		local steps = results.create_operation_sequence()
+		local nothing = results.success(nil) --: is(nothing, results.Result(Optional(List(property.Property))))
 		-- Without them, the file can still be found by its name.
 		local function part(from, count, next_)
 			--: is(from, Number); is(count, Number); is(next_, Function({ String }, {}))
 			--: returns()
-			steps.now(file.read_part({ from_byte = from, count_bytes = count }, function(got)
+			steps.set_current_operation(file.read_part({ from_byte = from, count_bytes = count }, function(got)
 				if got.is == "failed" then return told(nothing) end
 				if got.is ~= "done" then return told(got) end
 				next_(got.value)
@@ -159,7 +159,7 @@ function M.find_by(o, others)
 				local out, family = {}, families[1] --: is(out, List(property.Property))
 				if family then out[#out + 1] = { is = "text", name = "font_family", text = family } end
 				if style ~= "" then out[#out + 1] = { is = "text", name = "font_style", text = style } end
-				told(results.done(#out > 0 and out or nil))
+				told(results.success(#out > 0 and out or nil))
 			end)
 		end
 		local function tell_font(head, from)
@@ -175,7 +175,7 @@ function M.find_by(o, others)
 			if not first then return told(nothing) end
 			part(first, HEAD, function(own) tell_font(own, 0) end)
 		end)
-		return steps.running
+		return steps.operation
 	end
 	--: is(read, file_finding.ReadPropertiesOf)
 	-- Has to change when `read` returns something else for the same file.

@@ -24,7 +24,7 @@ local writing = {}
 function reading.as(from)
 	--: is(from, wire.Reader)
 	--: returns(List(String))
-	local list = wire.items(from, 4, calls.reading.s)
+	local list = wire.items(from, 4, calls.readers.s)
 	--: is(list, List(String))
 	return list
 end
@@ -44,11 +44,11 @@ function writing.aDsvE(to, value)
 end
 
 function call.GetCapabilities(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(GetCapabilitiesAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "GetCapabilities", signature = "", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "GetCapabilities", signature = "", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "as", function(from)
 		--: is(from, wire.Reader)
 		local all = { capabilities = reading.as(from) }
@@ -58,7 +58,7 @@ function call.GetCapabilities(object, options, done)
 end
 
 function call.Notify(object, appName, replacesId, appIcon, summary, body, actions, hints, expireTimeout, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(appName, String)
 	--: is(replacesId, Number)
 	--: is(appIcon, String)
@@ -67,10 +67,10 @@ function call.Notify(object, appName, replacesId, appIcon, summary, body, action
 	--: is(actions, List(String))
 	--: is(hints, Map(String, values.Variant))
 	--: is(expireTimeout, Number)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(NotifyAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "Notify", signature = "susssasa{sv}i", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "Notify", signature = "susssasa{sv}i", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(appName)
@@ -90,24 +90,24 @@ function call.Notify(object, appName, replacesId, appIcon, summary, body, action
 end
 
 function call.CloseNotification(object, id, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(id, Number)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "CloseNotification", signature = "u", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "CloseNotification", signature = "u", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:u(id)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.GetServerInformation(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(GetServerInformationAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "GetServerInformation", signature = "", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "GetServerInformation", signature = "", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "ssss", function(from)
 		--: is(from, wire.Reader)
 		local all = { name = from:s(), vendor = from:s(), version = from:s(), specVersion = from:s() }
@@ -117,10 +117,10 @@ function call.GetServerInformation(object, options, done)
 end
 
 function hear.NotificationClosed(object, heard)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(heard, Function({ Optional(NotificationClosedSignal), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.hear(object, NAME, "NotificationClosed", "uu", function(from)
+	return calls.subscribe_to_signal(object, NAME, "NotificationClosed", "uu", function(from)
 		--: is(from, wire.Reader)
 		local all = { id = from:u(), reason = from:u() }
 		--: is(all, NotificationClosedSignal)
@@ -129,10 +129,10 @@ function hear.NotificationClosed(object, heard)
 end
 
 function hear.ActionInvoked(object, heard)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(heard, Function({ Optional(ActionInvokedSignal), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.hear(object, NAME, "ActionInvoked", "us", function(from)
+	return calls.subscribe_to_signal(object, NAME, "ActionInvoked", "us", function(from)
 		--: is(from, wire.Reader)
 		local all = { id = from:u(), actionKey = from:s() }
 		--: is(all, ActionInvokedSignal)
@@ -141,10 +141,10 @@ function hear.ActionInvoked(object, heard)
 end
 
 function hear.NotificationReplied(object, heard)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(heard, Function({ Optional(NotificationRepliedSignal), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.hear(object, NAME, "NotificationReplied", "us", function(from)
+	return calls.subscribe_to_signal(object, NAME, "NotificationReplied", "us", function(from)
 		--: is(from, wire.Reader)
 		local all = { id = from:u(), replyText = from:s() }
 		--: is(all, NotificationRepliedSignal)
@@ -153,10 +153,10 @@ function hear.NotificationReplied(object, heard)
 end
 
 function hear.ActivationToken(object, heard)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(heard, Function({ Optional(ActivationTokenSignal), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.hear(object, NAME, "ActivationToken", "us", function(from)
+	return calls.subscribe_to_signal(object, NAME, "ActivationToken", "us", function(from)
 		--: is(from, wire.Reader)
 		local all = { id = from:u(), activationToken = from:s() }
 		--: is(all, ActivationTokenSignal)

@@ -9,21 +9,21 @@ local way = require("pdog.way")
 
 return function(o)
 	--: is(o, presentations.NestIn)
-	local all, state = {}, o.options.kept:state() --: is(all, List(nested.Nested))
+	local all, state = {}, o.options.ui_state:state() --: is(all, List(nested.Nested))
 	-- Read while something is described, that is described again when the focus enters or leaves it.
 	local function holds(one)
 		--: is(one, nested.Nested)
 		--: returns(Boolean)
 		local at = one.outside("")
-		return at ~= "" and state:holds(at)
+		return at ~= "" and state:has_focus_within(at)
 	end
 	local routed = nested.route(o.options, function()
 		local out = {} --: is(out, List(nested.Nested))
 		for _, one in ipairs(all) do if holds(one) then out[#out + 1] = one end end
 		return out
 	end)
-	local closed = routed.closed
-	routed.closed = function(is_lost)
+	local closed = routed.on_closed
+	routed.on_closed = function(is_lost)
 		local ones = all
 		all = {}
 		for _, one in ipairs(ones) do one.close(is_lost) end
@@ -39,26 +39,26 @@ return function(o)
 			open_chooser = own.open_chooser,
 			close = own.close,
 			forget = own.forget,
-			go_to = own.go_to,
-			come_forward = own.come_forward,
+			switch_to_window = own.switch_to_window,
+			request_activation = own.request_activation,
 			set_title = own.set_title,
 			size = own.size,
-			reshape = own.reshape,
+			move_and_resize = own.move_and_resize,
 			copy = own.copy,
-			copied = own.copied,
+			read_clipboard = own.read_clipboard,
 			clipboard = own.clipboard,
-			at = own.at,
+			list_element_paths_at = own.list_element_paths_at,
 			box = own.box,
 			open_menu = own.open_menu,
 			hide_controls = function() return false end,
 			move = own.move,
 			drag = own.drag,
-			tools = own.tools,
+			presentation_actions = own.presentation_actions,
 		} or nil
 		return seen
 	end
 	local function nest(one, told)
-		--: is(one, thing.Thing); is(told, Function({ Boolean, String }, {}))
+		--: is(one, thing.Resource); is(told, Function({ Boolean, String }, {}))
 		local new = nested.new({ person = o.person, is_quiet = true, window = window, close = o.close })
 		local focus = nil --: is(focus, Optional(Function({}, {})))
 		all[#all + 1] = new
@@ -75,7 +75,7 @@ return function(o)
 			if not there then return end
 			new.use()
 			-- Without a text in it: whatever in it can have the focus first.
-			if go then go() else there.kept:state():ask("") end
+			if go then go() else there.ui_state:state():ask("") end
 		end, close = function()
 			for i, other in ipairs(all) do if other == new then table.remove(all, i) end end
 			new.close(false)

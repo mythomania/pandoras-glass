@@ -20,14 +20,14 @@ local pieces = require("text.pieces")
 local M = {}
 
 --: local Entry = language.Entry
---: local Inside = language.Inside
+--: local Inside = language.ContainerContent
 --: local Listed = language.Listed
 --: local New = language.New
---: local Part = edits.Part
+--: local Part = edits.TextReplacement
 --: Span = { from = Number, to = Number }
 -- value: of a text, what it says; of others, their source. style: how it's written, in the words of its language. tag, anchor: of YAML, without their marks. comments: those that stand in it by themselves, in the order of the text. same: the one that this is the same as.
 -- spots: where else its name stands, as in TOML. spans: all lines that say something of it, if that isn't one piece.
---: Node = { kind = String, value = String, style = String, tag = String, anchor = String, items = List(Node), comments = List(Span), entry = Entry, over = Optional(Node), inside = Optional(Listed), same = Optional(Node), spots = List(Span), spans = List(Span) }
+--: Node = { node_type = String, value = String, style = String, tag = String, anchor = String, items = List(Node), comments = List(Span), entry = Entry, over = Optional(Node), inside = Optional(Listed), alias_target = Optional(Node), spots = List(Span), spans = List(Span) }
 --: Read = { root = Node, comments = List(Span), starts = List(Entry), mistakes = List(language.Mistake) }
 -- A value as a language writes it in one line, whichever it's from; or nil and why it can't.
 --: Inline = Function({ Node }, { Optional(String), Optional(String) })
@@ -44,8 +44,8 @@ function M.new(kind, from, to)
 	--: is(kind, String); is(from, Number); is(to, Number)
 	--: returns(Node)
 	local holds = kind == "record" or kind == "list" or kind == "file"
-	return { kind = kind, value = "", style = "", tag = "", anchor = "", items = holds and {} or NO_NODES, comments = holds and {} or NO_SPANS, spots = NO_SPANS, spans = NO_SPANS,
-		entry = { key = "", kind = kind, name_from = from, name_to = from, value_from = from, value_to = to, from = from, to = to, first = from, last = to, index = 1, count = 0, has_above = false } }
+	return { node_type = kind, value = "", style = "", tag = "", anchor = "", items = holds and {} or NO_NODES, comments = holds and {} or NO_SPANS, spots = NO_SPANS, spans = NO_SPANS,
+		entry = { key = "", node_type = kind, name_from = from, name_to = from, value_from = from, value_to = to, start_byte = from, end_byte = to, first = from, full_end_byte = to, index = 1, count = 0, has_above = false } }
 end
 
 function M.add_spot(node, span)
@@ -62,7 +62,7 @@ end
 function M.is_holder(node)
 	--: is(node, Node)
 	--: returns(Boolean)
-	return node.kind == "record" or node.kind == "list" or node.kind == "file"
+	return node.node_type == "record" or node.node_type == "list" or node.node_type == "file"
 end
 local is_holder = M.is_holder
 
@@ -74,8 +74,8 @@ function M.finish(text, root, comments, twice, pause)
 	local function start(entry)
 		--: is(entry, Entry)
 		--: returns()
-		if entry.from < last_at then is_sorted = false end
-		last_at = entry.from
+		if entry.start_byte < last_at then is_sorted = false end
+		last_at = entry.start_byte
 		starts[#starts + 1] = entry
 	end
 	local begins = text:find("%S") or 0
@@ -92,8 +92,8 @@ function M.finish(text, root, comments, twice, pause)
 			--: returns()
 			local first_of = at
 			local one, last = held[at], before
-			if one and last and one.from < place and one.from >= last.to and lines_between(text, last.last + 1, one.from) == 0 then
-				last.behind, last.last = text:sub(one.from + 1, one.to), one.to
+			if one and last and one.from < place and one.from >= last.end_byte and lines_between(text, last.full_end_byte + 1, one.from) == 0 then
+				last.trailing_comment, last.full_end_byte = text:sub(one.from + 1, one.to), one.to
 				at, first_of = at + 1, at + 1
 			end
 			while true do
@@ -113,7 +113,7 @@ function M.finish(text, root, comments, twice, pause)
 			for i = first_of, at - 1 do
 				local each = held[i]
 				if not each then break end
-				local new = { key = own.key .. "/~c" .. #items + 1, kind = "comment", name = nil, name_from = each.from, name_to = each.from, value_from = each.from, value_to = each.to, from = each.from, to = each.to, first = each.from, last = each.to, index = 0, count = 0, comma = nil, has_above = false, behind = nil, why = nil, note = nil } --: is(new, Entry)
+				local new = { key = own.key .. "/~c" .. #items + 1, node_type = "comment", name = nil, name_from = each.from, name_to = each.from, value_from = each.from, value_to = each.to, start_byte = each.from, end_byte = each.to, first = each.from, full_end_byte = each.to, index = 0, count = 0, comma = nil, has_above = false, trailing_comment = nil, error_message = nil, info_message = nil } --: is(new, Entry)
 				items[#items + 1] = new
 				start(new)
 			end
@@ -121,38 +121,38 @@ function M.finish(text, root, comments, twice, pause)
 		for i, item in ipairs(node.items) do
 			local entry = item.entry
 			if pause then pause() end
-			comments_until(entry.from, entry)
-			local step = node.kind == "record" and (entry.name or "~n" .. i) or tostring(i - 1)
+			comments_until(entry.start_byte, entry)
+			local step = node.node_type == "record" and (entry.name or "~n" .. i) or tostring(i - 1)
 			local times = (names[step] or 0) + 1
 			names[step] = times
-			if times > 1 and entry.name and not entry.why then entry.why = twice end
-			item.over, entry.index, entry.count, entry.kind = node, i, #item.items, item.kind
+			if times > 1 and entry.name and not entry.error_message then entry.error_message = twice end
+			item.over, entry.index, entry.count, entry.node_type = node, i, #item.items, item.node_type
 			entry.key = own.key .. "/" .. step:gsub("~", "~0"):gsub("/", "~1") .. (times > 1 and "~d" .. times or "")
 			items[#items + 1], entries[i] = entry, entry
 			start(entry)
-			local why = entry.why
-			if why then mistakes[#mistakes + 1] = { at = entry.value_from, why = why } end
+			local why = entry.error_message
+			if why then mistakes[#mistakes + 1] = { byte_offset = entry.value_from, error_message = why } end
 			if is_holder(item) then
 				hold(item)
 				local last = item.items[#item.items]
-				if last and item.style == "block" then entry.last = math.max(entry.last, last.entry.last) end
+				if last and item.style == "block" then entry.full_end_byte = math.max(entry.full_end_byte, last.entry.full_end_byte) end
 			end
 			before = entry
 		end
 		comments_until(math.huge, nil)
-		local is_whole = node.kind == "file"
+		local is_whole = node.node_type == "file"
 		local in_brackets = node.style == "flow"
-		node.inside = { at = is_whole and WHOLE or own.value_from, key = own.key, kind = node.kind, items = items, entries = entries, ends = in_brackets and own.value_to - 1 or own.value_to, is_closed = true }
+		node.inside = { at = is_whole and WHOLE or own.value_from, key = own.key, kind = node.node_type, items = items, entries = entries, ends = in_brackets and own.value_to - 1 or own.value_to, is_closed = true }
 	end
 	hold(root)
 	if not is_sorted then
 		local place = {} --: is(place, Map(Entry, Number))
 		for i, one in ipairs(starts) do place[one] = i end
 		table.sort(starts, function(a, b)
-			if a.from ~= b.from then return a.from < b.from end
+			if a.start_byte ~= b.start_byte then return a.start_byte < b.start_byte end
 			return (place[a] or 0) < (place[b] or 0)
 		end)
-		table.sort(mistakes, function(a, b) return a.at < b.at end)
+		table.sort(mistakes, function(a, b) return a.byte_offset < b.byte_offset end)
 	end
 	return { root = root, comments = comments, starts = starts, mistakes = mistakes }
 end
@@ -165,9 +165,9 @@ end
 local function said_of(node, changed)
 	--: is(node, Node); is(changed, Map(Node, List(Want)))
 	--: returns(String)
-	if node.kind == "nothing" then return "nothing" elseif node.kind == "yes or no" then return node.value:lower() end
-	if not is_holder(node) then return node.kind .. " " .. node.tag .. " " .. #node.value .. ":" .. node.value end
-	local out, wanted = { node.kind, " ", node.tag, "(" }, changed[node]
+	if node.node_type == "nothing" then return "nothing" elseif node.node_type == "yes or no" then return node.value:lower() end
+	if not is_holder(node) then return node.node_type .. " " .. node.tag .. " " .. #node.value .. ":" .. node.value end
+	local out, wanted = { node.node_type, " ", node.tag, "(" }, changed[node]
 	--: is(out, List(String))
 	local function put(name, said)
 		--: is(name, String); is(said, String)
@@ -180,7 +180,7 @@ local function said_of(node, changed)
 	return table.concat(out)
 end
 local UNCHANGED = {} --: is(UNCHANGED, Map(Node, List(Want)))
-function M.said(node)
+function M.canonical_text_from_node(node)
 	--: is(node, Node)
 	--: returns(String)
 	return said_of(node, UNCHANGED)
@@ -228,14 +228,14 @@ local function glimpse_of(node)
 		--: is(one, Node); is(is_inner, Boolean)
 		--: returns()
 		if not is_holder(one) then return put((#one.value > 200 and one.value:sub(1, 200) or one.value):gsub("%s+", " ")) end
-		if is_inner then put(one.kind == "list" and "[" or "{") end
+		if is_inner then put(one.node_type == "list" and "[" or "{") end
 		for i, inner in ipairs(one.items) do
 			if long > 200 then return end
 			if i > 1 then put(", ") end
 			if inner.entry.name then put(inner.entry.name .. ": ") end
 			look(inner, true)
 		end
-		if is_inner then put(one.kind == "list" and "]" or "}") end
+		if is_inner then put(one.node_type == "list" and "]" or "}") end
 	end
 	look(node, false)
 	return table.concat(out)
@@ -281,10 +281,10 @@ function M.language(spec)
 	end
 
 	local function read(content, _, pause)
-		--: is(content, pieces.Pieces); is(pause, language.Pause)
+		--: is(content, pieces.PieceTree); is(pause, language.Pause)
 		--: is(_, Optional(language.Before))
 		--: returns(language.Doc)
-		local text = pieces.whole(content)
+		local text = pieces.get_text(content)
 		local now = read_of(text, pause)
 		local root, node_of, by_place = now.root, nodes_by_key(now, pause), {}
 		--: is(by_place, Map(Number, Node))
@@ -292,7 +292,7 @@ function M.language(spec)
 			--: is(node, Node)
 			--: returns()
 			if pause then pause() end
-			if is_holder(node) then by_place[node.kind == "file" and WHOLE or node.entry.value_from] = node end
+			if is_holder(node) then by_place[node.node_type == "file" and WHOLE or node.entry.value_from] = node end
 			for _, one in ipairs(node.items) do note(one) end
 		end
 		note(root)
@@ -305,20 +305,20 @@ function M.language(spec)
 			--: returns(Optional(language.Edit), Optional(String))
 			made = parts.in_order(made)
 			if #made == 0 then return nil, parts.NO_CHANGE end
-			local new = parts.with(text, made)
+			local new = parts.apply_parts(text, made)
 			if not new then return nil, FAILED end
 			local then_ = read_of(new, nil)
 			if #then_.mistakes > #now.mistakes then
 				local old = {} --: is(old, Set(String))
-				for _, one in ipairs(now.mistakes) do old[one.why] = true end
-				for _, one in ipairs(then_.mistakes) do if not old[one.why] then return nil, "Can't do this: " .. one.why end end
+				for _, one in ipairs(now.mistakes) do old[one.error_message] = true end
+				for _, one in ipairs(then_.mistakes) do if not old[one.error_message] then return nil, "Can't do this: " .. one.error_message end end
 				return nil, FAILED
 			end
 			if #then_.comments ~= #now.comments - lost or said_of(then_.root, UNCHANGED) ~= said_of(root, changed) then return nil, FAILED end
 			local over = at_way(then_.root, holder)
 			local one = over and (over.items[math.min(index, #over.items)] or over)
 			local entry = one and one.entry
-			return { parts = made, key = entry and entry.key or nil, after = entry and (one and is_holder(one) and entry.from or entry.value_from) or 0, lost = lost > 0 and lost or 0 }, nil
+			return { parts = made, key = entry and entry.key or nil, after = entry and (one and is_holder(one) and entry.start_byte or entry.value_from) or 0, lost = lost > 0 and lost or 0 }, nil
 		end
 
 		-- Into several lists and records, each once.
@@ -335,7 +335,7 @@ function M.language(spec)
 				for _, one in ipairs(over.items) do names[one.entry.name or ""] = true end
 				for i, one in ipairs(new) do
 					local name = one.name
-					if over.kind == "record" then
+					if over.node_type == "record" then
 						if not name then return nil, "Items here need a key." end
 						local own, n = name, 2
 						while names[own] do own, n = name .. " " .. n, n + 1 end
@@ -351,7 +351,7 @@ function M.language(spec)
 					local node, no, comments = spec.value(one.source)
 					if not node then return nil, no end
 					come = come + comments
-					table.insert(wants, really + i, { name = one.name or "", node = nil, said = M.said(node) })
+					table.insert(wants, really + i, { name = one.name or "", node = nil, said = M.canonical_text_from_node(node) })
 				end
 				changed[over] = wants
 				if not first then first, index = over, really + #all end
@@ -359,10 +359,10 @@ function M.language(spec)
 			if not first then return nil, parts.NO_CHANGE end
 			return done(made, changed, -come, way_to(first), index)
 		end
-		local doc = { content = content, between = function(from, to) return text:sub(from + 1, to) end, whole = function() return text end, inside = function(at, _)
+		local doc = { content = content, get_text_range = function(from, to) return text:sub(from + 1, to) end, whole = function() return text end, get_container_content = function(at, _)
 			--: is(at, Number)
 			local node, there = by_place[at], insides[at]
-			there = there or language.inside(node and node.inside or empty)
+			there = there or language.create_container_content(node and node.inside or empty)
 			insides[at] = there
 			return there
 		end, around = function(place)
@@ -371,7 +371,7 @@ function M.language(spec)
 			while low < high do
 				local middle = math.floor((low + high + 1) / 2)
 				local one = starts[middle]
-				if one and one.from <= place then low = middle else high = middle - 1 end
+				if one and one.start_byte <= place then low = middle else high = middle - 1 end
 			end
 			local out, found = {}, starts[low]
 			--: is(out, List(Entry))
@@ -379,7 +379,7 @@ function M.language(spec)
 			local node = node_of[found.key]
 			local over = node and node.over or not node and node_of[found.key:match("^(.*)/~c%d+$") or ""] or nil --: is(over, Optional(Node))
 			out[1] = found
-			while over and over.kind ~= "file" do
+			while over and over.node_type ~= "file" do
 				table.insert(out, 1, over.entry)
 				over = over.over
 			end
@@ -393,16 +393,16 @@ function M.language(spec)
 			if not made then return nil, why end
 			local wants, new = wants_of(over), spec.value(source)
 			local want = wants[entry.index]
-			if want and new then want.node, want.said = nil, M.said(new) end
+			if want and new then want.node, want.said = nil, M.canonical_text_from_node(new) end
 			local edit, no = done(made, { [over] = wants }, 0, way_to(over), entry.index)
-			if edit or node.kind ~= "mistake" then return edit, no end
+			if edit or node.node_type ~= "mistake" then return edit, no end
 			-- What is broken may become anything, as long as all else stays.
 			made = parts.in_order(made)
-			local changed = parts.with(text, made)
+			local changed = parts.apply_parts(text, made)
 			local then_ = changed and read_of(changed)
 			local other = then_ and at_way(then_.root, way_to(node))
 			if not other or not want then return nil, no end
-			want.said = M.said(other)
+			want.said = M.canonical_text_from_node(other)
 			return done(made, { [over] = wants }, 0, way_to(over), entry.index)
 		end, set_all = function(all)
 			--: is(all, List(language.Value))
@@ -417,7 +417,7 @@ function M.language(spec)
 				for _, each in ipairs(own) do made[#made + 1] = each end
 				local wants, new = changed[over] or wants_of(over), spec.value(one.source)
 				local want = wants[one.entry.index]
-				if want and new then want.node, want.said = nil, M.said(new) end
+				if want and new then want.node, want.said = nil, M.canonical_text_from_node(new) end
 				changed[over] = wants
 				if not first then first, index = over, one.entry.index end
 			end
@@ -427,7 +427,7 @@ function M.language(spec)
 			--: is(entry, Entry); is(name, String)
 			local node = node_of[entry.key]
 			local over = node and node.over
-			if not node or not over or over.kind ~= "record" then return nil, "Array items have no key." end
+			if not node or not over or over.node_type ~= "record" then return nil, "Array items have no key." end
 			for _, one in ipairs(over.items) do if one.entry.name == name and one ~= node then return nil, "“" .. name .. "” already exists." end end
 			local made, why = spec.rename(text, node, name)
 			if not made then return nil, why end
@@ -455,7 +455,7 @@ function M.language(spec)
 			--: is(groups, Map(Node, Set(String))); is(order, List(Node)); is(going, Set(Node))
 			for _, entry in ipairs(all) do
 				local node = node_of[entry.key]
-				if node and entry.kind ~= "comment" then going[spec.goes_with(node)] = true end
+				if node and entry.node_type ~= "comment" then going[spec.goes_with(node)] = true end
 			end
 			local function goes(node)
 				--: is(node, Optional(Node))
@@ -468,7 +468,7 @@ function M.language(spec)
 			end
 			for _, entry in ipairs(all) do
 				local node, over, key = node_of[entry.key], nil, entry.key --: is(over, Optional(Node))
-				if entry.kind == "comment" then over = node_of[entry.key:match("^(.*)/~c%d+$") or ""]
+				if entry.node_type == "comment" then over = node_of[entry.key:match("^(.*)/~c%d+$") or ""]
 				elseif node then
 					local whole = spec.goes_with(node)
 					over, key = whole.over, whole.entry.key

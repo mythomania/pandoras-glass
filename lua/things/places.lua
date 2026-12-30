@@ -68,7 +68,7 @@ local function characters(text)
 	return count
 end
 
-function M.words(field, text, from, to)
+function M.create_text_selector(field, text, from, to)
 	--: is(field, String); is(text, String)
 	--: is(from, Number); is(to, Number)
 	--: returns(String, String)
@@ -129,7 +129,7 @@ local function byte_of(text, character)
 	return at
 end
 
-function M.find(text, where, quote)
+function M.find_text_range(text, where, quote)
 	--: is(text, String); is(where, String); is(quote, String)
 	--: returns(Optional(Number), Optional(Number), Optional(Boolean))
 	local words = M.read(where).words

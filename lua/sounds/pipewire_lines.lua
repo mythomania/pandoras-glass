@@ -13,7 +13,7 @@ local results = require("results")
 local sound_lines = require("sounds.sound_line")
 
 --: ServerOptions = { directory = String, name = String, plugins = String, settings = Optional(String), home = Optional(String), may_be_open = Boolean }
---: Options = { alsa = alsa_library.Alsa, name = String, node = Optional(String), is_recording = Boolean, tools = results.Tools, memory = memories.Memory }
+--: Options = { alsa = alsa_library.Alsa, name = String, node = Optional(String), is_recording = Boolean, tools = results.EventLoop, memory = memories.Memory }
 
 local M = {}
 

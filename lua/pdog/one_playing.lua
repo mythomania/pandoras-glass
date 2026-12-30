@@ -33,7 +33,7 @@ local M = {}
 --:   at = String,
 --:   state = Function({}, { Handed }),
 --:   stop = Function({}, {}),
---:   look = Optional(Function({}, { Optional(moving_levels.Look) })),
+--:   look = Optional(Function({}, { Optional(moving_levels.AudioAnalysis) })),
 --: }
 --: Remote = {
 --:   at = String,
@@ -60,7 +60,7 @@ local M = {}
 --:   remote = Function({}, { Optional(Remote) }),
 --:   watch = Function({ Function({ Boolean }, {}) }, { Function({}, {}) }),
 --:   sounds = Function({ Function({ String }, { Boolean }) }, { Boolean }),
---:   look = Function({ Function({ String }, { Boolean }) }, { Optional(moving_levels.Look) }),
+--:   look = Function({ Function({ String }, { Boolean }) }, { Optional(moving_levels.AudioAnalysis) }),
 --:   pause_all = Function({}, { Function({}, {}) }),
 --: }
 

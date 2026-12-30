@@ -9,7 +9,7 @@ local processes = require("locked.process")
 local recognizing = require("media.recognizing")
 local texts = require("svg.texts")
 
---: Options = { fonts = letters.All, wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }) }
+--: Options = { fonts = letters.FontProvider, schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }) }
 
 -- What the process may have: addresses, shared memory, and the time for one question (ms). Nothing that is meant to be seen needs as much.
 local LIMITS, STEP_MS = { memory = 2 ^ 31, file = 2 ^ 27, compiles = true }, 20000 --: is(LIMITS, processes.Limits)
@@ -23,9 +23,9 @@ return function(o)
 	local shape = nil --: is(shape, Optional(Function({ String }, { Optional(texts.Shaped) })))
 
 	local function prepare(svg, bytes, read, done)
-		--: is(svg, String); is(bytes, String); is(read, Optional(pictures.ReadInside)); is(done, Function({ String }, {}))
+		--: is(svg, String); is(bytes, String); is(read, Optional(pictures.ReadEmbeddedImage)); is(done, Function({ String }, {}))
 		--: returns()
-		local wants = prepared.wanted(bytes) or { texts = {}, pictures = {} } --: is(wants, prepared.Wants)
+		local wants = prepared.decode_required_resources(bytes) or { texts = {}, pictures = {} } --: is(wants, prepared.Wants)
 		local shaped, there, taken, own = {}, {}, 0, shape or letters(o.fonts) --: is(shaped, Map(Number, texts.Shaped)); is(there, Map(Number, prepared.Picture))
 		shape = own
 		local function look(i)
@@ -46,7 +46,7 @@ return function(o)
 		local function some()
 			local until_ = o.now_ms() + SLICE
 			while at <= #wants.texts do
-				if o.now_ms() >= until_ then return o.wake(some, 0) end
+				if o.now_ms() >= until_ then return o.schedule(some, 0) end
 				local key = wants.texts[at] or ""
 				if key ~= "" then shaped[at] = own(key) end
 				at = at + 1
@@ -54,9 +54,9 @@ return function(o)
 			look(1)
 		end
 		-- Never before picture.picture is done with what it does now.
-		o.wake(some, 0)
+		o.schedule(some, 0)
 	end
 
-	local own = { module = "svg/work", limits = LIMITS, step_ms = STEP_MS, begins = function(bytes) return recognizing.picture(bytes) == "SVG" end, prepare = prepare } --: is(own, pictures.Drawings)
+	local own = { module = "svg/work", limits = LIMITS, step_ms = STEP_MS, matches_first_bytes = function(bytes) return recognizing.picture(bytes) == "SVG" end, prepare = prepare } --: is(own, pictures.Drawings)
 	return own
 end

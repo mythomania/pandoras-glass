@@ -17,7 +17,7 @@ local results = require("results")
 local running = require("repositories.running")
 local schema = require("net.schema")
 
---: Options = { tools = results.Tools, program = commands.Program, place = places.Place, environment = List(String), make_memory_file = Function({ String }, { Optional(memory_file.MemoryFile), Optional(String) }) }
+--: Options = { tools = results.EventLoop, program = commands.Program, place = places.Place, environment = List(String), make_memory_file = Function({ String }, { Optional(memory_file.MemoryFile), Optional(String) }) }
 
 local NONE = {} --: is(NONE, schema.Fields)
 local function fields_of(value)
@@ -97,8 +97,8 @@ return function(options)
 	local tools, tofu = options.tools, made
 	local environment = { "CHECKPOINT_DISABLE=1" } --: is(environment, List(String))
 	for _, one in ipairs(options.environment) do environment[#environment + 1] = one end
-	local runner = running.new({ tools = tools, program = options.program, place = options.place, environment = environment,
-		is_busy = function(said) return said:find("Error acquiring the state lock", 1, true) ~= nil end })
+	local runner = running.new({ event_loop = tools, program = options.program, working_directory = options.place, environment = environment,
+		is_busy_message = function(said) return said:find("Error acquiring the state lock", 1, true) ~= nil end })
 
 	-- The one plan that there is.
 	local kept = nil --: is(kept, Optional(memory_file.MemoryFile))
@@ -110,7 +110,7 @@ return function(options)
 	end
 
 	local all = { list_earlier = nil, plan = function(told)
-		--: is(told, results.Told(plans.Plan))
+		--: is(told, results.ResultCallback(plans.Plan))
 		return running.queued(runner, function(steps, told_plan)
 			if kept then forget(kept) end
 			local made_file, trouble = options.make_memory_file("plan")
@@ -124,13 +124,13 @@ return function(options)
 				forget(file)
 				told_plan(result)
 			end
-			running.ask(runner, steps, tofu.plan.call({ tofu.plan.input("false"), tofu.plan.no_color(), tofu.plan.raw("-out=" .. file.path) }), { is_change = false, network = true }, told_, function()
-				running.look(runner, steps, tofu.show.call({ tofu.show.json(), tofu.show.no_color(), tofu.show.text(file.path) }), told_, function(shown)
+			running.ask(runner, steps, tofu.plan.call({ tofu.plan.input("false"), tofu.plan.no_color(), tofu.plan.raw("-out=" .. file.path) }), { has_side_effects = false, network = true }, told_, function()
+				running.run_read_only(runner, steps, tofu.show.call({ tofu.show.json(), tofu.show.no_color(), tofu.show.text(file.path) }), told_, function(shown)
 					local value, why = json.read(shown)
 					local top = schema.fields(value)
 					if not top then return told_(results.failed(why or "the plan can't be read")) end
 					local changes, losses, unknowns = {}, {}, {}
-					--: is(changes, List(plans.Change)); is(losses, List(plans.Lost)); is(unknowns, List(String))
+					--: is(changes, List(plans.Change)); is(losses, List(plans.IrreversibleLoss)); is(unknowns, List(String))
 					local function add(what, change, is_resource)
 						--: is(what, String)
 						--: is(change, schema.Fields)
@@ -147,8 +147,8 @@ return function(options)
 						local kind = "changes" --: is(kind, plans.ChangeKind)
 						if does.create and does.delete then kind = "replaces" elseif does.create then kind = "adds" elseif does.delete then kind = "removes" end
 						if does.forget then to = "no longer looked after" end
-						changes[#changes + 1] = { is = kind, what = what, from = from, to = to, waits_for_restart = false }
-						if is_resource and does.delete then losses[#losses + 1] = { what = what, why = does.create and "it's deleted and created again" or "it's deleted" } end
+						changes[#changes + 1] = { is = kind, label = what, previous_value = from, new_value = to, waits_for_restart = false }
+						if is_resource and does.delete then losses[#losses + 1] = { lost_item_description = what, reason = does.create and "it's deleted and created again" or "it's deleted" } end
 					end
 					for _, one in ipairs(schema.items(top.resource_changes) or {}) do
 						local fields = fields_of(one)
@@ -159,25 +159,25 @@ return function(options)
 					table.sort(outputs)
 					for _, output in ipairs(outputs) do add("output." .. output, fields_of(fields_of(top.output_changes)[output]), false) end
 					local is_begun = false
-					local plan = { changes = changes, losses = losses, unknowns = unknowns, download_bytes = nil, give_up = function(told_up)
-						--: is(told_up, results.Told(results.Nothing))
+					local plan = { changes = changes, losses = losses, unknowns = unknowns, download_bytes = nil, discard = function(told_up)
+						--: is(told_up, results.ResultCallback(results.NoValue))
 						if not is_begun then forget(file) end
-						return results.later(tools, told_up, results.nothing)
+						return results.deliver_later(tools, told_up, results.success_without_value)
 					end, carry_out = plans.once(tools, function(told_end)
-						--: is(told_end, results.Told(results.Nothing))
+						--: is(told_end, results.ResultCallback(results.NoValue))
 						is_begun = true
 						return running.queued(runner, function(own_steps, tell)
 							if kept ~= file then return tell(results.failed("this plan was given up, or there is a newer one")) end
 							-- It fails by itself if the state has changed since.
-							running.run(runner, own_steps, tofu.apply.call({ tofu.apply.input("false"), tofu.apply.no_color(), tofu.apply.text(file.path) }), tell, function() tell(results.nothing) end)
+							running.run(runner, own_steps, tofu.apply.call({ tofu.apply.input("false"), tofu.apply.no_color(), tofu.apply.text(file.path) }), tell, function() tell(results.success_without_value) end)
 						end, function(result)
-							--: is(result, results.Result(results.Nothing))
+							--: is(result, results.Result(results.NoValue))
 							-- Also if it was stopped before its turn.
 							forget(file)
 							told_end(result)
 						end)
 					end) } --: is(plan, plans.Plan)
-					told_(results.done(plan))
+					told_(results.success(plan))
 				end)
 			end)
 		end, told)

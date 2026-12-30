@@ -33,25 +33,25 @@ local PATIENCE_MS = 30000
 local SHARE, MOST_FOLLOWED = 1 / 8, 4096
 
 -- A text that is open. helped_by: how to take away the Helper of each entry, by its name in the settings
---: HelpedField = { helped = fields.Field, field_helps = field_help.Help, around_it = way.Around, in_language = String, helped_by = Map(String, Function({}, {})) }
+--: HelpedField = { helped = fields.Field, field_helps = field_help.Help, around_it = way.ViewerContext, in_language = String, helped_by = Map(String, Function({}, {})) }
 
 return function(sys, settings, shipped, path_of, folder_at)
-	--: is(sys, abilities.Computer); is(settings, own_settings.Settings); is(shipped, List(languages.Language)); is(path_of, Function({ String }, { Optional(String) })); is(folder_at, left_out.FolderAt)
-	local installed, commands_in, architecture = sys.installed, sys.commands, sys.runs_on
+	--: is(sys, abilities.Computer); is(settings, own_settings.Settings); is(shipped, List(languages.Language)); is(path_of, Function({ String }, { Optional(String) })); is(folder_at, left_out.GetFolder)
+	local installed, commands_in, architecture = sys.installed, sys.commands, sys.cpu_architecture
 	if not installed or not commands_in or not architecture then return nil end
-	local tools = { now_ms = sys.now_ms, wake = sys.wake } --: is(tools, results.Tools)
-	local lookup = { find_installed = function(name) return installs.find(installed, name) end, is_file_there = function(path) return sys.files.kind(path) == "file" end, for_processor = architecture } --: is(lookup, server_entry.StartLookup)
+	local tools = { now_ms = sys.now_ms, schedule = sys.schedule } --: is(tools, results.EventLoop)
+	local lookup = { find_installed = function(name) return installs.find_path(installed, name) end, is_file_there = function(path) return sys.files.find_file_type(path) == "file" end, for_processor = architecture } --: is(lookup, server_entry.StartLookup)
 	local confined, confiner = nil, nil --: is(confined, Optional(running.Commands)); is(confiner, Optional(String))
 	local function commands_now()
 		--: returns(Optional(running.Commands))
-		local path = installs.find(installed, "bwrap")
+		local path = installs.find_path(installed, "bwrap")
 		if not path then return nil end
 		if path ~= confiner then confined, confiner = commands_in(path), path end
 		return confined
 	end
 
 	-- The home folder and those around it hold far more than one project, so a server never gets one of them.
-	local home = sys.home:gsub("/+$", "")
+	local home = sys.home_folder_path:gsub("/+$", "")
 	local function is_around_home(folder)
 		--: is(folder, String)
 		--: returns(Boolean)
@@ -62,9 +62,9 @@ return function(sys, settings, shipped, path_of, folder_at)
 		--: returns(Optional(String))
 		local at, named = folder, nil --: is(named, Optional(String))
 		while at ~= "" and not is_around_home(at) do
-			for _, name in ipairs(entry.root_names) do if not named and sys.files.kind(at .. "/" .. name) then named = at end end
+			for _, name in ipairs(entry.root_names) do if not named and sys.files.find_file_type(at .. "/" .. name) then named = at end end
 			if entry.needs_root and named then return named end
-			if not entry.needs_root and sys.files.kind(at .. "/.git") then return at end
+			if not entry.needs_root and sys.files.find_file_type(at .. "/.git") then return at end
 			at = at:match("^(.*)/[^/]*$") or ""
 		end
 		if entry.needs_root then return nil end
@@ -82,16 +82,16 @@ return function(sys, settings, shipped, path_of, folder_at)
 	end
 
 	-- The Helper of an entry for a folder. It's looked for anew whenever a text is opened there, as it may have been installed meanwhile.
-	local by_folder = {} --: is(by_folder, Map(String, helpers.Helper))
+	local by_folder = {} --: is(by_folder, Map(String, helpers.LanguageAssistant))
 	local function helper_for(entry, root)
 		--: is(entry, server_entry.ServerEntry); is(root, String)
-		--: returns(helpers.Helper)
+		--: returns(helpers.LanguageAssistant)
 		local key = entry.setting_name .. "\0" .. root
 		local known = by_folder[key]
 		if known then return known end
-		local made, made_for, own = nil, "", nil --: is(made, Optional(helpers.Helper)); is(own, Optional(helpers.Helper))
+		local made, made_for, own = nil, "", nil --: is(made, Optional(helpers.LanguageAssistant)); is(own, Optional(helpers.LanguageAssistant))
 		local function find()
-			--: returns(Optional(helpers.Helper), Optional(String))
+			--: returns(Optional(helpers.LanguageAssistant), Optional(String))
 			local start = entry.find_start(root, lookup)
 			if not start then return nil, entry.people_name .. " isn't installed" end
 			local commands = commands_now()
@@ -105,24 +105,24 @@ return function(sys, settings, shipped, path_of, folder_at)
 			if before then before.close(function() end) end
 			local list = {} --: is(list, List(words.Argument))
 			for i, one in ipairs(start.start_words) do list[i] = words.raw(one) end
-			local limit = sys.most_followed()
-			local new = lsp.helper({ tools = tools, server_name = entry.people_name, program = program, call = words.call(program.name, {}, list), folder = folder_at(root), place = commands.place(root, "read"), work = nil,
-				languages = entry.language_ids, patience_ms = PATIENCE_MS, most_memory_bytes = most_bytes, follow_files = followed_files({ now_ms = sys.now_ms, unix_time = sys.unix_time, wake = sys.wake }, folder_at,
-					root, sys.files.kind, limit and math.min(MOST_FOLLOWED, math.floor(limit * SHARE)) or MOST_FOLLOWED), found_more = function() each_open(function(one) one.field_helps:ask_again(own) end) end })
+			local limit = sys.get_max_watched_folders()
+			local new = lsp.helper({ event_loop = tools, server_name = entry.people_name, program = program, call = words.call(program.name, {}, list), folder = folder_at(root), folder_capability = commands.create_path_capability(root, "read"), work = nil,
+				languages = entry.language_ids, patience_ms = PATIENCE_MS, most_memory_bytes = most_bytes, follow_files = followed_files({ now_ms = sys.now_ms, unix_time = sys.unix_time, schedule = sys.schedule }, folder_at,
+					root, sys.files.find_file_type, limit and math.min(MOST_FOLLOWED, math.floor(limit * SHARE)) or MOST_FOLLOWED), on_refresh_needed = function() each_open(function(one) one.field_helps:ask_again(own) end) end })
 			made, made_for = new, id
 			return new, nil
 		end
 		local new = { open = function(text, told)
-			--: is(text, helpers.NewText); is(told, results.Told(helpers.OpenText))
+			--: is(text, helpers.NewText); is(told, results.ResultCallback(helpers.OpenText))
 			local there, why = find()
-			if not there then return results.later(tools, told, results.failed(why or "")) end
+			if not there then return results.deliver_later(tools, told, results.failed(why or "")) end
 			return there.open(text, told)
 		end, close = function(told)
 			local there = made
 			made, by_folder[key] = nil, nil
 			if there then return there.close(told) end
-			return results.later(tools, told, results.nothing)
-		end } --: is(new, helpers.Helper)
+			return results.deliver_later(tools, told, results.success_without_value)
+		end } --: is(new, helpers.LanguageAssistant)
 		own, by_folder[key] = new, new
 		return new
 	end
@@ -133,7 +133,7 @@ return function(sys, settings, shipped, path_of, folder_at)
 		local now = settings.now().code_help
 		local switches = { clangd = now.clangd.value, typescript = now.typescript.value, nixd = now.nixd.value, pdog_lua = now.pdog_lua.value }
 		--: is(switches, Map(String, Boolean))
-		local path = path_of(one.around_it.at())
+		local path = path_of(one.around_it.get_address())
 		local folder = path and path:match("^(.*)/[^/]*$")
 		if not path or not folder then return end
 		for _, entry in ipairs(ALL) do
@@ -143,7 +143,7 @@ return function(sys, settings, shipped, path_of, folder_at)
 			is_for = is_for and now.enabled.value and switch == true
 			if is_for and not remove then
 				local root = root_of(entry, folder)
-				if root then one.helped_by[id] = one.field_helps:add(helper_for(entry, root), path:sub(#root + 2), root, true) end
+				if root then one.helped_by[id] = one.field_helps:add_helper(helper_for(entry, root), path:sub(#root + 2), root, true) end
 			elseif remove and not is_for then
 				one.helped_by[id] = nil
 				remove()
@@ -156,9 +156,9 @@ return function(sys, settings, shipped, path_of, folder_at)
 	end)
 
 	return function(around, field)
-		--: is(around, way.Around); is(field, fields.Field)
+		--: is(around, way.ViewerContext); is(field, fields.Field)
 		if around.is_derived or around.is_draft then return end
-		local language = languages.of(shipped, around.thing.name, field.on:between(0, 4096))
+		local language = languages.find_by_file(shipped, around.resource.name, field.edited_text:get_text_range(0, 4096))
 		if not language then return end
 		local new = { helped = field, field_helps = text_help(around, tools, field, "text"), around_it = around, in_language = language.name, helped_by = {} } --: is(new, HelpedField)
 		open_ones[#open_ones + 1] = new

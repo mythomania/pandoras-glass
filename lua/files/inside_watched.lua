@@ -15,8 +15,8 @@ local folder_watched = require("folders.folder_watched")
 --: Format_recognize = { does = "inside.Format.recognize", on = inside.Format, given = file.File, result = Optional(results.Result(Boolean)) }
 --: Format_look_inside = { does = "inside.Format.look_inside", on = inside.Format, given = file.File, result = Optional(results.Result(inside.Inside)) }
 --: Call = OneOf(Format_recognize, Format_look_inside, property_watched.Call, file_watched.Writing_write, file_watched.Writing_finish, file_watched.Writing_give_up, file_watched.File_read, file_watched.File_read_part, file_watched.File_replace, file_watched.File_replace_in_pieces, file_watched.File_set_is_program, file_watched.File_set_changed_at, file_watched.File_delete_everywhere, file_watched.File_list_properties, file_watched.File_set_property, file_watched.File_add_another_property, file_watched.File_remove_property, collection_watched.Collection_find, collection_watched.Collection_add_file, collection_watched.Collection_add_file_in_pieces, collection_watched.Collection_list_property_names, folder_watched.NewFileWriting_write, folder_watched.NewFileWriting_finish, folder_watched.NewFileWriting_give_up, folder_watched.PlacedFile_remove, folder_watched.PlacedFile_rename, folder_watched.PlacedFile_move_to, folder_watched.PlacedFile_make_separate, folder_watched.Folder_list, folder_watched.Folder_find_one, folder_watched.Folder_add_file, folder_watched.Folder_add_file_in_pieces, folder_watched.Folder_add_same_file, folder_watched.Folder_add_folder, folder_watched.Folder_add_link, folder_watched.Folder_follow_changes, folder_watched.Subfolder_remove_if_empty, folder_watched.Subfolder_rename, folder_watched.Subfolder_move_to, folder_watched.Subfolder_list, folder_watched.Subfolder_find_one, folder_watched.Subfolder_add_file, folder_watched.Subfolder_add_file_in_pieces, folder_watched.Subfolder_add_same_file, folder_watched.Subfolder_add_folder, folder_watched.Subfolder_add_link, folder_watched.Subfolder_follow_changes, folder_watched.Link_remove, folder_watched.Other_remove, folder_watched.InAnother_remove_if_empty, folder_watched.InAnother_rename, folder_watched.InAnother_move_to)
---: Watcher = { began = watching.Began(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
---: Visitor = { Format = Optional(Function({ inside.Format }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), Writing = Optional(Function({ file.Writing }, {})), File = Optional(Function({ file.File }, {})), Collection = Optional(Function({ collection.Collection }, {})), NewFileWriting = Optional(Function({ folder.NewFileWriting }, {})), PlacedFile = Optional(Function({ folder.PlacedFile }, {})), Folder = Optional(Function({ folder.Folder }, {})), Subfolder = Optional(Function({ folder.Subfolder }, {})), Link = Optional(Function({ folder.Link }, {})), Other = Optional(Function({ folder.Other }, {})), InAnother = Optional(Function({ folder.InAnother }, {})) }
+--: Watcher = { began = watching.CallStartedCallback(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
+--: Visitor = { Format = Optional(Function({ inside.Format }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), Writing = Optional(Function({ file.Writing }, {})), File = Optional(Function({ file.File }, {})), Collection = Optional(Function({ collection.Collection }, {})), NewFileWriting = Optional(Function({ folder.NewFileWriting }, {})), PlacedFile = Optional(Function({ folder.PlacedFile }, {})), Folder = Optional(Function({ folder.Folder }, {})), Subfolder = Optional(Function({ folder.Subfolder }, {})), Link = Optional(Function({ folder.Link }, {})), Other = Optional(Function({ folder.OtherEntry }, {})), InAnother = Optional(Function({ folder.SubfolderOnlyFields }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
 -- What each wrapped one was, for when it's given back.
@@ -59,7 +59,7 @@ local function walk_file_File(value, visitor)
 end
 local function kind_file_File(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(file.File, file.File))
+	--: returns(watching.ValueWrapper(file.File, file.File))
 	return file_watched.kinds.File(file_watcher(watcher))
 end
 
@@ -81,7 +81,7 @@ local function walk_collection_Collection(value, visitor)
 end
 local function kind_collection_Collection(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(collection.Collection, collection.Collection))
+	--: returns(watching.ValueWrapper(collection.Collection, collection.Collection))
 	return collection_watched.kinds.Collection(collection_watcher(watcher))
 end
 
@@ -103,13 +103,13 @@ local function walk_folder_Folder(value, visitor)
 end
 local function kind_folder_Folder(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(folder.Folder, folder.Folder))
+	--: returns(watching.ValueWrapper(folder.Folder, folder.Folder))
 	return folder_watched.kinds.Folder(folder_watcher(watcher))
 end
 
 function kinds.OneContent(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(inside.OneContent, inside.OneContent))
+	--: returns(watching.ValueWrapper(inside.OneContent, inside.OneContent))
 	local function unwrap(value)
 		--: is(value, inside.OneContent)
 		--: returns(inside.OneContent)
@@ -123,7 +123,7 @@ function kinds.OneContent(watcher)
 			file = kind_file_File(watcher).wrap(value.file),
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.OneContent(value)
 	--: is(value, inside.OneContent)
@@ -139,7 +139,7 @@ end
 
 function kinds.FolderInside(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(inside.FolderInside, inside.FolderInside))
+	--: returns(watching.ValueWrapper(inside.FolderInside, inside.FolderInside))
 	local function unwrap(value)
 		--: is(value, inside.FolderInside)
 		--: returns(inside.FolderInside)
@@ -155,7 +155,7 @@ function kinds.FolderInside(watcher)
 			loses_if_changed = value.loses_if_changed,
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.FolderInside(value)
 	--: is(value, inside.FolderInside)
@@ -171,7 +171,7 @@ end
 
 function kinds.FilesInside(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(inside.FilesInside, inside.FilesInside))
+	--: returns(watching.ValueWrapper(inside.FilesInside, inside.FilesInside))
 	local function unwrap(value)
 		--: is(value, inside.FilesInside)
 		--: returns(inside.FilesInside)
@@ -187,7 +187,7 @@ function kinds.FilesInside(watcher)
 			loses_if_changed = value.loses_if_changed,
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.FilesInside(value)
 	--: is(value, inside.FilesInside)
@@ -203,7 +203,7 @@ end
 
 function kinds.Inside(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(inside.Inside, inside.Inside))
+	--: returns(watching.ValueWrapper(inside.Inside, inside.Inside))
 	local function unwrap(value)
 		--: is(value, inside.Inside)
 		--: returns(inside.Inside)
@@ -218,7 +218,7 @@ function kinds.Inside(watcher)
 		elseif value.is == "folder" then return kinds.FolderInside(watcher).wrap(value)
 		else return kinds.FilesInside(watcher).wrap(value) end
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Inside(value)
 	--: is(value, inside.Inside)
@@ -238,7 +238,7 @@ end
 
 function kinds.Format(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(inside.Format, inside.Format))
+	--: returns(watching.ValueWrapper(inside.Format, inside.Format))
 	local function unwrap(value)
 		--: is(value, inside.Format)
 		--: returns(inside.Format)
@@ -254,15 +254,15 @@ function kinds.Format(watcher)
 		local wrapped = {
 			name = value.name,
 			recognize = function(given, told)
-			local given_noted = kind_file_File(watcher).note(given)
-			return watching.called(function(own_told) return own_recognize(kind_file_File(watcher).unwrap(given), own_told) end, watching.boolean, watcher.began, function(result)
+			local given_noted = kind_file_File(watcher).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_recognize(kind_file_File(watcher).unwrap(given), own_told) end, watching.boolean, watcher.began, function(result)
 				local call = { does = "inside.Format.recognize", on = on(), given = given_noted, result = result } --: is(call, Format_recognize)
 				return call
 			end)(told)
 		end,
 			look_inside = function(given, told)
-			local given_noted = kind_file_File(watcher).note(given)
-			return watching.called(function(own_told) return own_look_inside(kind_file_File(watcher).unwrap(given), own_told) end, kinds.Inside(watcher), watcher.began, function(result)
+			local given_noted = kind_file_File(watcher).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_look_inside(kind_file_File(watcher).unwrap(given), own_told) end, kinds.Inside(watcher), watcher.began, function(result)
 				local call = { does = "inside.Format.look_inside", on = on(), given = given_noted, result = result } --: is(call, Format_look_inside)
 				return call
 			end)(told)
@@ -272,7 +272,7 @@ function kinds.Format(watcher)
 		Format_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Format(value)
 	--: is(value, inside.Format)

@@ -17,7 +17,7 @@ local values = require("web.values")
 
 local M = {}
 
---: How = { format = String, step = Optional(String), most_bytes = Optional(Number), number = Optional(Number), wanted_dimensions = Optional(resizing.WantedDimensions) }
+--: ImageFormatOptions = { format = String, quality_preset = Optional(String), most_bytes = Optional(Number), number = Optional(Number), wanted_dimensions = Optional(resizing.WantedDimensions) }
 -- recognized: its name in media.recognizing.
 -- is_exact: always. can_be_exact: with the step "exact". has_steps: it has qualities. moves: it can be an animation
 --: Format = { recognized = String, id = String, label = String, words = String, ending = String, is_exact = Boolean, can_be_exact = Boolean, has_steps = Boolean, has_alpha = Boolean, moves = Boolean, note = String, least = Number }
@@ -44,39 +44,39 @@ local function size_text(bytes)
 end
 
 function M.label(how)
-	--: is(how, How)
+	--: is(how, ImageFormatOptions)
 	--: returns(String)
 	local out = how.format
 	for _, one in ipairs(FORMATS) do if one.id == how.format then out = one.label end end
-	for _, one in ipairs(STEPS) do if one.id == how.step then out = out .. ", " .. one.label end end
+	for _, one in ipairs(STEPS) do if one.id == how.quality_preset then out = out .. ", " .. one.label end end
 	if how.number then out = out .. ", quality " .. how.number .. "/100" end
 	if how.most_bytes then out = out .. ", at most " .. size_text(how.most_bytes) end
 	if how.wanted_dimensions then out = out .. ", " .. resizing.label(how.wanted_dimensions) end
 	return out
 end
 
-function M.written(how)
-	--: is(how, How)
+function M.json_from_options(how)
+	--: is(how, ImageFormatOptions)
 	--: returns(json.Json)
 	local fields = { format = how.format } --: is(fields, Map(String, json.Json))
-	if how.step then fields.step = how.step end
+	if how.quality_preset then fields.step = how.quality_preset end
 	if how.most_bytes then fields.most_bytes = how.most_bytes end
 	if how.number then fields.number = how.number end
-	if how.wanted_dimensions then fields.dimensions = resizing.written(how.wanted_dimensions) end
+	if how.wanted_dimensions then fields.dimensions = resizing.json_from_dimensions(how.wanted_dimensions) end
 	return { is = "object", fields = fields }
 end
 
 function M.is_of(how, format)
-	--: is(how, How); is(format, String)
+	--: is(how, ImageFormatOptions); is(format, String)
 	--: returns(Boolean)
 	for _, one in ipairs(FORMATS) do if one.id == how.format then return one.recognized == format end end
 	return false
 end
 
 function M.can_leave(how, format, bytes)
-	--: is(how, How); is(format, String); is(bytes, Number)
+	--: is(how, ImageFormatOptions); is(format, String); is(bytes, Number)
 	--: returns(Boolean)
-	return M.is_of(how, format) and not how.step and not how.number and bytes <= (how.most_bytes or bytes)
+	return M.is_of(how, format) and not how.quality_preset and not how.number and bytes <= (how.most_bytes or bytes)
 end
 
 function M.need(is_png, has_alpha, others, size)
@@ -99,7 +99,7 @@ function M.need(is_png, has_alpha, others, size)
 		for _, other in ipairs(others) do is_here = is_here or other == format.id end
 		if is_here then
 			formats[#formats + 1] = format
-			local one = { value = format.id, label = format.label, note = note(format) } --: is(one, invoking.Choice)
+			local one = { value = format.id, label = format.label, secondary_text = note(format) } --: is(one, invoking.Choice)
 			-- A copy in another format is what is asked for more often, so the file's own comes last.
 			if (format.id == "png") == is_png and i <= 2 then last = one else choices[#choices + 1] = one end
 		end
@@ -154,7 +154,7 @@ function M.need(is_png, has_alpha, others, size)
 					--: is(field, String); is(value, OneOf(String, Number)); is(label, String)
 					--: returns()
 					local fields = { format = format.id, [field] = value } --: is(fields, Map(String, json.Json))
-					out[#out + 1] = { value = { is = "object", fields = fields }, label = format.label .. label, note = lacks(format) }
+					out[#out + 1] = { value = { is = "object", fields = fields }, label = format.label .. label, secondary_text = lacks(format) }
 				end
 				if most >= 1 and format.has_steps then add("most_bytes", most, ", at most " .. size_text(most)) end
 				if quality >= format.least and format.has_steps then add("number", quality, ", quality " .. quality .. "/100") end
@@ -166,11 +166,11 @@ function M.need(is_png, has_alpha, others, size)
 		end
 		return out
 	end
-	local out = { name = "format", wants = "image format", choices = choices, typed = typed } --: is(out, invoking.Param)
+	local out = { name = "format", value_type = "image format", choices = choices, list_choices_for_input = typed } --: is(out, invoking.Param)
 	return out
 end
 
-function M.ending(is_png, format)
+function M.find_file_extension(is_png, format)
 	--: is(is_png, Boolean); is(format, Optional(String))
 	--: returns(Optional(String))
 	for _, one in ipairs(FORMATS) do if one.id == (is_png and "png" or format) then return one.ending end end
@@ -180,7 +180,7 @@ end
 -- The format that a file of this name has, of those that can be written here; nil if its ending isn't one's.
 function M.by_name(name, others)
 	--: is(name, String); is(others, List(String))
-	--: returns(Optional(How))
+	--: returns(Optional(ImageFormatOptions))
 	local ending = texts.fold(name:match("%.([^.]+)$") or "")
 	for _, one in ipairs(FORMATS) do
 		local can = one.id == "png" or one.id == "jpeg"
@@ -192,19 +192,19 @@ end
 
 function M.read(value)
 	--: is(value, Optional(json.Json))
-	--: returns(Optional(How))
+	--: returns(Optional(ImageFormatOptions))
 	-- values.fields gives an error for a text, which is one of the two forms, and for nothing.
 	local f = {} --: is(f, Map(String, json.Json))
 	if type(value) == "table" and value.is == "object" then f = value.fields else f = {} end
 	local id, step, most, quality = type(value) == "string" and value or f.format, f.step, f.most_bytes, f.number
 	for _, format in ipairs(FORMATS) do
 		if format.id == id then
-			local out = { format = format.id, wanted_dimensions = resizing.read(f.dimensions) } --: is(out, How)
+			local out = { format = format.id, wanted_dimensions = resizing.read(f.dimensions) } --: is(out, ImageFormatOptions)
 			if type(most) == "number" and most >= 1 and format.has_steps then out.most_bytes = most end
 			if type(quality) == "number" and quality >= format.least and quality <= 100 and format.has_steps then out.number = quality end
 			for _, one in ipairs(STEPS) do
 				local is_exact = one.id == "exact"
-				if one.id == step and (is_exact and format.can_be_exact or not is_exact and format.has_steps) then out.step = one.id end
+				if one.id == step and (is_exact and format.can_be_exact or not is_exact and format.has_steps) then out.quality_preset = one.id end
 			end
 			return out
 		end

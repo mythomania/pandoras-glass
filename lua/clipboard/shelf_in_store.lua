@@ -11,8 +11,8 @@ local stores = require("things.store")
 
 --: local Copy = shelves.Copy
 --: local Ended = shelves.Ended
---: extends(shelves.Ended, stores.Ended)
---: Options = { keeper = stores.Keeper, now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}) }
+--: extends(shelves.Ended, stores.CompletionCallback)
+--: Options = { store_manager = stores.StoreManager, now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}) }
 
 -- A hidden copy has another kind, so that nothing else has to be told to leave it out.
 local KIND, HIDDEN = "copy", "deleted copy"
@@ -28,7 +28,7 @@ local AGAIN_MS = 8
 local function new(o)
 	--: is(o, Options)
 	--: returns(shelves.Shelf)
-	local keeper = o.keeper
+	local keeper = o.store_manager
 	local person = keeper.person
 	local state, total = person.named("clipboard"), 0
 	--: is(total, Number)
@@ -43,42 +43,42 @@ local function new(o)
 		--: is(result, found.Result); is(enough, Optional(Number)); is(told, Function({}, {}))
 		--: returns()
 		local function look()
-			if result.is_done() or enough and result.count() >= enough then return told() end
-			o.wake(look, o.now_ms() + AGAIN_MS)
+			if result.is_complete() or enough and result.count() >= enough then return told() end
+			o.schedule(look, o.now_ms() + AGAIN_MS)
 		end
 		look()
 	end
 
 	local function format_of(part)
-		--: is(part, stores.Thing)
+		--: is(part, stores.StoredObject)
 		--: returns(Optional(shelves.Format))
 		local type_, text, content = part.text("type"), part.text("data"), part.content("data")
 		if not type_ then return nil end
 		type_ = type_:gsub(EARLIER_TYPES, OWN_TYPES)
-		if content then return { type = type_, size = content.size, read = content.read } end
+		if content then return { media_type = type_, size = content.size, read = content.read } end
 		if not text then return nil end
 		local bytes = text
-		return { type = type_, size = #bytes, read = function(at, length) return bytes:sub(at + 1, at + length), nil end }
+		return { media_type = type_, size = #bytes, read = function(at, length) return bytes:sub(at + 1, at + length), nil end }
 	end
 	local function copy_of(thing)
-		--: is(thing, stores.Thing)
+		--: is(thing, stores.StoredObject)
 		--: returns(Optional(Copy))
 		local name, copied = thing.text("name"), thing.number("copied")
 		if not name or not copied then return nil end
 		local places, formats = {}, {} --: is(places, Map(shelves.Format, Number)); is(formats, List(shelves.Format))
-		for _, part in ipairs(thing.parts()) do
+		for _, part in ipairs(thing.list_child_objects()) do
 			local one = format_of(part)
 			if one then formats[#formats + 1], places[one] = one, part.number("place") or 0 end
 		end
 		table.sort(formats, function(a, b) return (places[a] or 0) < (places[b] or 0) end)
-		return { id = thing.id, name = name, title = thing.text("title") or name, text = thing.text("text"), formats = formats, copied = copied, program = thing.text("program"), is_guess = thing.flag("program is a guess") == true, origin = thing.text("origin") or "",
+		return { id = thing.id, name = name, title = thing.text("title") or name, text = thing.text("text"), formats = formats, copied_at_unix_seconds = copied, program = thing.text("program"), is_guess = thing.flag("program is a guess") == true, origin = thing.text("origin") or "",
 			left_out = thing.text("left out"), bytes = thing.number("bytes") or 0, is_on_shelf = thing.flag(SHELF) == true, is_dropped = thing.flag(DROPPED) == true, only_copies = thing.flag(ONLY_COPIES) == true }
 	end
 	local function things_of(copies)
 		--: is(copies, List(Copy))
-		--: returns(List(stores.Thing))
-		local out = {} --: is(out, List(stores.Thing))
-		for _, one in ipairs(copies) do out[#out + 1] = person.thing(one.id) end
+		--: returns(List(stores.StoredObject))
+		local out = {} --: is(out, List(stores.StoredObject))
+		for _, one in ipairs(copies) do out[#out + 1] = person.find_object(one.id) end
 		return out
 	end
 
@@ -97,7 +97,7 @@ local function new(o)
 			if not coming then return told(nil, why) end
 			local is_written, trouble = coming.write(one.bytes)
 			if not is_written then
-				coming.drop()
+				coming.cancel()
 				return told(nil, trouble)
 			end
 			coming.finish(function(content, reason)
@@ -112,7 +112,7 @@ local function new(o)
 	local function by_name(name)
 		--: is(name, String)
 		--: returns(found.Result)
-		return person.find({ conditions = { { is = "text is", name = "name", text = name } } })
+		return person.find_objects({ conditions = { { is = "text is", name = "name", text = name } } })
 	end
 	local function free_name(name, told)
 		--: is(name, String); is(told, Function({ String }, {}))
@@ -129,7 +129,7 @@ local function new(o)
 
 	-- `total` is recalculated here, so it can't drift away from what is there.
 	local function erase(things, says, told)
-		--: is(things, List(stores.Thing)); is(says, String); is(told, Ended)
+		--: is(things, List(stores.StoredObject)); is(says, String); is(told, Ended)
 		--: returns()
 		if #things == 0 then return told(nil) end
 		local bytes = 0
@@ -139,17 +139,17 @@ local function new(o)
 			if not why then total = math.max(0, total - bytes) end
 			told(why)
 		end
-		--: is(ended, stores.Ended)
+		--: is(ended, stores.CompletionCallback)
 		if keeper.erase(things, { says }, ended) then ended(nil) end
 	end
 	-- All of both kinds, in the order of that field.
 	local function everything(order, told)
-		--: is(order, String); is(told, Function({ List(stores.Thing) }, {}))
+		--: is(order, String); is(told, Function({ List(stores.StoredObject) }, {}))
 		--: returns()
-		local shown, hidden, out = person.find({ kind = KIND, order = order }), person.find({ kind = HIDDEN, order = order }), {}
-		--: is(out, List(stores.Thing))
+		local shown, hidden, out = person.find_objects({ object_type = KIND, order = order }), person.find_objects({ object_type = HIDDEN, order = order }), {}
+		--: is(out, List(stores.StoredObject))
 		wait_for(shown, nil, function() wait_for(hidden, nil, function()
-			for _, result in ipairs({ shown, hidden }) do for _, id in ipairs(result.ids()) do out[#out + 1] = person.thing(id) end end
+			for _, result in ipairs({ shown, hidden }) do for _, id in ipairs(result.ids()) do out[#out + 1] = person.find_object(id) end end
 			told(out)
 		end) end)
 	end
@@ -163,8 +163,8 @@ local function new(o)
 				--: returns()
 				local bytes_before, bytes = thing.number("bytes") or 0, 0
 				change("Remember a copy", function()
-					local parts = {} --: is(parts, Map(String, stores.Thing))
-					for _, part in ipairs(thing.parts()) do parts[part.text("type") or ""] = part end
+					local parts = {} --: is(parts, Map(String, stores.StoredObject))
+					for _, part in ipairs(thing.list_child_objects()) do parts[part.text("type") or ""] = part end
 					local was_copied = thing.text("kind") == KIND and thing.flag(DROPPED) ~= true
 					if not given.is_on_shelf then
 						thing.set(DROPPED, nil)
@@ -191,7 +191,7 @@ local function new(o)
 					for i, one in ipairs(given.formats) do
 						local part, content = parts[one.type], contents[one.type]
 						if not part then
-							part = person.new()
+							part = person.create_object()
 							part.set("type", one.type)
 							part.set_link("of", thing)
 						end
@@ -213,11 +213,11 @@ local function new(o)
 			if name then write(name) else free_name(given.name, write) end
 		end)
 	end, find = function(words, told)
-		local result = person.find({ kind = KIND, order = "order", conditions = property.typed(words) })
+		local result = person.find_objects({ object_type = KIND, order = "order", conditions = property.conditions_from_search_text(words) })
 		wait_for(result, shelves.MOST, function()
 			local out = {} --: is(out, List(Copy))
 			for i = 1, math.min(shelves.MOST, result.count()) do
-				local thing = person.thing(result.key_at(i) or "")
+				local thing = person.find_object(result.key_at(i) or "")
 				out[#out + 1] = thing and copy_of(thing)
 			end
 			told(out)
@@ -225,17 +225,17 @@ local function new(o)
 	end, one = function(name, told)
 		local result = by_name(name)
 		wait_for(result, 1, function()
-			local thing = person.thing(result.key_at(1) or "")
+			local thing = person.find_object(result.key_at(1) or "")
 			told(thing and thing.text("kind") == KIND and copy_of(thing) or nil)
 		end)
 	end, hide = function(copies, is_hidden, told)
 		change(is_hidden and "Delete copies" or "Restore copies", function() for _, thing in ipairs(things_of(copies)) do thing.set("kind", is_hidden and HIDDEN or KIND) end end, told)
 	end, on_shelf = function(told)
-		local result = person.find({ kind = KIND, order = "order", conditions = { { is = "is so", name = SHELF, is_so = true } } })
+		local result = person.find_objects({ object_type = KIND, order = "order", conditions = { { is = "is so", name = SHELF, is_true = true } } })
 		wait_for(result, nil, function()
 			local out = {} --: is(out, List(Copy))
 			for _, id in ipairs(result.ids()) do
-				local thing = person.thing(id)
+				local thing = person.find_object(id)
 				out[#out + 1] = thing and copy_of(thing)
 			end
 			told(out)
@@ -251,14 +251,14 @@ local function new(o)
 		end, told)
 	end, erase = function(copies, told) erase(things_of(copies), "Delete copies permanently", told) end, erase_all = function(told)
 		everything("order", function(all)
-			local out = {} --: is(out, List(stores.Thing))
+			local out = {} --: is(out, List(stores.StoredObject))
 			for _, one in ipairs(all) do if not one.flag(SHELF) then out[#out + 1] = one end end
 			erase(out, "Clear the clipboard history", told)
 		end)
 	end, tidy = function(now, most_bytes, told)
 		everything("order", function(all)
 			local old, left, bytes = {}, {}, 0
-			--: is(old, List(stores.Thing)); is(left, List(stores.Thing)); is(bytes, Number)
+			--: is(old, List(stores.StoredObject)); is(left, List(stores.StoredObject)); is(bytes, Number)
 			for _, one in ipairs(all) do
 				bytes = bytes + (one.number("bytes") or 0)
 				if one.text("tag") or one.flag(SHELF) then continue end

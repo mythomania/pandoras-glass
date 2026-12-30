@@ -22,14 +22,14 @@ local windows = require("window.window")
 --: local Pane = panes.Pane
 --: local System = panes.System
 --: local Popup = popups_of.Popup
---: local Where = places.Where
+--: local Where = places.WindowRole
 --: local Pinned = places.Pinned
---: local Options = windows.Options
+--: local Options = windows.WindowOptions
 --: local Event = windows.Event
 --: local Field = windows.Field
 --: local Icon = windows.Icon
---: local Offered = selections.Offered
---: local Given = selections.Given
+--: local Offered = selections.DataSource
+--: local Given = selections.DataOffer
 --: local Heard = desks.Event
 --: local Screen = desks.Screen
 -- What a window can't have before a poll, or only from within one.
@@ -70,7 +70,7 @@ local function seen_from(on, screens)
 	local all, own, scale = {}, nil, on.scale --: is(all, List(placed.Screen)); is(own, Optional(placed.Screen))
 	for i, one in ipairs(screens) do
 		local a, f = one.all, one.free
-		local new = { name = one.name, about = one.about, x = a.x / scale, y = a.y / scale, w = a.w / scale, h = a.h / scale, work = { x = f.x / scale, y = f.y / scale, w = f.w / scale, h = f.h / scale }, is_active = i == 1 }
+		local new = { name = one.name, monitor_description = one.about, x = a.x / scale, y = a.y / scale, w = a.w / scale, h = a.h / scale, work = { x = f.x / scale, y = f.y / scale, w = f.w / scale, h = f.h / scale }, is_active = i == 1 }
 		--: is(new, placed.Screen)
 		all[i] = new
 		if one.name == on.name then own = new end
@@ -120,17 +120,17 @@ function M.open(sys, opts, where)
 		queue.callbacks[#queue.callbacks + 1] = fn
 	end
 	--: is(later, passings.Later)
-	local fingers = opts.touch and sys.c.WIN_FINGERS or 0
+	local fingers = opts.should_report_touch_events and sys.c.WIN_FINGERS or 0
 	-- logical_w, logical_h: how large it is or, while it's pinned or fills the screen, was as an ordinary one. place: where it is, as far as the program knows; nil: it's new. to_desktop: it's hidden until it's on that virtual desktop. look_at_place: runs some time after it may have been moved. keyboard_on: the number of the pane that has the keyboard. icon: what goes along with
 	-- something dragged. is_composing: whether an input method shows something that isn't done. kept: the place that a bar got, and what the screen was like then
 	local hear = function() end --: is(hear, Function({ String, Popup }, {}))
 	local above = popups_of(sys, fingers, function(what, popup) hear(what, popup) end, later)
 	local self = setmetatable({ sys = sys, opts = opts, queue = queue, later = later, fingers = fingers, shapes = shapes_of(sys.c), where = there, title = opts.title, pane = nil, popups = above,
-		w = opts.width, h = opts.height, scale = 1, logical_w = opts.width, logical_h = opts.height, csd = opts.bare or false, own_edges = false, no_key_up = true, constrained = false, can_blur = false, maximized = false, place = opts.session and opts.session.place, to_desktop = nil, look_at_place = nil, is_waiting = false, dead = nil, shape = sys.c.WIN_POINTER_ARROW,
+		w = opts.width, h = opts.height, scale = 1, logical_w = opts.width, logical_h = opts.height, csd = opts.bare or false, own_edges = false, no_key_up = true, constrained = false, can_blur = false, maximized = false, place = opts.session and opts.session.saved_placement, to_desktop = nil, look_at_place = nil, is_waiting = false, dead = nil, shape = sys.c.WIN_POINTER_ARROW,
 		focused = false, keyboard_on = nil, field = nil, is_composing = false, icon = nil, screen_then = nil, last_on = nil, taking = nil, is_sized = false, keeps_shape = false, is_closed = false, tag = nil, shifting = nil, origin = nil }, Window)
 	--: is(self.tag, Optional(String)); is(self.shifting, Optional(windows.Origin)); is(self.origin, Optional(windows.Origin))
 	--: is(self.pane, Optional(Pane)); is(self.keyboard_on, Optional(Number)); is(self.field, Optional(Field)); is(self.icon, Optional(Pane)); is(self.dead, Optional(String))
-	--: is(self.screen_then, Optional(String)); is(self.last_on, Optional(Screen)); is(self.place, Optional(placed.Place)); is(self.to_desktop, Optional(String)); is(self.look_at_place, Optional(Function({}, {}))); is(self.taking, Optional(List(popups.Rect)))
+	--: is(self.screen_then, Optional(String)); is(self.last_on, Optional(Screen)); is(self.place, Optional(placed.WindowPlacement)); is(self.to_desktop, Optional(String)); is(self.look_at_place, Optional(Function({}, {}))); is(self.taking, Optional(List(popups.Rect)))
 	local function tell(what, popup)
 		--: is(what, String); is(popup, Popup)
 		--: returns()
@@ -185,7 +185,7 @@ function Window:take_place()
 		self:tell_least()
 	else self:lie(where) end
 	self:measure(true)
-	self:takes(self.taking)
+	self:set_input_region(self.taking)
 	local field = self.field
 	if field then self:set_text_input(field) end
 	return nil
@@ -228,7 +228,7 @@ function Window:go_to_desktop()
 		c.win_window_hide(pane.window, 0)
 		if session and c.win_window_is_on_desktop(pane.window) == 0 then
 			local number = c.win_desktop_number(desktop)
-			session.restored(number > 0 and ("%d"):format(number) or "?")
+			session.on_placement_restored(number > 0 and ("%d"):format(number) or "?")
 		end
 		self:may_have_moved()
 	end
@@ -238,12 +238,12 @@ end
 -- Windows says of each move, but not of another desktop.
 function Window:may_have_moved()
 	if not self.opts.session or self.to_desktop then return end
-	local look = self.look_at_place or function() self:tell_place() end
+	local look = self.look_at_place or function() self:report_placement_change() end
 	self.look_at_place = look
 	self.sys.turns.wake(look, self.sys.now_ms() + PLACE_MS)
 end
 
-function Window:tell_place()
+function Window:report_placement_change()
 	local pane, session, desk, c = self.pane, self.opts.session, self.sys.desk, self.sys.c
 	if not pane or not session or self.is_closed or self.to_desktop or self.where.is ~= "ordinary" then return end
 	pane:look()
@@ -254,10 +254,10 @@ function Window:tell_place()
 	if not own then return end
 	local desktop = texts_of(c, self.sys.memory).take(function(room) return c.win_window_desktop(pane.window, room) end)
 	local box = { x = pane.x / on.scale, y = pane.y / on.scale, w = pane.w / on.scale, h = pane.h / on.scale } --: is(box, placed.Box)
-	local place = placed.of(box, screens, own, { desktop = DESKTOP, workspace = desktop, floats = true, is_sticky = false })
+	local place = placed.placement_from_box(box, screens, own, { desktop = DESKTOP, workspace = desktop, floats = true, is_sticky = false })
 	if placed.is_same(place, self.place) then return end
 	self.place = place
-	session.moved(place)
+	session.on_placement_changed(place)
 end
 
 function Window:tell_least()
@@ -300,7 +300,7 @@ function Window:room()
 end
 
 -- Windows shows the desktop of a window that comes to the front.
-function Window:go_to()
+function Window:switch_to_window()
 	local pane = self.pane
 	if pane then self.sys.c.win_window_take_keyboard(pane.window) end
 end
@@ -331,7 +331,7 @@ function Window:popups_shown()
 	for _, popup in ipairs(self.popups.list) do
 		local list, m = popup.pane.shown, popup.margin
 		if list then
-			local x, y = popup:position()
+			local x, y = popup:get_position()
 			all[#all + 1] = { grab = popup.grab, list = list, x = x / scale, y = y / scale,
 				box = { x = (x + m.left) / scale, y = (y + m.top) / scale, w = (popup.w - m.left - m.right) / scale, h = (popup.h - m.top - m.bottom) / scale } }
 		end
@@ -352,7 +352,7 @@ function Window:ask_to_show()
 	return TOKEN
 end
 
-function Window:come_forward(token)
+function Window:request_activation(token)
 	--: is(token, String)
 	--: returns()
 	local pane = self.pane
@@ -453,7 +453,7 @@ function Window:problem_with(where)
 	return M.problem_with(self.sys, where)
 end
 
-function Window:put(where)
+function Window:set_window_role(where)
 	--: is(where, Where)
 	--: returns(Boolean, Optional(String))
 	local why = M.problem_with(self.sys, where)
@@ -511,8 +511,8 @@ function Window:resize(w, h)
 	return true
 end
 
-function Window:reshape(within, cannot)
-	--: is(within, windows.Within); is(cannot, Function({}, {}))
+function Window:move_and_resize(within, cannot)
+	--: is(within, windows.WindowRectCallback); is(cannot, Function({}, {}))
 	--: returns()
 	local pane = self.pane
 	if not pane or pane.state ~= 0 or self.where.is ~= "ordinary" then return cannot() end
@@ -526,7 +526,7 @@ function Window:reshape(within, cannot)
 end
 
 function Window:open_popup(place)
-	--: is(place, popups.Place)
+	--: is(place, popups.PopupPlacement)
 	return self.popups:open(nil, place)
 end
 
@@ -538,7 +538,7 @@ function Window:set_title(title)
 	if pane then self.sys.c.win_window_name(pane.window, title) end
 end
 
-function Window:takes(rects)
+function Window:set_input_region(rects)
 	--: is(rects, Optional(List(popups.Rect)))
 	--: returns()
 	self.taking = rects
@@ -561,7 +561,7 @@ function Window:edgeless(whether)
 end
 
 -- Also when the keyboard makes it larger, from the menu of the window. One that fills the screen or half of it has the shape of that.
-function Window:keep_shape(whether)
+function Window:set_aspect_ratio_lock(whether)
 	--: is(whether, Boolean)
 	--: returns()
 	local pane = self.pane
@@ -634,7 +634,7 @@ function Window:happened(event, pane, popup)
 	if kind == c.WIN_MOVED then push(queue, { type = "pointer_move", x = x, y = y, time = time, popup = popup, origin = not popup and self.origin or nil })
 	elseif kind == c.WIN_LEFT then push(queue, { type = "pointer_leave", popup = popup })
 	elseif kind == c.WIN_BUTTON then
-		push(queue, { type = "pointer_button", button = n[3] or 1, down = n[4] == 1, x = x, y = y, time = time, shift = shift, ctrl = ctrl, alt = alt, super = super, popup = popup })
+		push(queue, { type = "pointer_button", button = n[3] or 1, is_pressed = n[4] == 1, x = x, y = y, time = time, shift = shift, ctrl = ctrl, alt = alt, is_super_pressed = super, popup = popup })
 	elseif kind == c.WIN_WHEEL then
 		local across, down = n[3] or 0, n[4] or 0
 		local is_whole = across % 1 == 0 and down % 1 == 0
@@ -654,7 +654,7 @@ function Window:happened(event, pane, popup)
 	elseif kind == c.WIN_PRESSED_ELSEWHERE then self.popups:pressed_elsewhere()
 	elseif kind == c.WIN_DRAGGED_OVER then
 		local what, given = self.sys.passing.over(event, self.later)
-		if what and given then push(queue, { type = "drag", what = what, given = given, x = x, y = y, popup = popup }) end
+		if what and given then push(queue, { type = "drag", drag_phase = what, data_offer = given, x = x, y = y, popup = popup }) end
 	elseif popup then
 		if kind == c.WIN_SIZED then popup:measure() end
 	elseif kind == c.WIN_SIZED then
@@ -663,7 +663,7 @@ function Window:happened(event, pane, popup)
 		self:may_have_moved()
 	elseif kind == c.WIN_SCALED then
 		self:measure(false)
-		self:takes(self.taking)
+		self:set_input_region(self.taking)
 		self:tell_least()
 	elseif kind == c.WIN_WENT then
 		pane:look()
@@ -678,10 +678,10 @@ function Window:finger(event, popup)
 	local n, queue, time = event.numbers, self.queue, event.time
 	local x, y, id, what = n[1] or 0, n[2] or 0, n[3] or 0, n[4]
 	if what == 0 then
-		push(queue, { type = "touch_down", id = id, x = x, y = y, time = time, shift = event.shift, ctrl = event.ctrl, alt = event.alt, super = event.super, popup = popup })
+		push(queue, { type = "touch_down", id = id, x = x, y = y, time = time, shift = event.shift, ctrl = event.ctrl, alt = event.alt, is_super_pressed = event.super, popup = popup })
 	elseif what == 1 then push(queue, { type = "touch_move", id = id, x = x, y = y, time = time, popup = popup })
 	elseif what == 2 then
-		push(queue, { type = "touch_up", id = id, x = x, y = y, time = time, shift = event.shift, ctrl = event.ctrl, alt = event.alt, super = event.super, popup = popup })
+		push(queue, { type = "touch_up", id = id, x = x, y = y, time = time, shift = event.shift, ctrl = event.ctrl, alt = event.alt, is_super_pressed = event.super, popup = popup })
 	else push(queue, { type = "touch_cancel", id = id, popup = popup }) end
 end
 
@@ -691,7 +691,7 @@ function Window:key(event)
 	local code, base = event.numbers[1] or 0, event.numbers[2] or 0
 	local key, text = NAMES[code] or base > 0 and keysyms.utf8(base):lower() or nil, event.text ~= "" and event.text or nil
 	if not key and not text then return end
-	push(self.queue, { type = "key", key = key, text = text, time = event.time, shift = event.shift, ctrl = event.ctrl, alt = event.alt, super = event.super,
+	push(self.queue, { type = "key", key = key, text = text, time = event.time, shift = event.shift, ctrl = event.ctrl, alt = event.alt, is_super_pressed = event.super,
 		["repeat"] = event.numbers[3] == 1 or nil })
 end
 
@@ -774,7 +774,7 @@ function Window:set_text_input(state)
 	if not state then self.is_composing = false end
 	if not pane then return end
 	local popup = state and state.popup and self.popups:own(state.popup)
-	if popup then x, y = popup:position() end
+	if popup then x, y = popup:get_position() end
 	local r = state and state.rect or { x = 0, y = 0, w = 0, h = 0 }
 	self.sys.c.win_window_typing(pane.window, state and state.purpose ~= "password" and 1 or 0, math.floor(x + r.x), math.floor(y + r.y), math.ceil(r.w), math.ceil(r.h))
 end
@@ -798,7 +798,7 @@ function Window:offer(which, offered)
 	self.sys.passing.offer(which, offered)
 end
 
-function Window:given(which)
+function Window:get_data_offer(which)
 	--: is(which, String)
 	--: returns(Optional(Given))
 	return self.sys.passing.given(which, self.later)
@@ -832,7 +832,7 @@ function Window:ready()
 	return pane ~= nil and pane:ready()
 end
 
-function Window:show(list, changed)
+function Window:present_frame(list, changed)
 	--: is(list, lists.DisplayList); is(changed, List(region.Rect))
 	--: returns()
 	local pane = self.pane

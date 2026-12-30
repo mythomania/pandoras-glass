@@ -25,7 +25,7 @@ local results = require("results")
 
 local M = {}
 
---: Use = {
+--: DiskUsageEntry = {
 --:   key = String,
 --:   is_folder = Boolean,
 --:   bytes = Number,
@@ -52,35 +52,35 @@ local M = {}
 --:   unnamed_count = Number,
 --:   unnamed_bytes = Number,
 --: }
---: Tally = {
---:   enter = Function({ String }, {}),
---:   add = Function({ String, Number }, {}),
+--: DiskUsageAccumulator = {
+--:   enter_folder = Function({ String }, {}),
+--:   add_item = Function({ String, Number }, {}),
 --:   fail = Function({}, {}),
---:   leave = Function({}, {}),
---:   uses = Function({}, { List(Use) }),
+--:   leave_folder = Function({}, {}),
+--:   list_entries = Function({}, { List(DiskUsageEntry) }),
 --:   files = Function({}, { Number }),
 --:   bytes = Function({}, { Number }),
 --: }
---: Listed = {
+--: ListedItem = {
 --:   name = String,
 --:   is_folder = Boolean,
 --:   bytes = Number,
 --: }
 --: State = {
---:   uses = List(Use),
+--:   entries = List(DiskUsageEntry),
 --:   files = Number,
 --:   bytes = Number,
---:   is_done = Boolean,
---:   why = Optional(String),
+--:   is_finished = Boolean,
+--:   error_message = Optional(String),
 --: }
 -- A folder that a pass is in: all: what is in it, once known. at: how far the pass has come there.
 --: Within = {
 --:   key = String,
---:   all = Optional(List(Listed)),
+--:   all = Optional(List(ListedItem)),
 --:   at = Number,
 --: }
 --: Begin = Function({ Function({ State }, {}) }, { Function({}, {}) })
---: Look = Function({ String, Function({ Optional(List(Listed)) }, {}) }, {})
+--: Look = Function({ String, Function({ Optional(List(ListedItem)) }, {}) }, {})
 
 -- A share of all bytes below which nothing is kept, and how deep folders are kept: what a view of this shows is far above both.
 M.SHARE, M.MOST_DEPTH = 1 / 4096, 24
@@ -93,7 +93,7 @@ local NO_NODES = {} --: is(NO_NODES, List(Node))
 
 function M.tally(share, most_depth)
 	--: is(share, Number); is(most_depth, Number)
-	--: returns(Tally)
+	--: returns(DiskUsageAccumulator)
 	local root = { name = "", depth = 0, is_folder = true, is_open = true, bytes = 0, files = 0, unknown = 0, smaller_count = 0, smaller_bytes = 0, kept = {}, unnamed_count = 0, unnamed_bytes = 0 } --: is(root, Node)
 	-- open: the folders that the pass is in, the measured one first. count: how many nodes are kept; after: how many were, when small ones were last given up everywhere.
 	local open, count, after = { root }, 1, 0 --: is(open, List(Node))
@@ -148,11 +148,11 @@ function M.tally(share, most_depth)
 		into.kept[#into.kept + 1] = node
 		count_one(into)
 	end
-	local own = { enter = function(name)
+	local own = { enter_folder = function(name)
 		local node = { name = name, depth = #open, is_folder = true, is_open = true, bytes = 0, files = 0, unknown = 0, smaller_count = 0, smaller_bytes = 0, kept = {}, unnamed_count = 0, unnamed_bytes = 0 } --: is(node, Node)
 		put(node)
 		open[#open + 1] = node
-	end, add = function(name, bytes)
+	end, add_item = function(name, bytes)
 		local into = open[#open] or root
 		into.bytes, into.files, all_bytes, all_files = into.bytes + bytes, into.files + 1, all_bytes + bytes, all_files + 1
 		if #open > most_depth then
@@ -168,7 +168,7 @@ function M.tally(share, most_depth)
 	end, fail = function()
 		local into = open[#open] or root
 		into.unknown = into.unknown + 1
-	end, leave = function()
+	end, leave_folder = function()
 		local node = open[#open]
 		if #open < 2 or not node then return end
 		table.remove(open)
@@ -176,8 +176,8 @@ function M.tally(share, most_depth)
 		local into = open[#open] or root
 		into.bytes, into.files, into.unknown = into.bytes + node.bytes, into.files + node.files, into.unknown + node.unknown
 		give_up(node, share * all_bytes)
-	end, uses = function()
-		local out = {} --: is(out, List(Use))
+	end, list_entries = function()
+		local out = {} --: is(out, List(DiskUsageEntry))
 		-- Of the i-th folder that the pass is in: what the folders in it that the pass is in have so far.
 		local bytes_below, files_below, unknown_below = {}, {}, {} --: is(bytes_below, Map(Number, Number)); is(files_below, Map(Number, Number)); is(unknown_below, Map(Number, Number))
 		local bytes, files, unknown = 0, 0, 0
@@ -195,12 +195,12 @@ function M.tally(share, most_depth)
 		end
 		tell(root, "")
 		return out
-	end, files = function() return all_files end, bytes = function() return all_bytes end } --: is(own, Tally)
+	end, files = function() return all_files end, bytes = function() return all_bytes end } --: is(own, DiskUsageAccumulator)
 	return own
 end
 
 function M.walk(tools, share, most_depth, list, hear)
-	--: is(tools, results.Tools); is(share, Number); is(most_depth, Number); is(list, Look); is(hear, Function({ State }, {}))
+	--: is(tools, results.EventLoop); is(share, Number); is(most_depth, Number); is(list, Look); is(hear, Function({ State }, {}))
 	--: returns(Function({}, {}))
 	local tally, is_over, told_at = M.tally(share, most_depth), false, tools.now_ms()
 	-- The folders that it is in, the measured one first.
@@ -209,7 +209,7 @@ function M.walk(tools, share, most_depth, list, hear)
 		--: is(is_done, Boolean); is(why, Optional(String))
 		--: returns()
 		told_at = tools.now_ms()
-		hear({ uses = tally.uses(), files = tally.files(), bytes = tally.bytes(), is_done = is_done, why = why })
+		hear({ entries = tally.list_entries(), files = tally.files(), bytes = tally.bytes(), is_finished = is_done, error_message = why })
 	end
 	local go_on
 	-- Lists the folder that was entered last. -> whether the answer is there already.
@@ -228,7 +228,7 @@ function M.walk(tools, share, most_depth, list, hear)
 				tally.fail()
 			end
 			-- Not from within the list, as folders in folders would make the stack ever deeper.
-			if not is_asking then tools.wake(go_on, tools.now_ms()) end
+			if not is_asking then tools.schedule(go_on, tools.now_ms()) end
 		end)
 		is_asking = false
 		return has_come
@@ -249,28 +249,28 @@ function M.walk(tools, share, most_depth, list, hear)
 					is_over = true
 					return tell(true, nil)
 				end
-				tally.leave()
+				tally.leave_folder()
 			elseif one.is_folder then
-				tally.enter(one.name)
+				tally.enter_folder(one.name)
 				within[#within + 1] = { key = here.key == "" and one.name or here.key .. "/" .. one.name, all = nil, at = 0 }
 			else
-				tally.add(one.name, one.bytes)
+				tally.add_item(one.name, one.bytes)
 			end
 			if tools.now_ms() - told_at >= TOLD_MS then
 				tell(false, nil)
 				-- Others have their turn.
-				return tools.wake(go_on, tools.now_ms())
+				return tools.schedule(go_on, tools.now_ms())
 			end
 		end
 	end
-	tools.wake(go_on, tools.now_ms())
+	tools.schedule(go_on, tools.now_ms())
 	return function() is_over = true end
 end
 
 local NAMES = { bytes = "contained_bytes", files = "file_count", unknown = "unknown_folder_count", smaller_count = "smaller_item_count", smaller_bytes = "smaller_items_bytes" }
 
 local function row_of(use)
-	--: is(use, Use)
+	--: is(use, DiskUsageEntry)
 	--: returns(listing.Row)
 	local key = use.key
 	local parent, name = key:match("^(.*)/([^/]*)$")
@@ -284,8 +284,8 @@ end
 
 function M.use_of(row)
 	--: is(row, listing.Row)
-	--: returns(Use)
-	local use = { key = row.key, is_folder = false, bytes = 0, files = 0, unknown = 0, smaller_count = 0, smaller_bytes = 0 } --: is(use, Use)
+	--: returns(DiskUsageEntry)
+	local use = { key = row.key, is_folder = false, bytes = 0, files = 0, unknown = 0, smaller_count = 0, smaller_bytes = 0 } --: is(use, DiskUsageEntry)
 	for _, one in ipairs(row.properties) do
 		if one.is == "text" then
 			if one.name == "kind" and one.text == "folder" then use.is_folder = true end
@@ -299,7 +299,7 @@ function M.use_of(row)
 end
 
 local function is_same(one, other)
-	--: is(one, Use); is(other, Use)
+	--: is(one, DiskUsageEntry); is(other, DiskUsageEntry)
 	--: returns(Boolean)
 	return one.bytes == other.bytes and one.files == other.files and one.unknown == other.unknown and one.smaller_count == other.smaller_count and one.smaller_bytes == other.smaller_bytes and one.is_folder == other.is_folder
 end
@@ -307,49 +307,49 @@ end
 function M.listing(begin)
 	--: is(begin, Begin)
 	--: returns(listing.Listing)
-	local last = {} --: is(last, List(Use))
+	local last = {} --: is(last, List(DiskUsageEntry))
 	local own = { list = function(told)
 		local steps = results.steps_with_progress()
 		local stop = begin(function(state)
-			steps.tell_progress({ done = state.files, total = state.is_done and state.files or nil, unit = "files" })
-			if not state.is_done then return end
-			local why = state.why
+			steps.report_progress({ completed_count = state.files, total = state.is_finished and state.files or nil, unit = "files" })
+			if not state.is_finished then return end
+			local why = state.error_message
 			if why then return told(results.failed(why)) end
 			local rows = {} --: is(rows, List(listing.Row))
-			for i, use in ipairs(state.uses) do rows[i] = row_of(use) end
-			last = state.uses
-			told(results.part(rows, nil, nil))
+			for i, use in ipairs(state.entries) do rows[i] = row_of(use) end
+			last = state.entries
+			told(results.list_page_result(rows, nil, nil))
 		end)
-		steps.now({ stop = function()
+		steps.set_current_operation({ cancel = function()
 			stop()
 			told({ is = "stopped" })
 		end })
-		return steps.running
+		return steps.operation
 	end, find_one = function(key, told)
 		local found = nil --: is(found, Optional(listing.Row))
 		for _, use in ipairs(last) do if use.key == key then found = row_of(use) end end
-		told(results.done(found))
-		return { stop = function() end }
+		told(results.success(found))
+		return { cancel = function() end }
 	end, follow_changes = function(follower)
-		local steps, known = results.steps_with_progress(), {} --: is(known, Map(String, Use))
-		follower.started({ can_have_missed_some = false })
+		local steps, known = results.steps_with_progress(), {} --: is(known, Map(String, DiskUsageEntry))
+		follower.started({ can_have_missed_events = false })
 		local stop = begin(function(state)
-			local rows, gone, now = {}, {}, {} --: is(rows, List(listing.Row)); is(gone, List(String)); is(now, Map(String, Use))
-			for _, use in ipairs(state.uses) do
+			local rows, gone, now = {}, {}, {} --: is(rows, List(listing.Row)); is(gone, List(String)); is(now, Map(String, DiskUsageEntry))
+			for _, use in ipairs(state.entries) do
 				local was = known[use.key]
 				now[use.key] = use
 				if not was or not is_same(was, use) then rows[#rows + 1] = row_of(use) end
 			end
 			for key in pairs(known) do if not now[key] then gone[#gone + 1] = key end end
 			known = now
-			if #rows > 0 or #gone > 0 then follower.heard({ rows = rows, gone = gone }) end
-			if state.is_done and not state.why then last = state.uses end
-			local why = state.why
+			if #rows > 0 or #gone > 0 then follower.on_event({ rows = rows, deleted_keys = gone }) end
+			if state.is_finished and not state.error_message then last = state.entries end
+			local why = state.error_message
 			if why then follower.interrupted(why) end
-			steps.tell_progress({ done = state.files, total = state.is_done and state.files or nil, unit = "files" })
+			steps.report_progress({ completed_count = state.files, total = state.is_finished and state.files or nil, unit = "files" })
 		end)
-		steps.now({ stop = stop })
-		return steps.running
+		steps.set_current_operation({ cancel = stop })
+		return steps.operation
 	end } --: is(own, listing.Listing)
 	return own
 end

@@ -51,7 +51,7 @@ function M.start(programs, count, kept_in, program, arguments)
 		local stream = companions.start("start=annotated_lua.worker", words)
 		if stream then
 			open = open + 1
-			links[index] = streams.link(stream, { got = in_lines(function(line) hear(index, line:match("^%d+ ?(.*)$")) end), ended = function()
+			links[index] = streams.link(stream, { on_data = in_lines(function(line) hear(index, line:match("^%d+ ?(.*)$")) end), on_ended = function()
 				open = open - 1
 				hear(index, "")
 			end })
@@ -73,7 +73,7 @@ end
 
 function M.lines(sys)
 	local is_over, put, take = false, new_queue()
-	local link = streams.link(sys.parent, { got = in_lines(put), ended = function() is_over = true end })
+	local link = streams.link(sys.parent, { on_data = in_lines(put), on_ended = function() is_over = true end })
 	return function()
 		while true do
 			local line = take()

@@ -4,11 +4,11 @@ local results = require("results")
 local watching = require("watching")
 
 --: Place = OneOf("Node.name", "Problem.message", "SyntaxReader.read")
---: Node = { what = syntax.What, called = String, from_byte = Number, to_byte = Number, name = Optional(watching.Content), is_wrong = Boolean, nodes = List(Node) }
+--: Node = { node_type = syntax.What, called = String, from_byte = Number, to_byte = Number, name = Optional(watching.Content), is_wrong = Boolean, nodes = List(Node) }
 --: Problem = { from_byte = Number, to_byte = Number, message = watching.Content }
 --: Syntax = { tree = Node, problems = List(Problem) }
 --: Call = { does = "syntax.SyntaxReader.read", on = syntax.SyntaxReader, given = watching.Content, result = Optional(results.Result(Syntax)) }
---: Watcher = { began = watching.Began(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
+--: Watcher = { began = watching.CallStartedCallback(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
 --: Visitor = { SyntaxReader = Optional(Function({ syntax.SyntaxReader }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
@@ -25,8 +25,8 @@ end
 
 function kinds.What(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(syntax.What, syntax.What))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(syntax.What, syntax.What))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.What(value)
 	--: is(value, syntax.What)
@@ -36,31 +36,31 @@ end
 
 function kinds.Node(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(syntax.Node, Node))
+	--: returns(watching.ValueWrapper(syntax.Node, Node))
 	local function note(value)
 		--: is(value, syntax.Node)
 		--: returns(Node)
-		local own = { what = value.what, called = value.called, from_byte = value.from_byte, to_byte = value.to_byte, name = watching.optional(watching.content(keeps(watcher, "Node.name"))).note(value.name), is_wrong = value.is_wrong, nodes = watching.list(kinds.Node(watcher)).note(value.nodes) } --: is(own, Node)
+		local own = { node_type = value.node_type, called = value.called, from_byte = value.from_byte, to_byte = value.to_byte, name = watching.optional(watching.content(keeps(watcher, "Node.name"))).create_observed_value(value.name), is_wrong = value.is_wrong, nodes = watching.list(kinds.Node(watcher)).create_observed_value(value.nodes) } --: is(own, Node)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.Node(value)
 	--: is(value, Node)
 	--: returns(String)
-	return watching.fields("Node", watching.field("what", texts.What(value.what)) .. watching.field("called", watching.quoted(value.called)) .. watching.field("from_byte", watching.number_text(value.from_byte)) .. watching.field("to_byte", watching.number_text(value.to_byte)) .. watching.field("name", watching.optional_text(watching.content_text)(value.name)) .. watching.field("is_wrong", watching.boolean_text(value.is_wrong)) .. watching.field("nodes", watching.list_text(texts.Node)(value.nodes)))
+	return watching.fields("Node", watching.field("what", texts.What(value.node_type)) .. watching.field("called", watching.quoted(value.called)) .. watching.field("from_byte", watching.number_text(value.from_byte)) .. watching.field("to_byte", watching.number_text(value.to_byte)) .. watching.field("name", watching.optional_text(watching.content_text)(value.name)) .. watching.field("is_wrong", watching.boolean_text(value.is_wrong)) .. watching.field("nodes", watching.list_text(texts.Node)(value.nodes)))
 end
 
 function kinds.Problem(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(syntax.Problem, Problem))
+	--: returns(watching.ValueWrapper(syntax.Problem, Problem))
 	local function note(value)
 		--: is(value, syntax.Problem)
 		--: returns(Problem)
-		local own = { from_byte = value.from_byte, to_byte = value.to_byte, message = watching.content(keeps(watcher, "Problem.message")).note(value.message) } --: is(own, Problem)
+		local own = { from_byte = value.from_byte, to_byte = value.to_byte, message = watching.content(keeps(watcher, "Problem.message")).create_observed_value(value.message) } --: is(own, Problem)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.Problem(value)
 	--: is(value, Problem)
@@ -70,14 +70,14 @@ end
 
 function kinds.Syntax(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(syntax.Syntax, Syntax))
+	--: returns(watching.ValueWrapper(syntax.Syntax, Syntax))
 	local function note(value)
 		--: is(value, syntax.Syntax)
 		--: returns(Syntax)
-		local own = { tree = kinds.Node(watcher).note(value.tree), problems = watching.list(kinds.Problem(watcher)).note(value.problems) } --: is(own, Syntax)
+		local own = { tree = kinds.Node(watcher).create_observed_value(value.tree), problems = watching.list(kinds.Problem(watcher)).create_observed_value(value.problems) } --: is(own, Syntax)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.Syntax(value)
 	--: is(value, Syntax)
@@ -87,7 +87,7 @@ end
 
 function kinds.SyntaxReader(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(syntax.SyntaxReader, syntax.SyntaxReader))
+	--: returns(watching.ValueWrapper(syntax.SyntaxReader, syntax.SyntaxReader))
 	local function unwrap(value)
 		--: is(value, syntax.SyntaxReader)
 		--: returns(syntax.SyntaxReader)
@@ -102,8 +102,8 @@ function kinds.SyntaxReader(watcher)
 		local wrapped = {
 			language_name = value.language_name,
 			read = function(given, told)
-			local given_noted = watching.content(keeps(watcher, "SyntaxReader.read")).note(given)
-			return watching.called(function(own_told) return own_read(watching.content(keeps(watcher, "SyntaxReader.read")).unwrap(given), own_told) end, kinds.Syntax(watcher), watcher.began, function(result)
+			local given_noted = watching.content(keeps(watcher, "SyntaxReader.read")).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_read(watching.content(keeps(watcher, "SyntaxReader.read")).unwrap(given), own_told) end, kinds.Syntax(watcher), watcher.began, function(result)
 				local call = { does = "syntax.SyntaxReader.read", on = on(), given = given_noted, result = result } --: is(call, Call)
 				return call
 			end)(told)
@@ -113,7 +113,7 @@ function kinds.SyntaxReader(watcher)
 		SyntaxReader_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.SyntaxReader(value)
 	--: is(value, syntax.SyntaxReader)

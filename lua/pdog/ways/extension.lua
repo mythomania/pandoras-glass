@@ -33,12 +33,12 @@ local way = require("pdog.way")
 --:   found_programs = List(Extensible),
 --:   known_extensions = listed.ExtensionsOfAll,
 --:   changes_extensions = changing.ChangingExtensions,
---:   open_package = Function({ String, results.Told(OpenedPackage) }, { results.Running }),
+--:   open_package = Function({ String, results.ResultCallback(OpenedPackage) }, { results.Operation }),
 --:   open_installed = Function({ String }, { folders.Folder }),
 --:   show_address = Function({ String, String }, {}),
 --:   address_of_path = Function({ String }, { String }),
 --: }
---: ExtensionWays = { of_files = way.Way, of_rows = way.Way }
+--: ExtensionWays = { of_files = way.Viewer, of_rows = way.Viewer }
 -- What a page is about. contents_at: the address of the folder with the extension's files.
 --: ShownExtension = { shown_package = packages.ExtensionPackage, contents_at = Optional(String), from_file = Optional(files.File) }
 
@@ -100,8 +100,8 @@ local function write(own, written, folder)
 		for i, line in ipairs(lines) do all[i] = plain(line) end
 		return all
 	end
-	section("## What it can do", all_plain(manifest.can_do))
-	section("## When its code starts", all_plain(manifest.begins_when))
+	section("## What it can do", all_plain(manifest.capability_descriptions))
+	section("## When its code starts", all_plain(manifest.activation_descriptions))
 	if #manifest.contributions > 0 then out[#out + 1], out[#out + 2] = "", "## What it adds" end
 	for _, one in ipairs(manifest.contributions) do
 		local items = all_plain(one.point_items)
@@ -123,7 +123,7 @@ local function write(own, written, folder)
 end
 
 function M.new(here, document, list_at)
-	--: is(here, ExtensionsHere); is(document, way.Way); is(list_at, String)
+	--: is(here, ExtensionsHere); is(document, way.Viewer); is(list_at, String)
 	--: returns(ExtensionWays)
 	local known, programs = here.known_extensions, here.found_programs
 
@@ -137,7 +137,7 @@ function M.new(here, document, list_at)
 
 	-- look(told): reads what is shown, again each time. gone: what is said when it's no longer there.
 	local function show(around, look, gone, told)
-		--: is(around, way.Around); is(look, Function({ results.Told(ShownExtension) }, {})); is(gone, String); is(told, Function({ Optional(way.View), String }, {}))
+		--: is(around, way.ViewerContext); is(look, Function({ results.ResultCallback(ShownExtension) }, {})); is(gone, String); is(told, Function({ Optional(way.View), String }, {}))
 		--: returns()
 		local shown, text, is_gone, is_closed = nil, "", false, false --: is(shown, Optional(ShownExtension)); is(text, String)
 		local noted, is_changing = changes.new(), false
@@ -155,13 +155,13 @@ function M.new(here, document, list_at)
 				if is_closed then return end
 				if found.is == "done" then
 					local own = found.value
-					local folder = not own.from_file and own.contents_at and disk.path_of(own.contents_at) or nil
+					local folder = not own.from_file and own.contents_at and disk.path_from_address(own.contents_at) or nil
 					shown, text, is_gone = own, write(own.shown_package, value_of, folder), false
-					noted:wrote("installed")
+					noted:record_change("installed")
 					return done(nil)
 				end
 				is_gone = true
-				done(results.why(found))
+				done(results.error_message_from_result(found))
 			end)
 		end
 
@@ -174,7 +174,7 @@ function M.new(here, document, list_at)
 				return here.show_address(here.address_of_path(decoded), decoded:match("[^/]+$") or decoded)
 			end
 			if address == FILES then
-				if inside_at then here.show_address(inside_at, around.thing.name) end
+				if inside_at then here.show_address(inside_at, around.resource.name) end
 				return
 			end
 			if links.is_web(address) then
@@ -186,12 +186,12 @@ function M.new(here, document, list_at)
 			if not names or not inside_at or #names == 0 then return end
 			local at = inside_at
 			for _, name in ipairs(names) do
-				if name == ".." then return around.say("The link's target isn't in the extension.") end
-				at = thing.in_folder(around.reach, at, name)
+				if name == ".." then return around.show_message("The link's target isn't in the extension.") end
+				at = thing.in_folder(around.resource_client, at, name)
 			end
-			around.reach.find(at, function(found)
+			around.resource_client.find_resource(at, function(found)
 				if is_closed then return end
-				if found.is ~= "done" then return around.say("The link's target isn't in the extension.") end
+				if found.is ~= "done" then return around.show_message("The link's target isn't in the extension.") end
 				here.show_address(at, names[#names] or "")
 			end)
 		end
@@ -200,9 +200,9 @@ function M.new(here, document, list_at)
 
 		local function done(change, why)
 			is_changing = false
-			noted:wrote("installed")
+			noted:record_change("installed")
 			if change then around.did(change) end
-			around.say(why ~= "" and why or changing.said_after(change))
+			around.show_message(why ~= "" and why or changing.said_after(change))
 		end
 		--: is(done, doing.Done)
 		local function can_install(program)
@@ -229,17 +229,17 @@ function M.new(here, document, list_at)
 			local name, installed = "“" .. manifest.claimed_name .. "”", installed_in(program, manifest.claimed_id)
 			local about = {} --: is(about, List(String))
 			if installed then about[#about + 1] = "It replaces version " .. (installed.extension_version or "unknown") .. "." end
-			about[#about + 1] = manifest.can_do[1]
+			about[#about + 1] = manifest.capability_descriptions[1]
 			local others = {} --: is(others, List(String))
 			for _, id in ipairs(manifest.brought_ids) do others[#others + 1] = id end
 			for _, id in ipairs(manifest.needed_ids) do others[#others + 1] = id end
 			if #others > 0 then about[#about + 1] = program.app_name .. " also installs what is missing of these, from its marketplace: " .. table.concat(others, ", ") .. "." end
 			about[#about + 1] = program.file_notice
-			about[#about + 1] = program.afterwards
-			confirm({ question = "Install " .. name .. " " .. manifest.claimed_version .. " in " .. program.app_name .. "?", about = table.concat(about, " "), yes = "Install", run = function()
+			about[#about + 1] = program.activation_notice
+			confirm({ question = "Install " .. name .. " " .. manifest.claimed_version .. " in " .. program.app_name .. "?", description = table.concat(about, " "), yes = "Install", run = function()
 				if is_changing then return end
 				is_changing = true
-				around.say("Installing " .. name .. " in " .. program.app_name .. "…")
+				around.show_message("Installing " .. name .. " in " .. program.app_name .. "…")
 				here.changes_extensions.install_from(program, file, manifest, done)
 			end })
 		end
@@ -252,7 +252,7 @@ function M.new(here, document, list_at)
 			confirm(changing.ask_to_uninstall(program, { installed }, function()
 				if is_changing then return end
 				is_changing = true
-				around.say("Uninstalling “" .. installed.extension_name .. "” from " .. program.app_name .. "…")
+				around.show_message("Uninstalling “" .. installed.extension_name .. "” from " .. program.app_name .. "…")
 				here.changes_extensions.uninstall_from(program, installed, done)
 			end))
 		end
@@ -266,13 +266,13 @@ function M.new(here, document, list_at)
 				if can(program) then
 					local installed = installed_in(program, own.shown_package.package_manifest.claimed_id)
 					fitting[#fitting + 1] = program
-					choices[#choices + 1] = { value = program.program_id, label = program.app_name, note = installed and "Version " .. (installed.extension_version or "unknown") .. " installed" or "Not installed" }
+					choices[#choices + 1] = { value = program.program_id, label = program.app_name, secondary_text = installed and "Version " .. (installed.extension_version or "unknown") .. " installed" or "Not installed" }
 				end
 			end
 			local only = fitting[1]
 			if not only then return nil end
-			local needs = #fitting > 1 and { { name = "app", wants = "choice", label = label, choices = choices } } or {} --: is(needs, List(invoking.Param))
-			local made = { id = id, needs = needs, run = function(given, context)
+			local needs = #fitting > 1 and { { name = "app", value_type = "choice", label = label, choices = choices } } or {} --: is(needs, List(invoking.Param))
+			local made = { id = id, required_parameters = needs, run = function(given, context)
 				context.finish()
 				for _, program in ipairs(fitting) do if #fitting == 1 or given.app == program.program_id then return run(program) end end
 			end } --: is(made, invoking.Action)
@@ -300,62 +300,62 @@ function M.new(here, document, list_at)
 		read(function(why)
 			if why then return told(nil, why) end
 			local function part_of(one)
-				--: is(one, thing.Thing)
-				--: returns(thing.Thing)
-				return { at = one.at, seen = one.seen, type = one.type, name = one.name .. ".md", value = {}, can = {} }
+				--: is(one, thing.Resource)
+				--: returns(thing.Resource)
+				return { address = one.address, versioned_address = one.versioned_address, type_name = one.type_name, name = one.name .. ".md", value = {}, can = {} }
 			end
 			local function hear_text(hear)
-				--: is(hear, results.Told(String))
+				--: is(hear, results.ResultCallback(String))
 				--: returns()
-				hear(results.done(text))
+				hear(results.success(text))
 			end
 			-- Not the address of the file: a path in the readme is one inside the extension, and would lead to what lies beside the .vsix file.
-			local at = shown and shown.contents_at or around.at()
+			local at = shown and shown.contents_at or around.get_address()
 			local derived = { is_draft = false, is_derived = true, tried_background = around.tried_background, timers = around.timers, click = around.click, drag_of = around.drag_of, refuse = around.refuse, clock = around.clock, opens = around.opens,
-				link_to = around.link_to, frame = around.frame, applied = nil, thing = part_of(around.thing), part = part_of(around.part), saved = around.saved, reach = around.reach, types = around.types, person = around.person, kept = around.kept,
-				now_ms = around.now_ms, log = around.log, say = around.say, begins = function(hear) hear(results.done(text:sub(1, way.BEGINS))) end, read = hear_text, read_again = function(hear) read(function() hear_text(hear) end) end,
-				replace = function(_, hear) hear(results.failed("An extension can't be edited here.")) end, note = around.note, label = around.label, key = around.key, sign = around.sign, at = function() return at end,
-				follow = around.follow, follow_link = follow_link, add = around.add, put_in_trash = around.put_in_trash, seen = around.seen, small = around.small, small_again = around.small_again, did = around.did, keep = around.keep, copy = around.copy,
-				copied = around.copied, edited = around.edited, run = around.run } --: is(derived, way.Around)
+				link_to = around.link_to, frame = around.frame, applied = nil, resource = part_of(around.resource), viewed_part = part_of(around.viewed_part), saved_state = around.saved_state, resource_client = around.resource_client, types = around.types, person = around.person, kept = around.kept,
+				now_ms = around.now_ms, log = around.log, show_message = around.show_message, begins = function(hear) hear(results.success(text:sub(1, way.BEGINS))) end, read = hear_text, read_again = function(hear) read(function() hear_text(hear) end) end,
+				replace = function(_, hear) hear(results.failed("An extension can't be edited here.")) end, note = around.note, label = around.label, key = around.key, sign = around.sign, get_address = function() return at end,
+				follow = around.follow, follow_link = follow_link, add = around.add, put_in_trash = around.put_in_trash, get_theme = around.get_theme, small = around.small, small_again = around.small_again, did = around.did, on_state_changed = around.on_state_changed, copy = around.copy,
+				copied = around.copied, edited = around.edited, run = around.run } --: is(derived, way.ViewerContext)
 			document.open(derived, function(view)
 				if not view then return told(nil, "") end
-				local stop_following = nil --: is(stop_following, Optional(results.Running))
+				local stop_following = nil --: is(stop_following, Optional(results.Operation))
 				local is_file = shown ~= nil and shown.from_file ~= nil
 				if is_file then
 					for _, program in ipairs(programs) do
 						known.look_at(program, function(found)
-							troubles[program.program_id] = found.is ~= "done" and results.why(found) or nil
-							if not is_closed then noted:wrote("installed") end
+							troubles[program.program_id] = found.is ~= "done" and results.error_message_from_result(found) or nil
+							if not is_closed then noted:record_change("installed") end
 						end)
 					end
 				end
 				local follow = known.rows_of_all.follow_changes
-				if follow then stop_following = follow({ heard = function() noted:wrote("installed") end, interrupted = function() end, started = function() end }) end
+				if follow then stop_following = follow({ on_event = function() noted:record_change("installed") end, interrupted = function() end, started = function() end }) end
 				local page, close, actions = view.page, view.close, view.actions
 				view.page = function()
 					noted:read("installed")
 					local own = page()
-					local top, buttons, sheet = {}, {}, own.look --: is(top, List(things.Thing)); is(buttons, List(things.Thing))
+					local top, buttons, sheet = {}, {}, own.style_sheet --: is(top, List(things.PageElement)); is(buttons, List(things.PageElement))
 					if is_file then
-						for _, program in ipairs(programs) do top[#top + 1] = { kind = "text", key = "in " .. program.program_id, look = sheet.path, text = said_of(program) } end
-						if #programs == 0 then top[#top + 1] = { kind = "text", key = "no app", look = sheet.path, text = "No app found that this can be installed in." } end
+						for _, program in ipairs(programs) do top[#top + 1] = { kind = "text", key = "in " .. program.program_id, style_rule = sheet.path, text = said_of(program) } end
+						if #programs == 0 then top[#top + 1] = { kind = "text", key = "no app", style_rule = sheet.path, text = "No app found that this can be installed in." } end
 						for _, one in ipairs(own_actions()) do
-							buttons[#buttons + 1] = { kind = "button", key = one.id, look = sheet.choice, text = around.label(one.id), press = function() around.run(one.id, { around.thing }) end }
+							buttons[#buttons + 1] = { kind = "button", key = one.id, style_rule = sheet.choice, text = around.label(one.id), press = function() around.run(one.id, { around.resource }) end }
 						end
-						if #buttons > 0 then top[#top + 1] = { kind = "group", key = "extension buttons", look = sheet.both, children = buttons } end
+						if #buttons > 0 then top[#top + 1] = { kind = "group", key = "extension buttons", style_rule = sheet.both, children = buttons } end
 					end
 					for _, one in ipairs(own.top) do top[#top + 1] = one end
-					return { title = own.title, look = own.look, top = top, main = own.main }
+					return { title = own.title, style_sheet = own.style_sheet, top = top, main = own.main }
 				end
 				view.actions = function()
 					local out = own_actions()
 					for _, one in ipairs(actions()) do out[#out + 1] = one end
 					return out
 				end
-				view.says = function() return is_gone and gone or nil end
+				view.get_status_message = function() return is_gone and gone or nil end
 				view.close = function(closed)
 					is_closed = true
-					if stop_following then stop_following.stop() end
+					if stop_following then stop_following.cancel() end
 					close(closed)
 				end
 				told(view, "")
@@ -364,20 +364,20 @@ function M.new(here, document, list_at)
 	end
 
 	local function open_file(around, told)
-		--: is(around, way.Around); is(told, Function({ Optional(way.View) }, {}))
+		--: is(around, way.ViewerContext); is(told, Function({ Optional(way.View) }, {}))
 		--: returns()
-		if kinds.ending(around.thing.name) ~= ENDING then return told(nil) end
+		if kinds.file_extension_from_name(around.resource.name) ~= ENDING then return told(nil) end
 		show(around, function(hear)
-			local at = around.at()
+			local at = around.get_address()
 			here.open_package(at, function(opened)
 				if opened.is ~= "done" then return hear(opened) end
 				packages.find_inside(opened.value.package_inside, function(found)
 					if found.is ~= "done" then return hear(found) end
 					packages.read(found.value, function(read)
 						if read.is ~= "done" then return hear(read) end
-						local whole_at = disk.inside_at_of(around.reach, thing.place(at))
-						local own = { shown_package = read.value, contents_at = whole_at and thing.in_folder(around.reach, whole_at, "extension"), from_file = opened.value.package_file } --: is(own, ShownExtension)
-						hear(results.done(own))
+						local whole_at = disk.inside_at_of(around.resource_client, thing.strip_version(at))
+						local own = { shown_package = read.value, contents_at = whole_at and thing.in_folder(around.resource_client, whole_at, "extension"), from_file = opened.value.package_file } --: is(own, ShownExtension)
+						hear(results.success(own))
 					end)
 				end)
 			end)
@@ -389,9 +389,9 @@ function M.new(here, document, list_at)
 	end
 
 	local function open_row(around, told)
-		--: is(around, way.Around); is(told, Function({ Optional(way.View) }, {}))
+		--: is(around, way.ViewerContext); is(told, Function({ Optional(way.View) }, {}))
 		--: returns()
-		local place, key = thing.place_of(around.at())
+		local place, key = thing.split_entry_address(around.get_address())
 		if place ~= list_at or not key then return told(nil) end
 		show(around, function(hear)
 			known.list_known_rows(function(rows)
@@ -403,17 +403,17 @@ function M.new(here, document, list_at)
 				packages.read(here.open_installed(folder), function(read)
 					if read.is ~= "done" then return hear(read) end
 					local own = { shown_package = read.value, contents_at = here.address_of_path(folder), from_file = nil } --: is(own, ShownExtension)
-					hear(results.done(own))
+					hear(results.success(own))
 				end)
 			end)
 		end, "No longer installed", function(view, why)
-			if not view and why ~= "" then around.refuse("Can't open “" .. around.thing.name .. "”: " .. why .. ".") end
+			if not view and why ~= "" then around.refuse("Can't open “" .. around.resource.name .. "”: " .. why .. ".") end
 			told(view)
 		end)
 	end
 
-	local of_files = { id = "extension", shows = "files.file.File", open = open_file } --: is(of_files, way.Way)
-	local of_rows = { id = "installed_extension", shows = ROW, open = open_row } --: is(of_rows, way.Way)
+	local of_files = { id = "extension", supported_type_name = "files.file.File", open = open_file } --: is(of_files, way.Viewer)
+	local of_rows = { id = "installed_extension", supported_type_name = ROW, open = open_row } --: is(of_rows, way.Viewer)
 	return { of_files = of_files, of_rows = of_rows }
 end
 

@@ -29,20 +29,20 @@ local function cut(text, budget)
 	--: returns(String)
 	local most = budget.left
 	budget.left = most - #text
-	return short_markdown.cut(text, most)
+	return short_markdown.truncate(text, most)
 end
 
 local function marks_of(all, length, name)
 	--: is(all, List(documents.Mark)); is(length, Number); is(name, Optional(String))
-	--: returns(List(colorer.Mark))
-	local out = {} --: is(out, List(colorer.Mark))
+	--: returns(List(colorer.HighlightedRange))
+	local out = {} --: is(out, List(colorer.HighlightedRange))
 	if name then out[1] = { from_byte = 0, to_byte = length, name = name } return out end
 	local sorted = {} --: is(sorted, List(documents.Mark))
 	for i, one in ipairs(all) do sorted[i] = one end
 	table.sort(sorted, function(a, b) return a.from_byte < b.from_byte end)
 	local at = 0
 	for _, one in ipairs(sorted) do
-		local kind = one.is == "look" and LOOKS[one.look] or one.is == "code" and "text.literal" or one.is == "link" and "markup.link.url" or nil
+		local kind = one.is == "look" and LOOKS[one.text_style] or one.is == "code" and "text.literal" or one.is == "link" and "markup.link.url" or nil
 		-- They don't overlap for whoever draws them: of several the outermost counts.
 		if kind and one.from_byte >= at and one.from_byte < min(one.to_byte, length) then
 			at = min(one.to_byte, length)
@@ -57,25 +57,25 @@ local function bar(list, w, h, args) list:fill(0, 0, w, h, args[1] or 0) end
 -- The first child in a column of this width, and the second beside it.
 local function beside(width, high)
 	--: is(width, Number); is(high, Boolean)
-	--: returns(elements.Arrange)
-	return { widths = function(children)
-		local narrow, wide = children.at(2):widths()
+	--: returns(elements.LayoutManager)
+	return { measure_intrinsic_widths = function(children)
+		local narrow, wide = children.get_child(2):measure_intrinsic_widths()
 		return narrow + width, wide + width
-	end, place = function(children, room)
-		local sign, inner = children.at(1), children.at(2)
+	end, place_children = function(children, room)
+		local sign, inner = children.get_child(1), children.get_child(2)
 		local w, h = inner:measure(max(1, room.w - width), nil)
-		inner:put(width, 0)
+		inner:set_position(width, 0)
 		local _, sign_h = sign:measure(high and BAR or width, high and h or nil)
-		sign:put(0, 0)
+		sign:set_position(0, 0)
 		return w + width, max(h, high and 0 or sign_h)
 	end }
 end
 local QUOTED, COLUMN, CLOSE = beside(12, true), arrange.column(6), arrange.column(2)
-local LISTS = {} --: is(LISTS, Map(Number, elements.Arrange))
+local LISTS = {} --: is(LISTS, Map(Number, elements.LayoutManager))
 
 local described = nil --: is(described, Optional(Function({ List(documents.Block), Options, Budget }, { List(elements.Element) })))
 local function group(blocks, o, budget, how)
-	--: is(blocks, List(documents.Block)); is(o, Options); is(budget, Budget); is(how, elements.Arrange)
+	--: is(blocks, List(documents.Block)); is(o, Options); is(budget, Budget); is(how, elements.LayoutManager)
 	--: returns(elements.Element)
 	local known = described
 	return { kind = "group", arrange = how, children = known and known(blocks, o, budget) or {} }
@@ -89,7 +89,7 @@ described = function(blocks, o, budget)
 		if not text:find("%S") then return end
 		local lettered, shown = person.lettered, cut(text, budget)
 		out[#out + 1] = { kind = "text", text = shown, style = letters and lettered and lettered(size, letters) or person.style(size), color = o.ink, halo = o.halo, wide = o.wide,
-			marks = not letters and marks_of(marks, min(#text, #shown), name) or nil, colors = code_colors.on(o.ink) }
+			marks = not letters and marks_of(marks, min(#text, #shown), name) or nil, colors = code_colors.get_syntax_colors(o.ink) }
 	end
 	for _, one in ipairs(blocks) do
 		if budget.left <= 0 then break end
@@ -108,7 +108,7 @@ described = function(blocks, o, budget)
 			for i, item in ipairs(one.items) do
 				if budget.left <= 0 then break end
 				local sign = item.is_checked ~= nil and (item.is_checked and "☑" or "☐") or one.is_numbered and (one.first_number + i - 1) .. "." or "•"
-				rows[i] = { kind = "group", arrange = how, children = { { kind = "text", text = sign, style = person.style(o.size), color = o.ink, halo = o.halo, whole = true }, group(item.blocks, o, budget, CLOSE) } }
+				rows[i] = { kind = "group", arrange = how, children = { { kind = "text", text = sign, style = person.style(o.size), color = o.ink, halo = o.halo, is_single_line = true }, group(item.blocks, o, budget, CLOSE) } }
 			end
 			out[#out + 1] = { kind = "group", arrange = CLOSE, children = rows }
 		elseif one.is == "table" then

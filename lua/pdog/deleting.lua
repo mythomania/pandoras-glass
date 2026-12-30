@@ -22,7 +22,7 @@ local M = {}
 
 --: Item = { path = String, told_by = Optional(String), through = Optional(String) }
 -- The window that asked.
---: From = { say = Function({ String }, {}) }
+--: From = { show_message = Function({ String }, {}) }
 --: Options = { folder = Function({ String }, { folders.Folder }), trash = trashes.Trash, file_system_of = Function({ String }, { Optional(Number) }), confirm = Function({ confirms.Asked }, {}), shown = Function({ String }, { String }), count_unsaved = Function({ String }, { Number }), deleted = Function({ List(String) }, {}), busy = Function({ Number }, {}), cancel_key = Function({}, { Optional(String) }), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}) }
 --: As = {
 --:   question = String,
@@ -32,7 +32,7 @@ local M = {}
 --: Deleting = { ask = Function({ List(Item), From, Optional(As) }, {}), stop = Function({ From }, { Boolean }) }
 -- items: in the folders. kind: of the only one.
 --: Counted = { links = Number, files = Number, folders = Number, bytes = Number, kind = String, leads_to = String }
---: Now = { from = From, running = results.Running }
+--: Now = { from = From, running = results.Operation }
 
 local PROGRESS_MS = 1000
 
@@ -64,8 +64,8 @@ function M.new(o)
 	-- Counts everything, without following links. counted(nil), or counted(why it can't be deleted). seen: gets the items as they were counted.
 	local function count(items, sum, seen, counted)
 		--: is(items, List(Item)); is(sum, Counted); is(seen, List(Item)); is(counted, Function({ Optional(String) }, {}))
-		--: returns(results.Running)
-		local steps = results.steps()
+		--: returns(results.Operation)
+		local steps = results.create_operation_sequence()
 		-- The folders left to look into, with the file system that they have to be on.
 		local left = {} --: is(left, List({ path = String, folder = folders.Folder, on = Optional(Number) }))
 		local function add(entry, path, on)
@@ -86,9 +86,9 @@ function M.new(o)
 		local function look()
 			local one = table.remove(left)
 			if not one then return counted(nil) end
-			steps.now(results.list_all(one.folder.list, function(listed)
+			steps.set_current_operation(results.list_all(one.folder.list, function(listed)
 				if listed.is == "stopped" then return end
-				if listed.is ~= "done" then return counted("Can't read “" .. o.shown(one.path) .. "”: " .. results.why(listed)) end
+				if listed.is ~= "done" then return counted("Can't read “" .. o.shown(one.path) .. "”: " .. results.error_message_from_result(listed)) end
 				for _, entry in ipairs(listed.value) do
 					local why = add(entry, one.path .. "/" .. entry.name, one.on)
 					if why then return counted(why) end
@@ -103,27 +103,27 @@ function M.new(o)
 			if not item then return look() end
 			local parent, name = split(item.path)
 			if not parent or not name then return counted("The root folder can't be deleted.") end
-			steps.now(folders.find_seen(o.folder(parent), name, seen_of(item), function(found)
+			steps.set_current_operation(folders.find_seen(o.folder(parent), name, seen_of(item), function(found)
 				if found.is == "stopped" then return end
-				if found.is ~= "done" then return counted(results.why(found)) end
+				if found.is ~= "done" then return counted(results.error_message_from_result(found)) end
 				local entry = found.value
-				seen[i] = { path = item.path, told_by = entry.told_by, through = item.through }
-				sum.kind, sum.leads_to = entry.is, entry.is == "link" and entry.leads_to or ""
+				seen[i] = { path = item.path, told_by = entry.entity_tag, through = item.through }
+				sum.kind, sum.leads_to = entry.is, entry.is == "link" and entry.link_target or ""
 				local why = add(entry, item.path, o.file_system_of(parent))
 				if why then return counted(why) end
 				begin(i + 1)
 			end))
 		end
 		begin(1)
-		return steps.running
+		return steps.operation
 	end
 
 	-- One after the other, until one fails.
 	local function delete(items, from)
 		--: is(items, List(Item)); is(from, From)
 		--: returns()
-		local steps, gone, is_over = results.steps(), {}, false --: is(gone, List(String))
-		local own = { from = from, running = steps.running } --: is(own, Now)
+		local steps, gone, is_over = results.create_operation_sequence(), {}, false --: is(gone, List(String))
+		local own = { from = from, running = steps.operation } --: is(own, Now)
 		now[#now + 1] = own
 		o.busy(1)
 		local function over(why, was_stopped)
@@ -132,9 +132,9 @@ function M.new(o)
 			is_over = true
 			for i, one in ipairs(now) do if one == own then table.remove(now, i) break end end
 			local done = #gone == #items and "Deleted" or "Deleted " .. #gone .. " of " .. #items
-			if was_stopped then from.say("Stopped. Deleted items can't be restored.")
-			elseif why then from.say("Can't delete everything: " .. why)
-			else from.say(done .. " permanently") end
+			if was_stopped then from.show_message("Stopped. Deleted items can't be restored.")
+			elseif why then from.show_message("Can't delete everything: " .. why)
+			else from.show_message(done .. " permanently") end
 			-- This can close the window that was told.
 			o.deleted(gone)
 			o.busy(-1)
@@ -153,11 +153,11 @@ function M.new(o)
 				gone[#gone + 1] = item.path
 				next_(i + 1)
 			end
-			--: is(told, trashes.Told)
-			if o.trash.is_in(item.path) then steps.now(o.trash.delete(item.path, seen, told))
+			--: is(told, trashes.TrashCompletionCallback)
+			if o.trash.is_in_trash(item.path) then steps.set_current_operation(o.trash.delete(item.path, seen, told))
 			else
-				steps.now(folders.remove_at(o.folder(parent or "/"), name or "", seen, function(removed)
-					told(removed.is ~= "done" and results.why(removed) or nil)
+				steps.set_current_operation(folders.remove_at(o.folder(parent or "/"), name or "", seen, function(removed)
+					told(removed.is ~= "done" and results.error_message_from_result(removed) or nil)
 				end))
 			end
 		end
@@ -165,7 +165,7 @@ function M.new(o)
 		local function show()
 			if is_over then return end
 			local key = o.cancel_key()
-			from.say("Deleting…" .. (key and " To stop, press " .. key .. "." or ""))
+			from.show_message("Deleting…" .. (key and " To stop, press " .. key .. "." or ""))
 			o.wake(show, o.now_ms() + PROGRESS_MS)
 		end
 		if not is_over then o.wake(show, o.now_ms() + PROGRESS_MS) end
@@ -225,9 +225,9 @@ function M.new(o)
 		local _, name = split(first.path)
 		local counting = count(items, sum, seen, function(why)
 			text, is_ready = why or about(items, sum, as), why == nil
-			noted:wrote("counted")
+			noted:record_change("counted")
 		end)
-		o.confirm({ is_destructive = true, question = as and as.question or #items == 1 and "Delete “" .. (name or first.path) .. "” permanently?" or "Delete " .. #items .. " items permanently?", about = function()
+		o.confirm({ is_destructive = true, question = as and as.question or #items == 1 and "Delete “" .. (name or first.path) .. "” permanently?" or "Delete " .. #items .. " items permanently?", description = function()
 			noted:read("counted")
 			return text
 		end, is_ready = function()
@@ -235,13 +235,13 @@ function M.new(o)
 			return is_ready
 		end, yes = as and as.yes or "Delete", run = function() delete(seen, from) end, closed = function()
 			is_asking = false
-			counting.stop()
+			counting.cancel()
 		end })
 	end, stop = function(from)
 		local all, is_any = {}, false --: is(all, List(Now))
 		for i, one in ipairs(now) do all[i] = one end
 		for _, one in ipairs(all) do if one.from == from then
-			one.running.stop()
+			one.running.cancel()
 			is_any = true
 		end end
 		return is_any

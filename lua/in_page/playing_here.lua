@@ -29,7 +29,7 @@ local M = {}
 --: }
 --: Files = {
 --:   waveforms = Function({ Function({ waveforms.Waveforms }, {}) }, {}),
---:   file_of = Function({ thing.Thing }, { files.File }),
+--:   file_of = Function({ thing.Resource }, { files.File }),
 --: }
 
 -- MediaError's.
@@ -75,7 +75,7 @@ function M.shape(kind, values)
 		-- As toolbar.draw_levels: the curve through the bars' heights, flat to both edges. Before it, joined at the left edge where nothing is seen of it, a band
 		-- along the curve through the peaks.
 		local bars = floor(#values / 2)
-		local heights, peaks = curves.through(values, 0, bars), curves.through(values, bars, bars)
+		local heights, peaks = curves.interpolate_catmull_rom(values, 0, bars), curves.interpolate_catmull_rom(values, bars, bars)
 		local function along(of, lower, is_back)
 			--: is(of, List(Number)); is(lower, Number); is(is_back, Boolean)
 			--: returns()
@@ -114,20 +114,20 @@ function M.new(browser, types, sound, from)
 	local function display()
 		--: returns(moving_levels.Display)
 		local set = sound.display()
-		local now = { kind = chosen or moving_levels.kind_of(set.kind, set.shape or "bars"), bars = set.bars, scale = set.scale, fall_ms = set.fall_ms, hold_ms = set.hold_ms } --: is(now, moving_levels.Display)
+		local now = { visualization_type = chosen or moving_levels.visualization_type_from_settings(set.visualization_type, set.shape or "bars"), bars = set.bars, scale = set.scale, fall_ms = set.fall_ms, hold_ms = set.hold_ms } --: is(now, moving_levels.Display)
 		return now
 	end
 	-- context: made when a file first plays, which a person began: before that a browser lets none run. heard: the look() of the file that played last.
 	local context = nil --: is(context, Optional(browsers.AudioContext))
-	local heard = nil --: is(heard, Optional(Function({}, { Optional(moving_levels.Look) })))
+	local heard = nil --: is(heard, Optional(Function({}, { Optional(moving_levels.AudioAnalysis) })))
 	local clock, is_stale, is_drawing = timers.new(), false, false
-	local moving = moving_levels.new({ timers = clock, now_ms = function() return browser.performance.now() end, display = display, look = function()
+	local moving = moving_levels.new({ timers = clock, now_ms = function() return browser.performance.now() end, display = display, read_audio_analysis = function()
 		local look = heard
 		return look and look() or nil
-	end, sounds = function() return heard ~= nil end, changed = function() is_stale = true end })
+	end, sounds = function() return heard ~= nil end, on_values_changed = function() is_stale = true end })
 	local function draw()
 		clock:run(browser.performance.now())
-		local kind, values = display().kind, moving.values()
+		local kind, values = display().visualization_type, moving.values()
 		local node = is_stale and browser.document.querySelector("." .. M.LEVELS) or nil
 		if node then node.style.setProperty("--levels", M.shape(kind, values)) end
 		is_stale = false
@@ -136,18 +136,18 @@ function M.new(browser, types, sound, from)
 		if moves and kind ~= "none" then browser.requestAnimationFrame(draw) else is_drawing = false end
 	end
 	local function draw_on()
-		if is_drawing or display().kind == "none" then return end
+		if is_drawing or display().visualization_type == "none" then return end
 		is_drawing = true
 		browser.requestAnimationFrame(draw)
 	end
 	-- The look() of an <audio>: its sound goes through an AnalyserNode from when the context runs.
 	local function look_of(audio)
 		--: is(audio, browsers.HTMLAudioElement)
-		--: returns(Function({}, { Optional(moving_levels.Look) }))
+		--: returns(Function({}, { Optional(moving_levels.AudioAnalysis) }))
 		local analyser = nil --: is(analyser, Optional(browsers.AnalyserNode))
 		local samples, levels = browser.Float32Array.new(browser.ArrayBuffer.new(SIZE * 4)), browser.Float32Array.new(browser.ArrayBuffer.new(SIZE * 2))
 		local function look()
-			--: returns(Optional(moving_levels.Look))
+			--: returns(Optional(moving_levels.AudioAnalysis))
 			local all = context
 			if not all or all.state ~= "running" or audio.paused or audio.ended then return nil end
 			local node = analyser
@@ -162,24 +162,24 @@ function M.new(browser, types, sound, from)
 			local wave, decibels = {}, {} --: is(wave, List(Number)); is(decibels, List(Number))
 			for i = 0, SIZE - 1 do wave[#wave + 1] = samples.at(i) or 0 end
 			for i = 0, SIZE / 2 - 1 do decibels[#decibels + 1] = (levels.at(i) or -math.huge) + CALIBRATION end
-			local new = { wave = wave, decibels = decibels, rate = all.sampleRate } --: is(new, moving_levels.Look)
+			local new = { samples = wave, decibels = decibels, rate = all.sampleRate } --: is(new, moving_levels.AudioAnalysis)
 			return new
 		end
 		return look
 	end
-	local own = { first_volume = sound.first_volume, after = sound.after, display = display, show = function(kind)
+	local own = { first_volume = sound.first_volume, get_end_action = sound.after, display = display, set_visualization_type = function(kind)
 		chosen = kind
 		is_stale = true
 		draw_on()
 	end, open = function(one, wanted, hear, told)
-		local part, type_ = thing.part(types, one, "files.file.File"), contents.media_type(one.name)
+		local part, type_ = thing.find_part_of_type(types, one, "files.file.File"), contents.media_type(one.name)
 		local node = browser.document.createElement("audio")
 		local audio = browser.HTMLAudioElement.of(node)
 		if not part or not type_ or not audio then return told(nil, "this browser can't play it") end
 		local trouble = nil --: is(trouble, Optional(String))
 		audio.preload = "metadata"
 		audio.src = contents.address(browser, part, type_)
-		if wanted.at > 0 then audio.currentTime = wanted.at end
+		if wanted.start_seconds > 0 then audio.currentTime = wanted.start_seconds end
 		audio.volume, audio.playbackRate = wanted.volume * sound.master(), wanted.speed
 		local look = look_of(audio)
 		-- measured: the computer's waveform of the file, once it has all of it. wave: what the timeline draws of it, for a file of wave_length seconds.
@@ -218,18 +218,18 @@ function M.new(browser, types, sound, from)
 			if all.state == "suspended" then all.resume()["then"](function() end, function() end) end
 			-- A browser can refuse to play before the person has done something in the page: then it stays paused, and the row offers to play.
 			audio.play()["then"](function() end, hear)
-		end, pause = function() audio.pause() end, go = function(at) audio.currentTime = at end, set_volume = function(volume) audio.volume = volume * sound.master() end, close = function()
+		end, pause = function() audio.pause() end, seek = function(at) audio.currentTime = at end, set_volume = function(volume) audio.volume = volume * sound.master() end, close = function()
 			rest()
 			is_closed = true
 			audio.pause()
 			-- Ends the connection.
 			node.removeAttribute("src")
 			audio.load()
-		end, is_playing = function() return not audio.paused and not audio.ended end, is_over = function() return audio.ended end, position = function() return audio.currentTime end, length = function()
+		end, is_playing = function() return not audio.paused and not audio.ended end, has_playback_ended = function() return audio.ended end, get_position_seconds = function() return audio.currentTime end, length = function()
 			-- Not a number until the metadata is there, and without end for a stream.
 			local seconds = audio.duration
 			return seconds == seconds and seconds < math.huge and seconds or 0
-		end, problem = function() return trouble end, look = look, peaks = function()
+		end, problem = function() return trouble end, read_audio_analysis = look, peaks = function()
 			local seconds, known = audio.duration, measured
 			if not known or not (seconds > 0 and seconds < math.huge) then return nil end
 			if not wave or wave_length ~= seconds then wave, wave_length = { pairs = "", count = 0, share = known.seconds / seconds, columns = known.levels }, seconds end

@@ -4,16 +4,16 @@ local results = require("results")
 local watching = require("watching")
 
 --: Download_read_state = { does = "download.Download.read_state", on = download.Download, result = Optional(results.Result(download.State)) }
---: Download_follow = { does = "download.Download.follow", on = download.Download, heard = Optional(watching.Heard(download.State)) }
---: Download_pause = { does = "download.Download.pause", on = download.Download, result = Optional(results.Result(results.Nothing)) }
---: Download_go_on = { does = "download.Download.go_on", on = download.Download, result = Optional(results.Result(results.Nothing)) }
---: Download_remove = { does = "download.Download.remove", on = download.Download, result = Optional(results.Result(results.Nothing)) }
+--: Download_follow = { does = "download.Download.follow", on = download.Download, heard = Optional(watching.SubscriptionEvent(download.State)) }
+--: Download_pause = { does = "download.Download.pause", on = download.Download, result = Optional(results.Result(results.NoValue)) }
+--: Download_go_on = { does = "download.Download.go_on", on = download.Download, result = Optional(results.Result(results.NoValue)) }
+--: Download_remove = { does = "download.Download.remove", on = download.Download, result = Optional(results.Result(results.NoValue)) }
 --: Downloads_start = { does = "download.Downloads.start", on = download.Downloads, given = String, result = Optional(results.Result(download.Download)) }
 --: Downloads_start_torrent = { does = "download.Downloads.start_torrent", on = download.Downloads, given = watching.Content, result = Optional(results.Result(download.Download)) }
 --: Downloads_list = { does = "download.Downloads.list", on = download.Downloads, result = Optional(results.Result(List(download.Download))) }
---: Downloads_limit_speed = { does = "download.Downloads.limit_speed", on = download.Downloads, given = Optional(Number), result = Optional(results.Result(results.Nothing)) }
+--: Downloads_limit_speed = { does = "download.Downloads.limit_speed", on = download.Downloads, given = Optional(Number), result = Optional(results.Result(results.NoValue)) }
 --: Call = OneOf(Download_read_state, Download_follow, Download_pause, Download_go_on, Download_remove, Downloads_start, Downloads_start_torrent, Downloads_list, Downloads_limit_speed)
---: Watcher = { began = watching.Began(Call), keeps_content = Optional(Function({ "Downloads.start_torrent" }, { Boolean })) }
+--: Watcher = { began = watching.CallStartedCallback(Call), keeps_content = Optional(Function({ "Downloads.start_torrent" }, { Boolean })) }
 --: Visitor = { Download = Optional(Function({ download.Download }, {})), Downloads = Optional(Function({ download.Downloads }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
@@ -31,8 +31,8 @@ end
 
 function kinds.LoadedFile(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(download.LoadedFile, download.LoadedFile))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(download.LoadedFile, download.LoadedFile))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.LoadedFile(value)
 	--: is(value, download.LoadedFile)
@@ -42,8 +42,8 @@ end
 
 function kinds.Stage(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(download.Stage, download.Stage))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(download.Stage, download.Stage))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Stage(value)
 	--: is(value, download.Stage)
@@ -53,8 +53,8 @@ end
 
 function kinds.State(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(download.State, download.State))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(download.State, download.State))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.State(value)
 	--: is(value, download.State)
@@ -64,7 +64,7 @@ end
 
 function kinds.Download(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(download.Download, download.Download))
+	--: returns(watching.ValueWrapper(download.Download, download.Download))
 	local function unwrap(value)
 		--: is(value, download.Download)
 		--: returns(download.Download)
@@ -81,23 +81,23 @@ function kinds.Download(watcher)
 		local kept = {} --: is(kept, List(download.Download))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			read_state = watching.called(own_read_state, kinds.State(watcher), watcher.began, function(result)
+			read_state = watching.wrap_async_function(own_read_state, kinds.State(watcher), watcher.began, function(result)
 				local call = { does = "download.Download.read_state", on = on(), result = result } --: is(call, Download_read_state)
 				return call
 			end),
-			follow = watching.followed(own_follow, kinds.State(watcher), watcher.began, function(heard)
+			follow = watching.observe_subscription(own_follow, kinds.State(watcher), watcher.began, function(heard)
 				local call = { does = "download.Download.follow", on = on(), heard = heard } --: is(call, Download_follow)
 				return call
 			end),
-			pause = watching.called(own_pause, watching.nothing, watcher.began, function(result)
+			pause = watching.wrap_async_function(own_pause, watching.no_value, watcher.began, function(result)
 				local call = { does = "download.Download.pause", on = on(), result = result } --: is(call, Download_pause)
 				return call
 			end),
-			go_on = watching.called(own_go_on, watching.nothing, watcher.began, function(result)
+			go_on = watching.wrap_async_function(own_go_on, watching.no_value, watcher.began, function(result)
 				local call = { does = "download.Download.go_on", on = on(), result = result } --: is(call, Download_go_on)
 				return call
 			end),
-			remove = watching.called(own_remove, watching.nothing, watcher.began, function(result)
+			remove = watching.wrap_async_function(own_remove, watching.no_value, watcher.began, function(result)
 				local call = { does = "download.Download.remove", on = on(), result = result } --: is(call, Download_remove)
 				return call
 			end),
@@ -106,7 +106,7 @@ function kinds.Download(watcher)
 		Download_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Download(_)
 	--: is(_, download.Download)
@@ -123,7 +123,7 @@ end
 
 function kinds.Downloads(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(download.Downloads, download.Downloads))
+	--: returns(watching.ValueWrapper(download.Downloads, download.Downloads))
 	local function unwrap(value)
 		--: is(value, download.Downloads)
 		--: returns(download.Downloads)
@@ -140,26 +140,26 @@ function kinds.Downloads(watcher)
 		local function on() return kept[1] or value end
 		local wrapped = {
 			start = function(given, told)
-			local given_noted = watching.text.note(given)
-			return watching.called(function(own_told) return own_start(watching.text.unwrap(given), own_told) end, kinds.Download(watcher), watcher.began, function(result)
+			local given_noted = watching.text.create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_start(watching.text.unwrap(given), own_told) end, kinds.Download(watcher), watcher.began, function(result)
 				local call = { does = "download.Downloads.start", on = on(), given = given_noted, result = result } --: is(call, Downloads_start)
 				return call
 			end)(told)
 		end,
 			start_torrent = own_start_torrent and function(given, told)
-			local given_noted = watching.content(keeps(watcher, "Downloads.start_torrent")).note(given)
-			return watching.called(function(own_told) return own_start_torrent(watching.content(keeps(watcher, "Downloads.start_torrent")).unwrap(given), own_told) end, kinds.Download(watcher), watcher.began, function(result)
+			local given_noted = watching.content(keeps(watcher, "Downloads.start_torrent")).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_start_torrent(watching.content(keeps(watcher, "Downloads.start_torrent")).unwrap(given), own_told) end, kinds.Download(watcher), watcher.began, function(result)
 				local call = { does = "download.Downloads.start_torrent", on = on(), given = given_noted, result = result } --: is(call, Downloads_start_torrent)
 				return call
 			end)(told)
 		end or nil,
-			list = watching.called(own_list, watching.list(kinds.Download(watcher)), watcher.began, function(result)
+			list = watching.wrap_async_function(own_list, watching.list(kinds.Download(watcher)), watcher.began, function(result)
 				local call = { does = "download.Downloads.list", on = on(), result = result } --: is(call, Downloads_list)
 				return call
 			end),
 			limit_speed = own_limit_speed and function(given, told)
-			local given_noted = watching.optional(watching.number).note(given)
-			return watching.called(function(own_told) return own_limit_speed(watching.optional(watching.number).unwrap(given), own_told) end, watching.nothing, watcher.began, function(result)
+			local given_noted = watching.optional(watching.number).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_limit_speed(watching.optional(watching.number).unwrap(given), own_told) end, watching.no_value, watcher.began, function(result)
 				local call = { does = "download.Downloads.limit_speed", on = on(), given = given_noted, result = result } --: is(call, Downloads_limit_speed)
 				return call
 			end)(told)
@@ -169,7 +169,7 @@ function kinds.Downloads(watcher)
 		Downloads_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Downloads(_)
 	--: is(_, download.Downloads)

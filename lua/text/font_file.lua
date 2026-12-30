@@ -32,13 +32,13 @@ Table.__index = Table
 -- Bytes [from, from + count) of the table, or nil unless it has them all.
 function Table:part(from, count)
 	if from < 0 or count < 0 or from + count > self.size then return nil end
-	local bytes = (self.file:bytes(self.at + from, count))
+	local bytes = (self.file:bytes(self.file_offset + from, count))
 	return bytes and bytes:size() == count and bytes or nil
 end
 
 -- The whole table, read once, or what there is of it.
-function Table:all()
-	local all = self.whole or (self.file:bytes(self.at, self.size))
+function Table:read_all_bytes()
+	local all = self.whole or (self.file:bytes(self.file_offset, self.size))
 	self.whole = all
 	return all
 end
@@ -46,7 +46,7 @@ end
 local function new_table(file, at, size)
 	--: is(file, File); is(at, Number); is(size, Number)
 	--: returns(Table)
-	return setmetatable({ file = file, at = at, size = size, whole = nil }, Table)
+	return setmetatable({ file = file, file_offset = at, size = size, whole = nil }, Table)
 end
 
 --: Tables = Map(String, Table)

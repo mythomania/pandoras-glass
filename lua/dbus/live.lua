@@ -16,15 +16,15 @@ local wire = require("dbus.wire")
 
 local M = {}
 
---: local Object = services.Object
+--: local Object = services.ObjectProxy
 --: local Problem = problems.Problem
---: local Got = messages.Got
+--: local Got = messages.ReceivedMessage
 --: Properties = Map(String, values.Variant)
 --: Interfaces = Map(String, Properties)
 --: Objects = Map(String, Interfaces)
 -- With what asks for everything again.
 --: Told = Function({ Optional(Got), Optional(Problem), Function({}, {}) }, {})
---: Live = { again = Function({}, {}), stop = Function({}, {}) }
+--: MirrorSubscription = { refresh = Function({}, {}), stop = Function({}, {}) }
 
 local MANAGER = "org.freedesktop.DBus.ObjectManager"
 
@@ -83,7 +83,7 @@ local function follow(object, ask, listen, tell)
 	--: is(ask, Function({ connections.Done }, { Function({}, {}) }))
 	--: is(listen, Function({ connections.Done }, { List(Function({}, {})) }))
 	--: is(tell, Told)
-	--: returns(Live)
+	--: returns(MirrorSubscription)
 	local is_stopped, is_asking, is_there, wants_more = false, false, false, false
 	local stop_asking = function() end
 	local stops = {}
@@ -104,16 +104,16 @@ local function follow(object, ask, listen, tell)
 	end
 	-- Listening starts before asking, and the bus keeps the order: what arrives before the answer is older than it.
 	for _, stop in ipairs(listen(function(got, problem)
-		if not is_stopped and not is_asking and is_there or problem and problem.kind ~= "lost" then tell(got, problem, start) end
+		if not is_stopped and not is_asking and is_there or problem and problem.discriminator ~= "lost" then tell(got, problem, start) end
 	end)) do stops[#stops + 1] = stop end
-	stops[#stops + 1] = object.there(function(is_now, problem)
+	stops[#stops + 1] = object.subscribe_to_availability(function(is_now, problem)
 		stop_asking()
 		is_asking, is_there = false, is_now
 		if is_stopped then return end
 		if is_now then return start() end
 		tell(nil, problem or problems.new("absent", "nobody has the name " .. object.service .. " now"), start)
 	end)
-	return { again = start, stop = function()
+	return { refresh = start, stop = function()
 		is_stopped = true
 		stop_asking()
 		for _, stop in ipairs(stops) do stop() end
@@ -121,14 +121,14 @@ local function follow(object, ask, listen, tell)
 end
 
 -- As M.properties, but of any table: none: that without any. read(old, reader) -> a new one with the a{sv} that comes next.
-function M.kept(object, interface, options, none, read_more, tell)
+function M.mirror_typed_properties(object, interface, options, none, read_more, tell)
 	--: is(object, Object)
 	--: is(interface, String)
-	--: is(options, services.Options)
-	--: returns(Live)
+	--: is(options, services.CallOptions)
+	--: returns(MirrorSubscription)
 	local now = none
 	return follow(object, function(done) return object.read_all(interface, options, done) end, function(heard)
-		return { (object.hear_changes(interface, heard)) }
+		return { (object.subscribe_to_property_changes(interface, heard)) }
 	end, function(got, problem, again)
 		if not got then return tell(nil, problem) end
 		if got.message.signature == "a{sv}" then
@@ -153,19 +153,19 @@ end
 function M.properties(object, interface, options, tell)
 	--: is(object, Object)
 	--: is(interface, String)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(tell, Function({ Optional(Properties), Optional(Problem) }, {}))
-	--: returns(Live)
+	--: returns(MirrorSubscription)
 	local none = {}
 	--: is(none, Properties)
-	return M.kept(object, interface, options, none, read_onto, tell)
+	return M.mirror_typed_properties(object, interface, options, none, read_onto, tell)
 end
 
 function M.objects(object, options, tell)
 	--: is(object, Object)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(tell, Function({ Optional(Objects), Optional(Problem) }, {}))
-	--: returns(Live)
+	--: returns(MirrorSubscription)
 	local now = {}
 	--: is(now, Objects)
 	local function with(path, own)
@@ -180,11 +180,11 @@ function M.objects(object, options, tell)
 		tell(now, nil)
 	end
 	return follow(object, function(done)
-		return object.call({ interface = MANAGER, member = "GetManagedObjects", signature = "", write = function() end, within = options.within,
+		return object.call({ interface = MANAGER, member = "GetManagedObjects", signature = "", write = function() end, timeout_ms = options.timeout_ms,
 			no_start = options.no_start, may_ask = options.may_ask }, done)
 	end, function(heard)
 		return { (object.hear(MANAGER, "InterfacesAdded", heard)), (object.hear(MANAGER, "InterfacesRemoved", heard)),
-			(object.hear_below("org.freedesktop.DBus.Properties", "PropertiesChanged", heard)) }
+			(object.subscribe_to_subtree_signals("org.freedesktop.DBus.Properties", "PropertiesChanged", heard)) }
 	end, function(got, problem, again)
 		if not got then return tell(nil, problem) end
 		local member, path, trouble = got.message.member, nil, nil

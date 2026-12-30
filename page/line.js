@@ -94,7 +94,7 @@ export function line({ connect, stamp, new_id, now, later, soon, random, reload,
 	function become(new_state) {
 		if (new_state.is === state.is) return;
 		state = new_state;
-		changes.wrote("state");
+		changes.record_change("state");
 	}
 	/** @param {(() => void)[]} calls */
 	function run(calls) {
@@ -395,7 +395,7 @@ export function line({ connect, stamp, new_id, now, later, soon, random, reload,
 						what, r: 0, unused: undefined,
 						take(value) {
 							values.set(key, { value: reader(value) });
-							changes.wrote(key);
+							changes.record_change(key);
 						},
 						drop: () => values.delete(key),
 					});

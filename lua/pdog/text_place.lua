@@ -15,21 +15,21 @@ end
 
 -- nil if it isn't to be shown, such as the place of a caret that nobody sees while the text is only read; and whether it's to be there all the time.
 return function(around, field)
-	--: is(around, way.Around); is(field, fields.Field)
-	local set = around.seen("text", around.thing).editor
+	--: is(around, way.ViewerContext); is(field, fields.Field)
+	local set = around.get_theme("text", around.resource).editor
 	local wanted, stays = set.cursor_position.value, set.cursor_position_always_visible.value
 	if wanted == false or wanted == nil and not field.code then return nil, false end
-	field:shown()
-	local on, content, letters, from, to = field.on, field.on.content, 0, math.huge, 0 --: is(letters, Optional(Number))
+	field:get_edit_revision()
+	local on, content, letters, from, to = field.edited_text, field.edited_text.content, 0, math.huge, 0 --: is(letters, Optional(Number))
 	for _, one in ipairs(on.selected) do
 		local a, b = math.min(one.anchor, one.caret), math.max(one.anchor, one.caret)
 		from, to = math.min(from, a), math.max(to, b)
-		if letters then letters = b - a <= MOST and letters + texts.size(pieces.between(content, a, b)) or nil end
+		if letters then letters = b - a <= MOST and letters + texts.size(pieces.get_text_range(content, a, b)) or nil end
 	end
 	local function line_of(at)
 		--: is(at, Number)
 		--: returns(Number)
-		return (pieces.before(content, at, pieces.lines)[1] or 0) + 1
+		return (pieces.measure_before(content, at, pieces.lines)[1] or 0) + 1
 	end
 	local count = #on.selected
 	if letters == 0 then
@@ -37,7 +37,7 @@ return function(around, field)
 		if count > 1 then return count .. " carets", stays end
 		local line = line_of(on.caret)
 		local start = pieces.line_start(content, line)
-		return on.caret - start <= MOST and ("Line %d, column %d"):format(line, texts.size(pieces.between(content, start, on.caret)) + 1) or ("Line %d"):format(line), stays
+		return on.caret - start <= MOST and ("Line %d, column %d"):format(line, texts.size(pieces.get_text_range(content, start, on.caret)) + 1) or ("Line %d"):format(line), stays
 	end
 	local out = {} --: is(out, List(String))
 	if count > 1 then out[1] = counted(count, "selection", "selections")

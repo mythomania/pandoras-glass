@@ -32,14 +32,14 @@ local PIECE = 4 * 1024 * 1024
 
 --: local Model = reading.Model
 --: From = { path = Optional(String), bytes = Optional(String) }
---: File = { read = Function({ reading.Done }, {}),
---:     beside = Function({ List(String), memories.Bytes, Function({ Optional(String) }, {}) }, {}),
+--: File = { read = Function({ reading.ModelReadCallback }, {}),
+--:     read_referenced_file = Function({ List(String), memories.Bytes, Function({ Optional(String) }, {}) }, {}),
 --:     picture_beside = Function({ List(String), Function({ Optional(From) }, {}) }, {}) }
---: Options = { memory = memories.Memory, wake = Function({ Function({}, {}), Optional(Number) }, {}),
+--: Options = { memory = memories.Memory, schedule = Function({ Function({}, {}), Optional(Number) }, {}),
 --:     picture = Function({ From, Function({ Optional(raster.Image), Optional(Number), Optional(Number) }, {}) }, {}), drawer = drawing.Drawer }
---: Opened = { scene = scenes.Scene, source = drawing.Source, cameras = List(cameras.Standing), lacks = List(scenes.Lack), show = Function({ Function({ Optional(drawing.Shown), Optional(String) }, {}) }, {}), close = Function({}, {}) }
+--: OpenedModel = { scene = scenes.Scene, source = drawing.Source, cameras = List(cameras.FileCamera), warnings = List(scenes.SceneWarning), prepare_rendering = Function({ Function({ Optional(drawing.Shown), Optional(String) }, {}) }, {}), close = Function({}, {}) }
 
---: Opening = { open = Function({ File, Boolean, Function({ Optional(Opened), Optional(String) }, {}) }, {}), small = Function({ File, Number, Boolean, cameras.How, Function({ Optional(raster.Image) }, {}) }, {}) }
+--: Opening = { open = Function({ File, Boolean, Function({ Optional(OpenedModel), Optional(String) }, {}) }, {}), create_thumbnail = Function({ File, Number, Boolean, cameras.InitialViewOptions, Function({ Optional(raster.Image) }, {}) }, {}) }
 
 -- An image's colors as they were before they were multiplied with alpha, in a memory of its own.
 local function plain(memory, image)
@@ -72,15 +72,15 @@ end
 
 local function cameras_of(scene)
 	--: is(scene, scenes.Scene)
-	--: returns(List(cameras.Standing))
-	local out = {} --: is(out, List(cameras.Standing))
+	--: returns(List(cameras.FileCamera))
+	local out = {} --: is(out, List(cameras.FileCamera))
 	if #scene.cameras == 0 then return out end
 	local matrices = scenes.calculate_world_matrices(scene)
 	for index, camera in ipairs(scene.cameras) do
 		local field, half = field_of(camera)
 		for at, node in ipairs(scene.nodes) do
 			if field and node.camera == index then
-				out[#out + 1] = { name = camera.name ~= "" and camera.name or "Camera " .. index, field = field, pose = matrices[at] or node.matrix, half = half }
+				out[#out + 1] = { name = camera.name ~= "" and camera.name or "Camera " .. index, field = field, pose = matrices[at] or node.matrix, orthographic_half_height = half }
 				break
 			end
 		end
@@ -98,10 +98,10 @@ return function(o)
 		local function go_on()
 			if is_closed() then return done("it was closed") end
 			local count = min(PIECE, size - from)
-			if count > 0 and not model.read(at + from, into:part(from, count)) then return done("the file ends before it") end
+			if count > 0 and not model.read(at + from, into:subarray(from, count)) then return done("the file ends before it") end
 			from = from + count
 			if from >= size then return done(nil) end
-			o.wake(go_on, 0)
+			o.schedule(go_on, 0)
 		end
 		go_on()
 	end
@@ -118,9 +118,9 @@ return function(o)
 				return read(model, buffer.at, into, is_closed, done)
 			elseif buffer.from == "beside" and names then
 				if is_alone then return done("the files that it names aren't shared") end
-				return file.beside(names, into, done)
+				return file.read_referenced_file(names, into, done)
 			elseif buffer.from == "made" and bytes and #bytes == into:size() then
-				into:put(0, bytes)
+				into:write_string(0, bytes)
 				return done(nil)
 			end
 			done("it can't be read")
@@ -149,11 +149,11 @@ return function(o)
 					o.picture({ path = nil, bytes = stored:text(0, image.size) }, decoded)
 				end)
 			elseif buffer.from == "made" and bytes then
-				stored:put(0, bytes:sub(image.at + 1, image.at + image.size))
+				stored:write_string(0, bytes:sub(image.at + 1, image.at + image.size))
 			elseif buffer.from == "beside" and names_beside then
 				if is_alone then return done(nil) end
 				local whole = o.memory.Bytes(buffer.size)
-				return file.beside(names_beside, whole, function(why)
+				return file.read_referenced_file(names_beside, whole, function(why)
 					if why then return done(nil) end
 					o.picture({ path = nil, bytes = whole:text(image.at, image.size) }, decoded)
 				end)
@@ -167,13 +167,13 @@ return function(o)
 	end
 
 	local function open(file, is_alone, done)
-		--: is(file, File); is(is_alone, Boolean); is(done, Function({ Optional(Opened), Optional(String) }, {}))
+		--: is(file, File); is(is_alone, Boolean); is(done, Function({ Optional(OpenedModel), Optional(String) }, {}))
 		--: returns()
 		file.read(function(model, why)
 			if not model then return done(nil, why) end
 			local showing, is_closed = nil, false --: is(showing, Optional(drawing.Shown))
 			local source = source_of(model, file, is_alone, function() return is_closed end)
-			local opened = { scene = model.scene, source = source, cameras = cameras_of(model.scene), lacks = model.scene.lacks, show = function(told)
+			local opened = { scene = model.scene, source = source, cameras = cameras_of(model.scene), warnings = model.scene.lacks, prepare_rendering = function(told)
 				o.drawer.show(model.scene, source, function(now, trouble)
 					if is_closed then
 						if now then now.close() end
@@ -188,12 +188,12 @@ return function(o)
 				local now = showing
 				if now then now.close() end
 				model.close()
-			end } --: is(opened, Opened)
+			end } --: is(opened, OpenedModel)
 			done(opened, nil)
 		end)
 	end
 	local function small(file, side, is_alone, how, done)
-		--: is(file, File); is(side, Number); is(is_alone, Boolean); is(how, cameras.How); is(done, Function({ Optional(raster.Image) }, {}))
+		--: is(file, File); is(side, Number); is(is_alone, Boolean); is(how, cameras.InitialViewOptions); is(done, Function({ Optional(raster.Image) }, {}))
 		--: returns()
 		file.read(function(model)
 			if not model then return done(nil) end
@@ -212,9 +212,9 @@ return function(o)
 				local function draw()
 					if is_done or not now.is_whole() then return end
 					is_done = true
-					local view, camera = cameras.frame(now.least, now.most, how.field, model.scene.front), cameras_of(model.scene)[1]
-					if camera and how.file_camera then view = cameras.stand(camera.pose, camera.field, now.least, now.most, camera.half > 0 and camera.half or nil) end
-					local projection = cameras.project(view, across, across, now.least, now.most)
+					local view, camera = cameras.frame(now.bounds_min, now.bounds_max, how.field, model.scene.front), cameras_of(model.scene)[1]
+					if camera and how.file_camera then view = cameras.view_from_camera(camera.pose, camera.field, now.bounds_min, now.bounds_max, camera.orthographic_half_height > 0 and camera.orthographic_half_height or nil) end
+					local projection = cameras.project(view, across, across, now.bounds_min, now.bounds_max)
 					projection.light, projection.smooth = how.light, how.smooth
 					now.draw(projection, across, across, function(image)
 						now.close()
@@ -222,11 +222,11 @@ return function(o)
 						done(image)
 					end)
 				end
-				now.changed(draw)
+				now.subscribe_to_changes(draw)
 				draw()
 			end)
 		end)
 	end
-	local own = { open = open, small = small } --: is(own, Opening)
+	local own = { open = open, create_thumbnail = small } --: is(own, Opening)
 	return own
 end

@@ -8,14 +8,14 @@ local helping = require("things.helping")
 local messages = require("things.messages")
 local streams = require("net.streams")
 
---: Options = { sys = companions.Inside, library = c_sqlite.Library, path = String }
+--: Options = { sys = companions.WorkerContext, library = c_sqlite.Library, path = String }
 
 return function(opts)
 	--: is(opts, Options)
 	local sys = opts.sys
 	local heard, read, is_gone = {}, messages.reader(), false
 	--: is(heard, List(String))
-	local link = streams.link(sys.parent, { got = function(data) for _, message in ipairs(read(data)) do heard[#heard + 1] = message end end, ended = function() is_gone = true end })
+	local link = streams.link(sys.parent, { on_data = function(data) for _, message in ipairs(read(data)) do heard[#heard + 1] = message end end, on_ended = function() is_gone = true end })
 	local function random()
 		--: returns(String)
 		error("nothing is made here", 0)
@@ -34,6 +34,6 @@ return function(opts)
 	-- Whoever is there says it: nobody hears this process.
 	if not ok and not is_gone then
 		link:send(messages.framed("e" .. (why or "")))
-		while link:waiting() > 0 and not is_gone do sys.wait(-1) end
+		while link:get_buffered_byte_count() > 0 and not is_gone do sys.wait(-1) end
 	end
 end

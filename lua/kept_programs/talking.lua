@@ -18,12 +18,12 @@ local results = require("results")
 
 local M = {}
 
---: TalkBasics = { next_due = Function({ Number }, { Optional(String) }), heard_those_before = Function({ Number, Boolean }, {}), waits_in_vain = Function({}, {}), has_ended = Function({ Optional(kept_programs.ProgramEnded) }, {}) }
+--: TalkBasics = { next_due = Function({ Number }, { Optional(String) }), on_history_replayed = Function({ Number, Boolean }, {}), on_program_blocked = Function({}, {}), has_ended = Function({ Optional(kept_programs.ProgramEnded) }, {}) }
 --: extends(TalkUses, TalkBasics)
---: TalkUses = { heard_message = Function({ kept_programs.KeptMessage }, {}), next_due = Function({ Number }, { Optional(String) }), heard_those_before = Function({ Number, Boolean }, {}), waits_in_vain = Function({}, {}), has_ended = Function({ Optional(kept_programs.ProgramEnded) }, {}) }
+--: TalkUses = { on_kept_message = Function({ kept_programs.KeptMessage }, {}), next_due = Function({ Number }, { Optional(String) }), on_history_replayed = Function({ Number, Boolean }, {}), on_program_blocked = Function({}, {}), has_ended = Function({ Optional(kept_programs.ProgramEnded) }, {}) }
 --: MakeMessage = Function({ Number }, { Optional(String), Optional(String) })
---: ProgramTalk = { say_message = Function({ MakeMessage, results.Told(results.Nothing) }, {}), drop_heard = Function({ List(Number), Optional(String) }, {}), may_be_lost = Function({ Number, Number }, {}), leave_program = Function({}, {}) }
---: QueuedMessage = { make_message = MakeMessage, said_to = results.Told(results.Nothing) }
+--: MessageClient = { say_message = Function({ MakeMessage, results.ResultCallback(results.NoValue) }, {}), drop_heard = Function({ List(Number), Optional(String) }, {}), may_be_lost = Function({ Number, Number }, {}), leave_program = Function({}, {}) }
+--: QueuedMessage = { make_message = MakeMessage, said_to = results.ResultCallback(results.NoValue) }
 -- sent_after: the last message by "us" when it was made. sent_number: its own, once that's known
 --: SentMessage = { sent_after = Number, sent_number = Optional(Number), of_saying = Optional(QueuedMessage) }
 --: Losable = { losable_number = Number, losable_bytes = Number }
@@ -43,8 +43,8 @@ function M.random_name(random)
 end
 
 function M.new(tools, random, program, uses)
-	--: is(tools, results.Tools); is(random, Function({ Number }, { String })); is(program, kept_programs.KeptProgram); is(uses, TalkUses)
-	--: returns(ProgramTalk)
+	--: is(tools, results.EventLoop); is(random, Function({ Number }, { String })); is(program, kept_programs.KeptProgram); is(uses, TalkUses)
+	--: returns(MessageClient)
 	local waiting, losable, first_losable, last_losable = {}, {}, 1, 0
 	--: is(waiting, List(QueuedMessage)); is(losable, Map(Number, Losable))
 	local last, stale, sent, is_there, is_over, is_full, is_losing, was_in_vain = 0, -1, nil, false, false, false, false, false
@@ -56,7 +56,7 @@ function M.new(tools, random, program, uses)
 
 	local function trouble(saying, result)
 		--: is(saying, Optional(QueuedMessage))
-		--: is(result, results.Trouble)
+		--: is(result, results.ErrorResult)
 		--: returns()
 		if saying then saying.said_to(result) end
 	end
@@ -67,7 +67,7 @@ function M.new(tools, random, program, uses)
 		if not own or not number or last < number then return end
 		sent = nil
 		local saying = own.of_saying
-		if saying then saying.said_to(results.nothing) end
+		if saying then saying.said_to(results.success_without_value) end
 	end
 	local function send(text, saying)
 		--: is(text, String)
@@ -81,7 +81,7 @@ function M.new(tools, random, program, uses)
 				sent = nil
 				trouble(saying, result)
 				-- What has to be said has to be said later then.
-				tools.wake(pump, tools.now_ms() + AGAIN_MS)
+				tools.schedule(pump, tools.now_ms() + AGAIN_MS)
 				return
 			end
 			local outcome = result.value
@@ -123,7 +123,7 @@ function M.new(tools, random, program, uses)
 					is_sure = asks_after <= heard_by_then
 					return lose()
 				end
-				tools.wake(lose, tools.now_ms() + AGAIN_MS)
+				tools.schedule(lose, tools.now_ms() + AGAIN_MS)
 			end)
 			return
 		end
@@ -138,7 +138,7 @@ function M.new(tools, random, program, uses)
 			numbers[#numbers + 1], bytes = one.losable_number, bytes + one.losable_bytes
 		end
 		if #numbers == 0 then
-			if not was_in_vain then uses.waits_in_vain() end
+			if not was_in_vain then uses.on_program_blocked() end
 			was_in_vain = true
 			return
 		end
@@ -151,35 +151,35 @@ function M.new(tools, random, program, uses)
 				return lose()
 			end
 			unlost = numbers
-			tools.wake(lose, tools.now_ms() + AGAIN_MS)
+			tools.schedule(lose, tools.now_ms() + AGAIN_MS)
 		end)
 	end
 
-	local following = nil --: is(following, Optional(results.Running))
+	local following = nil --: is(following, Optional(results.Operation))
 	local function finish(ending)
 		--: is(ending, Optional(kept_programs.ProgramEnded))
 		--: returns()
 		if is_over then return end
 		is_over = true
-		if following then following.stop() end
+		if following then following.cancel() end
 		local all, own = waiting, sent
 		waiting, sent = {}, nil
 		uses.has_ended(ending)
-		trouble(own and own.of_saying, { is = "unclear", why = "the program ended before it's known whether it got that" })
+		trouble(own and own.of_saying, { is = "unclear", error_message = "the program ended before it's known whether it got that" })
 		for _, one in ipairs(all) do one.said_to(results.failed("the program has ended")) end
 	end
-	following = program.follow_happenings(0, { started = function() end, interrupted = function() end, heard = function(happening)
+	following = program.follow_happenings(0, { started = function() end, interrupted = function() end, on_event = function(happening)
 		if is_over then return end
 		if happening.is == "message" then
 			if happening.written_by == "us" then last = happening.message_number end
 			last_heard = happening.message_number
-			uses.heard_message(happening)
+			uses.on_kept_message(happening)
 			lose()
 			look_at_sent()
 			pump()
 		elseif happening.is == "up to now" then
 			last, is_there = math.max(last, happening.last_by_us), true
-			uses.heard_those_before(happening.lost_messages, happening.is_ended_by_then)
+			uses.on_history_replayed(happening.lost_messages, happening.is_ended_by_then)
 			pump()
 		elseif happening.is == "full" then
 			is_full, is_sure, asks_after = happening.has_to_wait, false, happening.kept_until
@@ -189,10 +189,10 @@ function M.new(tools, random, program, uses)
 	end })
 
 	return { say_message = function(make, told)
-		if is_over then return tools.wake(function() told(results.failed("the program has ended")) end, tools.now_ms()) end
+		if is_over then return tools.schedule(function() told(results.failed("the program has ended")) end, tools.now_ms()) end
 		waiting[#waiting + 1] = { make_message = make, said_to = told }
 		-- Not before this has returned.
-		tools.wake(function() pump() end, tools.now_ms())
+		tools.schedule(function() pump() end, tools.now_ms())
 	end, drop_heard = function(numbers, stand_in_text)
 		if is_over or #numbers == 0 then return end
 		table.sort(numbers)
@@ -203,7 +203,7 @@ function M.new(tools, random, program, uses)
 		lose()
 	end, leave_program = function()
 		is_over = true
-		if following then following.stop() end
+		if following then following.cancel() end
 	end }
 end
 

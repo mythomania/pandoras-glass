@@ -89,10 +89,10 @@ function T.values_from_strangers()
 	end
 	local every = { '"a"', "1", "true", "null", "[1,null]", '{"a":1}' }
 	for right, how in ipairs({ function(v) values.text(v) end, function(v) values.number(v) end, function(v) values.boolean(v) end,
-		function(v) assert(values.is_nil(v)) end, function(v) eq(#values.items(v), 2) end, function(v) values.only(values.fields(v), { a = true }) end }) do
+		function(v) assert(values.is_nil(v)) end, function(v) eq(#values.items(v), 2) end, function(v) values.reject_unknown_fields(values.fields(v), { a = true }) end }) do
 		for i, text in ipairs(every) do eq(reads(text, how), i == right, text .. " for " .. (every[right] or "")) end
 	end
-	eq(reads('{"a":1,"b":2}', function(v) values.only(values.fields(v), { a = true }) end), false) eq(reads("[1]", function(v) values.count(values.items(v), 2) end), false)
+	eq(reads('{"a":1,"b":2}', function(v) values.reject_unknown_fields(values.fields(v), { a = true }) end), false) eq(reads("[1]", function(v) values.count(values.items(v), 2) end), false)
 	eq(values.is_nil(nil), true) eq((pcall(function() return values.text(nil) end)), false)
 end
 
@@ -139,7 +139,7 @@ local function things_of(songs)
 			local function change()
 				--: returns()
 				songs.titles[id] = to
-				songs.changes:wrote(id)
+				songs.changes:record_change(id)
 			end
 			if to:sub(1, 5) == "later" then
 				songs.ends[#songs.ends + 1] = function(why)
@@ -229,16 +229,16 @@ function T.reading_and_changing()
 	eq(table.concat(other.got), '[["value",1,"Red"]]')
 	-- The same value isn't said again. A change of the program's own is.
 	eq(say(desk, one, '[["known",1],["change",2,"songs","rename",["a","Red"]]]'), '[["done",2]]')
-	desk.songs.titles.a = "Own" desk.songs.changes:wrote("a") eq(say(desk, one, "[]"), '[["value",1,"Own"]]')
+	desk.songs.titles.a = "Own" desk.songs.changes:record_change("a") eq(say(desk, one, "[]"), '[["value",1,"Own"]]')
 	eq(say(desk, one, '[["change",3,"songs","rename",["a",""]]]'), '[["refused",3,"A title can\'t be empty."]]')
 	-- Why something failed is only for the program's log.
 	eq(say(desk, one, '[["change",4,"songs","rename",["a","boom"]],["read",2,"songs","get",["bad"]]]'), '[["failed","read",2],["refused",4,""]]')
 	has(table.concat(desk.log, "\n"), "/home/secret is full") has(table.concat(desk.log, "\n"), "/home/secret can't be read")
 	-- What isn't there yet is said when it is.
 	eq(say(desk, one, '[["read",3,"songs","get",["slow"]]]'), "")
-	desk.songs.titles.slow = "Here" desk.songs.changes:wrote("slow") eq(say(desk, one, "[]"), '[["value",3,"Here"]]')
+	desk.songs.titles.slow = "Here" desk.songs.changes:record_change("slow") eq(say(desk, one, "[]"), '[["value",3,"Here"]]')
 	eq(say(desk, one, '[["drop",[1,3]]]'), "")
-	desk.songs.titles.a = "Unseen" desk.songs.changes:wrote("a") eq(say(desk, one, "[]"), "")
+	desk.songs.titles.a = "Unseen" desk.songs.changes:record_change("a") eq(say(desk, one, "[]"), "")
 end
 
 -- No message can say another device: each does only what its own things do.
@@ -488,7 +488,7 @@ function T.a_slow_line_gets_the_newest()
 	one.unsent = 70000
 	for i = 1, 100 do
 		desk.songs.titles.a = "t" .. i
-		desk.songs.changes:wrote("a")
+		desk.songs.changes:record_change("a")
 		eq(say(desk, one, "[]"), "")
 	end
 	eq(say(desk, one, '[["change",1,"songs","rename",["b","x"]]]'), "")
@@ -624,13 +624,13 @@ local function house_of(saved, songs, content)
 	--: is(devices, devices_of.Saved)
 	--: is(clock, Clock)
 	--: is(said, List(String))
-	local server = servers.new({ listen = listen, wake = function(handler, time) sockets.wake(handler, time and (time <= clock.now and 0 or nil)) end, memory = support.memory,
+	local server = servers.new({ listen = listen, schedule = function(handler, time) sockets.schedule(handler, time and (time <= clock.now and 0 or nil)) end, memory = support.memory,
 		now_ms = function() return clock.now end, unix_time = function() return 1000 end, random = function(n)
 			count = count + 1
 			return hash.sha256("secret " .. count):sub(1, n)
 		end, log = function(message) said[#said + 1] = message end })
-	local handing, why = server:hand_out({ name = "songs", port = 0, origins = function(port) return { OWN, "http://localhost:" .. port } end, things = function() return things_of(its) end, stamp = "s1", records = kept.records, devices = devices, keep = function(list) devices = list end,
-		content = content or function(path) return path == "/" and { type = "text/html", body = "<p>Songs" } or path == "/large" and { type = "text/plain", body = ("x"):rep(3000000) } or nil end })
+	local handing, why = server:hand_out({ name = "songs", port = 0, origins = function(port) return { OWN, "http://localhost:" .. port } end, get_shared_objects = function() return things_of(its) end, stamp = "s1", records = kept.records, devices = devices, save_devices = function(list) devices = list end,
+		content = content or function(path) return path == "/" and { media_type = "text/html", body = "<p>Songs" } or path == "/large" and { media_type = "text/plain", body = ("x"):rep(3000000) } or nil end })
 	if not handing then error(why or "not handed out") end
 	return { songs = its, handing = handing, clock = clock, log = said, noted = kept, devices = function() return devices end, come = function()
 		local socket = connect(handing.port)
@@ -818,7 +818,7 @@ function T.nobody_is_told_the_path_of_a_device()
 	local list = house.handing.devices:list()
 	local device = list[1] or error("nobody")
 	local text = device.id .. " " .. device.says
-	for _, one in ipairs(house.devices()) do text = text .. " " .. one.id .. " " .. one.hash .. " " .. one.says end
+	for _, one in ipairs(house.devices()) do text = text .. " " .. one.id .. " " .. one.hash .. " " .. one.user_agent end
 	local path, key = own:sub(2), cookie:match("=(%x+)") or ""
 	eq(text:find(path, 1, true), nil) eq(text:find(key, 1, true), nil) eq(text:find(hash.hex(hash.sha256(path)), 1, true), nil)
 	-- Once it's ended, its path is like any other.
@@ -834,8 +834,8 @@ function T.a_frame_in_the_page()
 	local own = { ["Content-Security-Policy"] = "sandbox; frame-ancestors 'self'" }
 	--: is(own, Map(String, String))
 	local house = house_of(nil, nil, function(path)
-		if path == "/frame/" then return { type = "text/html", body = "<p>In it", headers = own } end
-		return path == "/frame/1" and { type = "text/plain", body = "", status = 204 } or { type = "text/html", body = "<p>Songs" }
+		if path == "/frame/" then return { media_type = "text/html", body = "<p>In it", headers = own } end
+		return path == "/frame/1" and { media_type = "text/plain", body = "", status = 204 } or { media_type = "text/html", body = "<p>Songs" }
 	end)
 	local cookie = enter(house)
 	local page, frame, pressed = fetch(house, request("GET", at(cookie, "/"), cookie)), fetch(house, request("GET", at(cookie, "/frame/"), cookie)), fetch(house, request("GET", at(cookie, "/frame/1"), cookie))
@@ -854,7 +854,7 @@ function T.what_a_browser_may_keep()
 	local address = files:address("page.js")
 	eq(address:find("^page%.%x+%.js$"), 1) eq(#address, 40)
 	eq(files_of.new({ ["page.js"] = program }):address("page.js"), address) eq(files_of.new({ ["page.js"] = program .. " " }):address("page.js") == address, false)
-	local house = house_of(nil, nil, function(path) return path == "/" and { type = "text/html; charset=utf-8", body = ("<p>Songs"):rep(500) } or files:content(path) end)
+	local house = house_of(nil, nil, function(path) return path == "/" and { media_type = "text/html; charset=utf-8", body = ("<p>Songs"):rep(500) } or files:content(path) end)
 	local cookie = enter(house)
 	local KEPT, FRESH = "\r\nCache-Control: private, max-age=31536000, immutable\r\n", "\r\nCache-Control: no-store\r\n"
 	local function get(path, more)
@@ -999,12 +999,12 @@ function T.a_reader_that_takes_nothing()
 	one:send(masked("[" .. hello(P1, 0, 0) .. ',["read",1,"songs","get",["a"]]]')) hear(one)
 	for i = 1, 50 do
 		house.songs.titles.a = ("z"):rep(100000) .. i
-		house.songs.changes:wrote("a")
+		house.songs.changes:record_change("a")
 		pump()
 	end
 	local visitor = house.handing.visitors[1]
 	assert(visitor) eq(visitor.unsent < 200000, true, "it doesn't pile up")
-	has((hear(one)), "z50") house.songs.titles.a = ("z"):rep(30000000) house.songs.changes:wrote("a") pump()
+	has((hear(one)), "z50") house.songs.titles.a = ("z"):rep(30000000) house.songs.changes:record_change("a") pump()
 	-- Part of it has left; so nothing more follows, not even the reason.
 	local list = house.handing.devices:list()
 	house.handing:finish((list[1] or error("nobody")).id)

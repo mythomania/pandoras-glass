@@ -25,19 +25,19 @@ local M = {}
 
 --: local Property = property.Property
 --: Options = {
---:   kept = settable_in_store.InStore,
+--:   stored_editable_properties = settable_in_store.EditablePropertyStore,
 --:   store = stores.Store,
 --: }
 --: Step = {
---:   back = Function({ Function({ Optional(String) }, {}) }, {}),
---:   forth = Function({ Function({ Optional(String) }, {}) }, {}),
+--:   undo = Function({ Function({ Optional(String) }, {}) }, {}),
+--:   redo = Function({ Function({ Optional(String) }, {}) }, {}),
 --: }
 --: Imported = {
 --:   added = Number,
---:   changed = Number,
---:   step = Optional(Step),
+--:   changed_count = Number,
+--:   undoable_change = Optional(Step),
 --: }
---: Importing = { run = Function({ String, String, List(sources.Bookmark), results.Told(Imported) }, { results.Running }) }
+--: Importing = { run = Function({ String, String, List(sources.Bookmark), results.ResultCallback(Imported) }, { results.Operation }) }
 -- What an import brought for one bookmark.
 --: Seen = {
 --:   address = String,
@@ -79,7 +79,7 @@ local function read_seen(text)
 	for _, entry in ipairs((lines.read(text or ""))) do
 		local first, rest = entry.properties[1], {} --: is(rest, List(Property))
 		for i = 2, #entry.properties do rest[#rest + 1] = entry.properties[i] end
-		if first and first.is == "text" then if first.name == ADDRESS then seen[entry.note] = { address = first.text, properties = rest } end else continue end
+		if first and first.is == "text" then if first.name == ADDRESS then seen[entry.reference] = { address = first.text, properties = rest } end else continue end
 	end
 	return seen
 end
@@ -87,11 +87,11 @@ end
 function M.new(o)
 	--: is(o, Options)
 	--: returns(Importing)
-	local kept, store = o.kept, o.store
+	local kept, store = o.stored_editable_properties, o.store
 
 	local function run(id, said, bookmarks, told)
-		--: is(id, String); is(said, String); is(bookmarks, List(sources.Bookmark)); is(told, results.Told(Imported))
-		--: returns(results.Running)
+		--: is(id, String); is(said, String); is(bookmarks, List(sources.Bookmark)); is(told, results.ResultCallback(Imported))
+		--: returns(results.Operation)
 		local record = store.named(KIND .. "\0" .. id)
 		local text_before = record.text("seen")
 		local seen = read_seen(text_before)
@@ -124,7 +124,7 @@ function M.new(o)
 			local list = now[key]
 			if list then return list end
 			local new = {} --: is(new, List(Property))
-			for i, one in ipairs(kept.held(key)) do new[i] = one end
+			for i, one in ipairs(kept.get_properties(key)) do new[i] = one end
 			now[key], did[key], order[#order + 1] = new, { key = key, taken = {}, put = {} }, key
 			return new
 		end
@@ -174,7 +174,7 @@ function M.new(o)
 		end
 		local text_after = #written > 0 and table.concat(written) or nil
 
-		local steps, after = {}, {} --: is(steps, List(Did)); is(after, List(settable_in_store.Held))
+		local steps, after = {}, {} --: is(steps, List(Did)); is(after, List(settable_in_store.ItemProperties))
 		for _, key in ipairs(order) do
 			local noted, list = did[key], now[key]
 			if noted and list and #noted.taken + #noted.put > 0 then steps[#steps + 1], after[#after + 1] = noted, { key = key, properties = list } end
@@ -192,11 +192,11 @@ function M.new(o)
 		local function walk(is_back, hear)
 			--: is(is_back, Boolean); is(hear, Function({ Optional(String) }, {}))
 			--: returns()
-			local to = {} --: is(to, List(settable_in_store.Held))
+			local to = {} --: is(to, List(settable_in_store.ItemProperties))
 			for _, step in ipairs(steps) do
 				local gone, come = is_back and step.put or step.taken, is_back and step.taken or step.put
 				local list = {} --: is(list, List(Property))
-				for _, one in ipairs(kept.held(step.key)) do if not has(gone, one) then list[#list + 1] = one end end
+				for _, one in ipairs(kept.get_properties(step.key)) do if not has(gone, one) then list[#list + 1] = one end end
 				for _, one in ipairs(come) do
 					local is_there = false
 					for _, other in ipairs(list) do is_there = is_there or settable.is_same(one, other) or ONE[one.name] and other.name == one.name or false end
@@ -204,19 +204,19 @@ function M.new(o)
 				end
 				to[#to + 1] = { key = step.key, properties = list }
 			end
-			kept.put_all(to, is_back and "Take back a bookmark import" or "Import bookmarks", remember(is_back and text_before or text_after), function(done) hear(done.is ~= "done" and results.why(done) or nil) end)
+			kept.put_all(to, is_back and "Take back a bookmark import" or "Import bookmarks", remember(is_back and text_before or text_after), function(done) hear(done.is ~= "done" and results.error_message_from_result(done) or nil) end)
 		end
 
 		if #after == 0 and text_after == text_before then
-			local none = { added = 0, changed = 0, step = nil } --: is(none, Imported)
-			told(results.done(none))
-			return { stop = function() end }
+			local none = { added = 0, changed_count = 0, undoable_change = nil } --: is(none, Imported)
+			told(results.success(none))
+			return { cancel = function() end }
 		end
 		return kept.put_all(after, "Import bookmarks", remember(text_after), function(done)
 			if done.is ~= "done" then return told(done) end
-			local step = #after > 0 and { back = function(hear) walk(true, hear) end, forth = function(hear) walk(false, hear) end } or nil --: is(step, Optional(Step))
-			local imported = { added = added, changed = changed, step = step } --: is(imported, Imported)
-			told(results.done(imported))
+			local step = #after > 0 and { undo = function(hear) walk(true, hear) end, redo = function(hear) walk(false, hear) end } or nil --: is(step, Optional(Step))
+			local imported = { added = added, changed_count = changed, undoable_change = step } --: is(imported, Imported)
+			told(results.success(imported))
 		end)
 	end
 

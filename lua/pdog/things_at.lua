@@ -19,7 +19,7 @@ local thing = require("pdog.thing")
 
 local M = {}
 
---: local Thing = thing.Thing
+--: local Thing = thing.Resource
 --: Found = {
 --:   is = String,
 --:   name = String,
@@ -27,7 +27,7 @@ local M = {}
 --:   why = Optional(String),
 --: }
 --: Options = {
---:   reach = reaching.Reach,
+--:   reach = reaching.ResourceClient,
 --:   types = described.Types,
 --:   title = Optional(Function({ String, Function({ Optional(String) }, {}) }, {})),
 --: }
@@ -42,7 +42,7 @@ local MOST_GONE = 2000
 function M.link(at, name)
 	--: is(at, String); is(name, String)
 	--: returns(Thing)
-	local own = { at = at, seen = at, type = thing.LINK, name = name, value = { is = "link", told_by = "", name = name, leads_to = at }, can = {} } --: is(own, Thing)
+	local own = { address = at, versioned_address = at, type_name = thing.LINK, name = name, value = { is = "link", told_by = "", name = name, leads_to = at }, can = {} } --: is(own, Thing)
 	return own
 end
 
@@ -64,18 +64,18 @@ function M.new(o)
 			if not title then return told({ is = "web", name = at, thing = nil, why = nil }) end
 			return title(at, function(kept) told({ is = "web", name = kept and kept ~= "" and kept or at, thing = nil, why = nil }) end)
 		end
-		local place = thing.place(at)
-		o.reach.find(place, function(found)
-			local one = found.is == "done" and thing.read(o.types, found.value.type, found.value.value) or nil
+		local place = thing.strip_version(at)
+		o.reach.find_resource(place, function(found)
+			local one = found.is == "done" and thing.read(o.types, found.value.type_name, found.value.value) or nil
 			if not one then
 				note(place, true)
-				return told({ is = "gone", name = "", thing = nil, why = found.is ~= "done" and results.why(found) or "no longer there" })
+				return told({ is = "gone", name = "", thing = nil, why = found.is ~= "done" and results.error_message_from_result(found) or "no longer there" })
 			end
 			note(place, false)
-			local there = { at = place, seen = found.is == "done" and found.value.at or place, type = one.type, name = one.name, value = one.value, can = one.can } --: is(there, Thing)
+			local there = { address = place, versioned_address = found.is == "done" and found.value.address or place, type_name = one.type_name, name = one.name, value = one.value, can = one.can } --: is(there, Thing)
 			told({ is = "there", name = one.name, thing = there, why = nil })
 		end)
-	end, is_gone = function(at) return gone[thing.place(at)] == true end } --: is(own, ThingsAt)
+	end, is_gone = function(at) return gone[thing.strip_version(at)] == true end } --: is(own, ThingsAt)
 	return own
 end
 

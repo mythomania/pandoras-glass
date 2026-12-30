@@ -20,7 +20,7 @@ local schema = require("net.schema")
 local sfdisk = require("commands.made.sfdisk")
 local words = require("commands.words")
 
---: Options = { tools = results.Tools, sfdisk = commands.Program, blkid = commands.Program, makers = Map(String, commands.Program), directory = places.Place, image = places.Place, name = String, size_bytes = Number }
+--: Options = { tools = results.EventLoop, sfdisk = commands.Program, blkid = commands.Program, makers = Map(String, commands.Program), directory = places.Place, image = places.Place, name = String, size_bytes = Number }
 -- number: in the table, nil for a disk that isn't divided
 --: Found = { number = Optional(Number), identity = String, part = division.Part }
 --: Seen = { found = List(Found), is_divided = Boolean, sector_bytes = Number, is_gpt = Boolean }
@@ -36,22 +36,22 @@ return function(options)
 	local function runner(program)
 		--: is(program, commands.Program)
 		--: returns(running.Runner)
-		return running.new({ tools = tools, program = program, place = options.directory, environment = {}, is_busy = function(said) return said:find("Device or resource busy", 1, true) ~= nil end })
+		return running.new({ event_loop = tools, program = program, working_directory = options.directory, environment = {}, is_busy_message = function(said) return said:find("Device or resource busy", 1, true) ~= nil end })
 	end
 	local tabler, prober = runner(options.sfdisk), runner(options.blkid)
 
 	-- What is in one part of the file: format, label and id.
 	local function probe(steps, offset, size, fail, next_)
-		--: is(steps, results.Steps)
+		--: is(steps, results.OperationSequence)
 		--: is(offset, Number)
 		--: is(size, Number)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ Map(String, String) }, {}))
 		--: returns()
 		local none = {} --: is(none, Map(String, String))
-		running.look(prober, steps, blkid.itself.call({ blkid.itself.probe(), blkid.itself.output("export"), blkid.itself.offset(words.number(offset)), blkid.itself.size(words.number(size)), blkid.itself.path(image) }), function(trouble)
+		running.run_read_only(prober, steps, blkid.itself.call({ blkid.itself.probe(), blkid.itself.output("export"), blkid.itself.offset(words.number(offset)), blkid.itself.size(words.number(size)), blkid.itself.path(image) }), function(trouble)
 			-- blkid(8), "EXIT STATUS": nothing was found.
-			if trouble.is == "failed" and trouble.why == options.blkid.name .. " ended with 2" then return next_(none) end
+			if trouble.is == "failed" and trouble.error_message == options.blkid.name .. " ended with 2" then return next_(none) end
 			fail(trouble)
 		end, function(output)
 			local all = {} --: is(all, Map(String, String))
@@ -61,8 +61,8 @@ return function(options)
 	end
 
 	local function see(steps, fail, next_)
-		--: is(steps, results.Steps)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(steps, results.OperationSequence)
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ Seen }, {}))
 		--: returns()
 		local found = {} --: is(found, List(Found))
@@ -77,8 +77,8 @@ return function(options)
 			--: is(volume, disks.Volume)
 			found[#found + 1] = { number = number, identity = ("%s %d %d %s %s"):format(number or "", offset, size, about.UUID or "", about.TYPE or ""), part = { volume = volume, offset_bytes = offset, size_bytes = size } }
 		end
-		running.look(tabler, steps, sfdisk.itself.call({ sfdisk.itself.json(image.path) }), function(trouble)
-			if trouble.is ~= "failed" or not trouble.why:find("does not contain a recognized partition table", 1, true) then return fail(trouble) end
+		running.run_read_only(tabler, steps, sfdisk.itself.call({ sfdisk.itself.json(image.path) }), function(trouble)
+			if trouble.is ~= "failed" or not trouble.error_message:find("does not contain a recognized partition table", 1, true) then return fail(trouble) end
 			probe(steps, 0, options.size_bytes, fail, function(about)
 				add(nil, 0, options.size_bytes, nil, about)
 				next_({ found = found, is_divided = false, sector_bytes = 512, is_gpt = true })
@@ -131,10 +131,10 @@ return function(options)
 	end
 
 	local function make_format(steps, piece, seen, fail, next_)
-		--: is(steps, results.Steps)
+		--: is(steps, results.OperationSequence)
 		--: is(piece, division.Piece)
 		--: is(seen, Seen)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({}, {}))
 		--: returns()
 		local format, label, blocks = piece.format, piece.label, words.number(math.floor(piece.size_bytes / 1024))
@@ -162,17 +162,17 @@ return function(options)
 	local function carry_out(seen, plan, told)
 		--: is(seen, Seen)
 		--: is(plan, division.Division)
-		--: is(told, results.Told(results.Nothing))
-		--: returns(results.Running)
-		local steps = results.steps()
+		--: is(told, results.ResultCallback(results.NoValue))
+		--: returns(results.Operation)
+		local steps = results.create_operation_sequence()
 		see(steps, told, function(now)
 			if identity_of(now) ~= identity_of(seen) then return told(results.failed("the disk isn't as it was when this was planned")) end
 			local how_far = nil --: is(how_far, Optional(String))
 			local function fail(trouble)
-				--: is(trouble, results.Trouble)
+				--: is(trouble, results.ErrorResult)
 				--: returns()
 				local far = how_far
-				if far and trouble.is ~= "unclear" then return told(results.failed(results.why(trouble) .. "; " .. far)) end
+				if far and trouble.is ~= "unclear" then return told(results.failed(results.error_message_from_result(trouble) .. "; " .. far)) end
 				told(trouble)
 			end
 			local at = 0
@@ -180,7 +180,7 @@ return function(options)
 				--: returns()
 				at = at + 1
 				local piece = plan.pieces[at]
-				if not piece then return told(results.nothing) end
+				if not piece then return told(results.success_without_value) end
 				if piece.kept then return format_next() end
 				make_format(steps, piece, now, fail, format_next)
 			end
@@ -197,13 +197,13 @@ return function(options)
 				end
 			end
 			local function add_all()
-				if count == 0 and not plan.makes_table then return told(results.nothing) end
+				if count == 0 and not plan.makes_table then return told(results.success_without_value) end
 				local own = sfdisk.itself
 				-- What was there before would still be found in a new volume otherwise. With append, only the new ones are wiped.
 				local list = { own.quiet(), own.wipe_partitions("always"), own.wipe(plan.makes_table and "always" or "never") }
 				if not plan.makes_table then list[#list + 1] = own.append() end
 				list[#list + 1] = own.path(image)
-				running.ask(tabler, steps, own.call(list), { is_change = true, input = table.concat(lines, "\n") .. "\n" }, fail, function()
+				running.ask(tabler, steps, own.call(list), { has_side_effects = true, input = table.concat(lines, "\n") .. "\n" }, fail, function()
 					how_far = "the volumes are there, but not all have their format"
 					format_next()
 				end)
@@ -221,33 +221,33 @@ return function(options)
 				add_all()
 			end)
 		end)
-		return steps.running
+		return steps.operation
 	end
 
 	return { list = function(told)
-		--: is(told, results.Told(List(disks.Disk)))
-		local steps = results.steps()
+		--: is(told, results.ResultCallback(List(disks.Disk)))
+		local steps = results.create_operation_sequence()
 		see(steps, told, function(seen)
 			local volumes, parts = {}, {}
 			--: is(volumes, List(disks.Volume)); is(parts, List(division.Part))
 			for i, one in ipairs(seen.found) do volumes[i], parts[i] = one.part.volume, one.part end
 			local disk = { id = image.path, name = options.name, kind = "image", size_bytes = options.size_bytes, is_removable = false, volumes = volumes, take_out = nil, plan_division = function(wanted, tell)
-				--: is(tell, results.Told(plans.Plan))
-				local own, why = division.of(options.size_bytes, parts, seen.is_divided, wanted)
-				if not own then return results.later(tools, tell, results.failed(why or "it can't be")) end
+				--: is(tell, results.ResultCallback(plans.Plan))
+				local own, why = division.calculate_division(options.size_bytes, parts, seen.is_divided, wanted)
+				if not own then return results.deliver_later(tools, tell, results.failed(why or "it can't be")) end
 				local plan = own
 				for _, piece in ipairs(plan.pieces) do
 					local problem = not piece.kept and problem_of_piece(piece)
-					if problem then return results.later(tools, tell, results.failed(problem)) end
+					if problem then return results.deliver_later(tools, tell, results.failed(problem)) end
 				end
 				local changes, losses = division.plan_parts(plan, options.name)
 				local whole = { changes = changes, losses = losses, unknowns = {}, download_bytes = nil, carry_out = plans.once(tools, function(done) return carry_out(seen, plan, done) end) }
 				--: is(whole, plans.Plan)
-				return results.later(tools, tell, results.done(whole))
+				return results.deliver_later(tools, tell, results.success(whole))
 			end }
 			--: is(disk, disks.Disk)
-			told(results.done({ disk }))
+			told(results.success({ disk }))
 		end)
-		return steps.running
+		return steps.operation
 	end, follow = nil, add_image = nil }
 end

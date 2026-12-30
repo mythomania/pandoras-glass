@@ -31,7 +31,7 @@ return function(o)
 	local installed = sys.installed
 	local commands_in = sys.commands
 	if not installed or not commands_in then return nil end
-	local tools = { now_ms = sys.now_ms, wake = sys.wake } --: is(tools, results.Tools)
+	local tools = { now_ms = sys.now_ms, schedule = sys.schedule } --: is(tools, results.EventLoop)
 	local environment = {} --: is(environment, List(String))
 	for _, name in ipairs(HANDED) do
 		local value = o.sys.getenv(name)
@@ -44,13 +44,13 @@ return function(o)
 			open = open or commands_in(nil)
 			return open
 		end
-		local path = installs.find(installed, "bwrap")
+		local path = installs.find_path(installed, "bwrap")
 		if not path then return nil end
 		if path ~= confiner then confined, confiner = commands_in(path), path end
 		return confined
 	end
 	local function has_any(folder, names)
-		for _, name in ipairs(names) do if sys.files.kind(folder .. "/" .. name) == "file" then return true end end
+		for _, name in ipairs(names) do if sys.files.find_file_type(folder .. "/" .. name) == "file" then return true end end
 		return false
 	end
 	-- The folder that a run can read, and the file's own in it. Never the home folder for a settings file in it: settings_of hands that file alone.
@@ -60,7 +60,7 @@ return function(o)
 		local root, home = folder, o.sys.getenv("HOME")
 		while root ~= "" and root ~= home and not has_any(root, checker.settings_files) do root = root:match("^(.*)/[^/]*$") or "" end
 		if root == "" or root == home and folder ~= home then root = folder end
-		local given = commands.place(root, "read")
+		local given = commands.create_path_capability(root, "read")
 		return root == folder and given or given:child(folder:sub(#root + 2))
 	end
 	-- The person's own settings for a checker that are there.
@@ -74,7 +74,7 @@ return function(o)
 			--: returns()
 			if not folder or folder:sub(1, 1) ~= "/" then return end
 			for _, name in ipairs(names) do
-				if sys.files.kind(folder .. "/" .. name) then out[#out + 1] = commands.place(folder .. "/" .. name, "read") end
+				if sys.files.find_file_type(folder .. "/" .. name) then out[#out + 1] = commands.create_path_capability(folder .. "/" .. name, "read") end
 			end
 		end
 		add(home, checker.home_settings)
@@ -84,29 +84,29 @@ return function(o)
 	local function wants(checker, name, text)
 		--: is(checker, checked.Checker); is(name, String); is(text, String)
 		--: returns(Boolean)
-		local language = languages.of(o.languages, name, text:sub(1, 4096))
+		local language = languages.find_by_file(o.languages, name, text:sub(1, 4096))
 		local named = language and settings.now().text_checking.checkers[language.name]
 		for _, one in ipairs(named and named.value or {}) do if one == checker.name then return true end end
 		return false
 	end
 	return function(around, field)
 		if around.is_derived then return end
-		local function path() return not around.is_draft and o.path_of(around.at()) or nil end
+		local function path() return not around.is_draft and o.path_of(around.get_address()) or nil end
 		local help = text_help(around, tools, field, "text")
 		-- After a save, a chmod, or a change of the file by another program: what the Helpers found may no longer hold.
-		local folder_at, file_name = thing.place_of(around.at())
+		local folder_at, file_name = thing.split_entry_address(around.get_address())
 		if folder_at and file_name then around.follow(folder_at, file_name, function() if field.help == help then help:ask_again() end end) end
-		help:add(shebang.helper({ tools = tools, installed = installed, path = path }))
+		help:add_helper(shebang.helper({ event_loop = tools, installed = installed, path = path }))
 		for _, checker in ipairs(ALL) do
-			help:add(checked.helper({ tools = tools, checker = checker, start = function(name, text)
+			help:add_helper(checked.helper({ event_loop = tools, checker = checker, start = function(name, text)
 				local folder = (path() or ""):match("^(.+)/[^/]*$")
 				if not folder or not wants(checker, name, text) then return nil end
-				local program_path, commands = installs.find(installed, checker.program), commands_now()
+				local program_path, commands = installs.find_path(installed, checker.program), commands_now()
 				local program = program_path and commands and commands.open(program_path)
 				if not commands or not program then return nil end
 				local place = place_of(commands, folder, checker)
 				if not place then return nil end
-				return { program = program, directory = place, reads = settings_of(commands, checker), environment = environment }
+				return { program = program, directory = place, readable_paths = settings_of(commands, checker), environment = environment }
 			end, limits = function()
 				local own = settings.now().text_checking
 				return { seconds = own.max_check_seconds.value, output_bytes = own.max_output_mebibytes.value * 2 ^ 20 }

@@ -672,13 +672,13 @@ end
 function M.GetHeadersParams(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, GetHeadersParams_takes)
-	--: is(done, Function({ Optional(Map(String, List(String))), services.Outcome }, {}))
+	--: is(done, Function({ Optional(Map(String, List(String))), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.ID = M.write_text(arguments.ID)
-	return connection.call("GetHeadersParams", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("GetHeadersParams", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_Map_of_List_of_text(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -686,13 +686,13 @@ end
 function M.DownloadRawParams(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, DownloadRawParams_takes)
-	--: is(done, Function({ Optional(String), services.Outcome }, {}))
+	--: is(done, Function({ Optional(String), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.ID = M.write_text(arguments.ID)
-	return connection.call("DownloadRawParams", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("DownloadRawParams", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_text(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -700,14 +700,14 @@ end
 function M.DeleteMessagesParams(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, DeleteMessagesParams_takes)
-	--: is(done, Function({ Optional(String), services.Outcome }, {}))
+	--: is(done, Function({ Optional(String), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	local v1 = arguments.body
 	if v1 ~= nil then own.body = M.write_DeleteMessagesParams_body(v1) end
-	return connection.call("DeleteMessagesParams", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("DeleteMessagesParams", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_text(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -715,7 +715,7 @@ end
 function M.GetMessagesParams(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, GetMessagesParams_takes)
-	--: is(done, Function({ Optional(MessagesSummary), services.Outcome }, {}))
+	--: is(done, Function({ Optional(MessagesSummary), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
@@ -724,7 +724,7 @@ function M.GetMessagesParams(connection, arguments, done, hearing)
 	if v1 ~= nil then own.start = M.write_number(v1) end
 	local v2 = arguments.limit
 	if v2 ~= nil then own.limit = M.write_number(v2) end
-	return connection.call("GetMessagesParams", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("GetMessagesParams", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_MessagesSummary(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -732,7 +732,7 @@ end
 function M.SetReadStatusParams(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, SetReadStatusParams_takes)
-	--: is(done, Function({ Optional(String), services.Outcome }, {}))
+	--: is(done, Function({ Optional(String), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
@@ -741,7 +741,7 @@ function M.SetReadStatusParams(connection, arguments, done, hearing)
 	if v1 ~= nil then own.body = M.write_SetReadStatusParams_body(v1) end
 	local v2 = arguments.tz
 	if v2 ~= nil then own.tz = M.write_text(v2) end
-	return connection.call("SetReadStatusParams", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("SetReadStatusParams", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_text(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -749,7 +749,7 @@ end
 function M.SearchParams(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, SearchParams_takes)
-	--: is(done, Function({ Optional(MessagesSummary), services.Outcome }, {}))
+	--: is(done, Function({ Optional(MessagesSummary), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
@@ -761,7 +761,7 @@ function M.SearchParams(connection, arguments, done, hearing)
 	if v3 ~= nil then own.limit = M.write_text(v3) end
 	local v4 = arguments.tz
 	if v4 ~= nil then own.tz = M.write_text(v4) end
-	return connection.call("SearchParams", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("SearchParams", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_MessagesSummary(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -769,14 +769,14 @@ end
 function M.SendMessageParams(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, SendMessageParams_takes)
-	--: is(done, Function({ Optional(SendMessageParams_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(SendMessageParams_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	local v1 = arguments.body
 	if v1 ~= nil then own.body = M.write_SendMessageParams_body(v1) end
-	return connection.call("SendMessageParams", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("SendMessageParams", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_SendMessageParams_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -784,12 +784,12 @@ end
 function M.GetAllTags(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, GetAllTags_takes)
-	--: is(done, Function({ Optional(List(String)), services.Outcome }, {}))
+	--: is(done, Function({ Optional(List(String)), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
-	return connection.call("GetAllTags", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("GetAllTags", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_List_of_text(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -797,14 +797,14 @@ end
 function M.SetTagsParams(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, SetTagsParams_takes)
-	--: is(done, Function({ Optional(String), services.Outcome }, {}))
+	--: is(done, Function({ Optional(String), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	local v1 = arguments.body
 	if v1 ~= nil then own.body = M.write_SetTagsParams_body(v1) end
-	return connection.call("SetTagsParams", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("SetTagsParams", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_text(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end

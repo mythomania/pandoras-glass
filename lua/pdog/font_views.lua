@@ -7,15 +7,15 @@
 local files = require("files.file")
 local results = require("results")
 
---: local Running = results.Running
+--: local Running = results.Operation
 --: Section = { name = String, first = Number, count = Number }
 --: ToDescribe = { file = files.File, index = Number }
---: Described = { faces = Number, names = List(String), face = results.Content(String), sections = List(Section) }
+--: FontDescription = { faces = Number, names = List(String), face = results.Content(String), sections = List(Section) }
 --: Codes = { codes = List(Number) }
 --: Named = { names = List(String) }
 --: Letters = { text = String, path = String, left = Number, top = Number, width = Number, height = Number }
 -- A device that may only read can do all of this.
---: FontViews = { describe = results.Lasting(Function({ ToDescribe, results.Told(Described) }, { Running })), names = results.ReadOnly(Function({ Codes, results.Told(Named) }, { Running })),
---:     letters = results.Lasting(Function({ files.File, results.Told(Letters) }, { Running })) }
+--: FontViews = { describe = results.ImmutableResult(Function({ ToDescribe, results.ResultCallback(FontDescription) }, { Running })), names = results.ReadOnly(Function({ Codes, results.ResultCallback(Named) }, { Running })),
+--:     letters = results.ImmutableResult(Function({ files.File, results.ResultCallback(Letters) }, { Running })) }
 
 return { MOST = 512 }

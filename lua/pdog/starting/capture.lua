@@ -7,9 +7,9 @@ return function(sys)
 	--: is(sys, abilities.Computer)
 	local capturing = sys.capturing
 	return capturing and function(told)
-		capturing().take({ from = "screens", with_pointer = false }, function(taken, why)
+		capturing().capture({ capture_source = "screens", with_pointer = false }, function(taken, why)
 			if not taken then return told(nil, why) end
-			local image, is_resampled = require("screens.joined")(sys.memory, taken.parts)
+			local image, is_resampled = require("screens.joined")(sys.memory, taken.screen_images)
 			if not image then return told(nil, "there is no screen") end
 			told(require("draw.png_file")(sys.memory)(image), nil, is_resampled and "The screens have different scales: those with a lower scale were upscaled." or nil)
 		end)

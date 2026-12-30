@@ -7,13 +7,13 @@ local files = require("files.file")
 local results = require("results")
 
 --: local File = files.File
---: local Running = results.Running
+--: local Running = results.Operation
 --: Waveform = {
 --:   levels = List(Number),
 --:   seconds = Number,
 --: }
 --: Waveforms = {
---:   read = results.Lasting(Function({ File, results.Told(Waveform) }, { Running })),
+--:   read = results.ImmutableResult(Function({ File, results.ResultCallback(Waveform) }, { Running })),
 --: }
 
 return { COLUMNS = 128 }

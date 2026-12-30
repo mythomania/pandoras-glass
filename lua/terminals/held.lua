@@ -26,10 +26,10 @@ local M = {}
 --: local Terminal = terminal.Terminal
 --: local Screen = terminal.Screen
 --: local Happening = terminal.Happening
---: local Nothing = results.Nothing
+--: local Nothing = results.NoValue
 --: Program = { write = Function({ String }, { Boolean }), press = Optional(Function({ terminal.Press }, { Boolean })), resize = Optional(Function({ programs.Size }, {})), is_typing_shown = Function({}, { Boolean }), hang_up = Function({}, {}), end_now = Function({}, {}) }
---: Options = { tools = results.Tools, name = String, size = terminal.Size, history_bytes = Number, decompress = Optional(Function({ String }, { Optional(String) })), can_resize = Boolean, has_pointer = Boolean, load = Optional(Function({}, {})), rename = Function({ String }, {}), forget = Optional(Function({}, {})), remove = Function({}, {}) }
---: Held = { terminal = Terminal, run = Function({ Program }, {}), output = Function({ String }, {}), ended = Function({ terminal.Ending }, {}), begin_again = Function({ Number, Number }, {}), loaded = Function({}, {}), interrupted = Function({ String }, {}), went_on = Function({}, {}), call_it = Function({ String }, {}) }
+--: Options = { tools = results.EventLoop, name = String, size = terminal.Size, history_bytes = Number, decompress = Optional(Function({ String }, { Optional(String) })), can_resize = Boolean, has_pointer = Boolean, load = Optional(Function({}, {})), rename = Function({ String }, {}), forget = Optional(Function({}, {})), remove = Function({}, {}) }
+--: Held = { terminal = Terminal, run = Function({ Program }, {}), output = Function({ String }, {}), ended = Function({ terminal.ExitStatus }, {}), begin_again = Function({ Number, Number }, {}), loaded = Function({}, {}), interrupted = Function({ String }, {}), went_on = Function({}, {}), call_it = Function({ String }, {}) }
 --: Listener = { follower = results.Follower(Happening), has_begun = Boolean }
 
 -- What is seen is told at most so often, and one that says it's still drawing isn't believed for longer (ms).
@@ -59,7 +59,7 @@ local function typed(text, input)
 		if code == 10 then key = { is = "named", name = "enter" }
 		elseif code == 9 then key = { is = "named", name = "tab" }
 		elseif code < 32 or code >= 127 and code < 160 then return nil, ("no key types the character U+%04X"):format(code) end
-		out[#out + 1] = keys.pressed({ key = key, has_shift = false, has_ctrl = false, has_alt = false, has_super = false }, input)
+		out[#out + 1] = keys.encode_key_press({ key = key, has_shift = false, has_ctrl = false, has_alt = false, has_super = false }, input)
 	end
 	return table.concat(out)
 end
@@ -71,7 +71,7 @@ function M.new(options)
 	local size, name = options.size, options.name
 	local cell_width, cell_height = size.cell_width_pixels or 0, size.cell_height_pixels or 0
 	local program, ending = nil, nil
-	--: is(program, Optional(Program)); is(ending, Optional(terminal.Ending))
+	--: is(program, Optional(Program)); is(ending, Optional(terminal.ExitStatus))
 	local followers, events = {}, {}
 	--: is(followers, List(Listener)); is(events, List(Happening))
 	local waits_for, progress = nil, nil
@@ -135,7 +135,7 @@ function M.new(options)
 		local list, by_number, input = {}, {}, screen:input()
 		--: is(list, List(terminal.Row)); is(by_number, Map(Number, terminal.Row))
 		for y, row in ipairs(screen:rows()) do
-			local stretches, before, shown = rows_of.stretches(row), seen_rows[row.number], rows_of.shown_columns(row)
+			local stretches, before, shown = rows_of.get_text_runs(row), seen_rows[row.number], rows_of.shown_columns(row)
 			local own = before
 			if not before or before.stretches ~= stretches or before.goes_on ~= row.goes_on or before.shown_columns ~= shown then
 				local placed, marks = {}, {}
@@ -191,16 +191,16 @@ function M.new(options)
 		--: is(hearing, List(Listener))
 		for i, one in ipairs(followers) do hearing[i] = one end
 		for _, one in ipairs(hearing) do
-			one.follower.heard({ is = "seen", screen = current })
-			for _, own in ipairs(told) do one.follower.heard(own) end
+			one.follower.on_event({ is = "seen", screen = current })
+			for _, own in ipairs(told) do one.follower.on_event(own) end
 		end
-		if waits_for == "a password" then tools.wake(look_for_password, now + LOOK_AGAIN_MS) end
+		if waits_for == "a password" then tools.schedule(look_for_password, now + LOOK_AGAIN_MS) end
 	end
 	function soon()
 		--: returns()
 		if is_due then return end
 		is_due = true
-		tools.wake(frame, math.max(tools.now_ms(), last_frame + FRAME_MS))
+		tools.schedule(frame, math.max(tools.now_ms(), last_frame + FRAME_MS))
 	end
 
 	local own, forget = nil, options.forget --: is(own, Optional(Terminal))
@@ -223,33 +223,33 @@ function M.new(options)
 	end
 	-- What is typed waits for that, too, as only then it's known how the program wants it.
 	local function soon_after(told, act)
-		--: is(told, results.Told(T))
-		--: is(act, Function({ results.Told(T) }, { results.Running }))
-		--: returns(results.Running)
+		--: is(told, results.ResultCallback(T))
+		--: is(act, Function({ results.ResultCallback(T) }, { results.Operation }))
+		--: returns(results.Operation)
 		if is_loaded or why_not then return act(told) end
-		local steps = results.steps()
+		local steps = results.create_operation_sequence()
 		when_loaded(function()
-			if steps.is_stopped() then steps.now(results.later(tools, told, { is = "stopped" })) else steps.now(act(told)) end
+			if steps.is_stopped() then steps.set_current_operation(results.deliver_later(tools, told, { is = "stopped" })) else steps.set_current_operation(act(told)) end
 		end)
-		return steps.running
+		return steps.operation
 	end
 	-- What is told once bytes are on their way.
 	local function send(bytes, told)
 		--: is(bytes, String)
-		--: is(told, results.Told(Nothing))
-		--: returns(results.Running)
-		if ending then return results.later(tools, told, results.failed("the program has ended")) end
-		if is_gone or not program then return results.later(tools, told, results.failed("the terminal was taken away from the program")) end
-		if why_not then return results.later(tools, told, { is = "not now", why = why_not, again_in_ms = nil }) end
-		if not program.write(bytes) then return results.later(tools, told, { is = "not now", why = "the program doesn't read what is typed", again_in_ms = nil }) end
+		--: is(told, results.ResultCallback(Nothing))
+		--: returns(results.Operation)
+		if ending then return results.deliver_later(tools, told, results.failed("the program has ended")) end
+		if is_gone or not program then return results.deliver_later(tools, told, results.failed("the terminal was taken away from the program")) end
+		if why_not then return results.deliver_later(tools, told, { is = "not now", error_message = why_not, again_in_ms = nil }) end
+		if not program.write(bytes) then return results.deliver_later(tools, told, { is = "not now", error_message = "the program doesn't read what is typed", again_in_ms = nil }) end
 		if waits_for == "a command" and bytes:find("[\r\n]") then waits_for = nil end
-		return results.later(tools, told, results.nothing)
+		return results.deliver_later(tools, told, results.success_without_value)
 	end
 
 	local function list_from(last, told)
 		--: is(last, Number)
-		--: is(told, results.Told(results.Part(terminal.Line)))
-		--: returns(results.Running)
+		--: is(told, results.ResultCallback(results.ListPage(terminal.Line)))
+		--: returns(results.Operation)
 		local history, lines, number = screen.history, {}, last
 		--: is(lines, List(terminal.Line))
 		while number >= history.first and #lines < LINES_AT_ONCE do
@@ -257,9 +257,9 @@ function M.new(options)
 			if line then lines[#lines + 1] = { stretches = line.stretches, columns = line.columns, marks = line.marks } end
 			number = number - 1
 		end
-		local more = nil --: is(more, Optional(Function({ results.Told(results.Part(terminal.Line)) }, { results.Running })))
+		local more = nil --: is(more, Optional(Function({ results.ResultCallback(results.ListPage(terminal.Line)) }, { results.Operation })))
 		if number >= history.first then more = function(own_told) return list_from(number, own_told) end end
-		return results.later(tools, told, results.part(lines, more))
+		return results.deliver_later(tools, told, results.list_page_result(lines, more))
 	end
 
 	local made = {
@@ -268,42 +268,42 @@ function M.new(options)
 		follow = function(follower)
 			local entry = { follower = follower, has_begun = false } --: is(entry, Listener)
 			local is_stopped = false
-			tools.wake(function()
+			tools.schedule(function()
 				if is_stopped then return end
 				when_loaded(function()
 					if is_stopped then return end
 					-- It gets all that the others have already, and from then on what they get.
 					entry.has_begun = true
 					followers[#followers + 1] = entry
-					follower.started({ can_have_missed_some = false })
-					follower.heard({ is = "seen", screen = not is_due and last_screen or look() })
+					follower.started({ can_have_missed_events = false })
+					follower.on_event({ is = "seen", screen = not is_due and last_screen or look() })
 				end)
 				if why_not and not entry.has_begun then follower.interrupted(why_not) end
 			end, tools.now_ms())
-			return { stop = function()
+			return { cancel = function()
 				is_stopped = true
 				for i, one in ipairs(followers) do if one == entry then table.remove(followers, i) return end end
 			end }
 		end,
 		read_screen = function(told)
 			return soon_after(told, function(own_told)
-				if why_not then return results.later(tools, own_told, { is = "not now", why = why_not, again_in_ms = nil }) end
-				return results.later(tools, own_told, results.done(look()))
+				if why_not then return results.deliver_later(tools, own_told, { is = "not now", error_message = why_not, again_in_ms = nil }) end
+				return results.deliver_later(tools, own_told, results.success(look()))
 			end)
 		end,
 		type_text = function(given, told)
 			return soon_after(told, function(own_told)
 				local bytes, why = typed(given.text, screen:input())
-				if not bytes then return results.later(tools, own_told, results.failed(why or "")) end
+				if not bytes then return results.deliver_later(tools, own_told, results.failed(why or "")) end
 				return send(bytes, own_told)
 			end)
 		end,
 		press = function(press, told)
 			return soon_after(told, function(own_told)
-				local bytes, way = keys.pressed(press, screen:input()), program and program.press
-				if bytes == "" then return results.later(tools, own_told, results.failed("this key can't be told to a program")) end
+				local bytes, way = keys.encode_key_press(press, screen:input()), program and program.press
+				if bytes == "" then return results.deliver_later(tools, own_told, results.failed("this key can't be told to a program")) end
 				if way and program and not ending and not why_not then
-					return results.later(tools, own_told, way(press) and results.nothing or results.failed("this key can't be told to this program"))
+					return results.deliver_later(tools, own_told, way(press) and results.success_without_value or results.failed("this key can't be told to this program"))
 				end
 				return send(bytes, own_told)
 			end)
@@ -311,7 +311,7 @@ function M.new(options)
 		paste = function(paste, told)
 			return soon_after(told, function(own_told)
 				local bytes, runs_lines = keys.pasted(paste.text, screen:input())
-				if runs_lines and not paste.may_run_lines then return results.later(tools, own_told, results.failed("the program would take each line as if it had been typed, with Enter")) end
+				if runs_lines and not paste.may_run_lines then return results.deliver_later(tools, own_told, results.failed("the program would take each line as if it had been typed, with Enter")) end
 				return send(bytes, own_told)
 			end)
 		end,
@@ -328,36 +328,36 @@ function M.new(options)
 				local own_resize = program and program.resize
 				if program and own_resize then own_resize({ columns = screen.columns, rows = screen.count, cell_width = cell_width, cell_height = cell_height }) end
 				soon()
-				return results.later(tools, own_told, results.nothing)
+				return results.deliver_later(tools, own_told, results.success_without_value)
 			end)
 		end or nil,
 		rename = function(new_name, told)
 			if own then own.name = new_name end
 			options.rename(new_name)
-			return results.later(tools, told, results.nothing)
+			return results.deliver_later(tools, told, results.success_without_value)
 		end,
 		ask_to_end = function(told)
 			if program then
 				is_gone = true
 				program.hang_up()
 			end
-			return results.later(tools, told, results.nothing)
+			return results.deliver_later(tools, told, results.success_without_value)
 		end,
-		end_now = function(told)
+		kill_process = function(told)
 			if program then program.end_now() end
-			return results.later(tools, told, results.nothing)
+			return results.deliver_later(tools, told, results.success_without_value)
 		end,
 		remove = function(told)
-			if not ending then return results.later(tools, told, { is = "not now", why = "the program still runs", again_in_ms = nil }) end
+			if not ending then return results.deliver_later(tools, told, { is = "not now", error_message = "the program still runs", again_in_ms = nil }) end
 			options.remove()
-			return results.later(tools, told, results.nothing)
+			return results.deliver_later(tools, told, results.success_without_value)
 		end,
 		history = {
 			list_lines = function(told) return soon_after(told, function(own_told) return list_from(screen.history.last, own_told) end) end,
 			forget = forget and function(told)
 				screen.history:clear()
 				forget()
-				return results.later(tools, told, results.nothing)
+				return results.deliver_later(tools, told, results.success_without_value)
 			end or nil,
 		},
 	}
@@ -368,7 +368,7 @@ function M.new(options)
 		run = function(given) program = given end,
 		output = function(bytes)
 			screen:write(bytes)
-			tools.wake(look_for_password, tools.now_ms() + LOOK_AGAIN_MS)
+			tools.schedule(look_for_password, tools.now_ms() + LOOK_AGAIN_MS)
 			soon()
 		end,
 		ended = function(how)
@@ -398,7 +398,7 @@ function M.new(options)
 		went_on = function()
 			if not why_not then return end
 			why_not = nil
-			for _, one in ipairs(followers) do one.follower.started({ can_have_missed_some = true }) end
+			for _, one in ipairs(followers) do one.follower.started({ can_have_missed_events = true }) end
 			soon()
 		end,
 		call_it = function(new_name) made.name = new_name end,

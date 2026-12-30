@@ -21,7 +21,7 @@ local steering = require("pages.steering")
 local list, number, object, text = asking.list, asking.number, asking.object, asking.text
 
 --: Png = { decode = Function({ String, Optional(Number) }, { Optional(raster.Image), Optional(String) }) }
---: Options = { tools = results.Tools, program = commands.Program, place = places.Place, png = Png, arguments = Optional(List(String)) }
+--: Options = { tools = results.EventLoop, program = commands.Program, place = places.Place, png = Png, arguments = Optional(List(String)) }
 
 local ARGUMENTS = { "--headless", "--remote-debugging-pipe", "--disable-gpu", "--no-first-run", "--no-default-browser-check", "--disable-background-networking", "--disable-component-update",
 	"--disable-sync", "--disable-default-apps", "--disable-extensions", "--disable-breakpad", "--password-store=basic", "--mute-audio", "--hide-scrollbars", "--disable-smooth-scrolling", "--no-pings",
@@ -48,8 +48,8 @@ return function(options)
 	local function open(source, hearing, told)
 		--: is(source, engine.Source)
 		--: is(hearing, engine.Hearing)
-		--: is(told, results.Told(engine.View))
-		--: returns(results.Running)
+		--: is(told, results.ResultCallback(engine.View))
+		--: returns(results.Operation)
 		count = count + 1
 		local size, session, context, frame, ids = source.size, nil, nil, nil, weak_map()
 		--: is(session, Optional(String)); is(context, Optional(Number)); is(frame, Optional(String)); is(ids, Map(engine.Spoken, Number))
@@ -139,14 +139,14 @@ return function(options)
 		local function heard(message)
 			--: is(message, json.Json)
 			--: returns()
-			local method, params = text(message, "method"), asking.at(message, "params")
+			local method, params = text(message, "method"), asking.find_nested_value(message, "params")
 			if method == "Page.screencastFrame" then
 				-- These come in logical pixels, however fine the screen is. Taking a picture can bring another one of these, which is the same then.
 				local data = text(params, "data")
 				if data ~= last_cast then
 					last_cast = data
 					if size.scale == 1 then drew(data) else shoot() end
-					tools.wake(settled, tools.now_ms() + SETTLED_MS)
+					tools.schedule(settled, tools.now_ms() + SETTLED_MS)
 				end
 				tell("Page.screencastFrameAck", { sessionId = number(params, "sessionId") or 0 })
 			elseif method == "Fetch.requestPaused" then paused(params)
@@ -220,15 +220,15 @@ return function(options)
 				local own = text(node, "role", "value") or "none"
 				local role, inside = ROLES[own], into
 				if role == nil then role = own:find("^%u") and "group" or own end
-				if asking.at(node, "ignored") ~= true and type(role) == "string" then
+				if asking.find_nested_value(node, "ignored") ~= true and type(role) == "string" then
 					local level, is_focused = nil, false
 					--: is(level, Optional(Number))
 					for _, one in ipairs(asking.items(node, "properties")) do
 						local name = text(one, "name")
 						if name == "level" then level = number(one, "value", "value")
-						elseif name == "focused" then is_focused = asking.at(one, "value", "value") == true end
+						elseif name == "focused" then is_focused = asking.find_nested_value(one, "value", "value") == true end
 					end
-					local value, id = asking.at(node, "value", "value"), number(node, "backendDOMNodeId")
+					local value, id = asking.find_nested_value(node, "value", "value"), number(node, "backendDOMNodeId")
 					local spoken = { role = role, name = text(node, "name", "value") or "", value = type(value) == "string" and value or type(value) == "number" and tostring(value) or nil, level = level,
 						is_focused = is_focused, box = id and boxes[id], nodes = {} }
 					--: is(spoken, engine.Spoken)
@@ -277,7 +277,7 @@ return function(options)
 				ask("DOMSnapshot.captureSnapshot", { computedStyles = list({}) }, function(places_)
 					ask("Accessibility.getFullAXTree", {}, function(answer)
 						local found = tree(answer, boxes_of(places_))
-						if found then hear(results.done(found)) else hear(results.failed("the page didn't answer")) end
+						if found then hear(results.success(found)) else hear(results.failed("the page didn't answer")) end
 					end)
 				end)
 			end,
@@ -293,13 +293,13 @@ return function(options)
 		arguments[#arguments + 1] = "about:blank"
 		local started, why = asking.start({ program = options.program, place = options.place, environment = { "HOME=" .. folder, "XDG_CONFIG_HOME=" .. folder, "XDG_CACHE_HOME=" .. folder, "XDG_RUNTIME_DIR=" .. folder, "DBUS_SESSION_BUS_ADDRESS=disabled:" } },
 			arguments, { heard = heard, ended = function(reason)
-				tools.wake(settled, nil)
+				tools.schedule(settled, nil)
 				own.ended("Chromium " .. reason)
 			end })
-		if not started then return results.later(tools, told, results.failed(why or "Chromium can't be started")) end
+		if not started then return results.deliver_later(tools, told, results.failed(why or "Chromium can't be started")) end
 		local program = started
 		asked = program
-		tools.wake(function()
+		tools.schedule(function()
 			if own.is_shown() or own.is_over() then return end
 			own.ended("Chromium didn't draw the page")
 			program.stop()
@@ -337,7 +337,7 @@ return function(options)
 				look()
 			end)
 		end)
-		return { stop = own.stop }
+		return { cancel = own.stop }
 	end
 
 	return { name = "Chromium", open = open }

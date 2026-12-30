@@ -12,18 +12,18 @@ local plan = require("plans.plan")
 local plan_watched = require("plans.plan_watched")
 
 --: Place = OneOf("File.read", "File.read_part", "File.replace", "NewFile.content", "NewFileWriting.write", "Text.text", "TextHas.text", "TextIs.text", "UnreadText.read", "Writing.write")
---: NeedsPassword_go_on = { does = "disk.NeedsPassword.go_on", on = disk.NeedsPassword, given = watching.SeenLogin, result = Optional(results.Result(disk.Opened)) }
+--: NeedsPassword_go_on = { does = "disk.NeedsPassword.go_on", on = disk.NeedsPassword, given = watching.RedactedCredentials, result = Optional(results.Result(disk.Opened)) }
 --: Volume_find_space = { does = "disk.Volume.find_space", on = disk.Volume, result = Optional(results.Result(disk.Space)) }
 --: Volume_open = { does = "disk.Volume.open", on = disk.Volume, result = Optional(results.Result(disk.Opened)) }
---: Volume_close = { does = "disk.Volume.close", on = disk.Volume, result = Optional(results.Result(results.Nothing)) }
+--: Volume_close = { does = "disk.Volume.close", on = disk.Volume, result = Optional(results.Result(results.NoValue)) }
 --: Disk_plan_division = { does = "disk.Disk.plan_division", on = disk.Disk, given = List(disk.Wanted), result = Optional(results.Result(plan.Plan)) }
---: Disk_take_out = { does = "disk.Disk.take_out", on = disk.Disk, result = Optional(results.Result(results.Nothing)) }
+--: Disk_take_out = { does = "disk.Disk.take_out", on = disk.Disk, result = Optional(results.Result(results.NoValue)) }
 --: Disks_list = { does = "disk.Disks.list", on = disk.Disks, result = Optional(results.Result(List(disk.Disk))) }
---: Disks_follow = { does = "disk.Disks.follow", on = disk.Disks, heard = Optional(watching.Heard(List(disk.Disk))) }
+--: Disks_follow = { does = "disk.Disks.follow", on = disk.Disks, heard = Optional(watching.SubscriptionEvent(List(disk.Disk))) }
 --: Disks_add_image = { does = "disk.Disks.add_image", on = disk.Disks, given = String, result = Optional(results.Result(String)) }
 --: Call = OneOf(NeedsPassword_go_on, Volume_find_space, Volume_open, Volume_close, Disk_plan_division, Disk_take_out, Disks_list, Disks_follow, Disks_add_image, property_watched.Call, file_watched.Writing_write, file_watched.Writing_finish, file_watched.Writing_give_up, file_watched.File_read, file_watched.File_read_part, file_watched.File_replace, file_watched.File_replace_in_pieces, file_watched.File_set_is_program, file_watched.File_set_changed_at, file_watched.File_delete_everywhere, file_watched.File_list_properties, file_watched.File_set_property, file_watched.File_add_another_property, file_watched.File_remove_property, folder_watched.NewFileWriting_write, folder_watched.NewFileWriting_finish, folder_watched.NewFileWriting_give_up, folder_watched.PlacedFile_remove, folder_watched.PlacedFile_rename, folder_watched.PlacedFile_move_to, folder_watched.PlacedFile_make_separate, folder_watched.Folder_list, folder_watched.Folder_find_one, folder_watched.Folder_add_file, folder_watched.Folder_add_file_in_pieces, folder_watched.Folder_add_same_file, folder_watched.Folder_add_folder, folder_watched.Folder_add_link, folder_watched.Folder_follow_changes, folder_watched.Subfolder_remove_if_empty, folder_watched.Subfolder_rename, folder_watched.Subfolder_move_to, folder_watched.Subfolder_list, folder_watched.Subfolder_find_one, folder_watched.Subfolder_add_file, folder_watched.Subfolder_add_file_in_pieces, folder_watched.Subfolder_add_same_file, folder_watched.Subfolder_add_folder, folder_watched.Subfolder_add_link, folder_watched.Subfolder_follow_changes, folder_watched.Link_remove, folder_watched.Other_remove, folder_watched.InAnother_remove_if_empty, folder_watched.InAnother_rename, folder_watched.InAnother_move_to, plan_watched.Plan_carry_out, plan_watched.Plan_give_up, plan_watched.Earlier_plan_return)
---: Watcher = { began = watching.Began(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
---: Visitor = { NeedsPassword = Optional(Function({ disk.NeedsPassword }, {})), Volume = Optional(Function({ disk.Volume }, {})), Disk = Optional(Function({ disk.Disk }, {})), Disks = Optional(Function({ disk.Disks }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), Writing = Optional(Function({ file.Writing }, {})), File = Optional(Function({ file.File }, {})), NewFileWriting = Optional(Function({ folder.NewFileWriting }, {})), PlacedFile = Optional(Function({ folder.PlacedFile }, {})), Folder = Optional(Function({ folder.Folder }, {})), Subfolder = Optional(Function({ folder.Subfolder }, {})), Link = Optional(Function({ folder.Link }, {})), Other = Optional(Function({ folder.Other }, {})), InAnother = Optional(Function({ folder.InAnother }, {})), Plan = Optional(Function({ plan.Plan }, {})), Earlier = Optional(Function({ plan.Earlier }, {})) }
+--: Watcher = { began = watching.CallStartedCallback(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
+--: Visitor = { NeedsPassword = Optional(Function({ disk.NeedsPassword }, {})), Volume = Optional(Function({ disk.Volume }, {})), Disk = Optional(Function({ disk.Disk }, {})), Disks = Optional(Function({ disk.Disks }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), Writing = Optional(Function({ file.Writing }, {})), File = Optional(Function({ file.File }, {})), NewFileWriting = Optional(Function({ folder.NewFileWriting }, {})), PlacedFile = Optional(Function({ folder.PlacedFile }, {})), Folder = Optional(Function({ folder.Folder }, {})), Subfolder = Optional(Function({ folder.Subfolder }, {})), Link = Optional(Function({ folder.Link }, {})), Other = Optional(Function({ folder.OtherEntry }, {})), InAnother = Optional(Function({ folder.SubfolderOnlyFields }, {})), Plan = Optional(Function({ plan.Plan }, {})), Earlier = Optional(Function({ plan.Snapshot }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
 -- What each wrapped one was, for when it's given back.
@@ -80,7 +80,7 @@ local function walk_folder_Folder(value, visitor)
 end
 local function kind_folder_Folder(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(folder.Folder, folder.Folder))
+	--: returns(watching.ValueWrapper(folder.Folder, folder.Folder))
 	return folder_watched.kinds.Folder(folder_watcher(watcher))
 end
 
@@ -102,14 +102,14 @@ local function walk_plan_Plan(value, visitor)
 end
 local function kind_plan_Plan(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(plan.Plan, plan.Plan))
+	--: returns(watching.ValueWrapper(plan.Plan, plan.Plan))
 	return plan_watched.kinds.Plan(plan_watcher(watcher))
 end
 
 function kinds.Space(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(disk.Space, disk.Space))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(disk.Space, disk.Space))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Space(value)
 	--: is(value, disk.Space)
@@ -119,7 +119,7 @@ end
 
 function kinds.IsOpen(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(disk.IsOpen, disk.IsOpen))
+	--: returns(watching.ValueWrapper(disk.IsOpen, disk.IsOpen))
 	local function unwrap(value)
 		--: is(value, disk.IsOpen)
 		--: returns(disk.IsOpen)
@@ -134,7 +134,7 @@ function kinds.IsOpen(watcher)
 			place = value.place,
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.IsOpen(value)
 	--: is(value, disk.IsOpen)
@@ -150,7 +150,7 @@ end
 
 function kinds.NeedsPassword(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(disk.NeedsPassword, disk.NeedsPassword))
+	--: returns(watching.ValueWrapper(disk.NeedsPassword, disk.NeedsPassword))
 	local function unwrap(value)
 		--: is(value, disk.NeedsPassword)
 		--: returns(disk.NeedsPassword)
@@ -166,8 +166,8 @@ function kinds.NeedsPassword(watcher)
 			is = "needs password",
 			is_first = value.is_first,
 			go_on = function(given, told)
-			local given_noted = watching.login.note(given)
-			return watching.called(function(own_told) return own_go_on(watching.login.unwrap(given), own_told) end, kinds.Opened(watcher), watcher.began, function(result)
+			local given_noted = watching.login.create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_go_on(watching.login.unwrap(given), own_told) end, kinds.Opened(watcher), watcher.began, function(result)
 				local call = { does = "disk.NeedsPassword.go_on", on = on(), given = given_noted, result = result } --: is(call, NeedsPassword_go_on)
 				return call
 			end)(told)
@@ -177,7 +177,7 @@ function kinds.NeedsPassword(watcher)
 		NeedsPassword_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.NeedsPassword(value)
 	--: is(value, disk.NeedsPassword)
@@ -194,7 +194,7 @@ end
 
 function kinds.Opened(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(disk.Opened, disk.Opened))
+	--: returns(watching.ValueWrapper(disk.Opened, disk.Opened))
 	local function unwrap(value)
 		--: is(value, disk.Opened)
 		--: returns(disk.Opened)
@@ -207,7 +207,7 @@ function kinds.Opened(watcher)
 		if value.is == "open" then return kinds.IsOpen(watcher).wrap(value)
 		else return kinds.NeedsPassword(watcher).wrap(value) end
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Opened(value)
 	--: is(value, disk.Opened)
@@ -225,7 +225,7 @@ end
 
 function kinds.Volume(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(disk.Volume, disk.Volume))
+	--: returns(watching.ValueWrapper(disk.Volume, disk.Volume))
 	local function unwrap(value)
 		--: is(value, disk.Volume)
 		--: returns(disk.Volume)
@@ -248,15 +248,15 @@ function kinds.Volume(watcher)
 			size_bytes = value.size_bytes,
 			place = value.place,
 			folder = watching.optional(kind_folder_Folder(watcher)).wrap(value.folder),
-			find_space = own_find_space and watching.called(own_find_space, kinds.Space(watcher), watcher.began, function(result)
+			find_space = own_find_space and watching.wrap_async_function(own_find_space, kinds.Space(watcher), watcher.began, function(result)
 				local call = { does = "disk.Volume.find_space", on = on(), result = result } --: is(call, Volume_find_space)
 				return call
 			end) or nil,
-			open = own_open and watching.called(own_open, kinds.Opened(watcher), watcher.began, function(result)
+			open = own_open and watching.wrap_async_function(own_open, kinds.Opened(watcher), watcher.began, function(result)
 				local call = { does = "disk.Volume.open", on = on(), result = result } --: is(call, Volume_open)
 				return call
 			end) or nil,
-			close = own_close and watching.called(own_close, watching.nothing, watcher.began, function(result)
+			close = own_close and watching.wrap_async_function(own_close, watching.no_value, watcher.began, function(result)
 				local call = { does = "disk.Volume.close", on = on(), result = result } --: is(call, Volume_close)
 				return call
 			end) or nil,
@@ -265,7 +265,7 @@ function kinds.Volume(watcher)
 		Volume_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Volume(value)
 	--: is(value, disk.Volume)
@@ -283,7 +283,7 @@ end
 
 function kinds.Wanted(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(disk.Wanted, disk.Wanted))
+	--: returns(watching.ValueWrapper(disk.Wanted, disk.Wanted))
 	local function unwrap(value)
 		--: is(value, disk.Wanted)
 		--: returns(disk.Wanted)
@@ -299,7 +299,7 @@ function kinds.Wanted(watcher)
 			keeps = watching.optional(kinds.Volume(watcher)).wrap(value.keeps),
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Wanted(value)
 	--: is(value, disk.Wanted)
@@ -315,8 +315,8 @@ end
 
 function kinds.Kind(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(disk.Kind, disk.Kind))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(disk.Kind, disk.Kind))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Kind(value)
 	--: is(value, disk.Kind)
@@ -326,7 +326,7 @@ end
 
 function kinds.Disk(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(disk.Disk, disk.Disk))
+	--: returns(watching.ValueWrapper(disk.Disk, disk.Disk))
 	local function unwrap(value)
 		--: is(value, disk.Disk)
 		--: returns(disk.Disk)
@@ -347,13 +347,13 @@ function kinds.Disk(watcher)
 			is_removable = value.is_removable,
 			volumes = watching.list(kinds.Volume(watcher)).wrap(value.volumes),
 			plan_division = own_plan_division and function(given, told)
-			local given_noted = watching.list(kinds.Wanted(watcher)).note(given)
-			return watching.called(function(own_told) return own_plan_division(watching.list(kinds.Wanted(watcher)).unwrap(given), own_told) end, kind_plan_Plan(watcher), watcher.began, function(result)
+			local given_noted = watching.list(kinds.Wanted(watcher)).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_plan_division(watching.list(kinds.Wanted(watcher)).unwrap(given), own_told) end, kind_plan_Plan(watcher), watcher.began, function(result)
 				local call = { does = "disk.Disk.plan_division", on = on(), given = given_noted, result = result } --: is(call, Disk_plan_division)
 				return call
 			end)(told)
 		end or nil,
-			take_out = own_take_out and watching.called(own_take_out, watching.nothing, watcher.began, function(result)
+			take_out = own_take_out and watching.wrap_async_function(own_take_out, watching.no_value, watcher.began, function(result)
 				local call = { does = "disk.Disk.take_out", on = on(), result = result } --: is(call, Disk_take_out)
 				return call
 			end) or nil,
@@ -362,7 +362,7 @@ function kinds.Disk(watcher)
 		Disk_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Disk(value)
 	--: is(value, disk.Disk)
@@ -380,7 +380,7 @@ end
 
 function kinds.Disks(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(disk.Disks, disk.Disks))
+	--: returns(watching.ValueWrapper(disk.Disks, disk.Disks))
 	local function unwrap(value)
 		--: is(value, disk.Disks)
 		--: returns(disk.Disks)
@@ -395,17 +395,17 @@ function kinds.Disks(watcher)
 		local kept = {} --: is(kept, List(disk.Disks))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			list = watching.called(own_list, watching.list(kinds.Disk(watcher)), watcher.began, function(result)
+			list = watching.wrap_async_function(own_list, watching.list(kinds.Disk(watcher)), watcher.began, function(result)
 				local call = { does = "disk.Disks.list", on = on(), result = result } --: is(call, Disks_list)
 				return call
 			end),
-			follow = own_follow and watching.followed(own_follow, watching.list(kinds.Disk(watcher)), watcher.began, function(heard)
+			follow = own_follow and watching.observe_subscription(own_follow, watching.list(kinds.Disk(watcher)), watcher.began, function(heard)
 				local call = { does = "disk.Disks.follow", on = on(), heard = heard } --: is(call, Disks_follow)
 				return call
 			end) or nil,
 			add_image = own_add_image and function(given, told)
-			local given_noted = watching.text.note(given)
-			return watching.called(function(own_told) return own_add_image(watching.text.unwrap(given), own_told) end, watching.text, watcher.began, function(result)
+			local given_noted = watching.text.create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_add_image(watching.text.unwrap(given), own_told) end, watching.text, watcher.began, function(result)
 				local call = { does = "disk.Disks.add_image", on = on(), given = given_noted, result = result } --: is(call, Disks_add_image)
 				return call
 			end)(told)
@@ -415,7 +415,7 @@ function kinds.Disks(watcher)
 		Disks_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Disks(_)
 	--: is(_, disk.Disks)

@@ -28,15 +28,15 @@ local services = require("dbus.service")
 local table_made = require("dbus.made.org_freedesktop_UDisks2_PartitionTable")
 local values = require("dbus.values")
 
---: local Nothing = results.Nothing
+--: local Nothing = results.NoValue
 --: Variants = Map(String, values.Variant)
---: Room = { size = Number, free = Number, available = Number }
+--: FileSystemSpace = { size = Number, free = Number, available = Number }
 --: Options = {
---:   tools = results.Tools,
+--:   event_loop = results.EventLoop,
 --:   bus = services.Bus,
 --:   user_id = Number,
---:   folder_at = Function({ String }, { folders.Folder }),
---:   room_at = Function({ String }, { Optional(Room), Optional(String) }),
+--:   get_folder = Function({ String }, { folders.Folder }),
+--:   room_at = Function({ String }, { Optional(FileSystemSpace), Optional(String) }),
 --:   open_image = Optional(Function({ String }, { Optional(libc.Descriptor), Optional(String) })),
 --:   users_of = Function({ String }, { List(String) }),
 --: }
@@ -47,7 +47,7 @@ local values = require("dbus.values")
 
 local PATH = "/org/freedesktop/UDisks2"
 -- Somebody can have to type in a password first, or a slow stick has to take all that wasn't written yet.
-local LONG = { within = 600000, may_ask = true } --: is(LONG, services.Options)
+local LONG = { timeout_ms = 600000, may_ask = true } --: is(LONG, services.CallOptions)
 -- GUIDs of partition types (UEFI specification 2.10, 5.3.3, and what Windows and the Discoverable Partitions Specification define).
 local FOR_WINDOWS, FOR_LINUX = "ebd0a0a2-b9e5-4433-87c0-68b6b72699c7", "0fc63daf-8483-4772-8e79-3d69d8477de4"
 local WINDOWS_FORMATS = { vfat = true, exfat = true, ntfs = true } --: is(WINDOWS_FORMATS, Set(String))
@@ -66,7 +66,7 @@ end
 
 return function(options)
 	--: is(options, Options)
-	local tools = options.tools
+	local tools = options.event_loop
 	local service = options.bus.service("org.freedesktop.UDisks2")
 	local root = service.object(PATH)
 
@@ -77,13 +77,13 @@ return function(options)
 	end
 
 	local function mount(steps, path, tell)
-		--: is(steps, results.Steps)
+		--: is(steps, results.OperationSequence)
 		--: is(path, String)
-		--: is(tell, results.Told(disks.Opened))
+		--: is(tell, results.ResultCallback(disks.Opened))
 		--: returns()
 		bus_outcomes.ask(steps, true, function(done) return filesystem_made.call.Mount(service.object(path), NONE, LONG, done) end, tell, function(answer)
-			local open = { is = "open", folder = options.folder_at(answer.mount_path), place = answer.mount_path } --: is(open, disks.IsOpen)
-			tell(results.done(open))
+			local open = { is = "open", folder = options.get_folder(answer.mount_path), place = answer.mount_path } --: is(open, disks.IsOpen)
+			tell(results.success(open))
 		end)
 	end
 
@@ -91,29 +91,29 @@ return function(options)
 	local function unlock(path, login, told)
 		--: is(path, String)
 		--: is(login, Optional(results.Login))
-		--: is(told, results.Told(disks.Opened))
-		--: returns(results.Running)
+		--: is(told, results.ResultCallback(disks.Opened))
+		--: returns(results.Operation)
 		local function need(is_first)
 			--: is(is_first, Boolean)
 			local needs = { is = "needs password", is_first = is_first, go_on = function(own, tell) return unlock(path, own, tell) end } --: is(needs, disks.NeedsPassword)
-			return results.done(needs)
+			return results.success(needs)
 		end
-		if not login then return results.later(tools, told, need(true)) end
-		local steps = results.steps()
+		if not login then return results.deliver_later(tools, told, need(true)) end
+		local steps = results.create_operation_sequence()
 		bus_outcomes.ask(steps, true, function(done) return encrypted_made.call.Unlock(service.object(path), login.password, NONE, LONG, done) end, function(trouble)
 			-- libcryptsetup's EPERM, which UDisks only passes on as a text.
-			if trouble.is == "failed" and (trouble.why:find("Operation not permitted", 1, true) or trouble.why:find("Incorrect passphrase", 1, true)) then return told(need(false)) end
+			if trouble.is == "failed" and (trouble.error_message:find("Operation not permitted", 1, true) or trouble.error_message:find("Incorrect passphrase", 1, true)) then return told(need(false)) end
 			told(trouble)
 		end, function(answer) mount(steps, answer.cleartext_device, told) end)
-		return steps.running
+		return steps.operation
 	end
 
 	-- What is closed for a volume: the file system, and the encryption around it.
 	local function close_all(steps, paths, crypts, fail, next_)
-		--: is(steps, results.Steps)
+		--: is(steps, results.OperationSequence)
 		--: is(paths, List(Mounted))
 		--: is(crypts, List(String))
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({}, {}))
 		--: returns()
 		local at = 0
@@ -124,9 +124,9 @@ return function(options)
 			if mounted then
 				return bus_outcomes.ask(steps, true, function(done) return filesystem_made.call.Unmount(service.object(mounted.path), NONE, LONG, done) end, function(trouble)
 					-- umount(2)'s EBUSY, which UDisks passes on as org.freedesktop.UDisks2.Error.DeviceBusy with mount's own words.
-					if (trouble.is == "failed" or trouble.is == "not now") and trouble.why:find("busy", 1, true) then
+					if (trouble.is == "failed" or trouble.is == "not now") and trouble.error_message:find("busy", 1, true) then
 						local users = options.users_of(mounted.at)
-						return fail({ is = "not now", why = #users > 0 and "in use by " .. table.concat(users, ", ") or "in use", again_in_ms = nil })
+						return fail({ is = "not now", error_message = #users > 0 and "in use by " .. table.concat(users, ", ") or "in use", again_in_ms = nil })
 					end
 					fail(trouble)
 				end, function() next_one() end)
@@ -145,8 +145,8 @@ return function(options)
 		local block, inner, inner_path = all[block_made.NAME], all, path
 		local size, is_encrypted, is_unlocked = bus_objects.number(block, "Size") or 0, all[encrypted_made.NAME] ~= nil, false
 		if is_encrypted then
-			for _, one in ipairs(bus_objects.each(objects, block_made.NAME)) do
-				if bus_objects.text(one.own, "CryptoBackingDevice") == path then inner, inner_path, is_unlocked = one.all, one.path, true end
+			for _, one in ipairs(bus_objects.list_objects_with_interface(objects, block_made.NAME)) do
+				if bus_objects.text(one.interface_properties, "CryptoBackingDevice") == path then inner, inner_path, is_unlocked = one.properties_by_interface, one.path, true end
 			end
 		end
 		local at, can_mount = mounted_at(inner), inner[filesystem_made.NAME] ~= nil
@@ -156,22 +156,22 @@ return function(options)
 		local uuid = bus_objects.text(block, "IdUUID")
 		local id = uuid and uuid ~= "" and uuid .. "-" .. (device:match("[^/]*$") or "") or device:match("[^/]*$") or path
 		local label, format = bus_objects.text(inner[block_made.NAME], "IdLabel") or bus_objects.text(all[partition_made.NAME], "Name"), bus_objects.text((is_unlocked and inner or all)[block_made.NAME], "IdType")
-		local open = nil --: is(open, Optional(Function({ results.Told(disks.Opened) }, { results.Running })))
+		local open = nil --: is(open, Optional(Function({ results.ResultCallback(disks.Opened) }, { results.Operation })))
 		if is_encrypted and not is_unlocked then open = function(told) return unlock(path, nil, told) end
 		elseif can_mount and not at then open = function(told)
-			local steps = results.steps()
+			local steps = results.create_operation_sequence()
 			mount(steps, inner_path, told)
-			return steps.running
+			return steps.operation
 		end end
-		local volume = { id = id, label = label, format = format, is_encrypted = is_encrypted, is_locked = is_encrypted and not is_unlocked, size_bytes = size, place = at, folder = at and options.folder_at(at) or nil, find_space = at and function(told)
+		local volume = { id = id, label = label, format = format, is_encrypted = is_encrypted, is_locked = is_encrypted and not is_unlocked, size_bytes = size, place = at, folder = at and options.get_folder(at) or nil, find_space = at and function(told)
 			local room, why = options.room_at(at)
-			if not room then return results.later(tools, told, results.failed(why or "unknown error")) end
+			if not room then return results.deliver_later(tools, told, results.failed(why or "unknown error")) end
 			local space = { total_bytes = room.size, free_bytes = room.available } --: is(space, disks.Space)
-			return results.later(tools, told, results.done(space))
+			return results.deliver_later(tools, told, results.success(space))
 		end or nil, open = open, close = (at or is_unlocked) and can_close and function(told)
-			local steps = results.steps()
-			close_all(steps, at and { { path = inner_path, at = at } } or {}, is_unlocked and { path } or {}, told, function() told(results.nothing) end)
-			return steps.running
+			local steps = results.create_operation_sequence()
+			close_all(steps, at and { { path = inner_path, at = at } } or {}, is_unlocked and { path } or {}, told, function() told(results.success_without_value) end)
+			return steps.operation
 		end or nil }
 		--: is(volume, disks.Volume)
 		local mounted = at and { path = inner_path, at = at } or nil --: is(mounted, Optional(Mounted))
@@ -208,9 +208,9 @@ return function(options)
 		end
 		local is_divided = own[table_made.NAME] ~= nil
 		if is_divided then
-			for _, one in ipairs(bus_objects.each(objects, partition_made.NAME)) do
+			for _, one in ipairs(bus_objects.list_objects_with_interface(objects, partition_made.NAME)) do
 				-- An extended partition only has others in it.
-				if bus_objects.text(one.own, "Table") == path and not bus_objects.flag(one.own, "IsContainer") then add(one.path, bus_objects.number(one.own, "Offset") or 0) end
+				if bus_objects.text(one.interface_properties, "Table") == path and not bus_objects.flag(one.interface_properties, "IsContainer") then add(one.path, bus_objects.number(one.interface_properties, "Offset") or 0) end
 			end
 			table.sort(all, function(a, b) return a.part.offset_bytes < b.part.offset_bytes end)
 		else add(path, 0) end
@@ -229,21 +229,21 @@ return function(options)
 		--: is(places, List(Place))
 		--: is(is_divided, Boolean)
 		--: is(plan, division.Division)
-		--: is(told, results.Told(Nothing))
-		--: returns(results.Running)
-		local steps, disk = results.steps(), service.object(path)
-		bus_objects.find(steps, root, told, function(objects)
+		--: is(told, results.ResultCallback(Nothing))
+		--: returns(results.Operation)
+		local steps, disk = results.create_operation_sequence(), service.object(path)
+		bus_objects.get_managed_objects(steps, root, told, function(objects)
 			local now = places_of(objects, path)
 			if identity_of(now.places) ~= identity_of(places) or now.is_divided ~= is_divided then return told(results.failed("the disk isn't as it was when this was planned")) end
-			if now.is_open then return told({ is = "not now", why = "something on the disk is open", again_in_ms = nil }) end
+			if now.is_open then return told({ is = "not now", error_message = "something on the disk is open", again_in_ms = nil }) end
 			local how_far = "nothing was done"
 			local function fail(trouble)
-				--: is(trouble, results.Trouble)
+				--: is(trouble, results.ErrorResult)
 				--: returns()
-				if trouble.is == "failed" then return told(results.failed(trouble.why .. "; " .. how_far)) end
+				if trouble.is == "failed" then return told(results.failed(trouble.error_message .. "; " .. how_far)) end
 				-- Something was done already, so it can't be tried again as it is.
-				if trouble.is == "not now" and how_far ~= "nothing was done" then return told(results.failed(trouble.why .. "; " .. how_far)) end
-				if trouble.is == "stopped" then return told({ is = "unclear", why = "it was stopped on the way; " .. how_far }) end
+				if trouble.is == "not now" and how_far ~= "nothing was done" then return told(results.failed(trouble.error_message .. "; " .. how_far)) end
+				if trouble.is == "stopped" then return told({ is = "unclear", error_message = "it was stopped on the way; " .. how_far }) end
 				told(trouble)
 			end
 			local at = 0
@@ -251,7 +251,7 @@ return function(options)
 				--: returns()
 				at = at + 1
 				local piece = plan.pieces[at]
-				if not piece then return told(results.nothing) end
+				if not piece then return told(results.success_without_value) end
 				if piece.kept then return add_next() end
 				local format, label = piece.format, piece.label
 				local type_ = format and WINDOWS_FORMATS[format] and FOR_WINDOWS or FOR_LINUX
@@ -289,7 +289,7 @@ return function(options)
 			end
 			remove_next()
 		end)
-		return steps.running
+		return steps.operation
 	end
 
 	local function disk_of(objects, path)
@@ -314,16 +314,16 @@ return function(options)
 
 		local function plan_division(wanted, told)
 			--: is(wanted, List(disks.Wanted))
-			--: is(told, results.Told(plans.Plan))
-			--: returns(results.Running)
-			if now.is_open then return results.later(tools, told, { is = "not now", why = "something on the disk is open", again_in_ms = nil }) end
+			--: is(told, results.ResultCallback(plans.Plan))
+			--: returns(results.Operation)
+			if now.is_open then return results.deliver_later(tools, told, { is = "not now", error_message = "something on the disk is open", again_in_ms = nil }) end
 			local parts = {} --: is(parts, List(division.Part))
 			for i, one in ipairs(now.places) do parts[i] = one.part end
-			local own, why = division.of(size, parts, now.is_divided, wanted)
-			if not own then return results.later(tools, told, results.failed(why or "it can't be")) end
+			local own, why = division.calculate_division(size, parts, now.is_divided, wanted)
+			if not own then return results.deliver_later(tools, told, results.failed(why or "it can't be")) end
 			local plan = own
 			local changes, losses = division.plan_parts(plan, name)
-			local steps, left = results.steps(), {}
+			local steps, left = results.create_operation_sequence(), {}
 			--: is(left, List(String))
 			for _, piece in ipairs(plan.pieces) do if piece.format and not piece.kept then left[#left + 1] = piece.format end end
 			local manager = service.object(PATH .. "/Manager")
@@ -333,7 +333,7 @@ return function(options)
 				if not format then
 					local whole = { changes = changes, losses = losses, unknowns = {}, download_bytes = nil, carry_out = plans.once(tools, function(tell) return carry_out(path, now.places, now.is_divided, plan, tell) end) }
 					--: is(whole, plans.Plan)
-					return told(results.done(whole))
+					return told(results.success(whole))
 				end
 				bus_outcomes.ask(steps, false, function(done) return manager_made.call.CanFormat(manager, format, bus_objects.OPTIONS, done) end, told, function(answer)
 					if not answer.available.item1 then return told(results.failed(("creating %s isn't supported%s"):format(format, answer.available.item2 ~= "" and ": there is no " .. answer.available.item2 or ""))) end
@@ -342,67 +342,67 @@ return function(options)
 			end
 			-- Never before this returns: without a format, nothing has to be asked.
 			local begin = function() next_one() end
-			tools.wake(begin, tools.now_ms())
-			return steps.running
+			tools.schedule(begin, tools.now_ms())
+			return steps.operation
 		end
 
 		local function take_out(told)
-			--: is(told, results.Told(Nothing))
-			--: returns(results.Running)
-			local steps = results.steps()
+			--: is(told, results.ResultCallback(Nothing))
+			--: returns(results.Operation)
+			local steps = results.create_operation_sequence()
 			-- As it is by now, since volumes can have been opened after this was told.
-			bus_objects.find(steps, root, told, function(objects_now)
+			bus_objects.get_managed_objects(steps, root, told, function(objects_now)
 				if not objects_now[path] then return told(results.failed("it no longer exists")) end
 				local current = places_of(objects_now, path)
 				close_all(steps, current.mounted, current.unlocked, told, function()
-					if is_loop then return bus_outcomes.ask(steps, true, function(done) return loop_made.call.Delete(service.object(path), NONE, LONG, done) end, told, function() told(results.nothing) end) end
-					if not drive_path or not can_power_off and not can_eject then return told(results.nothing) end
+					if is_loop then return bus_outcomes.ask(steps, true, function(done) return loop_made.call.Delete(service.object(path), NONE, LONG, done) end, told, function() told(results.success_without_value) end) end
+					if not drive_path or not can_power_off and not can_eject then return told(results.success_without_value) end
 					local own = service.object(drive_path)
 					bus_outcomes.ask(steps, true, function(done)
 						if can_power_off then return drive_made.call.PowerOff(own, NONE, LONG, done) end
 						return drive_made.call.Eject(own, NONE, LONG, done)
-					end, told, function() told(results.nothing) end)
+					end, told, function() told(results.success_without_value) end)
 				end)
 			end)
-			return steps.running
+			return steps.operation
 		end
 
 		return { id = device:match("[^/]*$") or path, name = name, kind = kind, size_bytes = size, is_removable = is_removable, volumes = volumes, plan_division = not bus_objects.flag(block, "ReadOnly") and plan_division or nil, take_out = is_removable and take_out or nil }
 	end
 
 	local function list(told)
-		--: is(told, results.Told(List(disks.Disk)))
-		--: returns(results.Running)
-		local steps = results.steps()
-		bus_objects.find(steps, root, told, function(objects)
+		--: is(told, results.ResultCallback(List(disks.Disk)))
+		--: returns(results.Operation)
+		local steps = results.create_operation_sequence()
+		bus_objects.get_managed_objects(steps, root, told, function(objects)
 			local all = {} --: is(all, List(disks.Disk))
-			for _, one in ipairs(bus_objects.each(objects, block_made.NAME)) do
-				local is_whole = not one.all[partition_made.NAME] and not bus_objects.text(one.own, "CryptoBackingDevice")
-				local loop = one.all[loop_made.NAME]
+			for _, one in ipairs(bus_objects.list_objects_with_interface(objects, block_made.NAME)) do
+				local is_whole = not one.properties_by_interface[partition_made.NAME] and not bus_objects.text(one.interface_properties, "CryptoBackingDevice")
+				local loop = one.properties_by_interface[loop_made.NAME]
 				-- A loop device of somebody else, such as a container's, isn't this person's to take out.
 				local is_own = loop ~= nil and bus_objects.number(loop, "SetupByUID") == options.user_id
-				if is_whole and (bus_objects.text(one.own, "Drive") or is_own) and (bus_objects.number(one.own, "Size") or 0) > 0 and not bus_objects.flag(one.own, "HintIgnore") then all[#all + 1] = disk_of(objects, one.path) end
+				if is_whole and (bus_objects.text(one.interface_properties, "Drive") or is_own) and (bus_objects.number(one.interface_properties, "Size") or 0) > 0 and not bus_objects.flag(one.interface_properties, "HintIgnore") then all[#all + 1] = disk_of(objects, one.path) end
 			end
-			told(results.done(all))
+			told(results.success(all))
 		end)
-		return steps.running
+		return steps.operation
 	end
 
 	local open_image = options.open_image
 	local function add_image(path, told)
 		--: is(path, String)
-		--: is(told, results.Told(String))
-		--: returns(results.Running)
+		--: is(told, results.ResultCallback(String))
+		--: returns(results.Operation)
 		local fd, why = nil, nil --: is(fd, Optional(libc.Descriptor)); is(why, Optional(String))
 		if open_image then fd, why = open_image(path) end
-		if not fd then return results.later(tools, told, results.failed(why or "it can't be opened")) end
+		if not fd then return results.deliver_later(tools, told, results.failed(why or "it can't be opened")) end
 		local own = fd
-		return bus_outcomes.tell(true, function(done) return manager_made.call.LoopSetup(service.object(PATH .. "/Manager"), own, READ_ONLY, LONG, done) end, function(result)
+		return bus_outcomes.start_call(true, function(done) return manager_made.call.LoopSetup(service.object(PATH .. "/Manager"), own, READ_ONLY, LONG, done) end, function(result)
 			if result.is ~= "done" then return told(result) end
-			told(results.done(result.value.resulting_device:match("[^/]*$") or result.value.resulting_device))
+			told(results.success(result.value.resulting_device:match("[^/]*$") or result.value.resulting_device))
 		end)
 	end
 
-	local own = { list = list, follow = function(follower) return looked_again.follow(tools, list, bus_objects.listen(root), disks.written, follower) end, add_image = open_image and add_image or nil } --: is(own, disks.Disks)
+	local own = { list = list, follow = function(follower) return looked_again.follow(tools, list, bus_objects.listen(root), disks.fingerprint_from_disks, follower) end, add_image = open_image and add_image or nil } --: is(own, disks.Disks)
 	return own
 end

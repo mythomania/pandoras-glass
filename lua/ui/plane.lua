@@ -60,7 +60,7 @@ local NARROW, AT_EDGE = 24, 1.5
 -- How long to wait for the window to get the requested size (ms).
 local PATIENCE_MS = 200
 
---: Room = { w = Number, h = Number }
+--: ViewSize = { w = Number, h = Number }
 -- fits: nil if the user has chosen a scale.
 --: Saved = { fits = Optional(String), scale = Number }
 --: Point = { x = Number, y = Number }
@@ -69,27 +69,27 @@ local PATIENCE_MS = 200
 --: Grip = { left = Boolean, right = Boolean, top = Boolean, bottom = Boolean }
 -- corner: the first of two pressed corners. from: where the drag started. was: the area at that time; nil if the plane is being scrolled instead.
 -- The lines are at first, first + every and so on.
---: Step = { every = Number, first = Number }
+--: Step = { every = Number, start_offset_px = Number }
 --: Grid = { x = Step, y = Step }
 --: Giving = { each = Optional(Function({ Area }, {})), grid = Optional(Grid), done = Function({ Optional(Area) }, {}), is_new = Boolean, area = Optional(Area), corner = Optional(Point), from = Optional(Point), was = Optional(Area), grip = Optional(Grip) }
 -- The marks on the plane. x, y, w, h: in whole units of the plane. look: a rule applied over the one for marks. states: as for ui.things.
 -- text: written in it on one line, from its start, as far as it has room; nil: nothing is.
---: Mark = { key = String, look = Optional(looks.Rule), states = Optional(List(String)), x = Number, y = Number, w = Number, h = Number, text = Optional(String) }
+--: PlaneMark = { key = String, style_rule = Optional(looks.Rule), states = Optional(List(String)), x = Number, y = Number, w = Number, h = Number, text = Optional(String) }
 -- marks: later ones are above earlier ones. list: their selection, by key, and the behavior of a press.
 -- press: where there is no mark that does something.
---: On = { label = String, marks = Optional(List(Mark)), list = Optional(lists.ListBox), press = Optional(Function({ controls.Press }, {})) }
+--: On = { label = String, marks = Optional(List(PlaneMark)), list = Optional(lists.ListBox), press = Optional(Function({ controls.PressEvent }, {})) }
 
---: At = { x = Number, y = Number, unit = Number, count = Number, shift = Boolean, ctrl = Boolean, button = String, device = String }
---: Hand = { takes_middle = Optional(Boolean), key = Optional(Function({ String }, { Boolean })), begin = Function({ At }, {}), move = Function({ At }, {}), done = Function({ At }, {}), cancel = Function({}, { Boolean }), cursor = Function({ Optional(At) }, { Optional(String) }) }
+--: PlanePointerEvent = { x = Number, y = Number, unit = Number, count = Number, shift = Boolean, ctrl = Boolean, button = String, device = String }
+--: PlaneTool = { takes_middle = Optional(Boolean), key = Optional(Function({ String }, { Boolean })), on_pointer_down = Function({ PlanePointerEvent }, {}), move = Function({ PlanePointerEvent }, {}), on_pointer_up = Function({ PlanePointerEvent }, {}), cancel = Function({}, { Boolean }), cursor = Function({ Optional(PlanePointerEvent) }, { Optional(String) }) }
 -- Something that is drawn over the picture of the plane, below its marks. draw(list, w, h, args, status): w, h: of the whole plane in logical pixels. It's always the same function, and called again when the version has changed.
--- parted: it's told in status.seen which part of that is visible, and called again when that changes.
---: Over = { draw = elements.Draw, version = Number, parted = Optional(Boolean) }
+-- parted: it's told in status.visible_box which part of that is visible, and called again when that changes.
+--: PlaneOverlay = { draw = elements.Draw, version = Number, parted = Optional(Boolean) }
 -- An element at a place on the plane, above what is drawn over it and below the marks. x, y, w, h: in units of the plane; the element gets that room at the current scale, and what doesn't fit is cut off.
 -- takes_pointer: false: the pointer and the wheel mean the plane there, as if the element weren't there. Only windows show them (ui.shown).
---: Held = { key = String, x = Number, y = Number, w = Number, h = Number, element = elements.Element, takes_pointer = Boolean }
+--: PlacedElement = { key = String, x = Number, y = Number, w = Number, h = Number, element = elements.Element, takes_pointer = Boolean }
 
---: Within = Function({ popups.Rect }, { Optional(popups.Rect) })
---: Frame = { reshape = Function({ Within, Function({}, {}) }, {}), after = Function({ Number, Function({}, {}) }, {}) }
+--: WindowRectCallback = Function({ popups.Rect }, { Optional(popups.Rect) })
+--: Frame = { move_and_resize = Function({ WindowRectCallback, Function({}, {}) }, {}), schedule_after = Function({ Number, Function({}, {}) }, {}) }
 -- The view after the window has the size w, h: all of it, or this scale and position.
 --: Next = { scale = Number, left = Number, top = Number, w = Number, h = Number, is_whole = Boolean }
 -- A zoom that waits for the window to be resized.
@@ -97,7 +97,7 @@ local PATIENCE_MS = 200
 --: Zooming = { factor = Number, x = Optional(Number), y = Optional(Number), fits = Boolean }
 
 local NO_ROOM = { w = 0, h = 0 }
---: is(NO_ROOM, Room)
+--: is(NO_ROOM, ViewSize)
 
 local Plane = {}
 Plane.__index = Plane
@@ -110,19 +110,19 @@ Plane.__index = Plane
 function M.new(saved)
 	--: is(saved, Optional(Saved))
 	--: returns(Plane)
-	local plane = setmetatable({ fits = saved and saved.fits, scale = saved and saved.scale or 1, shown = nil, at = nil, moved = nil, held = nil, left = 0, top = 0, sight = nil, choice = nil, followed = 0, pressed = nil, asks = false,
+	local plane = setmetatable({ fits = saved and saved.fits, scale = saved and saved.scale or 1, displayed_scale = nil, at = nil, moved = nil, held = nil, left = 0, top = 0, sight = nil, choice = nil, followed = 0, pressed_mark_key = nil, is_focus_requested = false,
 		giving = nil, hand = nil, is_held = false, pointer = nil, w = 0, h = 0, room = NO_ROOM, frame = nil, next = nil, zooming = nil, is_asked = false, pans = false, told = nil,
-		rest = "whole", centers = false, inner = nil, is_new = saved == nil, put_at = nil, changes = changes.new() }, Plane)
-	--: is(plane.shown, Optional(Number))
+		rest = "whole", centers = false, fitted_area = nil, is_new = saved == nil, put_at = nil, changes = changes.new() }, Plane)
+	--: is(plane.displayed_scale, Optional(Number))
 	--: is(plane.at, Optional(Point))
 	--: is(plane.moved, Optional(Point))
 	--: is(plane.held, Optional(Point))
 	--: is(plane.sight, Optional(Area))
 	--: is(plane.choice, Optional(choices.Choice))
-	--: is(plane.pressed, Optional(String))
-	--: is(plane.giving, Optional(Giving)); is(plane.hand, Optional(Hand)); is(plane.pointer, Optional(String))
+	--: is(plane.pressed_mark_key, Optional(String))
+	--: is(plane.giving, Optional(Giving)); is(plane.hand, Optional(PlaneTool)); is(plane.pointer, Optional(String))
 	--: is(plane.told, Optional(Function({ Optional(Number), Optional(Number) }, {})))
-	--: is(plane.room, Room); is(plane.inner, Optional(Area)); is(plane.is_new, Boolean)
+	--: is(plane.room, ViewSize); is(plane.fitted_area, Optional(Area)); is(plane.is_new, Boolean)
 	--: is(plane.frame, Optional(Frame)); is(plane.next, Optional(Next)); is(plane.zooming, Optional(Zooming))
 	if not saved then plane.fits = "whole" end
 	return plane
@@ -134,25 +134,25 @@ function Plane:out()
 	return out
 end
 
-function Plane:shows()
+function Plane:get_scale()
 	self.changes:read("")
-	return self.shown or self.scale
+	return self.displayed_scale or self.scale
 end
 
 function Plane:fit(how)
 	--: is(how, String)
 	--: returns()
 	self.fits, self.at = how, nil
-	self.centers, self.put_at = how == "cover" or how == "original" or self.inner ~= nil, nil
-	self.changes:wrote("wanted")
+	self.centers, self.put_at = how == "cover" or how == "original" or self.fitted_area ~= nil, nil
+	self.changes:record_change("wanted")
 end
 
 function Plane:frames(area)
 	--: is(area, Optional(Area))
 	--: returns()
 	-- One that was open before stays where it was.
-	if area and not self.inner and self.is_new then self.centers = true end
-	self.inner, self.is_new = area, false
+	if area and not self.fitted_area and self.is_new then self.centers = true end
+	self.fitted_area, self.is_new = area, false
 end
 
 function Plane:rests(how)
@@ -186,7 +186,7 @@ end
 local function within_room(self, zooming, room)
 	--: is(self, Plane); is(zooming, Zooming); is(room, popups.Rect)
 	--: returns(Next, popups.Rect)
-	local scale, own = self.shown or 1, self.room
+	local scale, own = self.displayed_scale or 1, self.room
 	-- What is shown fits a window of whole pixels. Without the scale that was asked for, zooming in and out again would make it a little smaller each time.
 	if abs(self.scale - scale) * min(self.w, self.h) <= 1 then scale = self.scale end
 	local new = zooming.fits and min(1, room.w / self.w, room.h / self.h) or max(LEAST, min(MOST, scale * zooming.factor))
@@ -208,7 +208,7 @@ function Plane:zoom_window(frame)
 		self.is_asked, self.zooming = false, nil
 		return zooming
 	end
-	frame.reshape(function(room)
+	frame.move_and_resize(function(room)
 		--: is(room, popups.Rect)
 		local zooming = taken()
 		if not zooming then return nil end
@@ -218,7 +218,7 @@ function Plane:zoom_window(frame)
 			return nil
 		end
 		self.next = wanted
-		frame.after(PATIENCE_MS, function()
+		frame.schedule_after(PATIENCE_MS, function()
 			if self.next ~= wanted then return end
 			-- It didn't get the requested size, or it hasn't changed.
 			self.next = nil
@@ -238,13 +238,13 @@ function Plane:zoom_again()
 	if frame and self.zooming and not self.next and not self.is_asked then self:zoom_window(frame) end
 end
 
-function Plane:by(factor, x, y)
+function Plane:zoom_by(factor, x, y)
 	--: is(factor, Number)
 	--: is(x, Optional(Number))
 	--: is(y, Optional(Number))
 	--: returns()
 	local frame, zooming = self.frame, self.zooming
-	if not frame or self.giving or not self.shown then return self:scale_by(factor, x, y) end
+	if not frame or self.giving or not self.displayed_scale then return self:scale_by(factor, x, y) end
 	local new = { factor = (zooming and zooming.factor or 1) * factor, x = x, y = y, fits = false } --: is(new, Zooming)
 	self:zoom(new)
 end
@@ -260,7 +260,7 @@ end
 
 -- At its original size, or if there isn't enough space, as large as possible with all of it visible.
 function Plane:be_original()
-	if not self.frame or self.giving or not self.shown then return self:fit(self.rest) end
+	if not self.frame or self.giving or not self.displayed_scale then return self:fit(self.rest) end
 	local new = { factor = 1, x = nil, y = nil, fits = true } --: is(new, Zooming)
 	self:zoom(new)
 end
@@ -278,12 +278,12 @@ function Plane:scale_by(factor, x, y)
 	--: is(x, Optional(Number))
 	--: is(y, Optional(Number))
 	--: returns()
-	local scale = self.fits and self.shown or self.scale
+	local scale = self.fits and self.displayed_scale or self.scale
 	self.fits, self.scale = nil, max(LEAST, min(MOST, scale * factor))
 	local at = x and y and { x = x, y = y } or nil
 	--: is(at, Optional(Point))
 	self.at = at
-	self.changes:wrote("wanted")
+	self.changes:record_change("wanted")
 end
 
 function Plane:move(x, y)
@@ -294,27 +294,27 @@ function Plane:move(x, y)
 	local moved = { x = x + (before and before.x or 0), y = y + (before and before.y or 0) }
 	--: is(moved, Point)
 	self.moved = moved
-	self.changes:wrote("wanted")
+	self.changes:record_change("wanted")
 end
 
 function Plane:bring(area)
 	--: is(area, Area)
 	--: returns()
 	self.sight = area
-	self.changes:wrote("wanted")
+	self.changes:record_change("wanted")
 end
 
 function Plane:ask()
-	self.asks = true
-	self.changes:wrote("wanted")
-	self.changes:wrote("asks")
+	self.is_focus_requested = true
+	self.changes:record_change("wanted")
+	self.changes:record_change("asks")
 end
 
 -- Takes back a request for the focus that wasn't answered, as the plane had it already: it would take the focus from what gets it next.
 function Plane:yield()
-	if not self.asks then return end
-	self.asks = false
-	self.changes:wrote("asks")
+	if not self.is_focus_requested then return end
+	self.is_focus_requested = false
+	self.changes:record_change("asks")
 end
 
 -- Areas ------------------------------------------------------------------------------------------------
@@ -326,7 +326,7 @@ local function on_lines(from, to, step, size)
 	local function nearest(v)
 		--: is(v, Number)
 		--: returns(Number)
-		local line = floor((v - step.first) / step.every + 0.5) * step.every + step.first
+		local line = floor((v - step.start_offset_px) / step.every + 0.5) * step.every + step.start_offset_px
 		local best = max(0, min(size, line))
 		if v < abs(best - v) then best = 0 end
 		if size - v < abs(best - v) then best = size end
@@ -335,8 +335,8 @@ local function on_lines(from, to, step, size)
 	from, to = nearest(from), nearest(to)
 	if to > from then return from, to end
 	-- The line after it, or before it at the end of the plane.
-	if from >= size then return max(0, floor((size - 1 - step.first) / step.every) * step.every + step.first), size end
-	return from, min(size, floor((from - step.first) / step.every + 1) * step.every + step.first)
+	if from >= size then return max(0, floor((size - 1 - step.start_offset_px) / step.every) * step.every + step.start_offset_px), size end
+	return from, min(size, floor((from - step.start_offset_px) / step.every + 1) * step.every + step.start_offset_px)
 end
 
 local function on_grid(area, grid, w, h)
@@ -352,13 +352,13 @@ function Plane:give(done, area, grid, each)
 	--: is(done, Function({ Optional(Area) }, {}))
 	--: is(area, Optional(Area))
 	--: returns()
-	self:leave()
+	self:cancel_area_selection()
 	local giving = { each = each, grid = grid, done = done, is_new = area == nil, area = area, corner = nil, from = nil, was = nil, grip = nil }
 	--: is(giving, Giving)
 	self.giving = giving
 	if area then self.sight = area end
-	self.changes:wrote("area")
-	self.changes:wrote("asks")
+	self.changes:record_change("area")
+	self.changes:record_change("asks")
 	self:ask()
 end
 
@@ -368,7 +368,7 @@ function Plane:put_area(area)
 	local giving = self.giving
 	if not giving then return end
 	giving.area, giving.from = area, nil
-	self.changes:wrote("area")
+	self.changes:record_change("area")
 end
 
 local function finish(self, area)
@@ -377,8 +377,8 @@ local function finish(self, area)
 	--: returns()
 	local giving = self.giving
 	self.giving = nil
-	self.changes:wrote("area")
-	self.changes:wrote("asks")
+	self.changes:record_change("area")
+	self.changes:record_change("asks")
 	if giving then giving.done(area) end
 end
 
@@ -387,26 +387,26 @@ function Plane:keep()
 	if giving and giving.area then finish(self, giving.area) end
 end
 
-function Plane:leave()
+function Plane:cancel_area_selection()
 	if self.giving then finish(self, nil) end
 end
 
-function Plane:tell(told)
+function Plane:set_pointer_move_callback(told)
 	--: is(told, Optional(Function({ Optional(Number), Optional(Number) }, {})))
 	--: returns()
 	self.told = told
-	self.changes:wrote("asks")
+	self.changes:record_change("asks")
 end
 
-function Plane:use(hand)
-	--: is(hand, Optional(Hand))
+function Plane:set_tool(hand)
+	--: is(hand, Optional(PlaneTool))
 	--: returns()
 	self.hand, self.is_held, self.pointer = hand, false, nil
-	if hand then self:ask() else self.changes:wrote("asks") end
+	if hand then self:ask() else self.changes:record_change("asks") end
 end
 
 -- The pointer was taken away during a drag.
-function Plane:let_go()
+function Plane:cancel_drag()
 	local hand = self.hand
 	if hand and self.is_held then
 		self.is_held = false
@@ -415,10 +415,10 @@ function Plane:let_go()
 	local giving = self.giving
 	if not giving or not giving.from then return end
 	giving.area, giving.from = giving.was, nil
-	self.changes:wrote("area")
+	self.changes:record_change("area")
 end
 
-function Plane:gives()
+function Plane:is_selecting_area()
 	self.changes:read("area")
 	return self.giving ~= nil
 end
@@ -431,7 +431,7 @@ function Plane:area()
 	local corner = giving.corner
 	if not corner then return giving.area end
 	self.changes:read("")
-	local size = max(1, floor(CORNER / (self.shown or 1) + 0.5))
+	local size = max(1, floor(CORNER / (self.displayed_scale or 1) + 0.5))
 	local out = { x = corner.x - floor(size / 2), y = corner.y - floor(size / 2), w = size, h = size }
 	--: is(out, Area)
 	return out
@@ -443,7 +443,7 @@ local function place_on(self, x, y)
 	--: is(x, Number)
 	--: is(y, Number)
 	--: returns(Point)
-	local scale = self.shown or 1
+	local scale = self.displayed_scale or 1
 	local at = { x = max(0, min(self.w, floor((x - self.left) / scale + 0.5))), y = max(0, min(self.h, floor((y - self.top) / scale + 0.5))) }
 	--: is(at, Point)
 	return at
@@ -455,7 +455,7 @@ local function between(self, a, b)
 	--: is(a, Point)
 	--: is(b, Point)
 	--: returns(Optional(Area))
-	local tiny = TINY / (self.shown or 1)
+	local tiny = TINY / (self.displayed_scale or 1)
 	local w, h = max(a.x, b.x) - min(a.x, b.x), max(a.y, b.y) - min(a.y, b.y)
 	if w < tiny and h < tiny then return nil end
 	local out = { x = min(a.x, b.x, self.w - 1), y = min(a.y, b.y, self.h - 1), w = max(1, w), h = max(1, h) }
@@ -470,7 +470,7 @@ local function grip_at(self, area, at, near)
 	--: is(at, Point)
 	--: is(near, Number)
 	--: returns(Optional(Grip))
-	near = near / (self.shown or 1)
+	near = near / (self.displayed_scale or 1)
 	local right, bottom = area.x + area.w, area.y + area.h
 	if at.x < area.x - near or at.y < area.y - near or at.x > right + near or at.y > bottom + near then return nil end
 	-- Leave some space in the middle, however small the area is.
@@ -539,8 +539,8 @@ local function drag_area(self, giving, d)
 	else giving.area = between(self, from, at) or giving.each and was or nil end
 	local area, grid = giving.area, giving.grid
 	if area and area ~= was and grid and d.ctrl then giving.area = on_grid(area, grid, self.w, self.h) end
-	self.changes:wrote("area")
-	if d.ends then
+	self.changes:record_change("area")
+	if d.is_end then
 		giving.from = nil
 		local each, new = giving.each, giving.area
 		if each then
@@ -563,7 +563,7 @@ local function press_area(self, giving, x, y)
 		giving.area, giving.corner = area, nil
 		if giving.is_new then return self:keep() end
 	else giving.corner = at end
-	self.changes:wrote("area")
+	self.changes:record_change("area")
 end
 
 local ARROWS = { left = { x = -1, y = 0 }, right = { x = 1, y = 0 }, up = { x = 0, y = -1 }, down = { x = 0, y = 1 } }
@@ -578,17 +578,17 @@ local function key_area(self, giving, e)
 	--: is(giving, Giving)
 	--: is(e, controls.Key)
 	--: returns(Boolean)
-	local arrow, area, scale, room = ARROWS[e.key or ""], giving.area, self.shown or 1, self.room
+	local arrow, area, scale, room = ARROWS[e.key or ""], giving.area, self.displayed_scale or 1, self.room
 	local each = giving.each
 	if e.key == "escape" then
 		if each then return false end
-		self:leave()
+		self:cancel_area_selection()
 		return true
 	end
 	if not arrow and e.key ~= "enter" then return false end
 	if area and not arrow then
 		if each then return false end
-		if not e.again then self:keep() end
+		if not e.is_repeat then self:keep() end
 		return true
 	end
 	if area and arrow then
@@ -606,26 +606,26 @@ local function key_area(self, giving, e)
 		area = between(self, a, b) or smallest
 	end
 	giving.area, giving.corner, self.sight = area, nil, area
-	self.changes:wrote("area")
-	self.changes:wrote("wanted")
+	self.changes:record_change("area")
+	self.changes:record_change("wanted")
 	if each then each(area) end
 	return true
 end
 
 -- What the tool gets of raw pointer input; whether it used it.
 local function hand_points(self, hand, p)
-	--: is(self, Plane); is(hand, Hand); is(p, controls.Pointing)
+	--: is(self, Plane); is(hand, PlaneTool); is(p, controls.Pointing)
 	--: returns(Boolean)
-	local scale = self.shown or 1
-	local at = { x = (p.x - self.left) / scale, y = (p.y - self.top) / scale, unit = 1 / scale, count = p.count, shift = p.shift, ctrl = p.ctrl, button = p.button or "", device = p.device } --: is(at, At)
+	local scale = self.displayed_scale or 1
+	local at = { x = (p.x - self.left) / scale, y = (p.y - self.top) / scale, unit = 1 / scale, count = p.count, shift = p.shift, ctrl = p.ctrl, button = p.button or "", device = p.device } --: is(at, PlanePointerEvent)
 	local was_held, is_used = self.is_held, false
 	if p.is == "press" and (p.button == "left" or p.button == "middle" and hand.takes_middle) then
 		self.is_held, is_used = true, true
 		self:ask()
-		hand.begin(at)
+		hand.on_pointer_down(at)
 	elseif was_held and p.is == "release" then
 		self.is_held, is_used = false, true
-		hand.done(at)
+		hand.on_pointer_up(at)
 	elseif was_held and p.is == "move" then
 		is_used = true
 		hand.move(at)
@@ -633,7 +633,7 @@ local function hand_points(self, hand, p)
 	local pointer = hand.cursor(at)
 	if pointer ~= self.pointer then
 		self.pointer = pointer
-		self.changes:wrote("asks")
+		self.changes:record_change("asks")
 	end
 	return is_used
 end
@@ -644,9 +644,9 @@ local function scale_in(self, w, h, room)
 	--: is(self, Plane)
 	--: is(w, Number)
 	--: is(h, Number)
-	--: is(room, Room)
+	--: is(room, ViewSize)
 	--: returns(Number)
-	local inner = self.inner
+	local inner = self.fitted_area
 	if inner then w, h = max(1, inner.w), max(1, inner.h) end
 	if self.fits == "whole" then return min(1, room.w / w, room.h / h) end
 	if self.fits == "all" then return min(room.w / w, room.h / h) end
@@ -658,7 +658,7 @@ end
 function Plane:size(w, h, room)
 	--: is(w, Number)
 	--: is(h, Number)
-	--: is(room, Room)
+	--: is(room, ViewSize)
 	--: returns(Number, Number)
 	local scale = scale_in(self, w, h, room)
 	return w * scale, h * scale
@@ -690,11 +690,11 @@ function Plane:follow(on)
 	--: returns()
 	local list = on.list
 	if not list then return end
-	local choice, pressed = list.o.choice, self.pressed
+	local choice, pressed = list.list_options.choice, self.pressed_mark_key
 	local active, asked = choice:the_active()
 	if self.choice == choice and self.followed == asked then return end
 	local is_new = self.choice ~= choice
-	self.choice, self.followed, self.pressed = choice, asked, nil
+	self.choice, self.followed, self.pressed_mark_key = choice, asked, nil
 	-- A restored view keeps its saved position instead of scrolling to the active mark.
 	if is_new or not active or active == pressed then return end
 	for _, mark in ipairs(on.marks or {}) do
@@ -706,10 +706,10 @@ function Plane:follow(on)
 	end
 end
 
-function Plane:put(w, h, room, rtl, x, y)
+function Plane:update_layout(w, h, room, rtl, x, y)
 	--: is(w, Number)
 	--: is(h, Number)
-	--: is(room, Room)
+	--: is(room, ViewSize)
 	--: is(rtl, Boolean)
 	--: is(x, Number)
 	--: is(y, Number)
@@ -723,7 +723,7 @@ function Plane:put(w, h, room, rtl, x, y)
 	local put_at = self.put_at
 	-- Scrolling by a browser is in whole pixels.
 	if self.moved or self.sight or not self.fits or put_at and abs(x - put_at.x) + abs(y - put_at.y) > 3 then self.centers = false end
-	local scale, was, at, moved = scale_in(self, w, h, room), self.shown, self.at, self.moved
+	local scale, was, at, moved = scale_in(self, w, h, room), self.displayed_scale, self.at, self.moved
 	local wide, high = w * scale, h * scale
 	if was and was ~= scale and not has_come then
 		local stays_x, stays_y = at and at.x or room.w / 2, at and at.y or room.h / 2
@@ -739,11 +739,11 @@ function Plane:put(w, h, room, rtl, x, y)
 	self.at, self.moved, self.sight = nil, nil, nil
 	self.w, self.h, self.room = w, h, room
 	if was ~= scale then
-		self.shown = scale
-		self.changes:wrote("")
+		self.displayed_scale = scale
+		self.changes:record_change("")
 	end
 	if self.centers then
-		local inner = self.inner
+		local inner = self.fitted_area
 		local middle_x, middle_y = inner and inner.x + inner.w / 2 or w / 2, inner and inner.y + inner.h / 2 or h / 2
 		x, y = room.w / 2 - (rtl and w - middle_x or middle_x) * scale, room.h / 2 - middle_y * scale
 	end
@@ -754,9 +754,9 @@ function Plane:put(w, h, room, rtl, x, y)
 	local pans = wide > room.w + 0.5 or high > room.h + 0.5
 	if pans ~= self.pans then
 		self.pans = pans
-		self.changes:wrote("pans")
+		self.changes:record_change("pans")
 	end
-	if has_come and frame and self.zooming then frame.after(0, function() self:zoom_again() end) end
+	if has_come and frame and self.zooming then frame.schedule_after(0, function() self:zoom_again() end) end
 	return self.left, self.top, x
 end
 
@@ -769,7 +769,7 @@ function Plane:is_part()
 	return self.pans
 end
 
-function Plane:stands(left, top)
+function Plane:set_position(left, top)
 	--: is(left, Number)
 	--: is(top, Number)
 	--: returns()
@@ -778,12 +778,12 @@ end
 
 function Plane:is(on)
 	--: is(on, On)
-	--: returns(controls.Is)
+	--: returns(controls.ControlProperties)
 	self.changes:read("asks")
 	self.changes:read("pans")
 	return {
-		role = "group", name = on.label, focusable = true, asks = self.asks, scale = function() return self.w > 1 and self.shown or nil end,
-		focused = function(got) if got then self.asks = false end end,
+		role = "group", name = on.label, focusable = true, is_focus_requested = self.is_focus_requested, scale = function() return self.w > 1 and self.displayed_scale or nil end,
+		focused = function(got) if got then self.is_focus_requested = false end end,
 		key = function(e)
 			local giving = self.giving
 			if e.alt or e.super then return false end
@@ -792,34 +792,34 @@ function Plane:is(on)
 			local hand = self.hand
 			local of_hand, name = hand and hand.key, e.key
 			if of_hand and name and of_hand((e.shift and "shift+" or "") .. name) then return true end
-			if e.text == "+" then self:by(STEP) elseif e.text == "-" then self:by(1 / STEP) elseif e.text == "0" then self:be_original() else return false end
+			if e.text == "+" then self:zoom_by(STEP) elseif e.text == "-" then self:zoom_by(1 / STEP) elseif e.text == "0" then self:be_original() else return false end
 			return true
 		end,
 		-- One step of a mouse wheel is similar to a key press. Touchpads send many small steps.
-		zoom = function(dy, x, y) self:by(1.01 ^ -max(-20, min(20, dy)), x, y) end,
+		zoom = function(dy, x, y) self:zoom_by(1.01 ^ -max(-20, min(20, dy)), x, y) end,
 		press = function(p)
 			local giving = self.giving
 			if giving then return press_area(self, giving, p.x, p.y) end
-			local list, marks, scale = on.list, on.marks or {}, self.shown or 1
+			local list, marks, scale = on.list, on.marks or {}, self.displayed_scale or 1
 			local x, y = (p.x - self.left) / scale, (p.y - self.top) / scale
 			for i = #marks, 1, -1 do
 				local mark = marks[i]
 				if list and mark and x >= mark.x and y >= mark.y and x < mark.x + mark.w and y < mark.y + mark.h then
-					self.pressed = mark.key
+					self.pressed_mark_key = mark.key
 					local press = list:option(mark.key).press
 					if press then return press(p) end
 				end
 			end
 			if on.press then on.press(p) end
 		end,
-		left = self.told and function()
+		on_pointer_leave = self.told and function()
 			local told = self.told
 			if told then told(nil, nil) end
 		end or nil,
-		point = function(p)
+		on_pointer_input = function(p)
 			local giving, hand, told = self.giving, self.hand, self.told
 			if told and p.is == "move" then
-				local scale = self.shown or 1
+				local scale = self.displayed_scale or 1
 				told((p.x - self.left) / scale, (p.y - self.top) / scale)
 			end
 			if hand then return hand_points(self, hand, p) end
@@ -828,19 +828,19 @@ function Plane:is(on)
 			local edge = grip and (grip.top and "top" or grip.bottom and "bottom" or "") .. ((grip.top or grip.bottom) and (grip.left or grip.right) and "_" or "") .. (grip.left and "left" or grip.right and "right" or "") .. "_resize" or nil
 			if edge ~= self.edge then
 				self.edge = edge
-				self.changes:wrote("asks")
+				self.changes:record_change("asks")
 			end
 			return false
 		end,
 		cursor = self.hand and (self.pointer or self.hand.cursor(nil)) or self.giving and self.edge or self.giving and "crosshair" or self.pans and "grab" or nil,
 		can_drag = function()
-			local scale, room = self.shown or 1, self.room
+			local scale, room = self.displayed_scale or 1, self.room
 			-- Everything is visible, so there's nothing to scroll.
 			return self.giving ~= nil or self.w * scale > room.w + 0.5 or self.h * scale > room.h + 0.5
 		end,
 		pan = function(dx, dy) self:move(-dx, -dy) end,
 		can_pan = function()
-			local scale, room = self.shown or 1, self.room
+			local scale, room = self.displayed_scale or 1, self.room
 			return self.w * scale > room.w + 0.5 or self.h * scale > room.h + 0.5
 		end,
 		drag = function(d)

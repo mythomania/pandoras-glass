@@ -17,7 +17,7 @@ local rows = require("running.program_rows")
 local running = require("running.running_program")
 
 --: Options = {
---:   tools = results.Tools,
+--:   event_loop = results.EventLoop,
 --:   numbers = Function({}, { List(Number) }),
 --:   read_file = Function({ String }, { Optional(String) }),
 --:   program = Function({ Number, Number }, { Optional(running.RunningProgram) }),
@@ -90,8 +90,8 @@ end
 
 local function number(name, value)
 	--: is(name, String); is(value, Number)
-	--: returns(property.OwnNumber)
-	local own = { is = "number", name = name, number = value } --: is(own, property.OwnNumber)
+	--: returns(property.NumberProperty)
+	local own = { is = "number", name = name, number = value } --: is(own, property.NumberProperty)
 	return own
 end
 local function text(name, value)
@@ -103,7 +103,7 @@ end
 
 return function(options)
 	--: is(options, Options)
-	local tools, read_file = options.tools, options.read_file
+	local tools, read_file = options.event_loop, options.read_file
 	local known, count = {}, 0 --: is(known, Map(Number, Known)); is(count, Number)
 	local by_key = {} --: is(by_key, Map(String, Known))
 	local began_at = nil --: is(began_at, Optional(Number))
@@ -127,16 +127,16 @@ return function(options)
 	local look_again = function(_) end --: is(look_again, Function({ Known }, {}))
 	local function acts(own, act)
 		--: is(own, Known)
-		--: is(act, Function({ running.RunningProgram, results.Told(results.Nothing) }, { Optional(results.Running) }))
-		--: returns(Function({ results.Told(results.Nothing) }, { results.Running }))
+		--: is(act, Function({ running.RunningProgram, results.ResultCallback(results.NoValue) }, { Optional(results.Operation) }))
+		--: returns(Function({ results.ResultCallback(results.NoValue) }, { results.Operation }))
 		return function(told)
-			--: is(told, results.Told(results.Nothing))
+			--: is(told, results.ResultCallback(results.NoValue))
 			local program = options.program(own.pid, own.began)
 			local running_now = program and act(program, function(result)
 				look_again(own)
 				told(result)
 			end)
-			return running_now or results.later(tools, told, results.failed(ENDED))
+			return running_now or results.deliver_later(tools, told, results.failed(ENDED))
 		end
 	end
 
@@ -252,8 +252,8 @@ return function(options)
 			local part = { rows = {}, gone = at == 1 and changes.gone or {} } --: is(part, rows.Changes)
 			for i = at, math.min(at + PART - 1, #changes.rows) do part.rows[#part.rows + 1] = changes.rows[i] end
 			at = at + PART
-			for _, follower in ipairs({ unpack(followers) }) do follower.heard(part) end
-			if at <= #changes.rows then tools.wake(go_on, tools.now_ms()) end
+			for _, follower in ipairs({ unpack(followers) }) do follower.on_event(part) end
+			if at <= #changes.rows then tools.schedule(go_on, tools.now_ms()) end
 		end
 		go_on()
 	end
@@ -326,13 +326,13 @@ return function(options)
 					if is_other or not own.row then others[#others + 1] = own end
 				end
 			end
-			tools.wake(go_on, tools.now_ms())
+			tools.schedule(go_on, tools.now_ms())
 		end
-		tools.wake(go_on, tools.now_ms())
+		tools.schedule(go_on, tools.now_ms())
 	end
 	again = function()
-		tools.wake(pass, nil)
-		if #followers > 0 then tools.wake(pass, tools.now_ms() + math.max(100, options.interval_ms())) end
+		tools.schedule(pass, nil)
+		if #followers > 0 then tools.schedule(pass, tools.now_ms() + math.max(100, options.interval_ms())) end
 	end
 
 	-- done() once what is known is no older than a time of looking.
@@ -340,13 +340,13 @@ return function(options)
 		--: is(done, Function({}, {}))
 		--: returns()
 		local last = last_ms
-		if not is_looking and last and tools.now_ms() - last <= math.max(100, options.interval_ms()) then return tools.wake(done, tools.now_ms()) end
+		if not is_looking and last and tools.now_ms() - last <= math.max(100, options.interval_ms()) then return tools.schedule(done, tools.now_ms()) end
 		waiting[#waiting + 1] = done
 		pass()
 	end
 
 	local listed = { list = function(told)
-		--: is(told, results.Told(results.Part(rows.Row)))
+		--: is(told, results.ResultCallback(results.ListPage(rows.Row)))
 		local is_over = false
 		fresh(function()
 			if is_over then return end
@@ -355,31 +355,31 @@ return function(options)
 			for _, own in pairs(known) do all[#all + 1] = own.row or row_of(own) end
 			local function part(from)
 				--: is(from, Number)
-				--: returns(results.Done(results.Part(rows.Row)))
+				--: returns(results.Success(results.ListPage(rows.Row)))
 				local items = {} --: is(items, List(rows.Row))
 				for i = from, math.min(from + PART - 1, #all) do items[#items + 1] = all[i] end
-				local more = nil --: is(more, Optional(Function({ results.Told(results.Part(rows.Row)) }, { results.Running })))
-				if from + PART <= #all then more = function(hear) return results.later(tools, hear, part(from + PART)) end end
-				return results.part(items, more, {})
+				local more = nil --: is(more, Optional(Function({ results.ResultCallback(results.ListPage(rows.Row)) }, { results.Operation })))
+				if from + PART <= #all then more = function(hear) return results.deliver_later(tools, hear, part(from + PART)) end end
+				return results.list_page_result(items, more, {})
 			end
 			told(part(1))
 		end)
-		return { stop = function()
+		return { cancel = function()
 			if is_over then return end
 			is_over = true
 			told({ is = "stopped" })
 		end }
 	end, find_one = function(key, told)
 		--: is(key, String)
-		--: is(told, results.Told(Optional(rows.Row)))
+		--: is(told, results.ResultCallback(Optional(rows.Row)))
 		local is_over = false
 		fresh(function()
 			if is_over then return end
 			is_over = true
 			local own = by_key[key]
-			told(results.done(own and (own.row or row_of(own)) or nil))
+			told(results.success(own and (own.row or row_of(own)) or nil))
 		end)
-		return { stop = function()
+		return { cancel = function()
 			if is_over then return end
 			is_over = true
 			told({ is = "stopped" })
@@ -387,16 +387,16 @@ return function(options)
 	end, follow_changes = function(follower)
 		--: is(follower, results.Follower(rows.Changes))
 		followers[#followers + 1] = follower
-		follower.started({ can_have_missed_some = false })
+		follower.started({ can_have_missed_events = false })
 		if #followers == 1 and not is_looking then again() end
-		return { stop = function()
+		return { cancel = function()
 			for i, one in ipairs(followers) do
 				if one == follower then
 					table.remove(followers, i)
 					break
 				end
 			end
-			if #followers == 0 then tools.wake(pass, nil) end
+			if #followers == 0 then tools.schedule(pass, nil) end
 		end }
 	end }
 	--: is(listed, rows.Listing)

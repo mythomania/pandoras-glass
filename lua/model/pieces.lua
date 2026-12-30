@@ -61,7 +61,7 @@ local SNAPS = 1 / 16
 
 -- scale: by how much the scene was made larger for the draws' matrices (model.on_card's fold). A scene that had to
 -- be made larger by more than FAR is one whose stored numbers a GPU may take for 0.
-function M.check(draw_of, to_screen, scale)
+function M.check_float32_range(draw_of, to_screen, scale)
 	--: is(draw_of, Function({ Number }, { Optional(Drawn) })); is(to_screen, List(Number)); is(scale, Number)
 	--: returns(OneOf("fits", "small", "large", "far"))
 	if not (scale < FAR) then return "small" end

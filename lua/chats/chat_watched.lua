@@ -6,7 +6,7 @@ local watching = require("watching")
 --: Place = OneOf("Chat.send_text", "Message.edit", "Message.reply", "Message.text", "NewFile.content", "NewFile.text", "Quoted.text", "SentFile.read")
 --: Quoted = { sender_name = Optional(String), text = Optional(watching.Content) }
 --: NewFile = { name = String, content_type = String, content = watching.Content, text = Optional(watching.Content) }
---: Message = { key = Optional(String), sender_name = String, text = watching.Content, said_at_unix_seconds = Number, is_mine = Boolean, answers = Optional(Quoted), file = Optional(chat.SentFile), is_same_as = Function({ chat.Message }, { Boolean }), reply = Optional(Function({ results.Content(String), results.Told(chat.Message) }, { results.Running })), edit = Optional(Function({ results.Content(String), results.Told(chat.Message) }, { results.Running })), remove = Optional(Function({ results.Told(results.Nothing) }, { results.Running })), react = Optional(Function({ String, results.Told(chat.Reaction) }, { results.Running })) }
+--: Message = { key = Optional(String), sender_name = String, text = watching.Content, said_at_unix_seconds = Number, is_mine = Boolean, answers = Optional(Quoted), file = Optional(chat.SentFile), is_same_as = Function({ chat.Message }, { Boolean }), reply = Optional(Function({ results.Content(String), results.ResultCallback(chat.Message) }, { results.Operation })), edit = Optional(Function({ results.Content(String), results.ResultCallback(chat.Message) }, { results.Operation })), remove = Optional(Function({ results.ResultCallback(results.NoValue) }, { results.Operation })), react = Optional(Function({ String, results.ResultCallback(chat.Reaction) }, { results.Operation })) }
 --: Said = { is = "said", message = Message }
 --: Edited = { is = "edited", message = Message }
 --: Removed = { is = "removed", message = Message }
@@ -15,19 +15,19 @@ local watching = require("watching")
 --: Happening = OneOf(Said, Edited, Removed, Reacted, TakenBack)
 --: Several = { sent = List(Message), unclear = Optional(String), not_sent = List(String), why = Optional(String) }
 --: SentFile_read = { does = "chat.SentFile.read", on = chat.SentFile, result = Optional(results.Result(watching.Content)) }
---: Reaction_take_back = { does = "chat.Reaction.take_back", on = chat.Reaction, result = Optional(results.Result(results.Nothing)) }
+--: Reaction_take_back = { does = "chat.Reaction.take_back", on = chat.Reaction, result = Optional(results.Result(results.NoValue)) }
 --: Message_reply = { does = "chat.Message.reply", on = Message, given = watching.Content, result = Optional(results.Result(Message)) }
 --: Message_edit = { does = "chat.Message.edit", on = Message, given = watching.Content, result = Optional(results.Result(Message)) }
---: Message_remove = { does = "chat.Message.remove", on = Message, result = Optional(results.Result(results.Nothing)) }
+--: Message_remove = { does = "chat.Message.remove", on = Message, result = Optional(results.Result(results.NoValue)) }
 --: Message_react = { does = "chat.Message.react", on = Message, given = String, result = Optional(results.Result(chat.Reaction)) }
 --: Chat_send_text = { does = "chat.Chat.send_text", on = chat.Chat, given = watching.Content, result = Optional(results.Result(Message)) }
 --: Chat_send_file = { does = "chat.Chat.send_file", on = chat.Chat, given = NewFile, result = Optional(results.Result(Message)) }
 --: Chat_list_people = { does = "chat.Chat.list_people", on = chat.Chat, result = Optional(results.Result(List(chat.Person))) }
---: Chat_follow_messages = { does = "chat.Chat.follow_messages", on = chat.Chat, heard = Optional(watching.Heard(Happening)) }
---: Chat_list_messages = { does = "chat.Chat.list_messages", on = chat.Chat, part = Number, result = Optional(results.Result(watching.SomeOf(Message))) }
+--: Chat_follow_messages = { does = "chat.Chat.follow_messages", on = chat.Chat, heard = Optional(watching.SubscriptionEvent(Happening)) }
+--: Chat_list_messages = { does = "chat.Chat.list_messages", on = chat.Chat, part = Number, result = Optional(results.Result(watching.ObservedListPage(Message))) }
 --: Chat_find_one = { does = "chat.Chat.find_one", on = chat.Chat, given = String, result = Optional(results.Result(Optional(Message))) }
 --: Call = OneOf(SentFile_read, Reaction_take_back, Message_reply, Message_edit, Message_remove, Message_react, Chat_send_text, Chat_send_file, Chat_list_people, Chat_follow_messages, Chat_list_messages, Chat_find_one)
---: Watcher = { began = watching.Began(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
+--: Watcher = { began = watching.CallStartedCallback(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
 --: Visitor = { SentFile = Optional(Function({ chat.SentFile }, {})), Reaction = Optional(Function({ chat.Reaction }, {})), Message = Optional(Function({ Message }, {})), Chat = Optional(Function({ chat.Chat }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
@@ -48,14 +48,14 @@ end
 
 function kinds.Quoted(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(chat.Quoted, Quoted))
+	--: returns(watching.ValueWrapper(chat.Quoted, Quoted))
 	local function note(value)
 		--: is(value, chat.Quoted)
 		--: returns(Quoted)
-		local own = { sender_name = value.sender_name, text = watching.optional(watching.content(keeps(watcher, "Quoted.text"))).note(value.text) } --: is(own, Quoted)
+		local own = { sender_name = value.sender_name, text = watching.optional(watching.content(keeps(watcher, "Quoted.text"))).create_observed_value(value.text) } --: is(own, Quoted)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.Quoted(value)
 	--: is(value, Quoted)
@@ -65,7 +65,7 @@ end
 
 function kinds.SentFile(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(chat.SentFile, chat.SentFile))
+	--: returns(watching.ValueWrapper(chat.SentFile, chat.SentFile))
 	local function unwrap(value)
 		--: is(value, chat.SentFile)
 		--: returns(chat.SentFile)
@@ -81,7 +81,7 @@ function kinds.SentFile(watcher)
 			name = value.name,
 			content_type = value.content_type,
 			size_bytes = value.size_bytes,
-			read = watching.called(own_read, watching.content(keeps(watcher, "SentFile.read")), watcher.began, function(result)
+			read = watching.wrap_async_function(own_read, watching.content(keeps(watcher, "SentFile.read")), watcher.began, function(result)
 				local call = { does = "chat.SentFile.read", on = on(), result = result } --: is(call, SentFile_read)
 				return call
 			end),
@@ -90,7 +90,7 @@ function kinds.SentFile(watcher)
 		SentFile_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.SentFile(value)
 	--: is(value, chat.SentFile)
@@ -107,14 +107,14 @@ end
 
 function kinds.NewFile(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(chat.NewFile, NewFile))
+	--: returns(watching.ValueWrapper(chat.NewFile, NewFile))
 	local function note(value)
 		--: is(value, chat.NewFile)
 		--: returns(NewFile)
-		local own = { name = value.name, content_type = value.content_type, content = watching.content(keeps(watcher, "NewFile.content")).note(value.content), text = watching.optional(watching.content(keeps(watcher, "NewFile.text"))).note(value.text) } --: is(own, NewFile)
+		local own = { name = value.name, content_type = value.content_type, content = watching.content(keeps(watcher, "NewFile.content")).create_observed_value(value.content), text = watching.optional(watching.content(keeps(watcher, "NewFile.text"))).create_observed_value(value.text) } --: is(own, NewFile)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.NewFile(value)
 	--: is(value, NewFile)
@@ -124,7 +124,7 @@ end
 
 function kinds.Reaction(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(chat.Reaction, chat.Reaction))
+	--: returns(watching.ValueWrapper(chat.Reaction, chat.Reaction))
 	local function unwrap(value)
 		--: is(value, chat.Reaction)
 		--: returns(chat.Reaction)
@@ -140,7 +140,7 @@ function kinds.Reaction(watcher)
 			text = value.text,
 			by_name = value.by_name,
 			is_mine = value.is_mine,
-			take_back = own_take_back and watching.called(own_take_back, watching.nothing, watcher.began, function(result)
+			take_back = own_take_back and watching.wrap_async_function(own_take_back, watching.no_value, watcher.began, function(result)
 				local call = { does = "chat.Reaction.take_back", on = on(), result = result } --: is(call, Reaction_take_back)
 				return call
 			end) or nil,
@@ -149,7 +149,7 @@ function kinds.Reaction(watcher)
 		Reaction_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Reaction(value)
 	--: is(value, chat.Reaction)
@@ -166,11 +166,11 @@ end
 
 function kinds.Message(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(chat.Message, Message))
+	--: returns(watching.ValueWrapper(chat.Message, Message))
 	local function note(value)
 		--: is(value, chat.Message)
 		--: returns(Message)
-		local own = { key = value.key, sender_name = value.sender_name, text = watching.content(keeps(watcher, "Message.text")).note(value.text), said_at_unix_seconds = value.said_at_unix_seconds, is_mine = value.is_mine, answers = watching.optional(kinds.Quoted(watcher)).note(value.answers), file = value.file, is_same_as = value.is_same_as, reply = value.reply, edit = value.edit, remove = value.remove, react = value.react } --: is(own, Message)
+		local own = { key = value.key, sender_name = value.sender_name, text = watching.content(keeps(watcher, "Message.text")).create_observed_value(value.text), said_at_unix_seconds = value.said_at_unix_seconds, is_mine = value.is_mine, answers = watching.optional(kinds.Quoted(watcher)).create_observed_value(value.answers), file = value.file, is_same_as = value.is_same_as, reply = value.reply, edit = value.edit, remove = value.remove, react = value.react } --: is(own, Message)
 		if keeps(watcher, "Message.text") and keeps(watcher, "Quoted.text") then Message_whole[own] = value end
 		return own
 	end
@@ -198,26 +198,26 @@ function kinds.Message(watcher)
 			file = watching.optional(kinds.SentFile(watcher)).wrap(value.file),
 			is_same_as = watching.compared(value.is_same_as, kinds.Message(watcher)),
 			reply = own_reply and function(given, told)
-			local given_noted = watching.content(keeps(watcher, "Message.reply")).note(given)
-			return watching.called(function(own_told) return own_reply(watching.content(keeps(watcher, "Message.reply")).unwrap(given), own_told) end, kinds.Message(watcher), watcher.began, function(result)
+			local given_noted = watching.content(keeps(watcher, "Message.reply")).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_reply(watching.content(keeps(watcher, "Message.reply")).unwrap(given), own_told) end, kinds.Message(watcher), watcher.began, function(result)
 				local call = { does = "chat.Message.reply", on = on(), given = given_noted, result = result } --: is(call, Message_reply)
 				return call
 			end)(told)
 		end or nil,
 			edit = own_edit and function(given, told)
-			local given_noted = watching.content(keeps(watcher, "Message.edit")).note(given)
-			return watching.called(function(own_told) return own_edit(watching.content(keeps(watcher, "Message.edit")).unwrap(given), own_told) end, kinds.Message(watcher), watcher.began, function(result)
+			local given_noted = watching.content(keeps(watcher, "Message.edit")).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_edit(watching.content(keeps(watcher, "Message.edit")).unwrap(given), own_told) end, kinds.Message(watcher), watcher.began, function(result)
 				local call = { does = "chat.Message.edit", on = on(), given = given_noted, result = result } --: is(call, Message_edit)
 				return call
 			end)(told)
 		end or nil,
-			remove = own_remove and watching.called(own_remove, watching.nothing, watcher.began, function(result)
+			remove = own_remove and watching.wrap_async_function(own_remove, watching.no_value, watcher.began, function(result)
 				local call = { does = "chat.Message.remove", on = on(), result = result } --: is(call, Message_remove)
 				return call
 			end) or nil,
 			react = own_react and function(given, told)
-			local given_noted = watching.text.note(given)
-			return watching.called(function(own_told) return own_react(watching.text.unwrap(given), own_told) end, kinds.Reaction(watcher), watcher.began, function(result)
+			local given_noted = watching.text.create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_react(watching.text.unwrap(given), own_told) end, kinds.Reaction(watcher), watcher.began, function(result)
 				local call = { does = "chat.Message.react", on = on(), given = given_noted, result = result } --: is(call, Message_react)
 				return call
 			end)(told)
@@ -227,7 +227,7 @@ function kinds.Message(watcher)
 		Message_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
 end
 function texts.Message(value)
 	--: is(value, Message)
@@ -245,11 +245,11 @@ end
 
 function kinds.Said(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(chat.Said, Said))
+	--: returns(watching.ValueWrapper(chat.Said, Said))
 	local function note(value)
 		--: is(value, chat.Said)
 		--: returns(Said)
-		local own = { is = "said", message = kinds.Message(watcher).note(value.message) } --: is(own, Said)
+		local own = { is = "said", message = kinds.Message(watcher).create_observed_value(value.message) } --: is(own, Said)
 		return own
 	end
 	local function unwrap(value)
@@ -265,7 +265,7 @@ function kinds.Said(watcher)
 			message = kinds.Message(watcher).wrap(value.message),
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, note = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
 end
 function texts.Said(value)
 	--: is(value, Said)
@@ -281,11 +281,11 @@ end
 
 function kinds.Edited(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(chat.Edited, Edited))
+	--: returns(watching.ValueWrapper(chat.Edited, Edited))
 	local function note(value)
 		--: is(value, chat.Edited)
 		--: returns(Edited)
-		local own = { is = "edited", message = kinds.Message(watcher).note(value.message) } --: is(own, Edited)
+		local own = { is = "edited", message = kinds.Message(watcher).create_observed_value(value.message) } --: is(own, Edited)
 		return own
 	end
 	local function unwrap(value)
@@ -301,7 +301,7 @@ function kinds.Edited(watcher)
 			message = kinds.Message(watcher).wrap(value.message),
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, note = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
 end
 function texts.Edited(value)
 	--: is(value, Edited)
@@ -317,11 +317,11 @@ end
 
 function kinds.Removed(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(chat.Removed, Removed))
+	--: returns(watching.ValueWrapper(chat.Removed, Removed))
 	local function note(value)
 		--: is(value, chat.Removed)
 		--: returns(Removed)
-		local own = { is = "removed", message = kinds.Message(watcher).note(value.message) } --: is(own, Removed)
+		local own = { is = "removed", message = kinds.Message(watcher).create_observed_value(value.message) } --: is(own, Removed)
 		return own
 	end
 	local function unwrap(value)
@@ -337,7 +337,7 @@ function kinds.Removed(watcher)
 			message = kinds.Message(watcher).wrap(value.message),
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, note = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
 end
 function texts.Removed(value)
 	--: is(value, Removed)
@@ -353,11 +353,11 @@ end
 
 function kinds.Reacted(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(chat.Reacted, Reacted))
+	--: returns(watching.ValueWrapper(chat.Reacted, Reacted))
 	local function note(value)
 		--: is(value, chat.Reacted)
 		--: returns(Reacted)
-		local own = { is = "reacted", message = kinds.Message(watcher).note(value.message), reaction = value.reaction } --: is(own, Reacted)
+		local own = { is = "reacted", message = kinds.Message(watcher).create_observed_value(value.message), reaction = value.reaction } --: is(own, Reacted)
 		return own
 	end
 	local function unwrap(value)
@@ -374,7 +374,7 @@ function kinds.Reacted(watcher)
 			reaction = kinds.Reaction(watcher).wrap(value.reaction),
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, note = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
 end
 function texts.Reacted(value)
 	--: is(value, Reacted)
@@ -391,11 +391,11 @@ end
 
 function kinds.TakenBack(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(chat.TakenBack, TakenBack))
+	--: returns(watching.ValueWrapper(chat.TakenBack, TakenBack))
 	local function note(value)
 		--: is(value, chat.TakenBack)
 		--: returns(TakenBack)
-		local own = { is = "reaction taken back", message = kinds.Message(watcher).note(value.message), reaction = value.reaction } --: is(own, TakenBack)
+		local own = { is = "reaction taken back", message = kinds.Message(watcher).create_observed_value(value.message), reaction = value.reaction } --: is(own, TakenBack)
 		return own
 	end
 	local function unwrap(value)
@@ -412,7 +412,7 @@ function kinds.TakenBack(watcher)
 			reaction = kinds.Reaction(watcher).wrap(value.reaction),
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, note = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
 end
 function texts.TakenBack(value)
 	--: is(value, TakenBack)
@@ -429,15 +429,15 @@ end
 
 function kinds.Happening(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(chat.Happening, Happening))
+	--: returns(watching.ValueWrapper(chat.Happening, Happening))
 	local function note(value)
 		--: is(value, chat.Happening)
 		--: returns(Happening)
-		if value.is == "said" then return kinds.Said(watcher).note(value)
-		elseif value.is == "edited" then return kinds.Edited(watcher).note(value)
-		elseif value.is == "removed" then return kinds.Removed(watcher).note(value)
-		elseif value.is == "reacted" then return kinds.Reacted(watcher).note(value)
-		else return kinds.TakenBack(watcher).note(value) end
+		if value.is == "said" then return kinds.Said(watcher).create_observed_value(value)
+		elseif value.is == "edited" then return kinds.Edited(watcher).create_observed_value(value)
+		elseif value.is == "removed" then return kinds.Removed(watcher).create_observed_value(value)
+		elseif value.is == "reacted" then return kinds.Reacted(watcher).create_observed_value(value)
+		else return kinds.TakenBack(watcher).create_observed_value(value) end
 	end
 	local function unwrap(value)
 		--: is(value, chat.Happening)
@@ -457,7 +457,7 @@ function kinds.Happening(watcher)
 		elseif value.is == "reacted" then return kinds.Reacted(watcher).wrap(value)
 		else return kinds.TakenBack(watcher).wrap(value) end
 	end
-	return { wrap = wrap, unwrap = unwrap, note = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
 end
 function texts.Happening(value)
 	--: is(value, Happening)
@@ -481,8 +481,8 @@ end
 
 function kinds.Person(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(chat.Person, chat.Person))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(chat.Person, chat.Person))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Person(value)
 	--: is(value, chat.Person)
@@ -492,7 +492,7 @@ end
 
 function kinds.Chat(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(chat.Chat, chat.Chat))
+	--: returns(watching.ValueWrapper(chat.Chat, chat.Chat))
 	local function unwrap(value)
 		--: is(value, chat.Chat)
 		--: returns(chat.Chat)
@@ -512,34 +512,34 @@ function kinds.Chat(watcher)
 		local wrapped = {
 			can_have_lines = value.can_have_lines,
 			send_text = function(given, told)
-			local given_noted = watching.content(keeps(watcher, "Chat.send_text")).note(given)
-			return watching.called(function(own_told) return own_send_text(watching.content(keeps(watcher, "Chat.send_text")).unwrap(given), own_told) end, kinds.Message(watcher), watcher.began, function(result)
+			local given_noted = watching.content(keeps(watcher, "Chat.send_text")).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_send_text(watching.content(keeps(watcher, "Chat.send_text")).unwrap(given), own_told) end, kinds.Message(watcher), watcher.began, function(result)
 				local call = { does = "chat.Chat.send_text", on = on(), given = given_noted, result = result } --: is(call, Chat_send_text)
 				return call
 			end)(told)
 		end,
 			send_file = own_send_file and function(given, told)
-			local given_noted = kinds.NewFile(watcher).note(given)
-			return watching.called(function(own_told) return own_send_file(kinds.NewFile(watcher).unwrap(given), own_told) end, kinds.Message(watcher), watcher.began, function(result)
+			local given_noted = kinds.NewFile(watcher).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_send_file(kinds.NewFile(watcher).unwrap(given), own_told) end, kinds.Message(watcher), watcher.began, function(result)
 				local call = { does = "chat.Chat.send_file", on = on(), given = given_noted, result = result } --: is(call, Chat_send_file)
 				return call
 			end)(told)
 		end or nil,
-			list_people = watching.called(own_list_people, watching.list(kinds.Person(watcher)), watcher.began, function(result)
+			list_people = watching.wrap_async_function(own_list_people, watching.list(kinds.Person(watcher)), watcher.began, function(result)
 				local call = { does = "chat.Chat.list_people", on = on(), result = result } --: is(call, Chat_list_people)
 				return call
 			end),
-			follow_messages = watching.followed(own_follow_messages, kinds.Happening(watcher), watcher.began, function(heard)
+			follow_messages = watching.observe_subscription(own_follow_messages, kinds.Happening(watcher), watcher.began, function(heard)
 				local call = { does = "chat.Chat.follow_messages", on = on(), heard = heard } --: is(call, Chat_follow_messages)
 				return call
 			end),
-			list_messages = own_list_messages and watching.listed(own_list_messages, kinds.Message(watcher), watcher.began, function(part, result)
+			list_messages = own_list_messages and watching.wrap_list_function(own_list_messages, kinds.Message(watcher), watcher.began, function(part, result)
 				local call = { does = "chat.Chat.list_messages", on = on(), part = part, result = result } --: is(call, Chat_list_messages)
 				return call
 			end, 1) or nil,
 			find_one = own_find_one and function(given, told)
-			local given_noted = watching.text.note(given)
-			return watching.called(function(own_told) return own_find_one(watching.text.unwrap(given), own_told) end, watching.optional(kinds.Message(watcher)), watcher.began, function(result)
+			local given_noted = watching.text.create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_find_one(watching.text.unwrap(given), own_told) end, watching.optional(kinds.Message(watcher)), watcher.began, function(result)
 				local call = { does = "chat.Chat.find_one", on = on(), given = given_noted, result = result } --: is(call, Chat_find_one)
 				return call
 			end)(told)
@@ -549,7 +549,7 @@ function kinds.Chat(watcher)
 		Chat_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Chat(value)
 	--: is(value, chat.Chat)
@@ -566,11 +566,11 @@ end
 
 function kinds.Several(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(chat.Several, Several))
+	--: returns(watching.ValueWrapper(chat.Several, Several))
 	local function note(value)
 		--: is(value, chat.Several)
 		--: returns(Several)
-		local own = { sent = watching.list(kinds.Message(watcher)).note(value.sent), unclear = value.unclear, not_sent = value.not_sent, why = value.why } --: is(own, Several)
+		local own = { sent = watching.list(kinds.Message(watcher)).create_observed_value(value.sent), unclear = value.unclear, not_sent = value.not_sent, why = value.why } --: is(own, Several)
 		return own
 	end
 	local function unwrap(value)
@@ -588,7 +588,7 @@ function kinds.Several(watcher)
 			why = value.why,
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, note = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
 end
 function texts.Several(value)
 	--: is(value, Several)

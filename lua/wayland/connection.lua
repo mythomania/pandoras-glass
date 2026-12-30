@@ -194,16 +194,16 @@ end
 function Connection:stay(is_wanted)
 	--: is(is_wanted, Function({}, { Boolean }))
 	--: returns()
-	self.is_wanted = is_wanted
+	self.should_stay_connected = is_wanted
 end
 
 function Connection:serve()
-	local is_wanted = self.is_wanted
+	local is_wanted = self.should_stay_connected
 	--: is(is_wanted, Optional(Function({}, { Boolean })))
 	if not is_wanted then return end
 	self:dispatch(0)
 	if self.dead or not is_wanted() then
-		self.is_wanted = nil
+		self.should_stay_connected = nil
 		self:close()
 	end
 end
@@ -221,8 +221,8 @@ return function(socket, close_fd)
 	--: is(socket, sockets.Socket)
 	--: is(close_fd, Function({ Descriptor }, {}))
 	local self = setmetatable({ socket = socket, close_fd = close_fd, dead = nil, input = "", fds = {}, last_id = REGISTRY,
-		is_ready = false, free_ids = {}, handlers = {}, fd_events = {}, globals = {}, watchers = {}, is_wanted = nil, lends = false }, Connection)
-	--: is(self.is_wanted, Optional(Function({}, { Boolean })))
+		is_ready = false, free_ids = {}, handlers = {}, fd_events = {}, globals = {}, watchers = {}, should_stay_connected = nil, lends = false }, Connection)
+	--: is(self.should_stay_connected, Optional(Function({}, { Boolean })))
 	self.handlers[DISPLAY] = function(opcode, payload) self:display_event(opcode, payload) end
 	self.handlers[REGISTRY] = function(opcode, payload) self:registry_event(opcode, payload) end
 	self:send(DISPLAY, 1, u32(REGISTRY)) -- get_registry

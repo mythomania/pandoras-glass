@@ -7,16 +7,16 @@ local filing = require("finding.filing")
 local streams = require("net.streams")
 local telling = require("finding.telling")
 
---: Options = { keeping = Optional(Function({ filing.Ask, Function({ List(String) }, {}) }, { filing.Keeping })), sys = companions.Inside, library = c_sqlite.Library, is_only_read = Boolean }
+--: Options = { keeping = Optional(Function({ filing.Ask, Function({ List(String) }, {}) }, { filing.Keeping })), sys = companions.WorkerContext, library = c_sqlite.Library, is_only_read = Boolean }
 
 return function(opts)
 	--: is(opts, Options)
 	local sys = opts.sys
 	local heard, read, is_gone = {}, telling.reader(), false
 	--: is(heard, List(String))
-	local link = streams.link(sys.parent, { got = function(data) for _, message in ipairs(read(data)) do heard[#heard + 1] = message end end, ended = function() is_gone = true end })
-	if not opts.is_only_read then sys.take_low_priority() end
-	filing.serve({ keeping = opts.keeping, wake = sys.wake, is_only_read = opts.is_only_read, library = opts.library, now_ms = sys.now_ms, wait = function(ms)
+	local link = streams.link(sys.parent, { on_data = function(data) for _, message in ipairs(read(data)) do heard[#heard + 1] = message end end, on_ended = function() is_gone = true end })
+	if not opts.is_only_read then sys.lower_priority() end
+	filing.serve({ keeping = opts.keeping, wake = sys.schedule, is_only_read = opts.is_only_read, library = opts.library, now_ms = sys.now_ms, wait = function(ms)
 		local until_ms = sys.now_ms() + ms
 		-- An incomplete question isn't returned, so keep reading.
 		while #heard == 0 and not is_gone do

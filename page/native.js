@@ -5,7 +5,7 @@ import { HelpedTexts } from "./helped.js";
 import { TokenedTexts } from "./tokened.js";
 import { Over } from "./drawings/over.js";
 /** @import { Field } from "./ui/field.js" */
-/** @import { Thing } from "./ui/things.js" */
+/** @import { PageElement } from "./ui/things.js" */
 
 /** @typedef {HTMLInputElement | HTMLTextAreaElement} Text */
 
@@ -52,7 +52,7 @@ export const native = {
 	coalesced: (/** @type {PointerEvent} */ e) => e.getCoalescedEvents?.().slice(0, -1) ?? [],
 	draw_over(/** @type {Element} */ svg, /** @type {{ draw: any }} */ over, /** @type {number} */ w, /** @type {number} */ h, /** @type {unknown} */ seen) {
 		const list = new Over();
-		over.draw(list, w, h, undefined, { seen, scale: devicePixelRatio });
+		over.draw(list, w, h, undefined, { visible_box: seen, scale: devicePixelRatio });
 		list.put(svg);
 	},
 	texts(/** @type {AbortSignal} */ signal) {
@@ -62,8 +62,8 @@ export const native = {
 			colored.close();
 			tokened.close();
 		});
-		return (/** @type {{ node: HTMLElement, thing: Thing }[]} */ all) => {
-			edited.update(all.flatMap(({ node, thing }) => node instanceof HTMLTextAreaElement && thing.kind === "field" && thing.shows ? [{ node, field: thing.field, shows: thing.shows, numbers: thing.numbers === true }] : []));
+		return (/** @type {{ node: HTMLElement, thing: PageElement }[]} */ all) => {
+			edited.update(all.flatMap(({ node, thing }) => node instanceof HTMLTextAreaElement && thing.kind === "field" && thing.display_options ? [{ node, field: thing.field, shows: thing.display_options, numbers: thing.numbers === true }] : []));
 			colored.update(all.flatMap(({ node, thing }) => {
 				const coloring = node instanceof HTMLInputElement ? undefined : thing.kind === "field" ? thing.field.coloring : thing.kind === "text" ? thing.coloring : undefined;
 				return coloring ? [{ node, coloring }] : [];
@@ -82,11 +82,11 @@ export const native = {
 	note: (/** @type {Text} */ node, /** @type {Field} */ field) => field.note(node),
 	take_focus(/** @type {Text} */ node, /** @type {Field} */ field) {
 		node.focus();
-		if (field.on.is_selected) node.select();
-		field.on.is_selected = false;
+		if (field.edited_text.is_selected) node.select();
+		field.edited_text.is_selected = false;
 	},
 	typed(/** @type {Text} */ node, /** @type {Field} */ field) {
-		field.on.text = node.value;
+		field.edited_text.text = node.value;
 		field.touched();
 	},
 };

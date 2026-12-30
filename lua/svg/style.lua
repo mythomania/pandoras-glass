@@ -79,7 +79,7 @@ function M.color(text, current)
 	--: returns(Optional(Number), Optional(Number), Optional(Number), Optional(Number))
 	local argb = known_colors[text]
 	if not argb then
-		local found = values.color(css.trimmed(css.words(text, 0)))
+		local found = values.color(css.trimmed(css.tokenize(text, 0)))
 		-- Colors of the system don't mean anything in a picture.
 		argb = not found and NONE or found and (found.argb or found.system and 0xff000000) or CURRENT
 		count_colors = count_colors + 1
@@ -118,7 +118,7 @@ function M.transform(text)
 		elseif name == "skewY" then by = { a = 1, b = math.tan(math.rad(a)), c = 0, d = 1, e = 0, f = 0 } end
 		-- One mistake, and all of it counts as not said.
 		if not by then return { a = 1, b = 0, c = 0, d = 1, e = 0, f = 0 } end
-		out = affine.times(out, by)
+		out = affine.multiply(out, by)
 	end
 	return out
 end
@@ -128,39 +128,39 @@ local function add_said(out, name, words, is_important)
 	--: is(out, List(Said)); is(name, String); is(words, List(css.Word)); is(is_important, Boolean)
 	--: returns()
 	if name == "marker" then
-		for _, one in ipairs({ "marker-start", "marker-mid", "marker-end" }) do out[#out + 1] = { name = one, value = css.written(words), is_important = is_important } end
+		for _, one in ipairs({ "marker-start", "marker-mid", "marker-end" }) do out[#out + 1] = { name = one, value = css.serialize_tokens(words), is_important = is_important } end
 	elseif name == "font" then
 		local at = 1
 		while at <= #words do
 			local word = words[at]
 			if not word then break end
 			local small = word.text:lower()
-			if word.kind == "dimension" or word.kind == "percent" or SIZES[small] or small == "smaller" or small == "larger" then break end
+			if word.token_type == "dimension" or word.token_type == "percent" or SIZES[small] or small == "smaller" or small == "larger" then break end
 			if small == "italic" or small == "oblique" then out[#out + 1] = { name = "font-style", value = small, is_important = is_important }
-			elseif small == "bold" or small == "bolder" or small == "lighter" or word.kind == "number" then out[#out + 1] = { name = "font-weight", value = small, is_important = is_important } end
+			elseif small == "bold" or small == "bolder" or small == "lighter" or word.token_type == "number" then out[#out + 1] = { name = "font-weight", value = small, is_important = is_important } end
 			at = at + 1
 		end
 		local size = words[at]
 		if not size then return end
-		out[#out + 1] = { name = "font-size", value = css.written({ size }), is_important = is_important }
+		out[#out + 1] = { name = "font-size", value = css.serialize_tokens({ size }), is_important = is_important }
 		at = at + 1
 		local slash = words[at]
-		if slash and slash.kind == "space" then slash = words[at + 1] end
-		if slash and slash.kind == "/" then
-			while at <= #words and (words[at] or slash).kind ~= "dimension" and (words[at] or slash).kind ~= "number" and (words[at] or slash).kind ~= "percent" and (words[at] or slash).kind ~= "ident" do at = at + 1 end
+		if slash and slash.token_type == "space" then slash = words[at + 1] end
+		if slash and slash.token_type == "/" then
+			while at <= #words and (words[at] or slash).token_type ~= "dimension" and (words[at] or slash).token_type ~= "number" and (words[at] or slash).token_type ~= "percent" and (words[at] or slash).token_type ~= "ident" do at = at + 1 end
 			at = at + 1
 		end
 		local rest = {} --: is(rest, List(css.Word))
 		for i = at, #words do rest[#rest + 1] = words[i] end
-		out[#out + 1] = { name = "font-family", value = css.written(css.trimmed(rest)), is_important = is_important }
-	elseif INHERITED[name] or OWN[name] or GEOMETRY[name] or name:sub(1, 2) == "--" then out[#out + 1] = { name = name, value = css.written(words), is_important = is_important } end
+		out[#out + 1] = { name = "font-family", value = css.serialize_tokens(css.trimmed(rest)), is_important = is_important }
+	elseif INHERITED[name] or OWN[name] or GEOMETRY[name] or name:sub(1, 2) == "--" then out[#out + 1] = { name = name, value = css.serialize_tokens(words), is_important = is_important } end
 end
 
 local function says_of(declarations)
 	--: is(declarations, List(css.Declaration))
 	--: returns(List(Said))
 	local out = {} --: is(out, List(Said))
-	for _, one in ipairs(declarations) do add_said(out, one.name, one.words, one.is_important) end
+	for _, one in ipairs(declarations) do add_said(out, one.name, one.value_tokens, one.is_important) end
 	return out
 end
 
@@ -189,9 +189,9 @@ function M.sheets(root)
 			else end
 		end
 	end
-	for _, one in ipairs(tree.all(root, "style")) do
+	for _, one in ipairs(tree.list_elements_by_name(root, "style")) do
 		local kind = one.attributes.type
-		if not kind or kind == "" or kind:lower():find("^text/css") then add(css.sheet(tree.words(one), 0).rules) end
+		if not kind or kind == "" or kind:lower():find("^text/css") then add(css.sheet(tree.get_text_content(one), 0).rules) end
 	end
 	return { rules = rules, has_any = count > 0 }
 end
@@ -211,7 +211,7 @@ local function replaced(value, own, depth)
 	end))
 end
 
-function M.of(sheets, element, parent)
+function M.compute_style(sheets, element, parent)
 	--: is(sheets, Sheets); is(element, Element); is(parent, Optional(Style))
 	--: returns(Style)
 	local own, at = {}, element.attributes --: is(own, Style)

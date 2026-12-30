@@ -30,7 +30,7 @@ function M.is_text(content)
 	return content.type == "text" and type(content.text) == "string"
 end
 
-function M.text_of(content)
+function M.text_from_content_block(content)
 	--: is(content, Fields)
 	--: returns(String)
 	local kind = text_of(content.type) or "something"
@@ -44,11 +44,11 @@ end
 function M.edited(before, after)
 	--: is(before, String); is(after, String)
 	--: returns(List(sessions.Part))
-	local work = difference.new(pieces.of(before), pieces.of(after), { ignores_space = false })
-	while not work:step(4096) do end
+	local work = difference.new(pieces.from_text(before), pieces.from_text(after), { ignores_space = false })
+	while not work:run_next_step(4096) do end
 	local parts = {}
 	--: is(parts, List(sessions.Part))
-	for i, one in ipairs(work.regions) do parts[i] = { old_text = before:sub(one.from_before + 1, one.to_before), new_text = after:sub(one.from_after + 1, one.to_after) } end
+	for i, one in ipairs(work.regions) do parts[i] = { old_text = before:sub(one.from_before + 1, one.before_end_byte), new_text = after:sub(one.from_after + 1, one.after_end_byte) } end
 	return parts
 end
 
@@ -59,7 +59,7 @@ local function texts_in(tool)
 	--: is(all, List(String))
 	for _, one in ipairs(items_of(tool.content) or {}) do
 		local own = fields_of(one) or NONE
-		if own.type == "content" then all[#all + 1] = M.text_of(fields_of(own.content) or NONE)
+		if own.type == "content" then all[#all + 1] = M.text_from_content_block(fields_of(own.content) or NONE)
 		elseif own.type ~= "diff" then all[#all + 1] = "[" .. (text_of(own.type) or "something") .. "]" end
 	end
 	return table.concat(all, "\n")
@@ -91,7 +91,7 @@ local function command_in(tool)
 	return command, text_of(input.cwd) or text_of(input.workdir)
 end
 
-function M.doing(tool)
+function M.parse_tool_call(tool)
 	--: is(tool, Fields)
 	--: returns(sessions.Doing)
 	local command, directory = command_in(tool)
@@ -116,7 +116,7 @@ function M.explained(tool)
 	return #all > 0 and table.concat(all, "\n") or nil
 end
 
-function M.result(tool)
+function M.output_text_from_tool_call(tool)
 	--: is(tool, Fields)
 	--: returns(Optional(String))
 	local text = texts_in(tool)

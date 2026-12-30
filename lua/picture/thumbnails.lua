@@ -22,7 +22,7 @@ local staying = require("files.staying")
 
 local M = {}
 
---: Options = { files = on_disk.Files, memory = memories.Memory, tools = results.Tools, unix_time = Function({}, { Number }), place_of = indexed.PlaceOf, staying = Optional(staying.Staying), root = String, own = String, name = String, most_bytes = Function({}, { Number }), log = Function({ String }, {}) }
+--: Options = { files = on_disk.Files, memory = memories.Memory, event_loop = results.EventLoop, unix_time = Function({}, { Number }), get_storage_properties = indexed.GetStorageProperties, staying = Optional(staying.PermanentDrives), root = String, private_folder_path = String, name = String, most_bytes = Function({}, { Number }), log = Function({ String }, {}) }
 -- seen_at: when it was last looked at (Unix seconds), as noted once a day. disk: what it goes with, once the person takes back that this disk stays, or "-".
 --: Own = { bytes = Number, seen_at = Number, disk = String }
 
@@ -62,7 +62,7 @@ end
 
 function M.new(o)
 	--: is(o, Options)
-	--: returns(looks.Looks)
+	--: returns(looks.PreviewCache)
 	local files, root, unpacker, write = o.files, o.root, inflates(o.memory), png_file(o.memory)
 	local failed_in = "fail/" .. o.name .. "-" .. READS
 
@@ -110,7 +110,7 @@ function M.new(o)
 		if there then return there end
 		local out, lines = {}, {}
 		--: is(out, Map(String, Own)); is(lines, List(String))
-		for name, bytes, seen_at, disk in (files.read_file(o.own .. "/made") or ""):gmatch("(%S+) (%d+) (%d+) (%S+)\n") do
+		for name, bytes, seen_at, disk in (files.read_file(o.private_folder_path .. "/made") or ""):gmatch("(%S+) (%d+) (%d+) (%S+)\n") do
 			local count, when = tonumber(bytes), tonumber(seen_at)
 			if name and count and when and disk then out[name] = count > 0 and { bytes = count, seen_at = when, disk = disk } or nil end
 		end
@@ -120,14 +120,14 @@ function M.new(o)
 		end
 		owned = out
 		-- Without what is said twice. What is written later goes to the end of the same file.
-		local new = o.own .. "/made.new"
+		local new = o.private_folder_path .. "/made.new"
 		if files.status(new) then files.remove(new) end
-		local ok, why = files.make_private(o.own)
+		local ok, why = files.make_private(o.private_folder_path)
 		local file = nil --: is(file, Optional(on_disk.File))
 		if ok then file, why = files.create(new) end
 		if file then
 			ok, why = file:write(o.memory.view(table.concat(lines)))
-			if ok then ok, why = files.rename(new, o.own .. "/made") end
+			if ok then ok, why = files.rename(new, o.private_folder_path .. "/made") end
 			if ok then list = file else file:close() end
 		end
 		if not list then o.log("can't save the list of our thumbnails: " .. tostring(why)) end
@@ -181,21 +181,21 @@ function M.new(o)
 		--: is(path, String)
 		--: returns(Optional(String))
 		local directory = root
-		while directory ~= "" and not files.kind(directory) do directory = directory:match("^(.*)/") or "" end
-		local place = o.place_of(path, directory == "" and "/" or directory, o.staying)
+		while directory ~= "" and not files.find_file_type(directory) do directory = directory:match("^(.*)/") or "" end
+		local place = o.get_storage_properties(path, directory == "" and "/" or directory, o.staying)
 		if place.is_encrypted ~= false or place.is_removable ~= false or place.needs_password ~= false then return nil end
 		local disk = place.disk
 		local stays = o.staying
-		return disk and stays and stays.has(disk) and disk or "-"
+		return disk and stays and stays.is_permanent(disk) and disk or "-"
 	end
 
 	-- A person has taken back that a disk stays: at once, or before this program ended.
-	local reader = nil --: is(reader, Optional(changes.Reader))
+	local reader = nil --: is(reader, Optional(changes.ChangeReader))
 	local function look_at_disks()
 		local stays = {} --: is(stays, Map(String, Boolean))
 		local now = reader or changes.reader(function() look_at_disks() end)
 		reader = now
-		changes.reading(now, function()
+		changes.track_reads(now, function()
 			local said = o.staying
 			for _, one in ipairs(said and said.list() or {}) do stays[one.disk] = true end
 			return true
@@ -255,7 +255,7 @@ function M.new(o)
 		if not status or path:sub(1, #root + 1) == root .. "/" or path:sub(1, 1) ~= "/" then return told({ bytes = nil, known = nil, has_failed = false, side = own_side, keep = nil }) end
 		local address, changed_at, bytes_count = M.address(path), ("%d"):format(status.mtime), ("%d"):format(status.size)
 		local name = hash.hex(hash.md5(address)) .. ".png"
-		local known_of = nil --: is(known_of, Optional(pictures.Known))
+		local known_of = nil --: is(known_of, Optional(pictures.ImageInfo))
 		local function at(where)
 			--: is(where, String)
 			--: returns(Optional(String))
@@ -280,7 +280,7 @@ function M.new(o)
 		local texts = { "Software\0" .. o.name, "Thumb::URI\0" .. address, "Thumb::MTime\0" .. changed_at, "Thumb::Size\0" .. bytes_count } --: is(texts, List(String))
 		local function keep(image, known, kept)
 			--: is(image, Optional(raster.Image))
-			--: is(known, Optional(pictures.Known))
+			--: is(known, Optional(pictures.ImageInfo))
 			--: is(kept, Function({ Optional(String) }, {}))
 			if not image then
 				local pixels = o.memory.UInt32s(1)
@@ -293,9 +293,9 @@ function M.new(o)
 			local bytes_of = ""
 			local go_on = in_pieces(function(pause) bytes_of = write(image, pause, texts) end)
 			local function some()
-				local until_ = o.tools.now_ms() + SLICE
+				local until_ = o.event_loop.now_ms() + SLICE
 				while not go_on() do
-					if o.tools.now_ms() >= until_ then return o.tools.wake(some, 0) end
+					if o.event_loop.now_ms() >= until_ then return o.event_loop.schedule(some, 0) end
 				end
 				put(folder, name, bytes_of, path)
 				kept(bytes_of)

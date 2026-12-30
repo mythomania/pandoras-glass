@@ -3,15 +3,15 @@ local running_program = require("running.running_program")
 local results = require("results")
 local watching = require("watching")
 
---: Pausing_pause = { does = "running_program.Pausing.pause", on = running_program.Pausing, result = Optional(results.Result(results.Nothing)) }
---: Pausing_go_on = { does = "running_program.Pausing.go_on", on = running_program.Pausing, result = Optional(results.Result(results.Nothing)) }
+--: Pausing_pause = { does = "running_program.Pausing.pause", on = running_program.Pausing, result = Optional(results.Result(results.NoValue)) }
+--: Pausing_go_on = { does = "running_program.Pausing.go_on", on = running_program.Pausing, result = Optional(results.Result(results.NoValue)) }
 --: RunningProgram_find_state = { does = "running_program.RunningProgram.find_state", on = running_program.RunningProgram, result = Optional(results.Result(running_program.State)) }
 --: RunningProgram_measure = { does = "running_program.RunningProgram.measure", on = running_program.RunningProgram, result = Optional(results.Result(running_program.Use)) }
---: RunningProgram_ask_to_end = { does = "running_program.RunningProgram.ask_to_end", on = running_program.RunningProgram, result = Optional(results.Result(results.Nothing)) }
---: RunningProgram_end_now = { does = "running_program.RunningProgram.end_now", on = running_program.RunningProgram, result = Optional(results.Result(results.Nothing)) }
+--: RunningProgram_ask_to_end = { does = "running_program.RunningProgram.ask_to_end", on = running_program.RunningProgram, result = Optional(results.Result(results.NoValue)) }
+--: RunningProgram_end_now = { does = "running_program.RunningProgram.end_now", on = running_program.RunningProgram, result = Optional(results.Result(results.NoValue)) }
 --: RunningPrograms_list = { does = "running_program.RunningPrograms.list", on = running_program.RunningPrograms, result = Optional(results.Result(List(running_program.RunningProgram))) }
 --: Call = OneOf(Pausing_pause, Pausing_go_on, RunningProgram_find_state, RunningProgram_measure, RunningProgram_ask_to_end, RunningProgram_end_now, RunningPrograms_list)
---: Watcher = { began = watching.Began(Call) }
+--: Watcher = { began = watching.CallStartedCallback(Call) }
 --: Visitor = { Pausing = Optional(Function({ running_program.Pausing }, {})), RunningProgram = Optional(Function({ running_program.RunningProgram }, {})), RunningPrograms = Optional(Function({ running_program.RunningPrograms }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
@@ -22,8 +22,8 @@ local RunningPrograms_originals = weak_map() --: is(RunningPrograms_originals, M
 
 function kinds.State(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(running_program.State, running_program.State))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(running_program.State, running_program.State))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.State(value)
 	--: is(value, running_program.State)
@@ -33,8 +33,8 @@ end
 
 function kinds.Use(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(running_program.Use, running_program.Use))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(running_program.Use, running_program.Use))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Use(value)
 	--: is(value, running_program.Use)
@@ -44,7 +44,7 @@ end
 
 function kinds.Pausing(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(running_program.Pausing, running_program.Pausing))
+	--: returns(watching.ValueWrapper(running_program.Pausing, running_program.Pausing))
 	local function unwrap(value)
 		--: is(value, running_program.Pausing)
 		--: returns(running_program.Pausing)
@@ -58,11 +58,11 @@ function kinds.Pausing(watcher)
 		local kept = {} --: is(kept, List(running_program.Pausing))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			pause = watching.called(own_pause, watching.nothing, watcher.began, function(result)
+			pause = watching.wrap_async_function(own_pause, watching.no_value, watcher.began, function(result)
 				local call = { does = "running_program.Pausing.pause", on = on(), result = result } --: is(call, Pausing_pause)
 				return call
 			end),
-			go_on = watching.called(own_go_on, watching.nothing, watcher.began, function(result)
+			go_on = watching.wrap_async_function(own_go_on, watching.no_value, watcher.began, function(result)
 				local call = { does = "running_program.Pausing.go_on", on = on(), result = result } --: is(call, Pausing_go_on)
 				return call
 			end),
@@ -71,7 +71,7 @@ function kinds.Pausing(watcher)
 		Pausing_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Pausing(_)
 	--: is(_, running_program.Pausing)
@@ -88,7 +88,7 @@ end
 
 function kinds.RunningProgram(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(running_program.RunningProgram, running_program.RunningProgram))
+	--: returns(watching.ValueWrapper(running_program.RunningProgram, running_program.RunningProgram))
 	local function unwrap(value)
 		--: is(value, running_program.RunningProgram)
 		--: returns(running_program.RunningProgram)
@@ -107,20 +107,20 @@ function kinds.RunningProgram(watcher)
 			name = value.name,
 			command = value.command,
 			started_at_unix_seconds = value.started_at_unix_seconds,
-			find_state = watching.called(own_find_state, kinds.State(watcher), watcher.began, function(result)
+			find_state = watching.wrap_async_function(own_find_state, kinds.State(watcher), watcher.began, function(result)
 				local call = { does = "running_program.RunningProgram.find_state", on = on(), result = result } --: is(call, RunningProgram_find_state)
 				return call
 			end),
-			measure = watching.called(own_measure, kinds.Use(watcher), watcher.began, function(result)
+			measure = watching.wrap_async_function(own_measure, kinds.Use(watcher), watcher.began, function(result)
 				local call = { does = "running_program.RunningProgram.measure", on = on(), result = result } --: is(call, RunningProgram_measure)
 				return call
 			end),
 			pausing = watching.optional(kinds.Pausing(watcher)).wrap(value.pausing),
-			ask_to_end = watching.called(own_ask_to_end, watching.nothing, watcher.began, function(result)
+			ask_to_end = watching.wrap_async_function(own_ask_to_end, watching.no_value, watcher.began, function(result)
 				local call = { does = "running_program.RunningProgram.ask_to_end", on = on(), result = result } --: is(call, RunningProgram_ask_to_end)
 				return call
 			end),
-			end_now = watching.called(own_end_now, watching.nothing, watcher.began, function(result)
+			end_now = watching.wrap_async_function(own_end_now, watching.no_value, watcher.began, function(result)
 				local call = { does = "running_program.RunningProgram.end_now", on = on(), result = result } --: is(call, RunningProgram_end_now)
 				return call
 			end),
@@ -130,7 +130,7 @@ function kinds.RunningProgram(watcher)
 		RunningProgram_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.RunningProgram(value)
 	--: is(value, running_program.RunningProgram)
@@ -148,7 +148,7 @@ end
 
 function kinds.RunningPrograms(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(running_program.RunningPrograms, running_program.RunningPrograms))
+	--: returns(watching.ValueWrapper(running_program.RunningPrograms, running_program.RunningPrograms))
 	local function unwrap(value)
 		--: is(value, running_program.RunningPrograms)
 		--: returns(running_program.RunningPrograms)
@@ -161,7 +161,7 @@ function kinds.RunningPrograms(watcher)
 		local kept = {} --: is(kept, List(running_program.RunningPrograms))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			list = watching.called(own_list, watching.list(kinds.RunningProgram(watcher)), watcher.began, function(result)
+			list = watching.wrap_async_function(own_list, watching.list(kinds.RunningProgram(watcher)), watcher.began, function(result)
 				local call = { does = "running_program.RunningPrograms.list", on = on(), result = result } --: is(call, RunningPrograms_list)
 				return call
 			end),
@@ -170,7 +170,7 @@ function kinds.RunningPrograms(watcher)
 		RunningPrograms_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.RunningPrograms(_)
 	--: is(_, running_program.RunningPrograms)

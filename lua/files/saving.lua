@@ -17,14 +17,14 @@ local streams = require("net.streams")
 local telling = require("finding.telling")
 local works = require("files.saving_work")
 
---: Done = Function({ Boolean, Optional(String) }, {})
---: Writer = { add = Function({ String }, {}), settled = Function({ Function({ Boolean }, {}) }, {}), close = Function({}, {}) }
---: Options = { start = companions.Start, files = on_disk.Files, memory = memories.Memory, wait = Function({ Number }, { Boolean }), log = Function({ String }, {}), told_failing = Optional(Function({ String, Boolean }, {})) }
---: Saving = { replace = Function({ String, String, Done }, {}), begin = Function({ String, Function({ String }, {}) }, { Writer }), remove = Function({ String }, {}), read = Function({ String }, { Optional(String) }),
---:   part = Function({ String, Number, Number }, { Optional(String) }), waiting = Function({}, { Number }), finish = Function({}, {}) }
+--: SaveCallback = Function({ Boolean, Optional(String) }, {})
+--: Writer = { append = Function({ String }, {}), call_when_written = Function({ Function({ Boolean }, {}) }, {}), close = Function({}, {}) }
+--: Options = { start = companions.StartWorkerProcess, files = on_disk.Files, memory = memories.Memory, wait = Function({ Number }, { Boolean }), log = Function({ String }, {}), on_write_failure_changed = Optional(Function({ String, Boolean }, {})) }
+--: Saving = { replace = Function({ String, String, SaveCallback }, {}), create_file_writer = Function({ String, Function({ String }, {}) }, { Writer }), remove = Function({ String }, {}), read = Function({ String }, { Optional(String) }),
+--:   read_range = Function({ String, Number, Number }, { Optional(String) }), get_unsaved_byte_count = Function({}, { Number }), finish = Function({}, {}) }
 --: Order = { words = List(String), bytes = Number, done = Function({ String }, {}), after = List(Function({}, {})) }
 -- following: what is to be there next. done: whoever waits for it.
---: Replacing = { bytes = String, following = Optional({ bytes = String, done = List(Done) }) }
+--: Replacing = { bytes = String, following = Optional({ bytes = String, done = List(SaveCallback) }) }
 --: Piece = { at = Number, text = String }
 -- A file that is written in parts. size: with everything in `pieces`, which isn't confirmed yet. saved: how much of it is.
 --: Growing = { size = Number, saved = Number, pieces = List(Piece), first = Number, why = Optional(String), is_closed = Boolean, is_removed = Boolean }
@@ -91,12 +91,12 @@ return function(o)
 			return
 		end
 		local read, mine = telling.reader(), nil --: is(mine, Optional(streams.Link))
-		mine = streams.link(stream, { got = function(data)
+		mine = streams.link(stream, { on_data = function(data)
 			for _, message in ipairs(read(data)) do
 				lost = 0
 				answered(telling.unpacked(message)[1] or "")
 			end
-		end, ended = function(why_ended)
+		end, on_ended = function(why_ended)
 			if link ~= mine then return end
 			link, lost = nil, lost + 1
 			o.log("The process that saves files has ended: " .. why_ended)
@@ -132,11 +132,11 @@ return function(o)
 		--: returns()
 		if (failing[path] or false) == is_failing then return end
 		failing[path] = is_failing or nil
-		local told = o.told_failing
+		local told = o.on_write_failure_changed
 		if told then told(path, is_failing) end
 	end
 	local function replace_now(path, bytes, done)
-		--: is(path, String); is(bytes, String); is(done, List(Done))
+		--: is(path, String); is(bytes, String); is(done, List(SaveCallback))
 		--: returns()
 		local own = { bytes = bytes, following = nil } --: is(own, Replacing)
 		replacing[path] = own
@@ -181,14 +181,14 @@ return function(o)
 	local out = { replace = function(path, bytes, done)
 		local own = replacing[path]
 		if not own then return replace_now(path, bytes, { done }) end
-		local all = own.following and own.following.done or {} --: is(all, List(Done))
+		local all = own.following and own.following.done or {} --: is(all, List(SaveCallback))
 		all[#all + 1] = done
 		own.following = { bytes = bytes, done = all }
 	end, read = function(path)
 		local own = replacing[path]
 		if own then return own.following and own.following.bytes or own.bytes end
 		return (o.files.read_file(path))
-	end, part = part, waiting = function() return waiting end, remove = function(path)
+	end, read_range = part, get_unsaved_byte_count = function() return waiting end, remove = function(path)
 		local own = { size = 0, saved = -1, pieces = {}, first = 1, why = nil, is_closed = true, is_removed = true } --: is(own, Growing)
 		growing[path] = own
 		ask({ "remove", path }, function()
@@ -196,7 +196,7 @@ return function(o)
 			own.saved = 0
 			let_go(path, own)
 		end)
-	end, begin = function(path, failed)
+	end, create_file_writer = function(path, failed)
 		-- saved: -1 until the file is there.
 		local own = { size = 0, saved = -1, pieces = {}, first = 1, why = nil, is_closed = false, is_removed = false } --: is(own, Growing)
 		growing[path] = own
@@ -222,12 +222,12 @@ return function(o)
 			end
 		end
 		ask({ "begin", path }, done(0))
-		return { add = function(text)
+		return { append = function(text)
 			if text == "" or own.why then return end
 			local at = own.size
 			own.pieces[#own.pieces + 1], own.size = { at = at, text = text }, at + #text
 			ask({ "write", path, ("%.0f"):format(at), text }, done(own.size))
-		end, settled = function(f)
+		end, call_when_written = function(f)
 			local order = orders[last]
 			if first > last or not order then return f(own.why == nil) end
 			order.after[#order.after + 1] = function() f(own.why == nil) end

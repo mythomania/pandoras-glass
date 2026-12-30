@@ -261,7 +261,7 @@ function Query:run(values)
 	if ask(self, values) then stop(self, false) end
 end
 
-function Query:one(values)
+function Query:read_first_row(values)
 	--: is(values, List(Value))
 	--: returns(Boolean)
 	local found = ask(self, values)
@@ -269,7 +269,7 @@ function Query:one(values)
 	return found
 end
 
-function Query:each(values, f)
+function Query:for_each_row(values, f)
 	--: is(values, List(Value))
 	--: is(f, Function({}, { Optional(Boolean) }))
 	--: returns()

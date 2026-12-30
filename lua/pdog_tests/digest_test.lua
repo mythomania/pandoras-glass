@@ -14,7 +14,7 @@ function T.pieces_give_what_the_whole_gives()
 			for at = 1, size, piece do
 				local part = text:sub(at, at + piece - 1)
 				local bytes = memory.Bytes(#part)
-				bytes:put(0, part)
+				bytes:write_string(0, part)
 				one.add(bytes, #part)
 			end
 			eq(hash.hex(one.finish()), hash.hex(hash.sha256(text)), tostring(size))

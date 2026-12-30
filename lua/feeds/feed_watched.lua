@@ -11,16 +11,16 @@ local folder_watched = require("folders.folder_watched")
 
 --: Place = OneOf("About.text", "Entry.text", "File.read", "File.read_part", "File.replace", "NewFile.content", "NewFileWriting.write", "Text.text", "TextHas.text", "TextIs.text", "UnreadText.read", "Writing.write")
 --: About = { title = String, text = watching.Content, page_address = String }
---: Entry = { key = String, title = String, text = watching.Content, page_address = String, authors = List(String), tags = List(String), published_at_unix_seconds = Optional(Number), list_media = Function({ results.Told(List(feed.Medium)) }, { results.Running }) }
---: Medium_save = { does = "feed.Medium.save", on = feed.Medium, given = folder.NewPlace, result = Optional(results.Result(folder.PlacedFile)) }
+--: Entry = { key = String, title = String, text = watching.Content, page_address = String, authors = List(String), tags = List(String), published_at_unix_seconds = Optional(Number), list_media = Function({ results.ResultCallback(List(feed.Medium)) }, { results.Operation }) }
+--: Medium_save = { does = "feed.Medium.save", on = feed.Medium, given = folder.EntryDestination, result = Optional(results.Result(folder.PlacedFile)) }
 --: Entry_list_media = { does = "feed.Entry.list_media", on = Entry, result = Optional(results.Result(List(feed.Medium))) }
 --: Feed_read_about = { does = "feed.Feed.read_about", on = feed.Feed, result = Optional(results.Result(About)) }
---: Feed_list_entries = { does = "feed.Feed.list_entries", on = feed.Feed, part = Number, result = Optional(results.Result(watching.SomeOf(Entry))) }
+--: Feed_list_entries = { does = "feed.Feed.list_entries", on = feed.Feed, part = Number, result = Optional(results.Result(watching.ObservedListPage(Entry))) }
 --: Feed_find_one = { does = "feed.Feed.find_one", on = feed.Feed, given = String, result = Optional(results.Result(Optional(Entry))) }
---: Feed_follow_new_entries = { does = "feed.Feed.follow_new_entries", on = feed.Feed, heard = Optional(watching.Heard(Entry)) }
+--: Feed_follow_new_entries = { does = "feed.Feed.follow_new_entries", on = feed.Feed, heard = Optional(watching.SubscriptionEvent(Entry)) }
 --: Call = OneOf(Medium_save, Entry_list_media, Feed_read_about, Feed_list_entries, Feed_find_one, Feed_follow_new_entries, property_watched.Call, file_watched.Writing_write, file_watched.Writing_finish, file_watched.Writing_give_up, file_watched.File_read, file_watched.File_read_part, file_watched.File_replace, file_watched.File_replace_in_pieces, file_watched.File_set_is_program, file_watched.File_set_changed_at, file_watched.File_delete_everywhere, file_watched.File_list_properties, file_watched.File_set_property, file_watched.File_add_another_property, file_watched.File_remove_property, folder_watched.NewFileWriting_write, folder_watched.NewFileWriting_finish, folder_watched.NewFileWriting_give_up, folder_watched.PlacedFile_remove, folder_watched.PlacedFile_rename, folder_watched.PlacedFile_move_to, folder_watched.PlacedFile_make_separate, folder_watched.Folder_list, folder_watched.Folder_find_one, folder_watched.Folder_add_file, folder_watched.Folder_add_file_in_pieces, folder_watched.Folder_add_same_file, folder_watched.Folder_add_folder, folder_watched.Folder_add_link, folder_watched.Folder_follow_changes, folder_watched.Subfolder_remove_if_empty, folder_watched.Subfolder_rename, folder_watched.Subfolder_move_to, folder_watched.Subfolder_list, folder_watched.Subfolder_find_one, folder_watched.Subfolder_add_file, folder_watched.Subfolder_add_file_in_pieces, folder_watched.Subfolder_add_same_file, folder_watched.Subfolder_add_folder, folder_watched.Subfolder_add_link, folder_watched.Subfolder_follow_changes, folder_watched.Link_remove, folder_watched.Other_remove, folder_watched.InAnother_remove_if_empty, folder_watched.InAnother_rename, folder_watched.InAnother_move_to)
---: Watcher = { began = watching.Began(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
---: Visitor = { Medium = Optional(Function({ feed.Medium }, {})), Entry = Optional(Function({ Entry }, {})), Feed = Optional(Function({ feed.Feed }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), Writing = Optional(Function({ file.Writing }, {})), File = Optional(Function({ file.File }, {})), NewFileWriting = Optional(Function({ folder.NewFileWriting }, {})), PlacedFile = Optional(Function({ folder.PlacedFile }, {})), Folder = Optional(Function({ folder.Folder }, {})), Subfolder = Optional(Function({ folder.Subfolder }, {})), Link = Optional(Function({ folder.Link }, {})), Other = Optional(Function({ folder.Other }, {})), InAnother = Optional(Function({ folder.InAnother }, {})) }
+--: Watcher = { began = watching.CallStartedCallback(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
+--: Visitor = { Medium = Optional(Function({ feed.Medium }, {})), Entry = Optional(Function({ Entry }, {})), Feed = Optional(Function({ feed.Feed }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), Writing = Optional(Function({ file.Writing }, {})), File = Optional(Function({ file.File }, {})), NewFileWriting = Optional(Function({ folder.NewFileWriting }, {})), PlacedFile = Optional(Function({ folder.PlacedFile }, {})), Folder = Optional(Function({ folder.Folder }, {})), Subfolder = Optional(Function({ folder.Subfolder }, {})), Link = Optional(Function({ folder.Link }, {})), Other = Optional(Function({ folder.OtherEntry }, {})), InAnother = Optional(Function({ folder.SubfolderOnlyFields }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
 -- What each wrapped one was, for when it's given back.
@@ -70,14 +70,14 @@ local function folder_visitor(visitor)
 	return { UnreadText = visitor.UnreadText, Writing = visitor.Writing, File = visitor.File, NewFileWriting = visitor.NewFileWriting, PlacedFile = visitor.PlacedFile, Folder = visitor.Folder, Subfolder = visitor.Subfolder, Link = visitor.Link, Other = visitor.Other, InAnother = visitor.InAnother }
 end
 local function walk_folder_NewPlace(value, visitor)
-	--: is(value, folder.NewPlace)
+	--: is(value, folder.EntryDestination)
 	--: is(visitor, Visitor)
 	--: returns()
 	folder_watched.walks.NewPlace(value, folder_visitor(visitor))
 end
 local function kind_folder_NewPlace(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(folder.NewPlace, folder.NewPlace))
+	--: returns(watching.ValueWrapper(folder.EntryDestination, folder.EntryDestination))
 	return folder_watched.kinds.NewPlace(folder_watcher(watcher))
 end
 local function walk_folder_PlacedFile(value, visitor)
@@ -88,20 +88,20 @@ local function walk_folder_PlacedFile(value, visitor)
 end
 local function kind_folder_PlacedFile(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(folder.PlacedFile, folder.PlacedFile))
+	--: returns(watching.ValueWrapper(folder.PlacedFile, folder.PlacedFile))
 	return folder_watched.kinds.PlacedFile(folder_watcher(watcher))
 end
 
 function kinds.About(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(feed.About, About))
+	--: returns(watching.ValueWrapper(feed.About, About))
 	local function note(value)
 		--: is(value, feed.About)
 		--: returns(About)
-		local own = { title = value.title, text = watching.content(keeps(watcher, "About.text")).note(value.text), page_address = value.page_address } --: is(own, About)
+		local own = { title = value.title, text = watching.content(keeps(watcher, "About.text")).create_observed_value(value.text), page_address = value.page_address } --: is(own, About)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.About(value)
 	--: is(value, About)
@@ -111,8 +111,8 @@ end
 
 function kinds.MediumType(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(feed.MediumType, feed.MediumType))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(feed.MediumType, feed.MediumType))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.MediumType(value)
 	--: is(value, feed.MediumType)
@@ -122,7 +122,7 @@ end
 
 function kinds.Medium(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(feed.Medium, feed.Medium))
+	--: returns(watching.ValueWrapper(feed.Medium, feed.Medium))
 	local function unwrap(value)
 		--: is(value, feed.Medium)
 		--: returns(feed.Medium)
@@ -142,8 +142,8 @@ function kinds.Medium(watcher)
 			seconds = value.seconds,
 			height_pixels = value.height_pixels,
 			save = function(given, told)
-			local given_noted = kind_folder_NewPlace(watcher).note(given)
-			return watching.called(function(own_told) return own_save(kind_folder_NewPlace(watcher).unwrap(given), own_told) end, kind_folder_PlacedFile(watcher), watcher.began, function(result)
+			local given_noted = kind_folder_NewPlace(watcher).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_save(kind_folder_NewPlace(watcher).unwrap(given), own_told) end, kind_folder_PlacedFile(watcher), watcher.began, function(result)
 				local call = { does = "feed.Medium.save", on = on(), given = given_noted, result = result } --: is(call, Medium_save)
 				return call
 			end)(told)
@@ -153,7 +153,7 @@ function kinds.Medium(watcher)
 		Medium_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Medium(value)
 	--: is(value, feed.Medium)
@@ -170,11 +170,11 @@ end
 
 function kinds.Entry(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(feed.Entry, Entry))
+	--: returns(watching.ValueWrapper(feed.Entry, Entry))
 	local function note(value)
 		--: is(value, feed.Entry)
 		--: returns(Entry)
-		local own = { key = value.key, title = value.title, text = watching.content(keeps(watcher, "Entry.text")).note(value.text), page_address = value.page_address, authors = value.authors, tags = value.tags, published_at_unix_seconds = value.published_at_unix_seconds, list_media = value.list_media } --: is(own, Entry)
+		local own = { key = value.key, title = value.title, text = watching.content(keeps(watcher, "Entry.text")).create_observed_value(value.text), page_address = value.page_address, authors = value.authors, tags = value.tags, published_at_unix_seconds = value.published_at_unix_seconds, list_media = value.list_media } --: is(own, Entry)
 		if keeps(watcher, "Entry.text") then Entry_whole[own] = value end
 		return own
 	end
@@ -197,7 +197,7 @@ function kinds.Entry(watcher)
 			authors = value.authors,
 			tags = value.tags,
 			published_at_unix_seconds = value.published_at_unix_seconds,
-			list_media = watching.called(own_list_media, watching.list(kinds.Medium(watcher)), watcher.began, function(result)
+			list_media = watching.wrap_async_function(own_list_media, watching.list(kinds.Medium(watcher)), watcher.began, function(result)
 				local call = { does = "feed.Entry.list_media", on = on(), result = result } --: is(call, Entry_list_media)
 				return call
 			end),
@@ -206,7 +206,7 @@ function kinds.Entry(watcher)
 		Entry_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
 end
 function texts.Entry(value)
 	--: is(value, Entry)
@@ -223,7 +223,7 @@ end
 
 function kinds.Feed(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(feed.Feed, feed.Feed))
+	--: returns(watching.ValueWrapper(feed.Feed, feed.Feed))
 	local function unwrap(value)
 		--: is(value, feed.Feed)
 		--: returns(feed.Feed)
@@ -239,22 +239,22 @@ function kinds.Feed(watcher)
 		local kept = {} --: is(kept, List(feed.Feed))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			read_about = watching.called(own_read_about, kinds.About(watcher), watcher.began, function(result)
+			read_about = watching.wrap_async_function(own_read_about, kinds.About(watcher), watcher.began, function(result)
 				local call = { does = "feed.Feed.read_about", on = on(), result = result } --: is(call, Feed_read_about)
 				return call
 			end),
-			list_entries = watching.listed(own_list_entries, kinds.Entry(watcher), watcher.began, function(part, result)
+			list_entries = watching.wrap_list_function(own_list_entries, kinds.Entry(watcher), watcher.began, function(part, result)
 				local call = { does = "feed.Feed.list_entries", on = on(), part = part, result = result } --: is(call, Feed_list_entries)
 				return call
 			end, 1),
 			find_one = function(given, told)
-			local given_noted = watching.text.note(given)
-			return watching.called(function(own_told) return own_find_one(watching.text.unwrap(given), own_told) end, watching.optional(kinds.Entry(watcher)), watcher.began, function(result)
+			local given_noted = watching.text.create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_find_one(watching.text.unwrap(given), own_told) end, watching.optional(kinds.Entry(watcher)), watcher.began, function(result)
 				local call = { does = "feed.Feed.find_one", on = on(), given = given_noted, result = result } --: is(call, Feed_find_one)
 				return call
 			end)(told)
 		end,
-			follow_new_entries = watching.followed(own_follow_new_entries, kinds.Entry(watcher), watcher.began, function(heard)
+			follow_new_entries = watching.observe_subscription(own_follow_new_entries, kinds.Entry(watcher), watcher.began, function(heard)
 				local call = { does = "feed.Feed.follow_new_entries", on = on(), heard = heard } --: is(call, Feed_follow_new_entries)
 				return call
 			end),
@@ -263,7 +263,7 @@ function kinds.Feed(watcher)
 		Feed_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Feed(_)
 	--: is(_, feed.Feed)

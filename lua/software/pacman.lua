@@ -11,7 +11,7 @@ local results = require("results")
 local sources = require("software.source")
 
 --: Options = {
---:   tools = results.Tools,
+--:   event_loop = results.EventLoop,
 --:   disk = sources.Disk,
 --:   root = String,
 --:   database = String,
@@ -47,20 +47,20 @@ return function(o)
 	end
 
 	local function read()
-		--: returns(Optional(List(sources.Package)), List(results.Loss), Optional(String))
+		--: returns(Optional(List(sources.Package)), List(results.DataLoss), Optional(String))
 		local names = disk.list(place)
 		if not names then return nil, {}, "can't read " .. place end
 		local all, read_all, by_name, losses = {}, {}, {}, {}
-		--: is(all, List(sources.Package)); is(read_all, List(Map(String, List(String)))); is(by_name, Map(String, String)); is(losses, List(results.Loss))
+		--: is(all, List(sources.Package)); is(read_all, List(Map(String, List(String)))); is(by_name, Map(String, String)); is(losses, List(results.DataLoss))
 		folders = {}
 		table.sort(names)
 		for _, folder in ipairs(names) do
-			if disk.kind(place .. "/" .. folder) ~= "dir" then continue end
+			if disk.find_file_type(place .. "/" .. folder) ~= "dir" then continue end
 			local text = disk.read_file(place .. "/" .. folder .. "/desc")
 			local one = text and sections(text)
 			local name = one and first(one, "NAME")
 			if not one or not name then
-				losses[#losses + 1] = { what = folder, content = nil, why = "it has no readable desc file", since_unix_seconds = nil }
+				losses[#losses + 1] = { lost_item_description = folder, content = nil, reason = "it has no readable desc file", since_unix_seconds = nil }
 				continue
 			end
 			local reason = first(one, "REASON")
@@ -87,10 +87,10 @@ return function(o)
 	end
 
 	local own = { id = "pacman", name = "pacman", list = function(told)
-		--: is(told, results.Told(results.WithLosses(List(sources.Package))))
+		--: is(told, results.ResultCallback(results.WithDataLosses(List(sources.Package))))
 		local all, losses, why = read()
-		if not all then return results.later(o.tools, told, results.failed(why or "")) end
-		return results.later(o.tools, told, results.with_losses(all, losses))
+		if not all then return results.deliver_later(o.event_loop, told, results.failed(why or "")) end
+		return results.deliver_later(o.event_loop, told, results.with_losses(all, losses))
 	end, find_owner = function(path)
 		--: is(path, String)
 		local known = owners

@@ -22,7 +22,7 @@ local M = {}
 
 function M.connect(tools, reach, about, options)
 	--: is(tools, Tools)
-	--: is(reach, streams.Reach)
+	--: is(reach, streams.Connector)
 	--: is(about, services.Service)
 	--: is(options, Options)
 	--: returns(services.Connection)
@@ -48,15 +48,15 @@ function M.connect(tools, reach, about, options)
 			if not stream then return lose(why or "it can't be reached") end
 			local push = nil
 			--: is(push, Optional(Function({ String }, {})))
-			local own = streams.link(stream, { got = function(bytes)
+			local own = streams.link(stream, { on_data = function(bytes)
 				local take = push
 				if not take then return end
 				if not pcall(function() take(bytes) end) then lose("it said what isn't JSON-RPC") end
-			end, ended = lose })
+			end, on_ended = lose })
 			local made = rpc.peer(function(text) own:send(text .. "\n") end, options.hear, options.answer, options.answer_slowly)
 			push = rpc.lines(function(line)
 				--: is(line, String)
-				if link == own then made.got(line) end
+				if link == own then made.handle_message(line) end
 			end)
 			link, peer = own, made
 			options.begin(made, function(problem)
@@ -69,33 +69,33 @@ function M.connect(tools, reach, about, options)
 			end)
 		end)
 	end
-	return { about = about, call = function(name, arguments, hearing)
+	return { service_description = about, call = function(name, arguments, hearing)
 		local id, is_over, was_sent, asked = count + 1, false, false, nil
 		--: is(asked, Optional(Number))
 		count = id
 		local function ended(outcome)
-			--: is(outcome, services.Outcome)
+			--: is(outcome, services.CallOutcome)
 			--: returns()
 			if is_over then return end
 			is_over = true
 			waiting[id] = nil
-			hearing.ended(outcome)
+			hearing.on_ended(outcome)
 		end
-		local problems = services.checked(about, name, arguments)
+		local problems = services.check_arguments(about, name, arguments)
 		if problems or is_closed then
-			tools.wake(function() ended(problems and { is = "wrong", problems = problems } or { is = "not now", why = "the connection was closed" }) end, tools.now_ms())
+			tools.wake(function() ended(problems and { is = "wrong", problems = problems } or { is = "not now", error_message = "the connection was closed" }) end, tools.now_ms())
 		else
 			local function send(own, why)
 				--: is(own, Optional(rpc.Peer))
 				--: is(why, String)
 				--: returns()
 				if is_over then return end
-				if not own then return ended({ is = "not now", why = why }) end
+				if not own then return ended({ is = "not now", error_message = why }) end
 				was_sent = true
 				asked = own.ask(name, arguments, function(value, failure)
-					if failure then ended({ is = "refused", code = ("%d"):format(failure.code), why = failure.message, value = failure.data })
+					if failure then ended({ is = "refused", code = ("%d"):format(failure.code), error_message = failure.message, value = failure.data })
 					elseif value ~= nil then ended({ is = "answer", value = value, notes = {} })
-					else ended({ is = "unclear", why = "the connection broke off" }) end
+					else ended({ is = "unclear", error_message = "the connection broke off" }) end
 				end)
 			end
 			local own = peer
@@ -104,7 +104,7 @@ function M.connect(tools, reach, about, options)
 				tools.wake(open, tools.now_ms())
 			end
 		end
-		return { stop = function()
+		return { cancel = function()
 			local own, number = peer, asked
 			if own and number then own.forget(number) end
 			ended({ is = "stopped", was_sent = was_sent })

@@ -7,9 +7,9 @@
 -- pdog.coloring_texts has it.
 local results = require("results")
 
---: local Running = results.Running
---: What = { language = String, around = Optional(String), text = results.Content(String) }
---: Colors = { names = List(String), places = List(Number) }
---: TextColors = { read = results.ReadOnly(Function({ What, results.Told(Colors) }, { Running })), outline = results.ReadOnly(Function({ What, results.Told(Colors) }, { Running })) }
+--: local Running = results.Operation
+--: TextAnalysisRequest = { language = String, host_language = Optional(String), text = results.Content(String) }
+--: Colors = { names = List(String), token_ranges = List(Number) }
+--: TextColors = { read = results.ReadOnly(Function({ TextAnalysisRequest, results.ResultCallback(Colors) }, { Running })), outline = results.ReadOnly(Function({ TextAnalysisRequest, results.ResultCallback(Colors) }, { Running })) }
 
 return {}

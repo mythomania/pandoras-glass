@@ -23,9 +23,9 @@ local memories = require("bind.memory")
 
 local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 
---: Format = { w = Number, h = Number, depth = Number, shift = Number, step = Number, shift_x = Number, shift_y = Number, siting_x = Number, siting_y = Number,
+--: Format = { w = Number, h = Number, depth = Number, shift = Number, chroma_sample_stride = Number, shift_x = Number, shift_y = Number, siting_x = Number, siting_y = Number,
 --:   matrix = Number, is_full = Boolean }
---: Planes = { words = memories.UInt32s, turned = Number, w = Number, h = Number, depth = Number, shift = Number, step = Number, shift_x = Number, shift_y = Number, siting_x = Number, siting_y = Number,
+--: Planes = { sample_data = memories.UInt32s, clockwise_quarter_turns = Number, w = Number, h = Number, depth = Number, shift = Number, chroma_sample_stride = Number, shift_x = Number, shift_y = Number, siting_x = Number, siting_y = Number,
 --:   matrix = Number, is_full = Boolean }
 --: extends(Planes, Format)
 -- bytes: per sample. pitch: from row to row. at_u, at_v: where the chroma planes begin. pitch_color, color_w, color_h: of the chroma planes. size: of all
@@ -48,10 +48,10 @@ function M.layout(p)
 	--: returns(Layout)
 	local bytes = p.depth + p.shift > 8 and 2 or 1
 	local w, h = ceil(p.w / 2 ^ p.shift_x), ceil(p.h / 2 ^ p.shift_y)
-	local pitch, color = p.w * bytes, w * bytes * p.step
+	local pitch, color = p.w * bytes, w * bytes * p.chroma_sample_stride
 	local at_u = pitch * p.h
-	return { bytes = bytes, pitch = pitch, at_u = at_u, at_v = p.step == 2 and at_u + bytes or at_u + color * h, pitch_color = color, color_w = w, color_h = h,
-		size = at_u + color * h * (p.step == 2 and 1 or 2) }
+	return { bytes = bytes, pitch = pitch, at_u = at_u, at_v = p.chroma_sample_stride == 2 and at_u + bytes or at_u + color * h, pitch_color = color, color_w = w, color_h = h,
+		size = at_u + color * h * (p.chroma_sample_stride == 2 and 1 or 2) }
 end
 
 -- The fields in the order in which pack writes them, with the smallest and the largest value.
@@ -62,7 +62,7 @@ function M.pack(p)
 	--: is(p, Format)
 	--: returns(Number, Number)
 	local format = 0
-	for index, value in ipairs({ p.depth, p.shift, p.step, p.shift_x, p.shift_y, p.siting_x, p.siting_y, p.matrix, p.is_full and 1 or 0 }) do
+	for index, value in ipairs({ p.depth, p.shift, p.chroma_sample_stride, p.shift_x, p.shift_y, p.siting_x, p.siting_y, p.matrix, p.is_full and 1 or 0 }) do
 		format = format + value * 32 ^ (index - 1)
 	end
 	return format, p.w * 2 ^ 16 + p.h
@@ -81,7 +81,7 @@ function M.unpack(format, size)
 	if format < 0 or format >= 32 ^ #FIELDS or w < 1 or w > M.MOST_SIDE or h < 1 then return nil end
 	local depth, shift = values[1] or 8, values[2] or 0
 	if depth + shift > 16 then return nil end
-	return { w = w, h = h, depth = depth, shift = shift, step = values[3] or 1, shift_x = values[4] or 0, shift_y = values[5] or 0, siting_x = values[6] or 0,
+	return { w = w, h = h, depth = depth, shift = shift, chroma_sample_stride = values[3] or 1, shift_x = values[4] or 0, shift_y = values[5] or 0, siting_x = values[6] or 0,
 		siting_y = values[7] or 0, matrix = values[8] or 1, is_full = values[9] == 1 }
 end
 
@@ -111,14 +111,14 @@ function M.fit(p, ratio)
 	-- The tolerance is for boxes that were rounded to whole pixels.
 	local n = max(1, min(MOST, floor(ratio * 1.005)))
 	local w, h = ceil(p.w / n), ceil(p.h / n)
-	if p.turned % 2 == 1 then return h, w end
+	if p.clockwise_quarter_turns % 2 == 1 then return h, w end
 	return w, h
 end
 
 function M.image(memory, p, across, down)
 	--: is(memory, memories.Memory); is(p, Planes); is(across, Number); is(down, Number)
 	--: returns(Image)
-	local layout, all, bytes = M.layout(p), M.coefficients(p), p.words:bytes()
+	local layout, all, bytes = M.layout(p), M.coefficients(p), p.sample_data:bytes()
 	local wide = layout.bytes == 2
 	local function sample(at)
 		--: is(at, Number)
@@ -127,7 +127,7 @@ function M.image(memory, p, across, down)
 	end
 	local ya, r0, g0, b0 = all[1] or 0, all[4] or 0, all[8] or 0, all[12] or 0
 	local rv, gu, gv, bu = all[3] or 0, all[6] or 0, all[7] or 0, all[10] or 0
-	local w, h, turned = across, down, p.turned
+	local w, h, turned = across, down, p.clockwise_quarter_turns
 	if turned % 2 == 1 then w, h = down, across end
 	local px = memory.UInt32s(w * h)
 	-- Where the first pixel goes, and how far apart neighbors in a row and in a column are.
@@ -140,7 +140,7 @@ function M.image(memory, p, across, down)
 		--: returns(Number)
 		return v <= 0 and 0 or v >= 1 and 255 or floor(v * 255 + 0.5)
 	end
-	local size, wider, higher = layout.bytes * p.step, p.w / w, p.h / h
+	local size, wider, higher = layout.bytes * p.chroma_sample_stride, p.w / w, p.h / h
 	for y = 0, h - 1 do
 		-- Whole pixels, and the nearest chroma sample, which is faster than interpolating.
 		local row = layout.at_u + floor((y + 0.5) * higher / 2 ^ p.shift_y) * layout.pitch_color

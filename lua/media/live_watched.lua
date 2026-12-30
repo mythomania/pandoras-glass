@@ -15,9 +15,9 @@ local sounds_watched = require("media.sounds_watched")
 --: On_picture = { does = "live.On.picture", on = live.On, given = PictureNow }
 --: On_sound = { does = "live.On.sound", on = live.On, given = SoundNow }
 --: On_missed = { does = "live.On.missed", on = live.On, given = live.Missed }
---: Live_follow = { does = "live.Live.follow", on = live.Live, given = live.On, result = Optional(results.Result(results.Nothing)) }
+--: Live_follow = { does = "live.Live.follow", on = live.Live, given = live.On, result = Optional(results.Result(results.NoValue)) }
 --: Call = OneOf(On_picture, On_sound, On_missed, Live_follow, sounds_watched.Call)
---: Watcher = { began = watching.Began(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
+--: Watcher = { began = watching.CallStartedCallback(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
 --: Visitor = { On = Optional(Function({ live.On }, {})), Live = Optional(Function({ live.Live }, {})), SoundSource = Optional(Function({ sounds.SoundSource }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
@@ -40,7 +40,7 @@ local function images_watcher(watcher)
 end
 local function kind_images_Image(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(images.Image, images_watched.Image))
+	--: returns(watching.ValueWrapper(images.Image, images_watched.Image))
 	return images_watched.kinds.Image(images_watcher(watcher))
 end
 
@@ -62,14 +62,14 @@ local function sounds_visitor(visitor)
 end
 local function kind_sounds_Samples(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(sounds.Samples, sounds_watched.Samples))
+	--: returns(watching.ValueWrapper(sounds.Samples, sounds_watched.Samples))
 	return sounds_watched.kinds.Samples(sounds_watcher(watcher))
 end
 
 function kinds.LivePictures(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(live.LivePictures, live.LivePictures))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(live.LivePictures, live.LivePictures))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.LivePictures(value)
 	--: is(value, live.LivePictures)
@@ -79,8 +79,8 @@ end
 
 function kinds.LiveSound(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(live.LiveSound, live.LiveSound))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(live.LiveSound, live.LiveSound))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.LiveSound(value)
 	--: is(value, live.LiveSound)
@@ -90,8 +90,8 @@ end
 
 function kinds.Kind(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(live.Kind, live.Kind))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(live.Kind, live.Kind))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Kind(value)
 	--: is(value, live.Kind)
@@ -101,14 +101,14 @@ end
 
 function kinds.PictureNow(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(live.PictureNow, PictureNow))
+	--: returns(watching.ValueWrapper(live.PictureNow, PictureNow))
 	local function note(value)
 		--: is(value, live.PictureNow)
 		--: returns(PictureNow)
-		local own = { image = kind_images_Image(watcher).note(value.image), at_seconds = value.at_seconds } --: is(own, PictureNow)
+		local own = { image = kind_images_Image(watcher).create_observed_value(value.image), at_seconds = value.at_seconds } --: is(own, PictureNow)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.PictureNow(value)
 	--: is(value, PictureNow)
@@ -118,14 +118,14 @@ end
 
 function kinds.SoundNow(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(live.SoundNow, SoundNow))
+	--: returns(watching.ValueWrapper(live.SoundNow, SoundNow))
 	local function note(value)
 		--: is(value, live.SoundNow)
 		--: returns(SoundNow)
-		local own = { samples = kind_sounds_Samples(watcher).note(value.samples), at_seconds = value.at_seconds } --: is(own, SoundNow)
+		local own = { samples = kind_sounds_Samples(watcher).create_observed_value(value.samples), at_seconds = value.at_seconds } --: is(own, SoundNow)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.SoundNow(value)
 	--: is(value, SoundNow)
@@ -135,8 +135,8 @@ end
 
 function kinds.Missed(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(live.Missed, live.Missed))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(live.Missed, live.Missed))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Missed(value)
 	--: is(value, live.Missed)
@@ -146,7 +146,7 @@ end
 
 function kinds.On(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(live.On, live.On))
+	--: returns(watching.ValueWrapper(live.On, live.On))
 	local function wrap(value)
 		--: is(value, live.On)
 		--: returns(live.On)
@@ -157,19 +157,19 @@ function kinds.On(watcher)
 		local function on() return kept[1] or value end
 		local wrapped = {
 			picture = own_picture and function(given)
-			local given_noted = kinds.PictureNow(watcher).note(given)
+			local given_noted = kinds.PictureNow(watcher).create_observed_value(given)
 			local call = { does = "live.On.picture", on = on(), given = given_noted } --: is(call, On_picture)
 			watcher.began(call)
 			own_picture(kinds.PictureNow(watcher).unwrap(given))
 		end or nil,
 			sound = own_sound and function(given)
-			local given_noted = kinds.SoundNow(watcher).note(given)
+			local given_noted = kinds.SoundNow(watcher).create_observed_value(given)
 			local call = { does = "live.On.sound", on = on(), given = given_noted } --: is(call, On_sound)
 			watcher.began(call)
 			own_sound(kinds.SoundNow(watcher).unwrap(given))
 		end or nil,
 			missed = function(given)
-			local given_noted = kinds.Missed(watcher).note(given)
+			local given_noted = kinds.Missed(watcher).create_observed_value(given)
 			local call = { does = "live.On.missed", on = on(), given = given_noted } --: is(call, On_missed)
 			watcher.began(call)
 			own_missed(kinds.Missed(watcher).unwrap(given))
@@ -179,7 +179,7 @@ function kinds.On(watcher)
 		On_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = wrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = wrap, create_observed_value = function(value) return value end }
 end
 function texts.On(_)
 	--: is(_, live.On)
@@ -196,7 +196,7 @@ end
 
 function kinds.Live(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(live.Live, live.Live))
+	--: returns(watching.ValueWrapper(live.Live, live.Live))
 	local function unwrap(value)
 		--: is(value, live.Live)
 		--: returns(live.Live)
@@ -212,8 +212,8 @@ function kinds.Live(watcher)
 			pictures = value.pictures,
 			sound = value.sound,
 			follow = function(given, told)
-			local given_noted = kinds.On(watcher).note(given)
-			return watching.called(function(own_told) return own_follow(kinds.On(watcher).unwrap(given), own_told) end, watching.nothing, watcher.began, function(result)
+			local given_noted = kinds.On(watcher).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_follow(kinds.On(watcher).unwrap(given), own_told) end, watching.no_value, watcher.began, function(result)
 				local call = { does = "live.Live.follow", on = on(), given = given_noted, result = result } --: is(call, Live_follow)
 				return call
 			end)(told)
@@ -223,7 +223,7 @@ function kinds.Live(watcher)
 		Live_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Live(value)
 	--: is(value, live.Live)

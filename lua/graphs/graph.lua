@@ -27,22 +27,22 @@ local MOST_NAME = 200
 local NODES, LINKS, PORTS, VALUES, GROUPS = 5000, 20000, 500, 500, 1000
 
 -- type: its name also decides the color of the links. value: the index of the node's value that a link to this port replaces, in whose row it is; nil: it has a row of its own.
---: Port = { name = String, type = Optional(String), value = Optional(Number) }
+--: Port = { name = String, data_type = Optional(String), value = Optional(Number) }
 --: Value = { name = Optional(String), text = String }
 -- state: such as "Muted", for the person. pale: it doesn't run. tint: over everything, or nil. x, y: of its body, whose title is above. color: of the title; ground: of the body, 0xffrrggbb.
 --: FoundNode = { id = String, title = String, type = String, x = Optional(Number), y = Optional(Number), w = Optional(Number), h = Optional(Number), is_collapsed = Boolean, state = Optional(String), is_pale = Boolean, tint = Optional(Number), color = Optional(Number), ground = Optional(Number), inputs = List(Port), outputs = List(Port), values = List(Value) }
 -- from, to: IDs. The ports count from 1.
 --: FoundLink = { from = String, from_port = Number, to = String, to_port = Number, type = Optional(String) }
 --: FoundGroup = { title = String, x = Number, y = Number, w = Number, h = Number, color = Optional(Number), size = Optional(Number) }
---: Found = { nodes = List(FoundNode), links = List(FoundLink), groups = List(FoundGroup) }
+--: ParsedGraph = { nodes = List(FoundNode), links = List(FoundLink), groups = List(FoundGroup) }
 -- x, y, w, h: whole units on the plane, with the title.
---: Node = { index = Number, title = String, type = String, x = Number, y = Number, w = Number, h = Number, is_collapsed = Boolean, state = Optional(String), is_pale = Boolean, tint = Optional(Number), color = Optional(Number), ground = Optional(Number), inputs = List(Port), outputs = List(Port), values = List(Value) }
---: Link = { from = Node, from_port = Number, to = Node, to_port = Number, type = Optional(String) }
+--: Node = { index = Number, title = String, node_type = String, x = Number, y = Number, w = Number, h = Number, is_collapsed = Boolean, state = Optional(String), is_pale = Boolean, tint = Optional(Number), color = Optional(Number), ground = Optional(Number), inputs = List(Port), outputs = List(Port), values = List(Value) }
+--: Link = { source_node = Node, from_port = Number, target_node = Node, to_port = Number, type = Optional(String) }
 --: Group = { title = String, x = Number, y = Number, w = Number, h = Number, color = Optional(Number), size = Number }
 --: Ported = { inputs = List(Port), outputs = List(Port) }
 --: extends(Node, Ported); extends(FoundNode, Ported);
 -- left_out: what of the file isn't in it, for the person.
---: Graph = { nodes = List(Node), links = List(Link), groups = List(Group), w = Number, h = Number, left_out = Optional(String) }
+--: Graph = { nodes = List(Node), links = List(Link), groups = List(Group), w = Number, h = Number, omitted_content = Optional(String) }
 --: Row = { value = Number, y = Number, h = Number, is_wrapped = Boolean }
 
 local function is_finite(n)
@@ -81,12 +81,12 @@ local function ports_h(node)
 	return max(own_rows(node.inputs), own_rows(node.outputs)) * PORT + 4
 end
 
-function M.long(value)
+function M.is_multiline(value)
 	--: is(value, Value)
 	--: returns(Boolean)
 	return #value.text > 60 or value.text:find("\n", 1, true) ~= nil
 end
-local is_long = M.long
+local is_long = M.is_multiline
 
 function M.rows(node)
 	--: is(node, Node)
@@ -132,7 +132,7 @@ local function middle_of(all)
 end
 
 function M.new(found)
-	--: is(found, Found)
+	--: is(found, ParsedGraph)
 	--: returns(Graph)
 	local nodes, links, groups, by_id, left_out = {}, {}, {}, {}, {}
 	--: is(nodes, List(Node)); is(links, List(Link)); is(groups, List(Group)); is(by_id, Map(String, Node)); is(left_out, List(String))
@@ -164,7 +164,7 @@ function M.new(found)
 			values = {}
 			for i = 1, VALUES do values[i] = one.values[i] end
 		end
-		local node = { index = index, title = plain(one.title), type = plain(one.type), x = 0, y = 0, w = USUAL_W, h = 0, is_collapsed = one.is_collapsed, state = one.state, is_pale = one.is_pale, tint = one.tint, color = one.color, ground = one.ground,
+		local node = { index = index, title = plain(one.title), node_type = plain(one.type), x = 0, y = 0, w = USUAL_W, h = 0, is_collapsed = one.is_collapsed, state = one.state, is_pale = one.is_pale, tint = one.tint, color = one.color, ground = one.ground,
 			inputs = cut(one.inputs, PORTS), outputs = cut(one.outputs, PORTS), values = values } --: is(node, Node)
 		local w, h, least = one.w, one.h, ports_h(node)
 		if w and w <= MOST_W and is_finite(w) then node.w = floor(max(LEAST_W, w)) end
@@ -191,7 +191,7 @@ function M.new(found)
 		local from, to = one and by_id[one.from], one and by_id[one.to]
 		local output = one and from and from.outputs[one.from_port]
 		if one and from and to and output and to.inputs[one.to_port] then
-			links[#links + 1] = { from = from, from_port = one.from_port, to = to, to_port = one.to_port, type = one.type or output.type }
+			links[#links + 1] = { source_node = from, from_port = one.from_port, target_node = to, to_port = one.to_port, type = one.type or output.data_type }
 		end
 	end
 
@@ -210,10 +210,10 @@ function M.new(found)
 		local spots, edges, at = {}, {}, {} --: is(spots, List(layered.Node)); is(edges, List(layered.Link)); is(at, Map(Node, Number))
 		for i, node in ipairs(loose) do spots[i], at[node] = { x = 0, y = 0, w = node.w, h = node.h }, i end
 		for _, link in ipairs(links) do
-			local from, to = at[link.from], at[link.to]
+			local from, to = at[link.source_node], at[link.target_node]
 			if from and to then edges[#edges + 1] = { from = from, to = to } end
 		end
-		layered.place(spots, edges)
+		layered.assign_positions(spots, edges)
 		for i, node in ipairs(loose) do
 			local spot = spots[i]
 			if spot then node.x, node.y = floor(spot.x) + left, floor(spot.y) + top end
@@ -223,7 +223,7 @@ function M.new(found)
 	if x0 == huge then x0, y0, x1, y1 = 0, 0, 1, 1 end
 	for _, node in ipairs(nodes) do node.x, node.y = node.x - x0 + MARGIN, node.y - y0 + MARGIN end
 	for _, group in ipairs(groups) do group.x, group.y = group.x - x0 + MARGIN, group.y - y0 + MARGIN end
-	return { nodes = nodes, links = links, groups = groups, w = x1 - x0 + 2 * MARGIN, h = y1 - y0 + 2 * MARGIN, left_out = #left_out > 0 and table.concat(left_out, ", ") or nil }
+	return { nodes = nodes, links = links, groups = groups, w = x1 - x0 + 2 * MARGIN, h = y1 - y0 + 2 * MARGIN, omitted_content = #left_out > 0 and table.concat(left_out, ", ") or nil }
 end
 
 return M

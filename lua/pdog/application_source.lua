@@ -10,14 +10,14 @@ local palettes = require("ui.palette")
 local results = require("results")
 local sources = require("pdog.sources")
 
---: Options = { id = String, label = String, scope = List(String), tools = results.Tools, load = Function({}, { applications.Applications }), say = Function({ String }, {}) }
+--: Options = { id = String, label = String, scope = List(String), tools = results.EventLoop, load = Function({}, { applications.Applications }), say = Function({ String }, {}) }
 
 local FRESH_MS = 5 * 60 * 1000
 
 return function(o)
 	--: is(o, Options)
 	local all, index, read_at, reading, waiting, trouble = nil, nil, 0, false, {}, nil --: is(trouble, Optional(String))
-	--: is(all, Optional(applications.Applications)); is(index, Optional(by_pieces.Pieces(applications.Application))); is(waiting, List(Function({}, {})))
+	--: is(all, Optional(applications.Applications)); is(index, Optional(by_pieces.TrigramIndex(applications.Application))); is(waiting, List(Function({}, {})))
 	local function read_again()
 		--: returns()
 		local own = all
@@ -27,12 +27,12 @@ return function(o)
 			reading = false
 			-- If the list can't be read, the one from before stays.
 			local found = nil --: is(found, Optional(List(applications.Application)))
-			if listed.is == "done" then found, trouble = listed.value.value, nil else trouble = "the desktop's menu can't be read: " .. results.why(listed) end
+			if listed.is == "done" then found, trouble = listed.value.value, nil else trouble = "the desktop's menu can't be read: " .. results.error_message_from_result(listed) end
 			if found then
-				local new = by_pieces.new() --: is(new, by_pieces.Pieces(applications.Application))
+				local new = by_pieces.new() --: is(new, by_pieces.TrigramIndex(applications.Application))
 				for _, one in ipairs(found) do
-					local texts = { one.name, one.about } --: is(texts, List(String))
-					for _, word in ipairs(one.words) do texts[#texts + 1] = word end
+					local texts = { one.name, one.description } --: is(texts, List(String))
+					for _, word in ipairs(one.keywords) do texts[#texts + 1] = word end
 					new.add(one, texts)
 				end
 				index, read_at = new, o.tools.now_ms()
@@ -42,7 +42,7 @@ return function(o)
 			for _, go_on in ipairs(some) do go_on() end
 		end)
 	end
-	local made = { id = o.id, label = o.label, scope = o.scope, asked = "always", open = function(_)
+	local made = { id = o.id, label = o.label, scope = o.scope, activation_condition = "always", open = function(_)
 		all = all or o.load()
 		return { ask = function(words, add, ended)
 			--: is(words, String); is(add, Function({ List(sources.Entry) }, {})); is(ended, Function({ Optional(String) }, {}))
@@ -57,9 +57,9 @@ return function(o)
 				local own, out = index, {} --: is(out, List(sources.Entry))
 				if is_stopped then return end
 				for i, one in ipairs(own and own.find(parts) or {}) do
-					local item = { key = one.key, label = one.name, note = (one.about ~= "" and one.about .. " · " or "") .. "App", run = function()
+					local item = { key = one.key, label = one.name, secondary_text = (one.description ~= "" and one.description .. " · " or "") .. "App", run = function()
 						one.start(function(started)
-							local why = started.is ~= "done" and results.why(started) or nil
+							local why = started.is ~= "done" and results.error_message_from_result(started) or nil
 							if why then o.say("Can't start “" .. one.name .. "”: " .. why) end
 						end)
 					end } --: is(item, palettes.Item)
@@ -75,7 +75,7 @@ return function(o)
 			end
 			waiting[#waiting + 1] = answer
 			read_again()
-			return { stop = function() is_stopped = true end }
+			return { cancel = function() is_stopped = true end }
 		end }, nil
 	end } --: is(made, sources.Source)
 	return made

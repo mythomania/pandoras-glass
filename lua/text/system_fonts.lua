@@ -35,7 +35,7 @@ local CACHE_VERSION = 3
 
 --: local File = font_file.File
 --: local Stat = path.Stat
---: Files = { list = Function({ String }, { Optional(List(path.Entry)), Optional(String) }), kind = Function({ String }, { Optional(String) }), stat = Function({ String }, { Optional(Stat), Optional(String) }), realpath = Function({ String }, { Optional(String), Optional(String) }), open = Function({ String }, { Optional(File) }) }
+--: Files = { list = Function({ String }, { Optional(List(path.Entry)), Optional(String) }), find_file_type = Function({ String }, { Optional(String) }), stat = Function({ String }, { Optional(Stat), Optional(String) }), realpath = Function({ String }, { Optional(String), Optional(String) }), open = Function({ String }, { Optional(File) }) }
 --: Cache = { read = Function({}, { Optional(String) }), write = Function({ String }, {}) }
 --: Options = { hb = harfbuzz.M, memory = memories.Memory, files = Files, config = fontconfig.Config, cache = Optional(Cache) }
 
@@ -218,7 +218,7 @@ return function(opts)
 	function Face:has_any(first, last)
 		local r = self.ranges
 		if not r then
-			r = memory.words(self.cover)
+			r = memory.uint32s_from_string(self.cover)
 			self.ranges = r
 		end
 		local lo, hi = 0, #self.cover / 8 - 1
@@ -248,7 +248,7 @@ return function(opts)
 		local data = {}
 		for _, t in ipairs(DESCRIBE) do
 			local one = tables[t]
-			if one and one.size > 0 and one.size < 64 * 1024 * 1024 then data[t] = one:all() end
+			if one and one.size > 0 and one.size < 64 * 1024 * 1024 then data[t] = one:read_all_bytes() end
 		end
 		local face = opts.hb.face_from_tables(data)
 		local font = opts.hb.font(face, face.upem)
@@ -301,7 +301,7 @@ return function(opts)
 		--: is(entry, Directory)
 		for _, e in ipairs(files.list(dir) or {}) do
 			local full = path.join(dir, e.name)
-			local kind = e.kind == "link" and files.kind(full) or e.kind
+			local kind = e.file_type == "link" and files.find_file_type(full) or e.file_type
 			local st = kind == "file" and files.stat(full)
 			if kind == "dir" then
 				entry.subdirs[#entry.subdirs + 1] = e.name
@@ -330,7 +330,7 @@ return function(opts)
 		if visited[real] or not config:accept_filename(dir) then return end
 		visited[real] = true
 		local st = files.stat(dir)
-		if not st or files.kind(dir) ~= "dir" then return end
+		if not st or files.find_file_type(dir) ~= "dir" then return end
 		local entry = known[dir]
 		if not entry or entry.stamp ~= stamp_of(st) then
 			entry = read_directory(dir, stamp_of(st), entry)

@@ -17,15 +17,15 @@
 --     takes_along: the ids of other installed extensions that are removed with it. extension_fixed: why this one can't be changed or removed ("it's managed by Nix"); nil: it can
 local results = require("results")
 
---: local Running = results.Running
---: local Nothing = results.Nothing
+--: local Running = results.Operation
+--: local Nothing = results.NoValue
 --: InstalledExtension = {
 --:   extension_id = String,
 --:   extension_name = String,
 --:   extension_version = Optional(String),
 --:   extension_about = Optional(String),
 --:   extension_folder = Optional(String),
---:   takes_along = List(String),
+--:   also_removed_extension_ids = List(String),
 --:   extension_fixed = Optional(String),
 --: }
 --: InstalledThere = {
@@ -36,13 +36,13 @@ local results = require("results")
 --:   program_id = String,
 --:   app_name = String,
 --:   file_ending = Optional(String),
---:   afterwards = Optional(String),
+--:   activation_notice = Optional(String),
 --:   file_notice = Optional(String),
---:   list_extensions = results.ReadOnly(Function({ results.Told(results.WithLosses(InstalledThere)) }, { Running })),
---:   install_file = Optional(results.Idempotent(Function({ String, results.Told(Nothing) }, { Running }))),
---:   remove_extension = Optional(results.Destructive(Function({ String, results.Told(Nothing) }, { Running }))),
---:   update_extension = Optional(Function({ String, results.Told(Nothing) }, { Running })),
---:   pack_extension = Optional(Function({ InstalledExtension, String, results.Told(Nothing) }, { Running })),
+--:   list_extensions = results.ReadOnly(Function({ results.ResultCallback(results.WithDataLosses(InstalledThere)) }, { Running })),
+--:   install_file = Optional(results.Idempotent(Function({ String, results.ResultCallback(Nothing) }, { Running }))),
+--:   remove_extension = Optional(results.Destructive(Function({ String, results.ResultCallback(Nothing) }, { Running }))),
+--:   update_extension = Optional(Function({ String, results.ResultCallback(Nothing) }, { Running })),
+--:   pack_extension = Optional(Function({ InstalledExtension, String, results.ResultCallback(Nothing) }, { Running })),
 --: }
 
 return {}

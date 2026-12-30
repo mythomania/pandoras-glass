@@ -13,7 +13,7 @@ end
 
 --: Samples = { samples_per_second = Number, channels = Number, count = Number, values = watching.Content }
 --: Call = { does = "sounds.SoundSource.read", on = sounds.SoundSource, given = sounds.Stretch, result = Optional(results.Result(Samples)) }
---: Watcher = { began = watching.Began(Call), keeps_content = Optional(Function({ "Samples.values" }, { Boolean })) }
+--: Watcher = { began = watching.CallStartedCallback(Call), keeps_content = Optional(Function({ "Samples.values" }, { Boolean })) }
 --: Visitor = { SoundSource = Optional(Function({ sounds.SoundSource }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
@@ -35,20 +35,20 @@ local function values_watcher(watcher)
 end
 local function kind_values_Value(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(values.Value, values.Value))
+	--: returns(watching.ValueWrapper(values.Value, values.Value))
 	return values_watched.kinds.Value(values_watcher(watcher))
 end
 
 function kinds.Samples(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(sounds.Samples, Samples))
+	--: returns(watching.ValueWrapper(sounds.Samples, Samples))
 	local function note(value)
 		--: is(value, sounds.Samples)
 		--: returns(Samples)
-		local own = { samples_per_second = value.samples_per_second, channels = value.channels, count = value.count, values = watching.content_in_memory(keeps(watcher, "Samples.values"), bytes_of_Floats).note(value.values) } --: is(own, Samples)
+		local own = { samples_per_second = value.samples_per_second, channels = value.channels, count = value.count, values = watching.content_in_memory(keeps(watcher, "Samples.values"), bytes_of_Floats).create_observed_value(value.values) } --: is(own, Samples)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.Samples(value)
 	--: is(value, Samples)
@@ -58,8 +58,8 @@ end
 
 function kinds.Stretch(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(sounds.Stretch, sounds.Stretch))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(sounds.Stretch, sounds.Stretch))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Stretch(value)
 	--: is(value, sounds.Stretch)
@@ -69,7 +69,7 @@ end
 
 function kinds.SoundSource(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(sounds.SoundSource, sounds.SoundSource))
+	--: returns(watching.ValueWrapper(sounds.SoundSource, sounds.SoundSource))
 	local function unwrap(value)
 		--: is(value, sounds.SoundSource)
 		--: returns(sounds.SoundSource)
@@ -86,8 +86,8 @@ function kinds.SoundSource(watcher)
 			samples_per_second = value.samples_per_second,
 			seconds = value.seconds,
 			read = function(given, told)
-			local given_noted = kinds.Stretch(watcher).note(given)
-			return watching.called(function(own_told) return own_read(kinds.Stretch(watcher).unwrap(given), own_told) end, kinds.Samples(watcher), watcher.began, function(result)
+			local given_noted = kinds.Stretch(watcher).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_read(kinds.Stretch(watcher).unwrap(given), own_told) end, kinds.Samples(watcher), watcher.began, function(result)
 				local call = { does = "sounds.SoundSource.read", on = on(), given = given_noted, result = result } --: is(call, Call)
 				return call
 			end)(told)
@@ -97,7 +97,7 @@ function kinds.SoundSource(watcher)
 		SoundSource_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.SoundSource(value)
 	--: is(value, sounds.SoundSource)
@@ -114,7 +114,7 @@ end
 
 function kinds.Given(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(sounds.Given, sounds.Given))
+	--: returns(watching.ValueWrapper(sounds.Given, sounds.Given))
 	local function unwrap(value)
 		--: is(value, sounds.Given)
 		--: returns(sounds.Given)
@@ -128,7 +128,7 @@ function kinds.Given(watcher)
 			source = kinds.SoundSource(watcher).wrap(value.source),
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Given(value)
 	--: is(value, sounds.Given)
@@ -144,8 +144,8 @@ end
 
 function kinds.Silence(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(sounds.Silence, sounds.Silence))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(sounds.Silence, sounds.Silence))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Silence(_)
 	--: is(_, sounds.Silence)
@@ -155,8 +155,8 @@ end
 
 function kinds.Tone(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(sounds.Tone, sounds.Tone))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(sounds.Tone, sounds.Tone))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Tone(value)
 	--: is(value, sounds.Tone)
@@ -166,8 +166,8 @@ end
 
 function kinds.Noise(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(sounds.Noise, sounds.Noise))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(sounds.Noise, sounds.Noise))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Noise(value)
 	--: is(value, sounds.Noise)
@@ -177,7 +177,7 @@ end
 
 function kinds.Louder(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(sounds.Louder, sounds.Louder))
+	--: returns(watching.ValueWrapper(sounds.Louder, sounds.Louder))
 	local function unwrap(value)
 		--: is(value, sounds.Louder)
 		--: returns(sounds.Louder)
@@ -192,7 +192,7 @@ function kinds.Louder(watcher)
 			times = value.times,
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Louder(value)
 	--: is(value, sounds.Louder)
@@ -208,7 +208,7 @@ end
 
 function kinds.Mixed(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(sounds.Mixed, sounds.Mixed))
+	--: returns(watching.ValueWrapper(sounds.Mixed, sounds.Mixed))
 	local function unwrap(value)
 		--: is(value, sounds.Mixed)
 		--: returns(sounds.Mixed)
@@ -222,7 +222,7 @@ function kinds.Mixed(watcher)
 			sounds = watching.list(kinds.Sound(watcher)).wrap(value.sounds),
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Mixed(value)
 	--: is(value, sounds.Mixed)
@@ -238,8 +238,8 @@ end
 
 function kinds.Kept(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(sounds.Kept, sounds.Kept))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(sounds.Kept, sounds.Kept))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Kept(value)
 	--: is(value, sounds.Kept)
@@ -249,7 +249,7 @@ end
 
 function kinds.Filtered(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(sounds.Filtered, sounds.Filtered))
+	--: returns(watching.ValueWrapper(sounds.Filtered, sounds.Filtered))
 	local function unwrap(value)
 		--: is(value, sounds.Filtered)
 		--: returns(sounds.Filtered)
@@ -265,7 +265,7 @@ function kinds.Filtered(watcher)
 			hz = value.hz,
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Filtered(value)
 	--: is(value, sounds.Filtered)
@@ -281,7 +281,7 @@ end
 
 function kinds.InTime(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(sounds.InTime, sounds.InTime))
+	--: returns(watching.ValueWrapper(sounds.InTime, sounds.InTime))
 	local function unwrap(value)
 		--: is(value, sounds.InTime)
 		--: returns(sounds.InTime)
@@ -297,7 +297,7 @@ function kinds.InTime(watcher)
 			speed = value.speed,
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.InTime(value)
 	--: is(value, sounds.InTime)
@@ -313,7 +313,7 @@ end
 
 function kinds.Stretched(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(sounds.Stretched, sounds.Stretched))
+	--: returns(watching.ValueWrapper(sounds.Stretched, sounds.Stretched))
 	local function unwrap(value)
 		--: is(value, sounds.Stretched)
 		--: returns(sounds.Stretched)
@@ -328,7 +328,7 @@ function kinds.Stretched(watcher)
 			speed = value.speed,
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Stretched(value)
 	--: is(value, sounds.Stretched)
@@ -344,7 +344,7 @@ end
 
 function kinds.Part(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(sounds.Part, sounds.Part))
+	--: returns(watching.ValueWrapper(sounds.Part, sounds.Part))
 	local function unwrap(value)
 		--: is(value, sounds.Part)
 		--: returns(sounds.Part)
@@ -358,7 +358,7 @@ function kinds.Part(watcher)
 			seconds = value.seconds,
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Part(value)
 	--: is(value, sounds.Part)
@@ -374,7 +374,7 @@ end
 
 function kinds.Sequence(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(sounds.Sequence, sounds.Sequence))
+	--: returns(watching.ValueWrapper(sounds.Sequence, sounds.Sequence))
 	local function unwrap(value)
 		--: is(value, sounds.Sequence)
 		--: returns(sounds.Sequence)
@@ -388,7 +388,7 @@ function kinds.Sequence(watcher)
 			parts = watching.list(kinds.Part(watcher)).wrap(value.parts),
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Sequence(value)
 	--: is(value, sounds.Sequence)
@@ -404,7 +404,7 @@ end
 
 function kinds.Rearranged(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(sounds.Rearranged, sounds.Rearranged))
+	--: returns(watching.ValueWrapper(sounds.Rearranged, sounds.Rearranged))
 	local function unwrap(value)
 		--: is(value, sounds.Rearranged)
 		--: returns(sounds.Rearranged)
@@ -419,7 +419,7 @@ function kinds.Rearranged(watcher)
 			channels = value.channels,
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Rearranged(value)
 	--: is(value, sounds.Rearranged)
@@ -435,7 +435,7 @@ end
 
 function kinds.Sound(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(sounds.Sound, sounds.Sound))
+	--: returns(watching.ValueWrapper(sounds.Sound, sounds.Sound))
 	local function unwrap(value)
 		--: is(value, sounds.Sound)
 		--: returns(sounds.Sound)
@@ -466,7 +466,7 @@ function kinds.Sound(watcher)
 		elseif value.is == "sequence" then return kinds.Sequence(watcher).wrap(value)
 		else return kinds.Rearranged(watcher).wrap(value) end
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Sound(value)
 	--: is(value, sounds.Sound)

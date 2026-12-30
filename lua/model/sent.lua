@@ -25,23 +25,23 @@ local floor, max, min, sqrt = math.floor, math.max, math.min, math.sqrt
 M.PIECE = 4 * 1024 * 1024
 
 -- at: the byte of its run where element 0 begins. The others are a scene.View's.
---: Run = { at = Number, stride = Number, kind = String, parts = Number, is_normalized = Boolean }
+--: Accessor = { byte_offset = Number, stride = Number, component_type = String, component_count = Number, is_normalized = Boolean }
 -- One primitive with its material. count: how many indices are drawn, or vertices without indices.
 -- vertex_end, index_end: it can be drawn when its runs are there up to these bytes.
 -- uv_transform: a, b, c, d, e, f of u' = a u + c v + e and v' = b u + d v + f. image: of the scene's images.
---: Part = { mode = String, count = Number, indices = Optional(Run), position = Run, normal = Optional(Run), color = Optional(Run), uv = Optional(Run),
+--: Part = { mode = String, count = Number, indices = Optional(Accessor), position = Accessor, normal = Optional(Accessor), color = Optional(Accessor), uv = Optional(Accessor),
 --:     vertex_end = Number, index_end = Number, base_color = List(Number), alpha_mode = String, alpha_cutoff = Number,
 --:     is_double_sided = Boolean, is_unlit = Boolean, image = Optional(Number), wrap_u = String, wrap_v = String, uv_transform = List(Number),
 --:     magnify = Optional(String), minify = Optional(String), between_levels = Optional(String) }
 -- matrix: from the part's coordinates to the folded scene's (on_card.fold). is_mirrored: it turns triangles around.
---: Draw = { part = Number, matrix = List(Number), is_mirrored = Boolean }
+--: Draw = { primitive_index = Number, matrix = List(Number), is_mirrored = Boolean }
 -- least, most: the corners of the box around all that is drawn, not folded. draws: those that blend come last.
 -- images: those that a part names.
---: Description = { least = List(Number), most = List(Number), scale = Number, center = List(Number), vertex_bytes = Number, index_bytes = Number,
---:     parts = List(Part), draws = List(Draw), images = List(Number), lacks = List(scenes.Lack) }
---: Sent = { description = Description, read = Function({ Boolean, Number }, { String }), close = Function({}, {}) }
---: Options = { memory = memories.Memory, wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), most_bytes = Function({}, { Number }) }
---: Sending = { send = Function({ scenes.Scene, drawing.Source, Function({ Optional(Sent), Optional(String) }, {}) }, {}) }
+--: Description = { bounds_min = List(Number), bounds_max = List(Number), scale = Number, center = List(Number), vertex_bytes = Number, index_bytes = Number,
+--:     mesh_primitives = List(Part), draw_calls = List(Draw), images = List(Number), warnings = List(scenes.SceneWarning) }
+--: WebGlModel = { description = Description, read = Function({ Boolean, Number }, { String }), close = Function({}, {}) }
+--: Options = { memory = memories.Memory, schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), most_bytes = Function({}, { Number }) }
+--: Sending = { convert_scene = Function({ scenes.Scene, drawing.Source, Function({ Optional(WebGlModel), Optional(String) }, {}) }, {}) }
 -- A range of a buffer that is sent. importance: of the largest part that uses it. at: where it begins in its run.
 --: Range = { buffer = Number, first = Number, last = Number, importance = Number, at = Number }
 
@@ -138,7 +138,7 @@ function M.new(o)
 	--: returns(Sending)
 	local function send(scene, source, told)
 		--: is(scene, scenes.Scene); is(source, drawing.Source)
-		--: is(told, Function({ Optional(Sent), Optional(String) }, {}))
+		--: is(told, Function({ Optional(WebGlModel), Optional(String) }, {}))
 		--: returns()
 		local bytes, most_bytes = 0, o.most_bytes()
 		for _, buffer in ipairs(scene.buffers) do bytes = bytes + buffer.size end
@@ -146,12 +146,12 @@ function M.new(o)
 			return told(nil, ("its geometry is %.0f MiB, and the limit is %.0f MiB"):format(bytes / 2 ^ 20, most_bytes / 2 ^ 20))
 		end
 		local views, lacks, is_closed = {}, {}, false
-		--: is(views, Map(Number, memories.View)); is(lacks, List(scenes.Lack))
+		--: is(views, Map(Number, memories.View)); is(lacks, List(scenes.SceneWarning))
 		for _, lack in ipairs(scene.lacks) do lacks[#lacks + 1] = lack end
 		local function lack(kind, text, details)
 			--: is(kind, String); is(text, String); is(details, List(String))
 			--: returns()
-			if #details > 0 then lacks[#lacks + 1] = { kind = kind, text = text, count = #details, is_minor = false, details = details } end
+			if #details > 0 then lacks[#lacks + 1] = { warning_category = kind, text = text, count = #details, is_minor = false, details = details } end
 		end
 
 		local function describe(has)
@@ -237,9 +237,9 @@ function M.new(o)
 			--: is(parts, List(Part)); is(part_of, Map(String, Number)); is(images, List(Number)); is(is_named, Set(Number))
 			local function run(view, find)
 				--: is(view, scenes.View); is(find, Function({ Number, Number }, { Optional(Number) }))
-				--: returns(Run, Number)
+				--: returns(Accessor, Number)
 				local at = find(view.buffer, view.at)
-				local out = { at = at or 0, stride = view.stride, kind = view.kind, parts = view.parts, is_normalized = view.is_normalized } --: is(out, Run)
+				local out = { byte_offset = at or 0, stride = view.stride, component_type = view.kind, component_count = view.parts, is_normalized = view.is_normalized } --: is(out, Accessor)
 				return out, (at or 0) + (view.count - 1) * view.stride + (SIZES[view.kind] or 1) * view.parts
 			end
 			for _, key in ipairs(order) do
@@ -250,14 +250,14 @@ function M.new(o)
 					local vertex_end, index_end = 0, 0
 					local function vertex(view)
 						--: is(view, Optional(scenes.View))
-						--: returns(Optional(Run))
+						--: returns(Optional(Accessor))
 						if not view then return nil end
 						local out, ends = run(view, vertex_at)
 						vertex_end = max(vertex_end, ends)
 						return out
 					end
 					local placed, indices, indexed = run(position, vertex_at), primitive.indices, nil
-					--: is(indexed, Optional(Run))
+					--: is(indexed, Optional(Accessor))
 					local _, position_end = run(position, vertex_at)
 					vertex_end = position_end
 					if indices then indexed, index_end = run(indices, index_at) end
@@ -292,7 +292,7 @@ function M.new(o)
 					local number_of = part_of[(node.mesh or 0) .. "/" .. number]
 					local part = number_of and parts[number_of]
 					if number_of and part then
-						local draw = { part = number_of, matrix = matrix, is_mirrored = on_card.mirrors(matrix) } --: is(draw, Draw)
+						local draw = { primitive_index = number_of, matrix = matrix, is_mirrored = on_card.mirrors(matrix) } --: is(draw, Draw)
 						if part.alpha_mode == "blend" then blended[#blended + 1] = draw else opaque[#opaque + 1] = draw end
 					end
 				end
@@ -300,8 +300,8 @@ function M.new(o)
 			for _, draw in ipairs(blended) do opaque[#opaque + 1] = draw end
 			if #opaque == 0 then return told(nil, "it has no triangles that a browser can draw") end
 
-			local description = { least = least, most = most, scale = fold.scale, center = fold.center, vertex_bytes = vertex_bytes, index_bytes = index_bytes,
-				parts = parts, draws = opaque, images = images, lacks = lacks }
+			local description = { bounds_min = least, bounds_max = most, scale = fold.scale, center = fold.center, vertex_bytes = vertex_bytes, index_bytes = index_bytes,
+				mesh_primitives = parts, draw_calls = opaque, images = images, warnings = lacks }
 			--: is(description, Description)
 			local function read(is_indices, at)
 				--: is(is_indices, Boolean); is(at, Number)
@@ -345,7 +345,7 @@ function M.new(o)
 			if is_closed then return end
 			if not buffer then
 				lack("outside", #unread == 1 and "1 buffer file can't be read: part of the model is missing." or #unread .. " buffer files can't be read: parts of the model are missing.", unread)
-				return checking.run({ wake = o.wake, now_ms = o.now_ms }, scene, views, function() return is_closed end, function(has, damaged)
+				return checking.run({ wake = o.schedule, now_ms = o.now_ms }, scene, views, function() return is_closed end, function(has, damaged)
 					lack("damaged", #damaged == 1 and "1 primitive skipped: invalid data." or #damaged .. " primitives skipped: invalid data.", damaged)
 					describe(has)
 				end)
@@ -359,12 +359,12 @@ function M.new(o)
 					views[at] = into:view(0, buffer.size)
 				end
 				-- Not from inside the answer, so that many buffers that answer at once don't nest.
-				o.wake(function() fill(at + 1) end, 0)
+				o.schedule(function() fill(at + 1) end, 0)
 			end)
 		end
 		fill(1)
 	end
-	local own = { send = send } --: is(own, Sending)
+	local own = { convert_scene = send } --: is(own, Sending)
 	return own
 end
 

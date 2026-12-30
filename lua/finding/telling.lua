@@ -73,7 +73,7 @@ function M.put_properties(out, properties)
 		if one.is == "text" then out[#out + 1] = one.text
 		elseif one.is == "number" then out[#out + 1] = digits(one.number)
 		elseif one.is == "time" then out[#out + 1] = digits(one.unix_seconds)
-		else out[#out + 1] = one.is_so and "yes" or "no" end
+		else out[#out + 1] = one.is_true and "yes" or "no" end
 	end
 end
 
@@ -95,12 +95,12 @@ local function put_condition(out, one)
 	if one.is == "text has" then out[#out + 1] = one.text
 	elseif one.is == "text is" then out[#out + 1] = one.text
 	elseif one.is == "number from to" then
-		put_optional(out, one.from and digits(one.from))
-		put_optional(out, one.to and digits(one.to))
+		put_optional(out, one.min_number and digits(one.min_number))
+		put_optional(out, one.max_number and digits(one.max_number))
 	elseif one.is == "time from before" then
 		put_optional(out, one.from_unix_seconds and digits(one.from_unix_seconds))
 		put_optional(out, one.before_unix_seconds and digits(one.before_unix_seconds))
-	else out[#out + 1] = one.is_so and "yes" or "no" end
+	else out[#out + 1] = one.is_true and "yes" or "no" end
 end
 
 function M.put_conditions(out, conditions)
@@ -137,7 +137,7 @@ function M.taker(list, from)
 			if kind == "text" then all[i] = { is = "text", name = name, text = text() }
 			elseif kind == "number" then all[i] = { is = "number", name = name, number = number() }
 			elseif kind == "time" then all[i] = { is = "time", name = name, unix_seconds = number() }
-			else all[i] = { is = "yes or no", name = name, is_so = text() == "yes" } end
+			else all[i] = { is = "yes or no", name = name, is_true = text() == "yes" } end
 		end
 		return all
 	end
@@ -158,11 +158,11 @@ function M.taker(list, from)
 		elseif kind == "text is" then own = { is = "text is", name = name, text = text() }
 		elseif kind == "number from to" then
 			local low, high = tonumber(optional() or ""), tonumber(optional() or "")
-			own = { is = "number from to", name = name, from = low, to = high }
+			own = { is = "number from to", name = name, min_number = low, max_number = high }
 		elseif kind == "time from before" then
 			local low, high = tonumber(optional() or ""), tonumber(optional() or "")
 			own = { is = "time from before", name = name, from_unix_seconds = low, before_unix_seconds = high }
-		elseif kind == "is so" then own = { is = "is so", name = name, is_so = text() == "yes" } end
+		elseif kind == "is so" then own = { is = "is so", name = name, is_true = text() == "yes" } end
 		return own
 	end
 	conditions = function()

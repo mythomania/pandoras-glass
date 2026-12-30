@@ -37,7 +37,7 @@ return function(options)
 		--: is(position, places.Position)
 		return open_meteo.forecast(options.connection, { latitude = rough(position.latitude), longitude = rough(position.longitude), hourly = "temperature_2m,precipitation,wind_speed_10m,weather_code", timeformat = "unixtime", wind_speed_unit = "ms", forecast_days = options.days },
 			function(answer, outcome)
-				if not answer then return told(outcomes.trouble(outcome, false)) end
+				if not answer then return told(outcomes.error_result_from_outcome(outcome, false)) end
 				local hours, own = {}, answer.hourly
 				--: is(hours, List(places.Hour))
 				-- Beyond what a model reaches it has null.
@@ -52,7 +52,7 @@ return function(options)
 					-- Its rain is that of the hour before.
 					if celsius then hours[#hours + 1] = { at_unix_seconds = at, celsius = celsius, rain_millimeters = value(own.precipitation, i + 1), wind_meters_per_second = value(own.wind_speed_10m, i), sky = sky_of(value(own.weather_code, i)) } end
 				end
-				told(results.done({ made_by = "Open-Meteo.com", hours = hours }))
+				told(results.success({ made_by = "Open-Meteo.com", hours = hours }))
 			end)
 	end }
 end

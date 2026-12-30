@@ -10,16 +10,16 @@ local raster = require("draw.raster")
 local floor, max, min = math.floor, math.max, math.min
 
 return function(memory, parts)
-	--: is(memory, memories.Memory); is(parts, List(capturing.Part))
+	--: is(memory, memories.Memory); is(parts, List(capturing.ScreenImage))
 	local first = parts[1]
 	if not first then return nil, false end
 	if #parts == 1 then return first.picture, false end
-	local placed, beside = {}, 0 --: is(placed, List({ picture = raster.Image, place = capturing.Place }))
-	for _, one in ipairs(parts) do if not one.place then beside = beside + 1 end end
+	local placed, beside = {}, 0 --: is(placed, List({ picture = raster.Image, place = capturing.ScreenRectangle }))
+	for _, one in ipairs(parts) do if not one.logical_rectangle then beside = beside + 1 end end
 	local next_x = 0
 	for _, one in ipairs(parts) do
 		-- If the system says of some where they are and of others not, nothing is known about how they lie to each other.
-		local place = beside == 0 and one.place or { x = next_x, y = 0, w = one.picture.w, h = one.picture.h } --: is(place, capturing.Place)
+		local place = beside == 0 and one.logical_rectangle or { x = next_x, y = 0, w = one.picture.w, h = one.picture.h } --: is(place, capturing.ScreenRectangle)
 		next_x = next_x + one.picture.w
 		if place.w > 0 and place.h > 0 then placed[#placed + 1] = { picture = one.picture, place = place } end
 	end

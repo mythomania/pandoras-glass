@@ -19,7 +19,7 @@ return function(sys, settings, log)
 	local function quality() return settings.now().edited_jpeg_quality.value end
 	return converting.new({ part_files = sys.files, random_text = sys.random, log_converting = log, new_converter = function()
 		if start then return apart.start(function() return start(quality()) end) end
-		return converting_here({ image_files = sys.files, memory = sys.memory, now_ms = sys.now_ms, wake = sys.wake, unix_time = sys.unix_time, open_to_convert = function(from, told) return sys.open_picture(from, told, nil) end, image_writing = sys.write_pictures, new_jpeg_quality = quality }), nil
+		return converting_here({ image_files = sys.files, memory = sys.memory, now_ms = sys.now_ms, schedule = sys.schedule, unix_time = sys.unix_time, open_to_convert = function(from, told) return sys.open_picture(from, told, nil) end, image_writing = sys.write_pictures, new_jpeg_quality = quality }), nil
 	end, converting_room = function()
 		local room = room_for_work and room_for_work()
 		if not start or not room then return 1, LEAST_PIXELS end

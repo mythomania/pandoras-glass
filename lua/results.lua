@@ -36,128 +36,128 @@
 --   results.list_all(list, told) -> all parts of a list as one, ignoring losses. list_all_with_losses(list, told): with all losses
 local M = {}
 
---: function Done(T) return { is = "done", value = T } end
---: Failed = { is = "failed", why = String }
---: NotNow = { is = "not now", why = String, again_in_ms = Optional(Number) }
---: Unclear = { is = "unclear", why = String }
---: Stopped = { is = "stopped" }
---: Trouble = OneOf(Failed, NotNow, Unclear, Stopped)
---: function Result(T) return OneOf(Done(T), Failed, NotNow, Unclear, Stopped) end
---: function Told(T) return Function({ Result(T) }, {}) end
---: Progress = { done = Number, total = Optional(Number), unit = OneOf("bytes", "files", "pages", "versions", "pictures", "rows", "seconds") }
---: Running = { stop = Function({}, {}), follow_progress = Optional(Function({ Function({ Progress }, {}) }, {})) }
---: Loss = { what = String, content = Optional(Content(String)), why = String, since_unix_seconds = Optional(Number) }
---: function WithLosses(T) return { value = T, losses = List(Loss) } end
+--: function Success(T) return { is = "done", value = T } end
+--: Failed = { is = "failed", error_message = String }
+--: Unavailable = { is = "not now", error_message = String, again_in_ms = Optional(Number) }
+--: UnknownOutcome = { is = "unclear", error_message = String }
+--: Canceled = { is = "stopped" }
+--: ErrorResult = OneOf(Failed, Unavailable, UnknownOutcome, Canceled)
+--: function Result(T) return OneOf(Success(T), Failed, Unavailable, UnknownOutcome, Canceled) end
+--: function ResultCallback(T) return Function({ Result(T) }, {}) end
+--: Progress = { completed_count = Number, total = Optional(Number), unit = OneOf("bytes", "files", "pages", "versions", "pictures", "rows", "seconds") }
+--: Operation = { cancel = Function({}, {}), follow_progress = Optional(Function({ Function({ Progress }, {}) }, {})) }
+--: DataLoss = { lost_item_description = String, content = Optional(Content(String)), reason = String, since_unix_seconds = Optional(Number) }
+--: function WithDataLosses(T) return { value = T, losses = List(DataLoss) } end
 --: function Content(T) return T end
 --: function Password(T) return T end
 --: function ReadOnly(F) return F end
---: function Lasting(F) return F end
+--: function ImmutableResult(F) return F end
 --: function Idempotent(F) return F end
 --: function Destructive(F) return F end
 --: function Key(T) return T end
 --: function Unwatched(T) return T end
 --: Login = { user_name = String, password = Password(String) }
---: function Part(T) return { items = List(T), losses = List(Loss), list_more = Optional(Function({ Told(Part(T)) }, { Running })) } end
---: function Writing(T) return { write = Function({ Content(String), Told(Nothing) }, { Running }), finish = Function({ Told(T) }, { Running }), give_up = Function({ Told(Nothing) }, { Running }) } end
---: Gap = { can_have_missed_some = Boolean }
---: function Follower(T) return { heard = Function({ T }, {}), interrupted = Function({ String }, {}), started = Function({ Gap }, {}) } end
+--: function ListPage(T) return { items = List(T), losses = List(DataLoss), list_more = Optional(Function({ ResultCallback(ListPage(T)) }, { Operation })) } end
+--: function Writing(T) return { write = Function({ Content(String), ResultCallback(NoValue) }, { Operation }), finish = Function({ ResultCallback(T) }, { Operation }), cancel = Function({ ResultCallback(NoValue) }, { Operation }) } end
+--: Gap = { can_have_missed_events = Boolean }
+--: function Follower(T) return { on_event = Function({ T }, {}), interrupted = Function({ String }, {}), started = Function({ Gap }, {}) } end
 -- The value of operations that return none.
---: Nothing = {}
---: Tools = { now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}) }
---: Steps = { now = Function({ Running }, {}), running = Running, is_stopped = Function({}, { Boolean }) }
---: ProgressingSteps = { now = Function({ Running }, {}), running = Running, is_stopped = Function({}, { Boolean }), tell_progress = Function({ Progress }, {}) }
---: extends(ProgressingSteps, Steps)
+--: NoValue = {}
+--: EventLoop = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}) }
+--: OperationSequence = { set_current_operation = Function({ Operation }, {}), operation = Operation, is_stopped = Function({}, { Boolean }) }
+--: OperationSequenceWithProgress = { set_current_operation = Function({ Operation }, {}), operation = Operation, is_stopped = Function({}, { Boolean }), report_progress = Function({ Progress }, {}) }
+--: extends(OperationSequenceWithProgress, OperationSequence)
 
-M.nothing = { is = "done", value = {} } --: is(M.nothing, Done(Nothing))
+M.success_without_value = { is = "done", value = {} } --: is(M.success_without_value, Success(NoValue))
 
-function M.done(value)
+function M.success(value)
 	--: is(value, T)
-	--: returns(Done(T))
+	--: returns(Success(T))
 	return { is = "done", value = value }
 end
-function M.part(items, list_more, losses)
-	--: is(losses, Optional(List(Loss)))
-	--: is(items, List(T)); is(list_more, Optional(Function({ Told(Part(T)) }, { Running })))
-	--: returns(Done(Part(T)))
-	local part = { items = items, losses = losses or {}, list_more = list_more } --: is(part, Part(T))
+function M.list_page_result(items, list_more, losses)
+	--: is(losses, Optional(List(DataLoss)))
+	--: is(items, List(T)); is(list_more, Optional(Function({ ResultCallback(ListPage(T)) }, { Operation })))
+	--: returns(Success(ListPage(T)))
+	local part = { items = items, losses = losses or {}, list_more = list_more } --: is(part, ListPage(T))
 	return { is = "done", value = part }
 end
 function M.with_losses(value, losses)
-	--: is(losses, List(Loss))
+	--: is(losses, List(DataLoss))
 	--: is(value, T)
-	--: returns(Done(WithLosses(T)))
-	local both = { value = value, losses = losses } --: is(both, WithLosses(T))
+	--: returns(Success(WithDataLosses(T)))
+	local both = { value = value, losses = losses } --: is(both, WithDataLosses(T))
 	return { is = "done", value = both }
 end
 function M.failed(why)
 	--: is(why, String)
 	--: returns(Failed)
-	return { is = "failed", why = why }
+	return { is = "failed", error_message = why }
 end
 
-function M.why(trouble)
-	--: is(trouble, Trouble)
+function M.error_message_from_result(trouble)
+	--: is(trouble, ErrorResult)
 	--: returns(String)
 	if trouble.is == "stopped" then return "it was stopped" end
-	return trouble.why
+	return trouble.error_message
 end
 
-function M.later(tools, told, result)
-	--: is(tools, Tools)
-	--: is(told, Told(T)); is(result, Result(T))
-	--: returns(Running)
+function M.deliver_later(tools, told, result)
+	--: is(tools, EventLoop)
+	--: is(told, ResultCallback(T)); is(result, Result(T))
+	--: returns(Operation)
 	local is_over = false
 	local function tell()
 		if is_over then return end
 		is_over = true
 		told(result)
 	end
-	tools.wake(tell, tools.now_ms())
-	return { stop = tell }
+	tools.schedule(tell, tools.now_ms())
+	return { cancel = tell }
 end
 
-function M.steps()
-	--: returns(Steps)
+function M.create_operation_sequence()
+	--: returns(OperationSequence)
 	local current, is_stopped = nil, false
-	--: is(current, Optional(Running))
-	return { now = function(running)
+	--: is(current, Optional(Operation))
+	return { set_current_operation = function(running)
 		current = running
-		if is_stopped then running.stop() end
-	end, is_stopped = function() return is_stopped end, running = { stop = function()
+		if is_stopped then running.cancel() end
+	end, is_stopped = function() return is_stopped end, operation = { cancel = function()
 		is_stopped = true
 		local own = current
-		if own then own.stop() end
+		if own then own.cancel() end
 	end } }
 end
 
 function M.steps_with_progress()
-	--: returns(ProgressingSteps)
-	local steps, hearing = M.steps(), {}
+	--: returns(OperationSequenceWithProgress)
+	local steps, hearing = M.create_operation_sequence(), {}
 	--: is(hearing, List(Function({ Progress }, {})))
-	return { now = steps.now, is_stopped = steps.is_stopped, running = { stop = steps.running.stop, follow_progress = function(hear) hearing[#hearing + 1] = hear end },
-		tell_progress = function(progress) for _, hear in ipairs(hearing) do hear(progress) end end }
+	return { set_current_operation = steps.set_current_operation, is_stopped = steps.is_stopped, operation = { cancel = steps.operation.cancel, follow_progress = function(hear) hearing[#hearing + 1] = hear end },
+		report_progress = function(progress) for _, hear in ipairs(hearing) do hear(progress) end end }
 end
 
 function M.list_all_with_losses(list, told)
-	--: is(list, Function({ Told(Part(T)) }, { Running })); is(told, Told(WithLosses(List(T))))
-	--: returns(Running)
-	local steps, all, losses = M.steps(), {}, {}
-	--: is(all, List(T)); is(losses, List(Loss))
+	--: is(list, Function({ ResultCallback(ListPage(T)) }, { Operation })); is(told, ResultCallback(WithDataLosses(List(T))))
+	--: returns(Operation)
+	local steps, all, losses = M.create_operation_sequence(), {}, {}
+	--: is(all, List(T)); is(losses, List(DataLoss))
 	local function hear(result)
-		--: is(result, Result(Part(T)))
+		--: is(result, Result(ListPage(T)))
 		if result.is ~= "done" then return told(result) end
 		for _, one in ipairs(result.value.items) do all[#all + 1] = one end
 		for _, one in ipairs(result.value.losses) do losses[#losses + 1] = one end
 		local more = result.value.list_more
-		if more then steps.now(more(hear)) else told(M.with_losses(all, losses)) end
+		if more then steps.set_current_operation(more(hear)) else told(M.with_losses(all, losses)) end
 	end
-	--: is(hear, Told(Part(T)))
-	steps.now(list(hear))
-	return steps.running
+	--: is(hear, ResultCallback(ListPage(T)))
+	steps.set_current_operation(list(hear))
+	return steps.operation
 end
 function M.list_all(list, told)
-	--: is(list, Function({ Told(Part(T)) }, { Running })); is(told, Told(List(T)))
-	--: returns(Running)
+	--: is(list, Function({ ResultCallback(ListPage(T)) }, { Operation })); is(told, ResultCallback(List(T)))
+	--: returns(Operation)
 	return M.list_all_with_losses(list, function(result) if result.is == "done" then told({ is = "done", value = result.value.value }) else told(result) end end)
 end
 
@@ -170,7 +170,7 @@ function M.steady(follower)
 		if is_hearing then return end
 		is_hearing, last_why = true, nil
 		follower.started(gap)
-	end, heard = function(value) if is_hearing then follower.heard(value) end end, interrupted = function(why)
+	end, on_event = function(value) if is_hearing then follower.on_event(value) end end, interrupted = function(why)
 		if why == last_why then return end
 		is_hearing, last_why = false, why
 		follower.interrupted(why)

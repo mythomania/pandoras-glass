@@ -25,12 +25,14 @@ local DEAD, FAR, WAIT_MS = 16, 104, 333
 
 -- hint: such as its key. sign: one of ui.signs', before the label.
 --: Item = { is_destructive = Optional(Boolean), id = String, label = String, hint = Optional(String), sign = Optional(String) }
---: Colors = { fill = Number, line = Number, ink = Number, danger = Number, danger_halo = Optional(display.Halo), pale = Number, active = Number, active_line = Optional(Number), marked = Number, marked_line = Optional(Number), round = Number, halo = Optional(display.Halo) }
+-- What a button with a sign shows: "icon", "label" or "icon_and_label"; nil: "icon"
+--: ButtonAppearance = { button_content = Optional(String) }
+--: Colors = { fill = Number, line = Number, ink = Number, danger = Number, danger_halo = Optional(display.Halo), secondary_text_color = Number, active = Number, active_line = Optional(Number), selected_text_background_color = Number, marked_line = Optional(Number), corner_radius_px = Number, text_halo = Optional(display.Halo) }
 --: Open = Function({ Function({ String }, { elements.Element }), Number, Number, nears.Pointer }, { Optional(nears.Near) })
---: Chosen = Function({ String, String, Number }, {})
+--: ItemActionCallback = Function({ String, String, Number }, {})
 --: Options = { person = elements.Person, colors = Function({}, { Colors }), now_ms = Function({}, { Number }), open = Open }
 --: Box = { x = Number, y = Number, w = Number, h = Number }
---: Shown = { x = Number, y = Number, is_held = Boolean, slots = Map(Number, Item), chosen = Chosen, active = Optional(Number), since = Number, boxes = Map(Number, Box), w = Number, h = Number, from = Optional(Number) }
+--: Shown = { x = Number, y = Number, is_held = Boolean, slots = Map(Number, Item), chosen = ItemActionCallback, active = Optional(Number), since = Number, boxes = Map(Number, Box), w = Number, h = Number, from = Optional(Number) }
 
 local Menu = {}
 Menu.__index = Menu
@@ -38,8 +40,8 @@ Menu.__index = Menu
 function M.new(o)
 	--: is(o, Options)
 	--: returns(Menu)
-	local menu = setmetatable({ o = o, shown = nil, near = nil, changes = changes.new() }, Menu)
-	--: is(menu.shown, Optional(Shown)); is(menu.near, Optional(nears.Near))
+	local menu = setmetatable({ o = o, shown = nil, attached_popup = nil, changes = changes.new() }, Menu)
+	--: is(menu.shown, Optional(Shown)); is(menu.attached_popup, Optional(nears.Near))
 	return menu
 end
 
@@ -62,42 +64,42 @@ local function dot(list, w, h, args)
 end
 --: is(dot, elements.Draw)
 
-local PADDED = { widths = function(children)
-	local _, wide = children.at(2):widths()
+local PADDED = { measure_intrinsic_widths = function(children)
+	local _, wide = children.get_child(2):measure_intrinsic_widths()
 	return wide + 28, wide + 28
-end, place = function(children, room)
-	local text = children.at(2)
-	local _, wide = text:widths()
+end, place_children = function(children, room)
+	local text = children.get_child(2)
+	local _, wide = text:measure_intrinsic_widths()
 	local _, h = text:measure(wide, nil)
-	text:put(14, 7)
-	children.at(1):measure(wide + 28, h + 14)
-	children.at(1):put(0, 0)
+	text:set_position(14, 7)
+	children.get_child(1):measure(wide + 28, h + 14)
+	children.get_child(1):set_position(0, 0)
 	return room.w, h + 14
-end } --: is(PADDED, elements.Arrange)
-local BESIDE = { widths = function(children)
+end } --: is(PADDED, elements.LayoutManager)
+local BESIDE = { measure_intrinsic_widths = function(children)
 	local w = 0
 	for i = 1, children.count do
-		local _, wide = children.at(i):widths()
+		local _, wide = children.get_child(i):measure_intrinsic_widths()
 		w = w + wide + (i > 1 and 12 or 0)
 	end
 	return w, w
-end, place = function(children, room)
+end, place_children = function(children, room)
 	local x, h, highs = 0, 0, {} --: is(highs, List(Number))
 	for i = 1, children.count do
-		local child = children.at(i)
-		local _, wide = child:widths()
+		local child = children.get_child(i)
+		local _, wide = child:measure_intrinsic_widths()
 		local _, high = child:measure(wide, nil)
 		highs[i], h = high, max(h, high)
 	end
 	-- A sign is lower than the letters beside it: each stands in the middle of the line.
 	for i = 1, children.count do
-		local child = children.at(i)
-		local _, wide = child:widths()
-		child:put(x, (h - (highs[i] or h)) / 2)
+		local child = children.get_child(i)
+		local _, wide = child:measure_intrinsic_widths()
+		child:set_position(x, (h - (highs[i] or h)) / 2)
 		x = x + wide + 12
 	end
 	return room.w, h
-end } --: is(BESIDE, elements.Arrange)
+end } --: is(BESIDE, elements.LayoutManager)
 
 local function element(self)
 	--: is(self, Menu)
@@ -111,16 +113,16 @@ local function element(self)
 		local item = shown.slots[slot]
 		if item then
 			local is_active, hint = shown.active == slot, item.hint
-			local ink, halo = colors.ink, colors.halo
+			local ink, halo = colors.ink, colors.text_halo
 			if item.is_destructive then ink, halo = colors.danger, colors.danger_halo end
 			local texts = {} --: is(texts, List(elements.Element))
-			local sign = item.sign and signs.shown(item.sign, ink, halo and halo.color or 0)
+			local sign = item.sign and signs.create_icon_element(item.sign, ink, halo and halo.color or 0)
 			if sign then texts[1] = sign end
-			texts[#texts + 1] = { kind = "text", key = "label", text = item.label, style = person.style(15), color = ink, halo = halo, whole = true }
-			if hint then texts[#texts + 1] = { kind = "text", key = "hint", text = hint, style = person.style(13), color = colors.pale, halo = colors.halo, whole = true } end
+			texts[#texts + 1] = { kind = "text", key = "label", text = item.label, style = person.style(15), color = ink, halo = halo, is_single_line = true }
+			if hint then texts[#texts + 1] = { kind = "text", key = "hint", text = hint, style = person.style(13), color = colors.secondary_text_color, halo = colors.text_halo, is_single_line = true } end
 			numbers[#numbers + 1] = slot
 			children[#children + 1] = { kind = "group", key = tostring(slot), arrange = PADDED, is = { role = "menuitem", name = item.label, selected = is_active }, children = {
-				{ kind = "drawing", w = 0, h = 0, draw = back, args = { is_active and colors.active or colors.fill, is_active and colors.active_line or colors.line, colors.round }, ground = colors.round * 3 },
+				{ kind = "drawing", w = 0, h = 0, draw = back, args = { is_active and colors.active or colors.fill, is_active and colors.active_line or colors.line, colors.corner_radius_px }, background_corner_radius = colors.corner_radius_px * 3 },
 				{ kind = "group", arrange = BESIDE, children = texts } } }
 		end
 	end
@@ -130,8 +132,8 @@ local function element(self)
 		local half, high, sizes = FAR, FAR, {}
 		--: is(sizes, List(Box))
 		for i, slot in ipairs(numbers) do
-			local child = items.at(i + 1)
-			local _, wide = child:widths()
+			local child = items.get_child(i + 1)
+			local _, wide = child:measure_intrinsic_widths()
 			local w, h = child:measure(wide, nil)
 			local a = angle_of(slot)
 			local x, y = sin(a) * FAR * 0.75, -cos(a) * FAR - h / 2
@@ -142,21 +144,21 @@ local function element(self)
 		end
 		return half + 1, high + 1, sizes
 	end
-	local around = { widths = function(items)
+	local around = { measure_intrinsic_widths = function(items)
 		local half = measured(items)
 		return half * 2, half * 2
-	end, place = function(items)
+	end, place_children = function(items)
 		local half, high, sizes = measured(items)
-		local middle = items.at(1)
+		local middle = items.get_child(1)
 		middle:measure(half * 2, high * 2)
-		middle:put(0, 0)
+		middle:set_position(0, 0)
 		shown.w, shown.h = half * 2, high * 2
 		for i, box in ipairs(sizes) do
-			items.at(i + 1):put(half + box.x, high + box.y)
+			items.get_child(i + 1):set_position(half + box.x, high + box.y)
 			shown.boxes[numbers[i] or 0] = { x = half + box.x, y = high + box.y, w = box.w, h = box.h }
 		end
 		return half * 2, high * 2
-	end } --: is(around, elements.Arrange)
+	end } --: is(around, elements.LayoutManager)
 	return { kind = "group", key = "menu", arrange = around, is = { role = "menu", name = "Actions" }, children = children }
 end
 
@@ -169,15 +171,15 @@ local function activate(self, slot)
 	if slot and not shown.slots[slot] then slot = nil end
 	if shown.active == slot then return end
 	shown.active = slot
-	self.changes:wrote("")
+	self.changes:record_change("")
 end
 
 local function show(self)
 	--: is(self, Menu)
 	--: returns()
 	local shown = self.shown
-	if not shown or self.near then return end
-	self.near = self.o.open(function() return element(self) end, shown.x, shown.y, function(what, x, y)
+	if not shown or self.attached_popup then return end
+	self.attached_popup = self.o.open(function() return element(self) end, shown.x, shown.y, function(what, x, y)
 		if what == "move" then self:move(x, y) elseif what == "press" then self:press(x, y) elseif what == "release" then self:release(x, y) end
 		return true
 	end)
@@ -188,7 +190,7 @@ function Menu:open(x, y, is_held, slots, chosen)
 	--: is(y, Number)
 	--: is(is_held, Boolean)
 	--: is(slots, Map(Number, Item))
-	--: is(chosen, Chosen)
+	--: is(chosen, ItemActionCallback)
 	--: returns()
 	self:close()
 	local shown = { x = x, y = y, is_held = is_held, slots = slots, chosen = chosen, active = nil, since = self.o.now_ms(), boxes = {}, w = 0, h = 0, from = nil } --: is(shown, Shown)
@@ -199,8 +201,8 @@ end
 function Menu:is_open() return self.shown ~= nil end
 
 function Menu:close()
-	local near = self.near
-	self.near, self.shown = nil, nil
+	local near = self.attached_popup
+	self.attached_popup, self.shown = nil, nil
 	if near then near:close() end
 end
 
@@ -210,9 +212,9 @@ local function under(self, x, y)
 	--: is(x, Number)
 	--: is(y, Number)
 	--: returns(Optional(Number))
-	local shown, near = self.shown, self.near
+	local shown, near = self.shown, self.attached_popup
 	if not shown or not near then return nil end
-	local left, top = near.popup:position()
+	local left, top = near.popup:get_position()
 	x, y = x - left / near.win.scale, y - top / near.win.scale
 	for slot, box in pairs(shown.boxes) do
 		if x >= box.x and x < box.x + box.w and y >= box.y and y < box.y + box.h then return slot end
@@ -286,20 +288,20 @@ function Menu:release(x, y)
 	shown.from = nil
 	if slot == from then return run(self, slot) end
 	local item = shown.slots[from]
-	local left, top = self.near and self.near.popup:position()
-	local dx, dy = x - (left or 0) / (self.near and self.near.win.scale or 1) - shown.w / 2, y - (top or 0) / (self.near and self.near.win.scale or 1) - shown.h / 2
+	local left, top = self.attached_popup and self.attached_popup.popup:get_position()
+	local dx, dy = x - (left or 0) / (self.attached_popup and self.attached_popup.win.scale or 1) - shown.w / 2, y - (top or 0) / (self.attached_popup and self.attached_popup.win.scale or 1) - shown.h / 2
 	if item and sqrt(dx * dx + dy * dy) >= DEAD then
 		local to = slot or slot_toward(dx, dy)
 		shown.slots[from], shown.slots[to], shown.active = shown.slots[to], item, to
 		shown.boxes = {}
 		shown.chosen("place", item.id, to)
-		self.changes:wrote("")
+		self.changes:record_change("")
 	end
 end
 
 function Menu:next_ms()
 	local shown = self.shown
-	if not shown or self.near or not shown.is_held then return nil end
+	if not shown or self.attached_popup or not shown.is_held then return nil end
 	return max(0, shown.since + WAIT_MS - self.o.now_ms())
 end
 
@@ -335,13 +337,13 @@ end
 
 function Menu:commands()
 	--: returns(bindings.Commands)
-	local out = { ["menu next"] = bindings.does(function() go(self, 1) end), ["menu before"] = bindings.does(function() go(self, -1) end),
-		["menu run"] = bindings.does(function()
+	local out = { ["menu next"] = bindings.command_from_function(function() go(self, 1) end), ["menu before"] = bindings.command_from_function(function() go(self, -1) end),
+		["menu run"] = bindings.command_from_function(function()
 			local shown = self.shown
 			if shown and shown.active then run(self, shown.active) end
-		end), ["menu close"] = bindings.does(function() self:close() end) }
+		end), ["menu close"] = bindings.command_from_function(function() self:close() end) }
 	--: is(out, bindings.Commands)
-	for slot = 1, SLOTS do out["menu " .. slot] = bindings.does(function() toward(self, slot) end) end
+	for slot = 1, SLOTS do out["menu " .. slot] = bindings.command_from_function(function() toward(self, slot) end) end
 	return out
 end
 

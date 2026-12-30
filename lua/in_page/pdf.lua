@@ -12,7 +12,7 @@ local way = require("pdog.way")
 
 local M = {}
 
---: Framed = { shown = shown.Shown, reload = Function({}, {}) }
+--: Framed = { shown = shown.DocumentView, reload = Function({}, {}) }
 --: NewFramed = Function({ Function({}, { String }) }, { Framed })
 
 -- Logical pixels: a page and the viewer's toolbar; and what is there without a viewer, as in pdog.ways.pdf.
@@ -20,40 +20,40 @@ local WIDE, HIGH, SAYS_W, SAYS_H = 760, 900, 380, 110
 
 function M.new(browser, framed, types)
 	--: is(browser, browsers.Window); is(framed, Optional(NewFramed)); is(types, described.Types)
-	--: returns(way.Way)
+	--: returns(way.Viewer)
 	local function open(around, told)
-		--: is(around, way.Around); is(told, Function({ Optional(way.View) }, {}))
+		--: is(around, way.ViewerContext); is(told, Function({ Optional(way.View) }, {}))
 		--: returns()
-		local name = around.thing.name
+		local name = around.resource.name
 		if not formatted.is_pdf(name) then return told(nil) end
 		if not framed then
 			return told({ page = function()
-				local sheet = around.seen("text", around.thing).document.sheet
-				return { title = name, look = sheet, top = {}, main = { kind = "group", key = "says", look = sheet.says, children = {
+				local sheet = around.get_theme("text", around.resource).document.sheet
+				return { title = name, style_sheet = sheet, top = {}, main = { kind = "group", key = "says", style_rule = sheet.says, children = {
 					{ kind = "text", key = "no viewer", text = "This browser can't show PDF files." },
 					-- In a row, so that it isn't wider than its text.
-					{ kind = "group", key = "row", look = sheet.buttons, children = { { kind = "button", key = "download", look = sheet.choice, text = "Download", press = function() contents.download(browser, types, { around.thing }) end } } },
+					{ kind = "group", key = "row", style_rule = sheet.buttons, children = { { kind = "button", key = "download", style_rule = sheet.choice, text = "Download", press = function() contents.download(browser, types, { around.resource }) end } } },
 				} } }
-			end, size = function() return SAYS_W, SAYS_H end, out = function() return nil end, actions = function() return {} end, looked = way.nothing, close = way.at_once, is_paper = true })
+			end, size = function() return SAYS_W, SAYS_H end, serialize_state = function() return nil end, actions = function() return {} end, check_for_changes = way.do_nothing, close = way.call_immediately, is_paper = true })
 		end
-		local own = framed(function() return contents.address(browser, around.part, "application/pdf") end)
+		local own = framed(function() return contents.address(browser, around.viewed_part, "application/pdf") end)
 		local view = { page = function()
-			return { title = name, look = around.seen("text", around.thing).document.sheet, top = {}, main = { kind = "document", key = "pdf", document = "document", label = name } }
-		end, documents = function() return own.shown end, size = function(w, h) return math.min(WIDE, w or WIDE), math.min(HIGH, h or HIGH) end, out = function() return nil end, actions = function() return {} end, looked = way.nothing,
+			return { title = name, style_sheet = around.get_theme("text", around.resource).document.sheet, top = {}, main = { kind = "document", key = "pdf", document = "document", label = name } }
+		end, documents = function() return own.shown end, size = function(w, h) return math.min(WIDE, w or WIDE), math.min(HIGH, h or HIGH) end, serialize_state = function() return nil end, actions = function() return {} end, check_for_changes = way.do_nothing,
 			reload = function(tell)
 				own.reload()
 				tell(nil)
-			end, close = way.at_once, is_paper = true } --: is(view, way.View)
+			end, close = way.call_immediately, is_paper = true } --: is(view, way.View)
 		told(view)
 	end
 	-- Instead of its source, which the Way for texts would show.
 	local function small(_, _, _, told, of)
-		--: is(told, Function({ Optional(way.Small) }, {})); is(of, way.SmallOf)
-		--: is(_, String); is(_, Function({ results.Told(String) }, {})); is(_, Number)
+		--: is(told, Function({ Optional(way.Thumbnail) }, {})); is(of, way.ThumbnailRequest)
+		--: is(_, String); is(_, Function({ results.ResultCallback(String) }, {})); is(_, Number)
 		--: returns()
 		told(formatted.is_pdf(of.name) and { picture = nil, text = nil } or nil)
 	end
-	local own = { id = "pdf", shows = "files.file.File", open = open, small = small } --: is(own, way.Way)
+	local own = { id = "pdf", supported_type_name = "files.file.File", open = open, create_thumbnail = small } --: is(own, way.Viewer)
 	return own
 end
 

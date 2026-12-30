@@ -26,15 +26,15 @@ local tiled = require("in_page.tiles")
 local turned = require("picture.turned")
 local way = require("pdog.way")
 
---: local Around = way.Around
+--: local Around = way.ViewerContext
 --: local File = files.File
 --: local PictureEdits = picture_edits.PictureEdits
---: local Thing = thing.Thing
---: extends(decoded.Part, filled.Part)
---: extends(decoded.Part, tiled.Part)
---: extends(decoded.Part, picture_edits.Area)
+--: local Thing = thing.Resource
+--: extends(decoded.ImageRectangle, filled.Part)
+--: extends(decoded.ImageRectangle, tiled.Part)
+--: extends(decoded.ImageRectangle, picture_edits.Area)
 --: extends(turned.Step, planes.Step)
---: Options = { browser = browsers.Window, all = pictures.Pictures, bytes = asking.Bytes, picture_at = Function({ String, Number, Number }, { paints.Image }), file_of = Function({ Thing }, { File }), edits = Optional(Function({ Function({ PictureEdits }, {}) }, {})), folder_at = Function({ String, Function({ Optional(folders.Folder), String }, {}) }, {}), side = carried.Side }
+--: Options = { browser = browsers.Window, all = pictures.Pictures, bytes = asking.Bytes, picture_at = Function({ String, Number, Number }, { paints.Image }), file_of = Function({ Thing }, { File }), edits = Optional(Function({ Function({ PictureEdits }, {}) }, {})), folder_at = Function({ String, Function({ Optional(folders.Folder), String }, {}) }, {}), side = carried.Endpoint }
 
 -- Enough to see whether something is transparent in a thumbnail (pixels).
 local SIDE = 32
@@ -45,10 +45,10 @@ local function nothing() end
 local function now_of(around, part, told)
 	--: is(around, Around); is(part, Thing); is(told, Function({ Optional(Thing), Optional(String) }, {}))
 	--: returns()
-	around.reach.find(around.thing.at, function(found)
-		if found.is ~= "done" then return told(nil, results.why(found)) end
-		local one = thing.read(around.types, found.value.type, found.value.value)
-		told(one and thing.part(around.types, one, part.type) or nil, nil)
+	around.resource_client.find_resource(around.resource.address, function(found)
+		if found.is ~= "done" then return told(nil, results.error_message_from_result(found)) end
+		local one = thing.read(around.types, found.value.type_name, found.value.value)
+		told(one and thing.find_part_of_type(around.types, one, part.type_name) or nil, nil)
 	end)
 end
 
@@ -75,7 +75,7 @@ return function(o)
 		return function(at, name, told)
 			o.folder_at(at, function(into, why)
 				if not into then return told(why) end
-				own.add({ id = id, folder = into, name = name }, function(added) if added.is == "done" then told(nil) else told(results.why(added)) end end)
+				own.save_as_new_file({ id = id, folder = into, name = name }, function(added) if added.is == "done" then told(nil) else told(results.error_message_from_result(added)) end end)
 			end)
 		end
 	end
@@ -84,26 +84,26 @@ return function(o)
 	replaces = function(own, id, around)
 		return function(told)
 			-- As it is by now, as each save makes another version of it.
-			now_of(around, around.part, function(now, _)
+			now_of(around, around.viewed_part, function(now, _)
 				if not now then return told(nil, "The file no longer exists.") end
 				own.replace({ id = id, file = file_of(now) }, function(done)
-					if done.is ~= "done" then return told(nil, results.why(done)) end
+					if done.is ~= "done" then return told(nil, results.error_message_from_result(done)) end
 					told(replaces(own, done.value.id, around), done.value.is_in_trash and "The original is in the trash." or "")
 				end)
 			end)
 		end
 	end
 
-	local open = function(_, _, _) end --: is(open, Function({ Around, Thing, Function({ Optional(picture.Opened), Optional(String) }, {}) }, {}))
+	local open = function(_, _, _) end --: is(open, Function({ Around, Thing, Function({ Optional(picture.OpenedImage), Optional(String) }, {}) }, {}))
 	open = function(around, part, told)
 		all.open(file_of(part), function(whole, why)
 			if not whole then return told(nil, why) end
 			local width, height, address, tiles = whole.width, whole.height, whole.address, whole.tiles
 			-- What the computer can do with it, once that is known.
-			local look = nil --: is(look, Optional(picture_edits.Look))
+			local look = nil --: is(look, Optional(picture_edits.ImageFormatInfo))
 			local function shown_of(area)
 				--: is(area, Optional(tiled.Part))
-				--: returns(shown.Large)
+				--: returns(shown.LargeImage)
 				local own_picture = address and not area and picture_at(address, width, height) or nil
 				local large = { width = width, height = height, part = area, changes = tiles and tiles.changes or changes.new(), tiles = tiles, address = address } --: is(large, tiled.Large)
 				return pictures.give({ picture = own_picture, large = not own_picture and large or nil })
@@ -111,7 +111,7 @@ return function(o)
 			-- The same one for all of it, so that the elements that show it stay.
 			local all_of_it = shown_of(nil)
 			local opened = { problem = whole.problem, shows_preview = whole.shows_preview, width = width, height = height, count = whole.count, has_alpha = whole.has_alpha, finest = whole.finest, content = "", is_png = false, grid = nil, close = whole.close, can_save = function() return false end, formats = function() return look and look.formats or {} end,
-				show = function(_, _, _) return { large = all_of_it, solid = nil, why = nil, stop = nothing } end,
+				start_display = function(_, _, _) return { large_image = all_of_it, solid = nil, get_error_message = nil, stop = nothing } end,
 				fill = function(area, shapes, mode, is_named_nine)
 					local is_mirrored = mode == "mirrored_tile"
 					if #shapes == 0 or not edits then
@@ -125,12 +125,12 @@ return function(o)
 					return filled.new(browser, picture_at, function(hear)
 						local is_over, seen = false, area or { x = 0, y = 0, width = width, height = height } --: is(seen, picture_edits.Area)
 						edits(function(own)
-							own.make({ file = file_of(part), part = seen, is_bare = false, is_png = true, shapes = shapes }, function(made)
+							own.create_edited_image({ file = file_of(part), crop_rectangle = seen, should_remove_metadata = false, is_png = true, shapes = shapes }, function(made)
 								if is_over then return end
-								if made.is ~= "done" then return hear(nil, results.why(made)) end
+								if made.is ~= "done" then return hear(nil, results.error_message_from_result(made)) end
 								own.read(made.value.id, function(read)
 									if is_over then return end
-									if read.is ~= "done" then return hear(nil, results.why(read)) end
+									if read.is ~= "done" then return hear(nil, results.error_message_from_result(read)) end
 									local drawn = browser.URL.createObjectURL(browser.Blob.new({ o.bytes.bytes_of(read.value) }))
 									hear({ width = seen.width, height = seen.height, count = 1, has_alpha = whole.has_alpha, finest = 0, address = drawn, tiles = nil, close = function() browser.URL.revokeObjectURL(drawn) end }, nil)
 								end)
@@ -138,53 +138,53 @@ return function(o)
 						end)
 						return function() is_over = true end
 					end, { part = nil, is_mirrored = is_mirrored, is_named_nine = is_named_nine })
-				end, again = function(now_around, is_anew, hear)
+				end, reload = function(now_around, is_anew, hear)
 					now_of(now_around, part, function(now, trouble)
-						if not now then return hear({ opened = nil, gone = trouble or "The path no longer points to a file.", why = nil }) end
-						if now.seen == part.seen and not is_anew then return hear({ opened = nil, gone = nil, why = nil }) end
-						open(around, now, function(again, wrong) hear({ opened = again, gone = nil, why = wrong }) end)
+						if not now then return hear({ opened = nil, read_error_message = trouble or "The path no longer points to a file.", display_error_message = nil }) end
+						if now.versioned_address == part.versioned_address and not is_anew then return hear({ opened = nil, read_error_message = nil, display_error_message = nil }) end
+						open(around, now, function(again, wrong) hear({ opened = again, read_error_message = nil, display_error_message = wrong }) end)
 					end)
 				end, crop = function(area, as, shapes, by, give)
 					if not edits then return give(nil, nil) end
 					local format = as and as.format
 					edits(function(own)
-						own.make({ file = file_of(part), part = area, is_bare = false, is_png = format == "png", is_jpeg = format == "jpeg", format = format, step = as and as.step, most_bytes = as and as.most_bytes, number = as and as.number, enlarged_by = by > 1 and by or nil, shapes = shapes }, function(made)
-							if made.is ~= "done" then return give(nil, made.is == "failed" and made.why or nil) end
+						own.create_edited_image({ file = file_of(part), crop_rectangle = area, should_remove_metadata = false, is_png = format == "png", is_jpeg = format == "jpeg", format = format, quality_preset = as and as.quality_preset, most_bytes = as and as.most_bytes, number = as and as.number, enlarged_by = by > 1 and by or nil, shapes = shapes }, function(made)
+							if made.is ~= "done" then return give(nil, made.is == "failed" and made.error_message or nil) end
 							local one = made.value
-							give({ content = adds(own, one.id), read = function(hear) own.read(one.id, function(read) hear(read.is == "done" and read.value or nil) end) end, is_png = one.is_png, format = one.format, lost = one.said, replace = replaces(own, one.id, around) }, nil)
+							give({ content = adds(own, one.id), read = function(hear) own.read(one.id, function(read) hear(read.is == "done" and read.value or nil) end) end, is_png = one.is_png, format = one.format, data_loss_message = one.message, replace = replaces(own, one.id, around) }, nil)
 						end)
 					end)
-				end, without = edits and function(area, shapes, give)
+				end, create_copy_without_metadata = edits and function(area, shapes, give)
 					edits(function(own)
-						own.make({ file = file_of(part), part = area, is_bare = true, is_png = false, shapes = shapes }, function(made)
-							if made.is == "done" then give(adds(own, made.value.id), made.value.is_png, made.value.said or "") else give(nil, false, results.why(made)) end
+						own.create_edited_image({ file = file_of(part), crop_rectangle = area, should_remove_metadata = true, is_png = false, shapes = shapes }, function(made)
+							if made.is == "done" then give(adds(own, made.value.id), made.value.is_png, made.value.message or "") else give(nil, false, results.error_message_from_result(made)) end
 						end)
 					end)
-				end or nil } --: is(opened, picture.Opened)
+				end or nil } --: is(opened, picture.OpenedImage)
 			opened.can_save = function() return opened.is_png or look ~= nil and look.is_jpeg end
-			opened.show = function(area, _, known)
+			opened.start_display = function(area, _, known)
 				if edits and not look then
 					edits(function(own)
-						own.look(file_of(part), function(result)
+						own.read_format_info(file_of(part), function(result)
 							if result.is ~= "done" or look then return end
 							look = result.value
 							opened.is_png = result.value.is_png
 							local jpeg = result.value.jpeg
 							if jpeg then
-								local x, y = turned.grid(jpeg.way, jpeg.width, jpeg.height, jpeg.step_x, jpeg.step_y)
+								local x, y = turned.grid(jpeg.exif_orientation, jpeg.width, jpeg.height, jpeg.step_x, jpeg.step_y)
 								opened.grid = { x = x, y = y }
 							end
 							known()
 						end)
 					end)
 				end
-				return { large = area and shown_of(area) or all_of_it, solid = nil, why = nil, stop = nothing }
+				return { large_image = area and shown_of(area) or all_of_it, solid = nil, get_error_message = nil, stop = nothing }
 			end
 			told(opened, nil)
 		end)
 	end
 
-	local opener = { first = function(around, told) open(around, around.part, function(opened, _) told(opened) end) end, of_content = function(_, told) told(nil) end, fill_behind = function(wanted)
+	local opener = { open_viewed_image = function(around, told) open(around, around.viewed_part, function(opened, _) told(opened) end) end, of_content = function(_, told) told(nil) end, fill_behind = function(wanted)
 		return filled.new(browser, picture_at, function(hear)
 			local stop, is_over = nothing, false --: is(stop, Function({}, {}))
 			backgrounds.file(o.side, wanted.file, function(file, why)
@@ -196,10 +196,10 @@ return function(o)
 				stop()
 			end
 		end, { part = nil, is_mirrored = wanted.mode == "mirrored_tile", is_named_nine = nine_patch.is_named(wanted.file) })
-	end, small = function(begins, _, _, told, of)
+	end, create_thumbnail = function(begins, _, _, told, of)
 		-- The computer would open each text to find out that it's no picture.
 		if text_files.is_text(text_files.whole_letters(begins, way.BEGINS)) and not begins:find("<svg", 1, true) then return told(nil) end
-		all.small(file_of(of.part), function(address, _)
+		all.small(file_of(of.viewed_part), function(address, _)
 			if not address then return told(nil) end
 			pictures.load(browser, address, function(image, _)
 				if image then return told({ picture = picture_at(address, image.naturalWidth, image.naturalHeight), is_shaped = is_shaped(image) }) end

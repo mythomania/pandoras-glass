@@ -13,7 +13,7 @@ local function set(text)
 	return all
 end
 
-M.asked = set([[
+M.tested_keywords = set([[
 	auto none normal hidden visible scroll clip collapse separate static relative absolute fixed sticky left right center justify start end top middle bottom baseline sub super text-top
 	text-bottom first last both inline-start inline-end match-parent justify-all -webkit-left -webkit-right -webkit-center -webkit-auto -moz-left -moz-right -moz-center block inline
 	inline-block list-item flow flow-root run-in contents table inline-table table-row-group table-header-group table-footer-group table-row table-cell table-column table-column-group
@@ -36,13 +36,13 @@ M.asked = set([[
 	paused allow-end force-end -webkit-body -webkit-text -webkit-isolate -webkit-plaintext -moz-isolate -moz-none -moz-pre-wrap all each-line hanging under yes no true false 0 foo bar
 	<zero> <number> <negative-number> <length> <negative> <percent> <negative-percent> <color> <string>]])
 
-M.taken = {}
---: is(M.taken, Map(String, Set(String)))
+M.accepted_keywords_by_property = {}
+--: is(M.accepted_keywords_by_property, Map(String, Set(String)))
 local function take(names, words)
 	--: is(names, String); is(words, String)
 	--: returns()
 	local all = set(words)
-	for name in names:gmatch("%S+") do M.taken[name] = all end
+	for name in names:gmatch("%S+") do M.accepted_keywords_by_property[name] = all end
 end
 take([[-webkit-animation animation]],
 	[[-moz-available -moz-box -moz-center -moz-crisp-edges -moz-default-color -moz-fit-content -moz-inline-box -moz-isolate -moz-left -moz-max-content -moz-min-content -moz-none

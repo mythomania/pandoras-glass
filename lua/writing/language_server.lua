@@ -23,8 +23,8 @@ local M = {}
 
 --: local Json = json.Json
 --: local Fields = schema.Fields
---: local Running = results.Running
---: LanguageServing = { files_changed = Function({ List(String) }, {}), read_unopened = Function({ String, results.Told(results.Content(String)) }, { Running }), send_bytes = Function({ String }, {}), editor_left = Function({ Boolean, Optional(String) }, {}) }
+--: local Running = results.Operation
+--: LanguageServing = { files_changed = Function({ List(String) }, {}), read_unopened = Function({ String, results.ResultCallback(results.Content(String)) }, { Running }), send_bytes = Function({ String }, {}), editor_left = Function({ Boolean, Optional(String) }, {}) }
 -- A text as lines. line_starts: of lsp_texts.lines. is_unreadable: it can't be read
 --: Lined = { whole_text = String, line_starts = List(Number), is_unreadable = Optional(Boolean) }
 -- A file that is open, or was until now. wanted_text: what the editor has; nil once it's closed. editor_uri, told_version: as the editor says them. helper_text: what the Helper has;
@@ -67,7 +67,7 @@ local function lined(content)
 end
 
 function M.serve(tools, helper, folder, options)
-	--: is(tools, results.Tools); is(helper, helpers.Helper); is(folder, String); is(options, LanguageServing)
+	--: is(tools, results.EventLoop); is(helper, helpers.LanguageAssistant); is(folder, String); is(options, LanguageServing)
 	--: returns(Function({ String }, {}))
 	local root = "file://" .. lsp_texts.escaped((folder:gsub("/$", ""))) .. "/"
 	-- "new": before "initialize"; "ready"; "done": after "shutdown"; "over": after "exit"
@@ -81,7 +81,7 @@ function M.serve(tools, helper, folder, options)
 		--: is(method, String); is(params, Fields)
 		--: returns()
 		local own = peer
-		if own and state ~= "over" then own.note(method, params) end
+		if own and state ~= "over" then own.send_notification(method, params) end
 	end
 
 	local function name_of(uri)
@@ -116,7 +116,7 @@ function M.serve(tools, helper, folder, options)
 
 	-- Places as Locations. steps: what this belongs to. next_(locations): in the same order; nil for a file that can't be read
 	local function locate(places, steps, next_)
-		--: is(places, List(helpers.TextPlace)); is(steps, results.Steps); is(next_, Function({ List(Json) }, {}))
+		--: is(places, List(helpers.TextPlace)); is(steps, results.OperationSequence); is(next_, Function({ List(Json) }, {}))
 		--: returns()
 		local texts, out = {}, {}
 		--: is(texts, Map(String, Lined)); is(out, List(Json))
@@ -128,7 +128,7 @@ function M.serve(tools, helper, folder, options)
 			local open = all[one.name]
 			local text = open and open.wanted_text or texts[one.name]
 			if text == nil then
-				return steps.now(options.read_unopened(one.name, function(result)
+				return steps.set_current_operation(options.read_unopened(one.name, function(result)
 					texts[one.name] = result.is == "done" and lined(result.value) or { whole_text = "", line_starts = {}, is_unreadable = true }
 					if steps.is_stopped() then return next_(out) end
 					go(i)
@@ -155,7 +155,7 @@ function M.serve(tools, helper, folder, options)
 				at = at + 1
 				related[#related + 1] = object({ location = locations[at] or NULL, message = valid(place.how_related) })
 			end
-			local fields = { range = range_of(text, one.from_byte, one.to_byte), severity = SEVERITIES[one.kind], message = valid(one.message) } --: is(fields, Fields)
+			local fields = { range = range_of(text, one.from_byte, one.to_byte), severity = SEVERITIES[one.diagnostic_severity], message = valid(one.message) } --: is(fields, Fields)
 			if #related > 0 then fields.relatedInformation = list(related) end
 			out[i] = object(fields)
 		end
@@ -166,15 +166,15 @@ function M.serve(tools, helper, folder, options)
 		--: returns()
 		local before, text, wanted = own.problem_search, own.helper_text, own.wanted_text
 		own.problem_search = nil
-		if before then before.stop() end
+		if before then before.cancel() end
 		if not text or not wanted or text.content ~= wanted.whole_text or own.is_changing then return end
-		local steps = results.steps()
-		own.problem_search = steps.running
-		local function is_current() return own.problem_search == steps.running and own.wanted_text == wanted end
-		steps.now(text.list_problems(function(result)
+		local steps = results.create_operation_sequence()
+		own.problem_search = steps.operation
+		local function is_current() return own.problem_search == steps.operation and own.wanted_text == wanted end
+		steps.set_current_operation(text.list_problems(function(result)
 			if not is_current() then return end
 			if result.is == "not now" then
-				tools.wake(function() if is_current() then look(own) end end, tools.now_ms() + (result.again_in_ms or AGAIN_MS))
+				tools.schedule(function() if is_current() then look(own) end end, tools.now_ms() + (result.again_in_ms or AGAIN_MS))
 				return
 			end
 			if result.is ~= "done" then return end
@@ -217,8 +217,8 @@ function M.serve(tools, helper, folder, options)
 				own.is_refused = true
 				return follow(own, false)
 			end
-			tools.wake(function() follow(own, true) end, tools.now_ms() + (result.is == "not now" and result.again_in_ms or AGAIN_MS))
-		end --: is(took, results.Told(helpers.OpenText))
+			tools.schedule(function() follow(own, true) end, tools.now_ms() + (result.is == "not now" and result.again_in_ms or AGAIN_MS))
+		end --: is(took, results.ResultCallback(helpers.OpenText))
 		if wanted and not own.is_refused and (not text or text.content ~= wanted.whole_text) then
 			own.is_changing = true
 			if text then text.change(wanted.whole_text, took) else helper.open({ name = own.edited_name, content = wanted.whole_text }, took) end
@@ -283,7 +283,7 @@ function M.serve(tools, helper, folder, options)
 		own.wanted_text, own.told_version = nil, nil
 		local looking = own.problem_search
 		own.problem_search = nil
-		if looking then looking.stop() end
+		if looking then looking.cancel() end
 		note("textDocument/publishDiagnostics", { uri = own.editor_uri, diagnostics = list({}) })
 		follow(own, false)
 	end
@@ -301,19 +301,19 @@ function M.serve(tools, helper, folder, options)
 		--: returns()
 		local is_first = #changed_names == 0
 		for _, one in ipairs(items_of(params.changes) or {}) do changed_names[#changed_names + 1] = name_of(text_of((fields_of(one) or NOTHING).uri) or "") end
-		if is_first and #changed_names > 0 then tools.wake(tell_changes, tools.now_ms()) end
+		if is_first and #changed_names > 0 then tools.schedule(tell_changes, tools.now_ms()) end
 	end
 
 	-- Questions -------------------------------------------------------------------------------
 	-- Asks the Helper about a place once it has the text as the editor has it now. next_(text, at_byte, steps): asks. give(answer), fail(trouble): what came of it, of which only the first counts
 	local function ask(question, next_)
-		--: is(question, rpc.SlowQuestion); is(next_, Function({ helpers.OpenText, Number, results.Steps, Function({ Json }, {}), Function({ results.Trouble }, {}) }, {}))
+		--: is(question, rpc.SlowQuestion); is(next_, Function({ helpers.OpenText, Number, results.OperationSequence, Function({ Json }, {}), Function({ results.ErrorResult }, {}) }, {}))
 		--: returns()
 		local own = open_one(question.params)
 		local wanted = own and own.wanted_text
-		if not own or not wanted then return question.answer(NULL) end
+		if not own or not wanted then return question.respond(NULL) end
 		tell_changes()
-		local at_byte, steps, is_over = byte_at(wanted, question.params.position), results.steps(), false
+		local at_byte, steps, is_over = byte_at(wanted, question.params.position), results.create_operation_sequence(), false
 		local id = question.id
 		local function finish(reply)
 			--: is(reply, Function({}, {}))
@@ -323,18 +323,18 @@ function M.serve(tools, helper, folder, options)
 			if own.wanted_text ~= wanted then return question.fail_with(CHANGED, "the text was changed") end
 			reply()
 		end
-		asked[id] = { stop = function()
+		asked[id] = { cancel = function()
 			if is_over then return end
 			is_over, asked[id] = true, nil
-			steps.running.stop()
+			steps.operation.cancel()
 			question.fail_with(CANCELLED, "it was cancelled")
 		end }
 		own.once_followed[#own.once_followed + 1] = function()
 			local text = own.helper_text
 			if is_over then return end
-			if own.wanted_text ~= wanted or not text then return finish(function() question.answer(NULL) end) end
-			next_(text, at_byte, steps, function(answer) finish(function() question.answer(answer) end) end, function(trouble)
-				finish(function() question.fail_with(FAILED, valid(results.why(trouble))) end)
+			if own.wanted_text ~= wanted or not text then return finish(function() question.respond(NULL) end) end
+			next_(text, at_byte, steps, function(answer) finish(function() question.respond(answer) end) end, function(trouble)
+				finish(function() question.fail_with(FAILED, valid(results.error_message_from_result(trouble))) end)
 			end)
 		end
 		follow(own, false)
@@ -343,7 +343,7 @@ function M.serve(tools, helper, folder, options)
 	local QUESTIONS = { ["textDocument/hover"] = function(question)
 		ask(question, function(text, at_byte, steps, give, fail)
 			if not text.explain then return give(NULL) end
-			steps.now(text.explain(at_byte, function(result)
+			steps.set_current_operation(text.explain(at_byte, function(result)
 				if result.is ~= "done" then return fail(result) end
 				if result.value == "" then return give(NULL) end
 				give(object({ contents = object({ kind = has_markdown and "markdown" or "plaintext", value = valid(result.value) }) }))
@@ -352,7 +352,7 @@ function M.serve(tools, helper, folder, options)
 	end, ["textDocument/definition"] = function(question)
 		ask(question, function(text, at_byte, steps, give, fail)
 			if not text.find_definitions then return give(NULL) end
-			steps.now(text.find_definitions(at_byte, function(result)
+			steps.set_current_operation(text.find_definitions(at_byte, function(result)
 				if result.is ~= "done" then return fail(result) end
 				locate(result.value, steps, function(locations) give(#locations > 0 and list(locations) or NULL) end)
 			end))
@@ -367,11 +367,11 @@ function M.serve(tools, helper, folder, options)
 				--: returns()
 				locate(places, steps, function(locations) give(#locations > 0 and list(locations) or NULL) end)
 			end
-			steps.now(find_uses(at_byte, function(result)
+			steps.set_current_operation(find_uses(at_byte, function(result)
 				if result.is ~= "done" then return fail(result) end
 				if wants_definition or not find_definitions then return tell(result.value) end
 				local uses = result.value
-				steps.now(find_definitions(at_byte, function(found)
+				steps.set_current_operation(find_definitions(at_byte, function(found)
 					if found.is ~= "done" then return fail(found) end
 					local is_there, others = {}, {}
 					--: is(is_there, Set(String)); is(others, List(helpers.TextPlace))
@@ -413,7 +413,7 @@ function M.serve(tools, helper, folder, options)
 		["$/cancelRequest"] = function(params)
 			local id = params.id
 			local running = id ~= nil and asked[id]
-			if running then running.stop() end
+			if running then running.cancel() end
 		end, initialized = function()
 			local own = peer
 			if not can_watch or not own then return end
@@ -429,7 +429,7 @@ function M.serve(tools, helper, folder, options)
 		if state == "ready" and heard then heard(params) end
 	end, function() return nil end, function(question)
 		if state == "new" and question.method == "initialize" then
-			question.answer(begin(question.params))
+			question.respond(begin(question.params))
 			return true
 		elseif state == "new" then
 			question.fail_with(NOT_READY, "initialize comes first")
@@ -439,7 +439,7 @@ function M.serve(tools, helper, folder, options)
 			return true
 		elseif question.method == "shutdown" then
 			state = "done"
-			question.answer(NULL)
+			question.respond(NULL)
 			return true
 		end
 		local answer = QUESTIONS[question.method]
@@ -450,7 +450,7 @@ function M.serve(tools, helper, folder, options)
 	return lsp_texts.framed(function(message)
 		if state == "over" then return end
 		local worked, why = pcall(function()
-			own_peer.got(message)
+			own_peer.handle_message(message)
 		end)
 		if not worked then finish(false, why) end
 	end, function() finish(false, "a message without its length") end)

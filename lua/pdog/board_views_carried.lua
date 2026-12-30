@@ -11,12 +11,12 @@ local file_carried = require("files.file_carried")
 local VERSION = "b33b73f4"
 local M = {}
 -- What each thing is that was given out, by its Entry; and in the page, where each came from.
-local BoardViews_of = weak.create() --: is(BoardViews_of, weak.Weak(carried.Entry, board_views.BoardViews))
-local BoardViews_at = weak.create() --: is(BoardViews_at, weak.Weak(board_views.BoardViews, String))
+local BoardViews_of = weak.create() --: is(BoardViews_of, weak.WeakTable(carried.Entry, board_views.BoardViews))
+local BoardViews_at = weak.create() --: is(BoardViews_at, weak.WeakTable(board_views.BoardViews, String))
 
 function M.What(side)
-	--: is(side, carried.Side)
-	--: returns(carried.Carried(board_views.What))
+	--: is(side, carried.Endpoint)
+	--: returns(carried.JsonCodec(board_views.What))
 	local function write(value, way)
 		--: is(value, board_views.What)
 		--: is(way, String)
@@ -37,8 +37,8 @@ function M.What(side)
 end
 
 function M.ToChange(side)
-	--: is(side, carried.Side)
-	--: returns(carried.Carried(board_views.ToChange))
+	--: is(side, carried.Endpoint)
+	--: returns(carried.JsonCodec(board_views.ToChange))
 	local function write(value, way)
 		--: is(value, board_views.ToChange)
 		--: is(way, String)
@@ -59,8 +59,8 @@ function M.ToChange(side)
 end
 
 function M.Changed(side)
-	--: is(side, carried.Side)
-	--: returns(carried.Carried(board_views.Changed))
+	--: is(side, carried.Endpoint)
+	--: returns(carried.JsonCodec(board_views.Changed))
 	local function write(value, way)
 		--: is(value, board_views.Changed)
 		--: is(way, String)
@@ -81,26 +81,26 @@ function M.Changed(side)
 end
 
 function M.BoardViews(side)
-	--: is(side, carried.Side)
-	--: returns(carried.Carried(board_views.BoardViews))
+	--: is(side, carried.Endpoint)
+	--: returns(carried.JsonCodec(board_views.BoardViews))
 	local function write(value, way)
 		--: is(value, board_views.BoardViews)
 		--: is(way, String)
 		--: returns(String)
 		local at = BoardViews_at.get(value)
 		if at then return carried.reference(at, {  }) end
-		local calls = {} --: is(calls, Map(String, carried.Callable))
+		local calls = {} --: is(calls, Map(String, carried.RemoteMethod))
 		local own_change = value.change
-		calls["change"] = { does = "reads", call = function(given, own_way, hear)
+		calls["change"] = { side_effects = "reads", call = function(given, own_way, hear)
 			local own_given = M.ToChange(side).read(given)
 			return carried.give(function(told) return own_change(own_given, told) end, M.Changed(side), own_way, hear)
 		end }
 		local own_read = value.read
-		calls["read"] = { does = "reads", call = function(given, own_way, hear)
+		calls["read"] = { side_effects = "reads", call = function(given, own_way, hear)
 			local own_given = M.What(side).read(given)
 			return carried.give(function(told) return own_read(own_given, told) end, carried.content, own_way, hear)
 		end }
-		local entry = side.add(way, "pdog.board_views.BoardViews", carried.join({  }), calls)
+		local entry = side.register_object(way, "pdog.board_views.BoardViews", carried.join({  }), calls)
 		BoardViews_of.set(entry, value)
 		return entry.text
 	end
@@ -110,7 +110,7 @@ function M.BoardViews(side)
 		local f = values.fields(value)
 		local at = values.text(f.at)
 		if values.is_nil(f.can) then
-			local entry = side.find(at)
+			local entry = side.find_object(at)
 			return entry and BoardViews_of.get(entry) or values.wrong("BoardViews")
 		end
 		local own = {

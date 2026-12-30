@@ -14,8 +14,8 @@ local schema = require("net.schema")
 local words = require("commands.words")
 
 --: local Json = json.Json
---: local Running = results.Running
---: Options = { tools = results.Tools, program = commands.Program, environment = List(String), place = places.Place, file_name = String }
+--: local Running = results.Operation
+--: Options = { tools = results.EventLoop, program = commands.Program, environment = List(String), place = places.Place, file_name = String }
 --: Known = { name = String, bookings = List(accounts.Said) }
 
 local function amounts_of(value)
@@ -26,7 +26,7 @@ local function amounts_of(value)
 	for _, one in ipairs(schema.items(value) or {}) do
 		local own = schema.fields(one)
 		local quantity = own and schema.fields(own.aquantity)
-		if own and quantity then all[#all + 1] = amounts.of(schema.text(own.acommodity) or "", schema.number(quantity.decimalMantissa) or 0, schema.number(quantity.decimalPlaces) or 0) end
+		if own and quantity then all[#all + 1] = amounts.create(schema.text(own.acommodity) or "", schema.number(quantity.decimalMantissa) or 0, schema.number(quantity.decimalPlaces) or 0) end
 	end
 	return all
 end
@@ -35,18 +35,18 @@ return function(options)
 	--: is(options, Options)
 	local function run(call, told)
 		--: is(call, words.Call)
-		--: is(told, results.Told(Json))
+		--: is(told, results.ResultCallback(Json))
 		--: returns(Running)
 		local output, said, is_stopped = {}, "", false
 		--: is(output, List(String))
-		local started, why = options.program:run(call, { directory = options.place, environment = options.environment }, { output = function(bytes) output[#output + 1] = bytes end, said = function(bytes) said = (said .. bytes):sub(-2000) end, ended = function(ending)
+		local started, why = options.program:run(call, { directory = options.place, environment = options.environment }, { output = function(bytes) output[#output + 1] = bytes end, on_stderr = function(bytes) said = (said .. bytes):sub(-2000) end, on_exit = function(ending)
 			if is_stopped then return told({ is = "stopped" }) end
 			local worked, value = pcall(function() return json.read(table.concat(output)) end)
 			if ending.code ~= 0 or not worked or value == nil or value == false then return told(results.failed(said ~= "" and said or "hledger said nothing that can be understood")) end
-			told(results.done(value))
+			told(results.success(value))
 		end })
-		if not started then return results.later(options.tools, told, results.failed(why or "")) end
-		return { stop = function()
+		if not started then return results.deliver_later(options.tools, told, results.failed(why or "")) end
+		return { cancel = function()
 			is_stopped = true
 			started:stop()
 		end }
@@ -103,7 +103,7 @@ return function(options)
 						--: is(balances, List(accounts.Balance))
 						local row = schema.items((schema.items((schema.items(found.value) or {})[1]) or {})[1]) or {}
 						for k, amount in ipairs(amounts_of(row[4])) do balances[k] = { amount = amount, on = nil } end
-						told_it(results.done(balances))
+						told_it(results.success(balances))
 					end)
 				end)
 			end

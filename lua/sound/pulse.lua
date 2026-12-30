@@ -63,7 +63,7 @@ end
 -- Floats, the lowest byte first.
 function M.format(rate, channels) return "a" .. char(5, channels) .. bytes4(rate) end
 -- Where each channel is heard.
-function M.places(places)
+function M.encode_channel_map(places)
 	--: is(places, List(Number))
 	--: returns(String)
 	local out = { "m", char(#places) }
@@ -156,7 +156,7 @@ end
 -- Either what came with the answer, or why the server refused.
 --: Answered = Function({ Optional(Reader), Optional(String) }, {})
 --: Told = Function({ Number, Reader }, {})
---: Options = { socket = sockets.Socket, watch = Function({ libc.Descriptor, Optional(Function({}, {})), Optional(String) }, {}), memory = memories.Memory, key = Optional(String), name = String, id = String, told = Told, let_in = Function({}, {}), named = Optional(Function({}, {})), lost = Function({ String }, {}), recorded = Optional(Function({ Number, String }, {})) }
+--: Options = { socket = sockets.Socket, watch = Function({ libc.Descriptor, Optional(Function({}, {})), Optional(String) }, {}), memory = memories.Memory, key = Optional(String), name = String, id = String, on_server_message = Told, on_authenticated = Function({}, {}), named = Optional(Function({}, {})), on_disconnected = Function({ String }, {}), recorded = Optional(Function({ Number, String }, {})) }
 
 local Connection = {}
 Connection.__index = Connection
@@ -168,7 +168,7 @@ local function lose(self, why)
 	if self.dead then return end
 	self.dead = why
 	self.socket:close()
-	self.opts.lost(why)
+	self.opts.on_disconnected(why)
 end
 
 -- Sends what there's room for, and the rest when there is again.
@@ -237,7 +237,7 @@ local function read(self, message)
 	local r = reader(message)
 	local command, tag = r:number(), r:number()
 	if command ~= M.COMMANDS.reply and command ~= M.COMMANDS.error then
-		if self.is_in then self.opts.told(command, r) end
+		if self.is_in then self.opts.on_server_message(command, r) end
 		return
 	end
 	local answered = self.waiting[tag]
@@ -305,7 +305,7 @@ function M.connection(opts)
 		self:ask(M.COMMANDS.name, M.properties({ { key = "application.name", text = opts.name }, { key = "application.id", text = opts.id } }),
 			function() if opts.named then opts.named() end end)
 		self.is_in = true
-		opts.let_in()
+		opts.on_authenticated()
 	end)
 	return self
 end

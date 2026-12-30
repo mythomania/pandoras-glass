@@ -77,7 +77,7 @@ local function start(origin)
 	local function now_ms() return clock.now end
 	local function unix_time() return time.now end
 	local function nothing() end
-	local server = servers.new({ listen = function(port) return Listener.new(port), nil end, wake = nothing, memory = support.memory,
+	local server = servers.new({ listen = function(port) return Listener.new(port), nil end, schedule = nothing, memory = support.memory,
 		now_ms = now_ms, unix_time = unix_time, log = function(message) error(message, 0) end, random = function(bytes)
 			count = count + 1
 			return (string.char(count % 256)):rep(bytes)
@@ -85,21 +85,21 @@ local function start(origin)
 	local none = {}
 	--: is(none, lines.Things)
 	local handing = server:hand_out({ name = "songs", port = 8443, origins = function() return { origin or "https://songs.example" } end,
-		content = function() return nil end, things = function() return none end, stamp = "1" }) or error("nothing is handed out", 0)
+		content = function() return nil end, get_shared_objects = function() return none end, stamp = "1" }) or error("nothing is handed out", 0)
 	local kept, person = keeping.new(nil), persons.new(support.style(16).fonts, 1, false)
-	local view = connecting.new({ handing = handing, gives = "Whoever is connected can see and change your songs.", copy = function(text) copied[#copied + 1] = text end,
+	local view = connecting.new({ hosted_site = handing, access_description = "Whoever is connected can see and change your songs.", copy = function(text) copied[#copied + 1] = text end,
 		timers = kept:timers(), memory = support.memory })
-	local look = looks.sheet({ page = { lay = { kind = "down", gap = 0.5 } }, scan = { lay = { kind = "down", gap = 0.5 } }, device = { lay = { kind = "across", gap = 0.5 } } })
+	local look = looks.sheet({ page = { layout = { kind = "down", gap_rem = 0.5 } }, scan = { layout = { kind = "down", gap_rem = 0.5 } }, device = { layout = { kind = "across", gap_rem = 0.5 } } })
 	local function page()
-		local group = { kind = "group", key = "all", children = view:things(look) }
+		local group = { kind = "group", key = "all", children = view:create_elements(look) }
 		--: is(group, things.Group)
-		local all = { title = "Connect a device", look = look, top = {}, main = group }
+		local all = { title = "Connect a device", style_sheet = look, top = {}, main = group }
 		--: is(all, things.Page)
 		return all
 	end
 	local function picture() return view:picture("code") end
 	local trial = trials.new({ person = person, glyphs = support.glyphs(), memory = support.memory, kept = kept, w = 640, h = 900, clock = clock,
-		root = shown.new({ person = person, kept = kept, page = page, pictures = function(name) return view:picture(name) end }) })
+		root = shown.new({ person = person, ui_state = kept, page = page, pictures = function(name) return view:picture(name) end }) })
 	return { trial = trial, handing = handing, copied = copied, picture = picture, time = time }
 end
 

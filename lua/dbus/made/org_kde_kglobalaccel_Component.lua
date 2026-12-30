@@ -15,9 +15,9 @@ local NAME = "org.kde.kglobalaccel.Component"
 --: Struct_ssssssaiai = { item1 = String, item2 = String, item3 = String, item4 = String, item5 = String, item6 = String, item7 = List(Number), item8 = List(Number) }
 --: allShortcutInfosAnswer = { item1 = List(Struct_ssssssaiai) }
 --: getShortcutContextsAnswer = { item1 = List(String) }
---: globalShortcutPressedSignal = { componentUnique = String, actionUnique = String, timestamp = wire.Whole }
---: globalShortcutRepeatedSignal = { componentUnique = String, actionUnique = String, timestamp = wire.Whole }
---: globalShortcutReleasedSignal = { componentUnique = String, actionUnique = String, timestamp = wire.Whole }
+--: globalShortcutPressedSignal = { componentUnique = String, actionUnique = String, timestamp = wire.Integer64 }
+--: globalShortcutRepeatedSignal = { componentUnique = String, actionUnique = String, timestamp = wire.Integer64 }
+--: globalShortcutReleasedSignal = { componentUnique = String, actionUnique = String, timestamp = wire.Integer64 }
 --: pressedSignal = { actionId = String, options_ = Map(String, values.Variant) }
 --: repeatedSignal = { actionId = String, info = Map(String, values.Variant) }
 --: releasedSignal = { actionId = String, info = Map(String, values.Variant) }
@@ -34,7 +34,7 @@ local reading = {}
 function reading.as(from)
 	--: is(from, wire.Reader)
 	--: returns(List(String))
-	local list = wire.items(from, 4, calls.reading.s)
+	local list = wire.items(from, 4, calls.readers.s)
 	--: is(list, List(String))
 	return list
 end
@@ -42,7 +42,7 @@ end
 function reading.ai(from)
 	--: is(from, wire.Reader)
 	--: returns(List(Number))
-	local list = wire.items(from, 4, calls.reading.i)
+	local list = wire.items(from, 4, calls.readers.i)
 	--: is(list, List(Number))
 	return list
 end
@@ -67,17 +67,17 @@ end
 function reading.aDsvE(from)
 	--: is(from, wire.Reader)
 	--: returns(Map(String, values.Variant))
-	local map = wire.map(from, calls.reading.s, values.read_variant)
+	local map = wire.map(from, calls.readers.s, values.read_variant)
 	--: is(map, Map(String, values.Variant))
 	return map
 end
 
 function call.cleanUp(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(cleanUpAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "cleanUp", signature = "", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "cleanUp", signature = "", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "b", function(from)
 		--: is(from, wire.Reader)
 		local all = { item1 = from:b() }
@@ -87,11 +87,11 @@ function call.cleanUp(object, options, done)
 end
 
 function call.isActive(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(isActiveAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "isActive", signature = "", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "isActive", signature = "", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "b", function(from)
 		--: is(from, wire.Reader)
 		local all = { item1 = from:b() }
@@ -101,12 +101,12 @@ function call.isActive(object, options, done)
 end
 
 function call.shortcutNames(object, context, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(context, String)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(shortcutNamesAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "shortcutNames", signature = "s", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "shortcutNames", signature = "s", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(context)
@@ -119,12 +119,12 @@ function call.shortcutNames(object, context, options, done)
 end
 
 function call.allShortcutInfos(object, context, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(context, String)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(allShortcutInfosAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "allShortcutInfos", signature = "s", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "allShortcutInfos", signature = "s", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(context)
@@ -137,11 +137,11 @@ function call.allShortcutInfos(object, context, options, done)
 end
 
 function call.getShortcutContexts(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(getShortcutContextsAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "getShortcutContexts", signature = "", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "getShortcutContexts", signature = "", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "as", function(from)
 		--: is(from, wire.Reader)
 		local all = { item1 = reading.as(from) }
@@ -151,23 +151,23 @@ function call.getShortcutContexts(object, options, done)
 end
 
 function call.invokeShortcut(object, actionName, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(actionName, String)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "invokeShortcut", signature = "s", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "invokeShortcut", signature = "s", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(actionName)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function hear.globalShortcutPressed(object, heard)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(heard, Function({ Optional(globalShortcutPressedSignal), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.hear(object, NAME, "globalShortcutPressed", "ssx", function(from)
+	return calls.subscribe_to_signal(object, NAME, "globalShortcutPressed", "ssx", function(from)
 		--: is(from, wire.Reader)
 		local all = { componentUnique = from:s(), actionUnique = from:s(), timestamp = from:x() }
 		--: is(all, globalShortcutPressedSignal)
@@ -176,10 +176,10 @@ function hear.globalShortcutPressed(object, heard)
 end
 
 function hear.globalShortcutRepeated(object, heard)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(heard, Function({ Optional(globalShortcutRepeatedSignal), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.hear(object, NAME, "globalShortcutRepeated", "ssx", function(from)
+	return calls.subscribe_to_signal(object, NAME, "globalShortcutRepeated", "ssx", function(from)
 		--: is(from, wire.Reader)
 		local all = { componentUnique = from:s(), actionUnique = from:s(), timestamp = from:x() }
 		--: is(all, globalShortcutRepeatedSignal)
@@ -188,10 +188,10 @@ function hear.globalShortcutRepeated(object, heard)
 end
 
 function hear.globalShortcutReleased(object, heard)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(heard, Function({ Optional(globalShortcutReleasedSignal), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.hear(object, NAME, "globalShortcutReleased", "ssx", function(from)
+	return calls.subscribe_to_signal(object, NAME, "globalShortcutReleased", "ssx", function(from)
 		--: is(from, wire.Reader)
 		local all = { componentUnique = from:s(), actionUnique = from:s(), timestamp = from:x() }
 		--: is(all, globalShortcutReleasedSignal)
@@ -200,10 +200,10 @@ function hear.globalShortcutReleased(object, heard)
 end
 
 function hear.pressed(object, heard)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(heard, Function({ Optional(pressedSignal), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.hear(object, NAME, "pressed", "sa{sv}", function(from)
+	return calls.subscribe_to_signal(object, NAME, "pressed", "sa{sv}", function(from)
 		--: is(from, wire.Reader)
 		local all = { actionId = from:s(), options_ = reading.aDsvE(from) }
 		--: is(all, pressedSignal)
@@ -212,10 +212,10 @@ function hear.pressed(object, heard)
 end
 
 function hear.repeated(object, heard)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(heard, Function({ Optional(repeatedSignal), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.hear(object, NAME, "repeated", "sa{sv}", function(from)
+	return calls.subscribe_to_signal(object, NAME, "repeated", "sa{sv}", function(from)
 		--: is(from, wire.Reader)
 		local all = { actionId = from:s(), info = reading.aDsvE(from) }
 		--: is(all, repeatedSignal)
@@ -224,10 +224,10 @@ function hear.repeated(object, heard)
 end
 
 function hear.released(object, heard)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(heard, Function({ Optional(releasedSignal), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.hear(object, NAME, "released", "sa{sv}", function(from)
+	return calls.subscribe_to_signal(object, NAME, "released", "sa{sv}", function(from)
 		--: is(from, wire.Reader)
 		local all = { actionId = from:s(), info = reading.aDsvE(from) }
 		--: is(all, releasedSignal)
@@ -236,19 +236,19 @@ function hear.released(object, heard)
 end
 
 function read.friendlyName(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "friendlyName", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "friendlyName", "s", calls.readers.s, options, done)
 end
 
 function read.uniqueName(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "uniqueName", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "uniqueName", "s", calls.readers.s, options, done)
 end
 
 local ROWS = {
@@ -285,13 +285,13 @@ end
 
 -- All of its properties, now and whenever some change (dbus.live).
 local function follow(object, options, tell)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
-	--: returns(live.Live)
+	--: returns(live.MirrorSubscription)
 	local none = {}
 	--: is(none, Properties)
-	return live.kept(object, NAME, options, none, read_onto, tell)
+	return live.mirror_typed_properties(object, NAME, options, none, read_onto, tell)
 end
 
 return { call = call, read = read, hear = hear, NAME = NAME, follow = follow }

@@ -44,7 +44,7 @@ return function(desktop_tray, settings, title, read_icon, log, items, pressed, c
 		has_begun = true
 		settle()
 	end, menu_changed = function() if icon then icon.items_changed() end end, icon_switch = { turns_on = "show_tray_icon", turns_off = "hide_tray_icon", is_turned_on = function() return is_wanted end, change_to = function(is_on)
-		local why = settings.change({ declared_settings.NONE.desktop.tray_icon.to(is_on) })
+		local why = settings.change({ declared_settings.NONE.desktop.tray_icon.create_change(is_on) })
 		return why or is_on and trouble or (is_on and "Tray icon turned on. Some desktops show none; GNOME needs an extension for it." or "Tray icon turned off. To turn it on: “Show tray icon”.")
 	end } }
 end

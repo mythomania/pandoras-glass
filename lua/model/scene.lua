@@ -100,7 +100,7 @@ local floor, huge, ldexp = math.floor, math.huge, math.ldexp
 -- Something that the file has and the Scene doesn't, or not completely. text: for the user. count: how many parts it's about,
 -- which text already says. is_minor: not worth showing unless the user asks what is missing. details: one line for each
 -- part, which names it as the file does, for somebody who repairs the file.
---: Lack = { kind = String, text = String, count = Number, is_minor = Boolean, details = List(String) }
+--: SceneWarning = { warning_category = String, text = String, count = Number, is_minor = Boolean, details = List(String) }
 
 -- One of several sets of nodes to show, if the file has more than one.
 --: Place = { name = String, roots = List(Number) }
@@ -110,7 +110,7 @@ local floor, huge, ldexp = math.floor, math.huge, math.ldexp
 -- front: the angle around Y from +Z to where the model's front looks: 0 as glTF has it, pi for one that faces -Z.
 --: Scene = { nodes = List(Node), roots = List(Number), places = List(Place), meshes = List(Mesh), materials = List(Material),
 --:     images = List(Image), cameras = List(Camera), skins = List(Skin), animations = List(Animation), buffers = List(Buffer),
---:     lacks = List(Lack), front = Number }
+--:     lacks = List(SceneWarning), front = Number }
 
 --: More = { is = "more" }
 --: Sound = { is = "sound", least = List(Number), most = List(Number), boxes = List(Number), sizes = List(Number) }

@@ -26,10 +26,10 @@ local M = {}
 --: local Change = declared.Change
 --: local Fields = declared.Fields
 --: local Layer = declared_settings.Layer
---: Options = { look = look_layers.Look, again = Function({}, {}), fields = Function({}, { Fields }), write = Function({ List(Change) }, { Optional(String) }) }
+--: Options = { appearance_layers = look_layers.AppearanceLayers, refresh_settings = Function({}, {}), fields = Function({}, { Fields }), write = Function({ List(Change) }, { Optional(String) }) }
 --: Step = { back = Function({}, { Optional(String) }), forth = Function({}, { Optional(String) }), kept = Function({ String }, { Json }) }
 --: Part = { names = List(String), before = Optional(Json), after = Optional(Json) }
---: Changing = {
+--: AppearanceEditor = {
 --:     by = Function({ Optional(String) }, { Optional(Step), String }),
 --:     said = Function({}, { Optional(String) }),
 --:     change = Function({ String, Function({ Layer }, { List(Change) }) }, { Optional(Step), String }),
@@ -42,7 +42,7 @@ local M = {}
 --:     arrange_all = Function({ String, String, OneOf("sort", "filter", "layout") }, { Optional(Step), String }),
 --:     usual = Function({ String }, { Optional(Step), String }),
 --:     has_own = Function({ String }, { Boolean }),
---:     moved = Function({ Function({ String }, { Optional(String) }) }, { Optional(String) }),
+--:     update_moved_addresses = Function({ Function({ String }, { Optional(String) }) }, { Optional(String) }),
 --:     again_from = Function({ Json }, { Optional(Step) }),
 --: }
 
@@ -71,11 +71,11 @@ local function parts_of(before, after, all)
 		local names = {} --: is(names, List(String))
 		for _, name in ipairs(one.names) do
 			names[#names + 1] = name
-			if (declared.at(before, names) == nil) ~= (declared.at(after, names) == nil) then break end
+			if (declared.find_value(before, names) == nil) ~= (declared.find_value(after, names) == nil) then break end
 		end
 		local is_in = false
 		for _, other in ipairs(out) do is_in = is_in or begins(names, other.names) end
-		if not is_in then out[#out + 1] = { names = names, before = declared.at(before, names), after = declared.at(after, names) } end
+		if not is_in then out[#out + 1] = { names = names, before = declared.find_value(before, names), after = declared.find_value(after, names) } end
 	end
 	return out
 end
@@ -102,30 +102,30 @@ local function arranged(layer, kind, own, below)
 	end
 	if sort then
 		local position = to.folder_position --: is(position, Optional(declared.Setting(String)))
-		if sort.by then add(to.sort_by.to(sort.by)) end
-		if sort.direction then add(to.direction.to(sort.direction)) end
-		if sort.names then add(to.name_order.to(sort.names)) end
-		if sort.folders and position then add(position.to(sort.folders)) end
+		if sort.by then add(to.sort_by.create_change(sort.by)) end
+		if sort.direction then add(to.direction.create_change(sort.direction)) end
+		if sort.names then add(to.name_order.create_change(sort.names)) end
+		if sort.folders and position then add(position.create_change(sort.folders)) end
 	end
 	if filter then
 		local text, groups = filter.text or "", {} --: is(groups, List(String))
-		add(to.filter_words.to((text ~= "" or not below or below.text ~= nil) and text or nil))
+		add(to.filter_words.create_change((text ~= "" or not below or below.text ~= nil) and text or nil))
 		for id in pairs(to.filters) do groups[#groups + 1] = id end
 		table.sort(groups)
 		for _, id in ipairs(groups) do
 			local one, chosen = to.filters[id], filter[id] or ""
-			if one then add(one.to((chosen ~= "" or not below or below[id] ~= nil) and words(chosen) or nil)) end
+			if one then add(one.create_change((chosen ~= "" or not below or below[id] ~= nil) and words(chosen) or nil)) end
 		end
 	end
 	if layout then
 		local tiles, list = layout.tiles, layout.list
-		if layout.as then add(to.view.to(layout.as)) end
-		if tiles then add(to.tile_details.to(words(tiles))) end
-		if list then add(to.columns.to(words(list))) end
-		if layout.preview then add(to.side_preview.to(layout.preview == "true")) end
+		if layout.as then add(to.view.create_change(layout.as)) end
+		if tiles then add(to.tile_details.create_change(words(tiles))) end
+		if list then add(to.columns.create_change(words(list))) end
+		if layout.preview then add(to.side_preview.create_change(layout.preview == "true")) end
 		local wide_text = layout.preview_wide
 		local wide = wide_text and json.read(wide_text)
-		if type(wide) == "number" then add(to.side_preview_width_pixels.to(wide)) end
+		if type(wide) == "number" then add(to.side_preview_width_pixels.create_change(wide)) end
 	end
 	return out
 end
@@ -136,12 +136,12 @@ local function unsaid(to, what)
 	--: returns(List(Change))
 	local position = to.folder_position --: is(position, Optional(declared.Setting(String)))
 	if what == "sort" then
-		local out = { to.sort_by.to(nil), to.direction.to(nil), to.name_order.to(nil) } --: is(out, List(Change))
-		if position then out[#out + 1] = position.to(nil) end
+		local out = { to.sort_by.create_change(nil), to.direction.create_change(nil), to.name_order.create_change(nil) } --: is(out, List(Change))
+		if position then out[#out + 1] = position.create_change(nil) end
 		return out
-	elseif what == "layout" then return { to.view.to(nil), to.columns.to(nil), to.tile_details.to(nil), to.side_preview.to(nil), to.side_preview_width_pixels.to(nil) } end
-	local out = { to.filter_words.to(nil) } --: is(out, List(Change))
-	for _, one in pairs(to.filters) do out[#out + 1] = one.to(nil) end
+	elseif what == "layout" then return { to.view.create_change(nil), to.columns.create_change(nil), to.tile_details.create_change(nil), to.side_preview.create_change(nil), to.side_preview_width_pixels.create_change(nil) } end
+	local out = { to.filter_words.create_change(nil) } --: is(out, List(Change))
+	for _, one in pairs(to.filters) do out[#out + 1] = one.create_change(nil) end
 	return out
 end
 
@@ -154,8 +154,8 @@ local function tidied(fields, all)
 	if not first then return out end
 	for i = 1, #first.names - 1 do at[i] = first.names[i] or "" end
 	for i = 1, #at - 1 do around[i] = at[i] or "" end
-	for _, one in ipairs(all) do if one.value ~= nil or declared.at(fields, one.names) ~= nil then out[#out + 1] = one end end
-	if declared.at(fields, at) == nil or next(declared.fields_at(declared.applied(fields, out), at)) ~= nil then return out end
+	for _, one in ipairs(all) do if one.value ~= nil or declared.find_value(fields, one.names) ~= nil then out[#out + 1] = one end end
+	if declared.find_value(fields, at) == nil or next(declared.fields_at(declared.apply_changes(fields, out), at)) ~= nil then return out end
 	local has_others = false
 	for name in pairs(declared.fields_at(fields, around)) do has_others = has_others or name ~= at[#at] end
 	return { { names = has_others and at or around, value = nil } }
@@ -163,8 +163,8 @@ end
 
 function M.new(o)
 	--: is(o, Options)
-	--: returns(Changing)
-	local look = o.look
+	--: returns(AppearanceEditor)
+	local look = o.appearance_layers
 	-- The layers of the settings that are changed, which aren't all that `look` has.
 	local function mine()
 		--: returns(declared_settings.Appearance)
@@ -200,9 +200,9 @@ function M.new(o)
 	local function step(all)
 		--: is(all, List(Change))
 		--: returns(Optional(Step), String)
-		o.again()
+		o.refresh_settings()
 		local before = o.fields()
-		local new = stepped(parts_of(before, declared.applied(before, all), all))
+		local new = stepped(parts_of(before, declared.apply_changes(before, all), all))
 		local why = new.forth()
 		if why then return nil, why end
 		return new, ""
@@ -211,10 +211,10 @@ function M.new(o)
 	local function given_on(key, names)
 		--: is(key, String); is(names, List(String))
 		--: returns(Optional(Step), String)
-		local fields, own = o.fields(), APPEARANCE.by_path.drop(key)
+		local fields, own = o.fields(), APPEARANCE.by_path.create_remove_change(key)
 		local before = declared.fields_at(fields, names)
 		local all = {} --: is(all, List(Change))
-		for _, one in ipairs(declared.differences(before, declared.over(before, declared.fields_at(fields, own.names), RULES))) do
+		for _, one in ipairs(declared.differences(before, declared.merge_layers(before, declared.fields_at(fields, own.names), RULES))) do
 			local at = { unpack(names) } --: is(at, List(String))
 			for _, name in ipairs(one.names) do at[#at + 1] = name end
 			all[#all + 1] = { names = at, value = one.value }
@@ -227,53 +227,53 @@ function M.new(o)
 		--: is(type_name, String); is(key, String); is(says, Function({ Layer }, { Boolean }))
 		--: returns(Layer)
 		local own = mine()
-		if says(look.placed({ "by_path", key })) then return own.by_path.at(key) end
-		if says(look.placed({ "by_type", type_name })) then return own.by_type.at(type_name) end
+		if says(look.placed({ "by_path", key })) then return own.by_path.get_table(key) end
+		if says(look.placed({ "by_type", type_name })) then return own.by_type.get_table(type_name) end
 		return own.default
 	end
 
 	return { by = function(which)
 		local to = APPEARANCE.color_scheme
 		-- Where another table says it, it has to be said here that it's as the system has it.
-		return step({ to.to(which or #look.own() > 1 and "system" or nil) })
+		return step({ to.create_change(which or #look.own() > 1 and "system" or nil) })
 	end, said = function()
 		local scheme = look.scheme()
 		return scheme ~= "system" and scheme or nil
-	end, change = function(key, f) return step(f(mine().by_path.at(key))) end, change_all = function(f) return step(f(mine().default)) end,
+	end, change = function(key, f) return step(f(mine().by_path.get_table(key))) end, change_all = function(f) return step(f(mine().default)) end,
 		clearer = function(type_name, key, by)
-			local before = look.seen(type_name, key).window
+			local before = look.get_theme(type_name, key).window
 			local after = math.floor(math.max(0, math.min(1, before - by)) * 100 + 0.5) / 100
 			if math.abs(after - before) < 0.005 then return nil, by > 0 and "The window is already fully transparent." or "The window is already opaque." end
-			local to = where(type_name, key, function(layer) return layer.opacity.window.own ~= nil end).opacity
-			return step({ to.window.to(after), to.search_window.to(after), to.menu.to(after) })
+			local to = where(type_name, key, function(layer) return layer.opacity.window.explicit_value ~= nil end).opacity
+			return step({ to.window.create_change(after), to.search_window.create_change(after), to.menu.create_change(after) })
 		end, set_editor = function(type_name, key, f)
 			local _, change = f(where(type_name, key, function(layer) return (f(layer.text_editor)) end).text_editor)
 			return step({ change })
-		end, for_type = function(type_name, key) return given_on(key, APPEARANCE.by_type.drop(type_name).names) end, for_all = function(key) return given_on(key, { "appearance", "default" }) end,
+		end, for_type = function(type_name, key) return given_on(key, APPEARANCE.by_type.create_remove_change(type_name).names) end, for_all = function(key) return given_on(key, { "appearance", "default" }) end,
 		arrange = function(key, kind, own)
-			o.again()
-			local below = look.seen(kind, nil).lists[kind]
-			return step(tidied(o.fields(), arranged(mine().by_path.at(key), kind, own, below and below.filter)))
+			o.refresh_settings()
+			local below = look.get_theme(kind, nil).lists[kind]
+			return step(tidied(o.fields(), arranged(mine().by_path.get_table(key), kind, own, below and below.filter)))
 		end, arrange_all = function(key, kind, what)
-			o.again()
-			local now, own, fields, all = look.seen(kind, key).lists[kind], mine(), o.fields(), {} --: is(all, List(Change))
+			o.refresh_settings()
+			local now, own, fields, all = look.get_theme(kind, key).lists[kind], mine(), o.fields(), {} --: is(all, List(Change))
 			if not now then return nil, "" end
 			for _, name in ipairs(own.by_path.names) do
-				local layer = own.by_path.at(name) --: is(layer, Layer)
+				local layer = own.by_path.get_table(name) --: is(layer, Layer)
 				local there = layer.lists[kind]
 				for _, one in ipairs(there and tidied(fields, unsaid(there, what)) or {}) do all[#all + 1] = one end
 			end
 			local new = { sort = nil, filter = nil, layout = nil } --: is(new, arranging.Arranged)
 			if what == "sort" then new.sort = now.sort elseif what == "layout" then new.layout = now.layout else new.filter = now.filter end
-			for _, one in ipairs(arranged(own.by_type.at(kind), kind, new, nil)) do all[#all + 1] = one end
+			for _, one in ipairs(arranged(own.by_type.get_table(kind), kind, new, nil)) do all[#all + 1] = one end
 			return step(all)
-		end, usual = function(key) return step({ APPEARANCE.by_path.drop(key) }) end, has_own = function(key) return next(declared.fields_at(o.fields(), APPEARANCE.by_path.drop(key).names)) ~= nil end, moved = function(after)
+		end, usual = function(key) return step({ APPEARANCE.by_path.create_remove_change(key) }) end, has_own = function(key) return next(declared.fields_at(o.fields(), APPEARANCE.by_path.create_remove_change(key).names)) ~= nil end, update_moved_addresses = function(after)
 			local fields, all = o.fields(), {} --: is(all, List(Change))
 			for _, path in ipairs(mine().by_path.names) do
-				local now, from = after(path), APPEARANCE.by_path.drop(path)
+				local now, from = after(path), APPEARANCE.by_path.create_remove_change(path)
 				if now and now ~= path then
 					all[#all + 1] = from
-					all[#all + 1] = { names = APPEARANCE.by_path.drop(now).names, value = declared.at(fields, from.names) }
+					all[#all + 1] = { names = APPEARANCE.by_path.create_remove_change(now).names, value = declared.find_value(fields, from.names) }
 				end
 			end
 			if #all == 0 then return nil end

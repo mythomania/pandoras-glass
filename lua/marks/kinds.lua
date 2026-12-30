@@ -19,7 +19,7 @@ local things = require("marks.things")
 
 local M = {}
 
---: local Running = results.Running
+--: local Running = results.Operation
 --: local Thing = things.Thing
 --: Some = { pages = Optional(marks.Kind(things.Page)), games = Optional(marks.Kind(things.Game)), mails = Optional(marks.Kind(things.Mail)), messages = Optional(marks.Kind(things.Message)), files = Optional(marks.Kind(things.File)) }
 
@@ -44,14 +44,14 @@ end
 
 -- told: what was found, or that it's gone.
 local function found_as(what, make, told)
-	--: is(what, String); is(make, Function({ T }, { U })); is(told, results.Told(U))
-	--: returns(results.Told(Optional(T)))
+	--: is(what, String); is(make, Function({ T }, { U })); is(told, results.ResultCallback(U))
+	--: returns(results.ResultCallback(Optional(T)))
 	return function(found)
 		--: is(found, results.Result(Optional(T)))
 		if found.is ~= "done" then return told(found) end
 		local own = found.value
 		if own == nil then return told(gone(what)) end
-		told(results.done(make(own)))
+		told(results.success(make(own)))
 	end
 end
 
@@ -62,13 +62,13 @@ function M.pages(web)
 		return web.open(note, function(opened)
 			if opened.is ~= "done" then return told(opened) end
 			local own = { is = "page", page = opened.value } --: is(own, things.Page)
-			told(results.done(own))
+			told(results.success(own))
 		end)
 	end }
 end
 
 function M.games(tools, libraries)
-	--: is(tools, results.Tools)
+	--: is(tools, results.EventLoop)
 	--: is(libraries, List(games.Library))
 	--: returns(marks.Kind(things.Game))
 	local by_name = {}
@@ -80,7 +80,7 @@ function M.games(tools, libraries)
 	end, find = function(note, told)
 		local name, key = split(note)
 		local library = by_name[name]
-		if not library then return results.later(tools, told, gone("the library")) end
+		if not library then return results.deliver_later(tools, told, gone("the library")) end
 		return library.find_one(key, found_as("the game", function(entry)
 			--: is(entry, games.Entry)
 			local own = { is = "game", library_name = name, game = entry } --: is(own, things.Game)
@@ -90,35 +90,35 @@ function M.games(tools, libraries)
 end
 
 function M.mails(tools, mailboxes)
-	--: is(tools, results.Tools)
+	--: is(tools, results.EventLoop)
 	--: is(mailboxes, List(mails.Mailbox))
 	--: returns(marks.Kind(things.Mail))
 	return { name = "mail", note = function(one)
 		local id = one.mail.reference and one.mail.reference.message_id
 		return id, not id and "the mail has no identifier" or nil
 	end, find = function(note, told)
-		local steps, at = results.steps(), 0
+		local steps, at = results.create_operation_sequence(), 0
 		local function next_mailbox()
 			--: returns()
 			at = at + 1
 			local mailbox = mailboxes[at]
 			if not mailbox then return told(gone("the mail")) end
-			steps.now(mailbox.find_one_by_message_id(note, function(found)
+			steps.set_current_operation(mailbox.find_one_by_message_id(note, function(found)
 				if found.is ~= "done" then return told(found) end
 				local mail = found.value
 				if not mail then return next_mailbox() end
 				local own = { is = "mail", mail = mail } --: is(own, things.Mail)
-				told(results.done(own))
+				told(results.success(own))
 			end))
 		end
-		if #mailboxes == 0 then return results.later(tools, told, gone("the mail")) end
+		if #mailboxes == 0 then return results.deliver_later(tools, told, gone("the mail")) end
 		next_mailbox()
-		return steps.running
+		return steps.operation
 	end }
 end
 
 function M.messages(tools, chats)
-	--: is(tools, results.Tools)
+	--: is(tools, results.EventLoop)
 	--: is(chats, Map(String, chat_messages.Chat))
 	--: returns(marks.Kind(things.Message))
 	return { name = "message", note = function(one)
@@ -130,7 +130,7 @@ function M.messages(tools, chats)
 		local name, key = split(note)
 		local chat = chats[name]
 		local find_one = chat and chat.find_one
-		if not find_one then return results.later(tools, told, gone("the chat")) end
+		if not find_one then return results.deliver_later(tools, told, gone("the chat")) end
 		return find_one(key, found_as("the message", function(message)
 			--: is(message, chat_messages.Message)
 			local own = { is = "message", chat_name = name, message = message } --: is(own, things.Message)
@@ -149,13 +149,13 @@ function M.files(folder)
 		names[#names + 1] = one.file.name
 		return table.concat(names, "/"), nil
 	end, find = function(note, told)
-		local steps, names = results.steps(), {}
+		local steps, names = results.create_operation_sequence(), {}
 		--: is(names, List(String))
 		local function go(inside, rest)
 			--: is(inside, folders.Folder); is(rest, String)
 			--: returns()
 			local name, more = rest:match("^([^/]*)/?(.*)$")
-			steps.now(inside.find_one(name or "", function(found)
+			steps.set_current_operation(inside.find_one(name or "", function(found)
 				if found.is ~= "done" then return told(found) end
 				local entry = found.value
 				if not entry then return told(gone("the file")) end
@@ -165,16 +165,16 @@ function M.files(folder)
 				end
 				if entry.is ~= "file" or more ~= "" then return told(gone("the file")) end
 				local own = { is = "file", folder_names = names, file = entry } --: is(own, things.File)
-				told(results.done(own))
+				told(results.success(own))
 			end))
 		end
 		go(folder, note)
-		return steps.running
+		return steps.operation
 	end }
 end
 
 function M.things(tools, some)
-	--: is(tools, results.Tools)
+	--: is(tools, results.EventLoop)
 	--: is(some, Some)
 	--: returns(marks.Kind(Thing))
 	local all, of_pages, of_games, of_mails, of_messages, of_files = {}, some.pages, some.games, some.mails, some.messages, some.files

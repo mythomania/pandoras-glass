@@ -14,8 +14,8 @@ local telling = require("finding.telling")
 -- The minimum delay before restarting the process after it ended unexpectedly.
 local AGAIN_MS = 5000
 
---: Options = { keeping = Optional(String), start = companions.Start, wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), log = Function({ String }, {}) }
---: Question = { text = String, told = results.Told(List(String)), is_over = Boolean }
+--: Options = { maintenance_script_path = Optional(String), start = companions.StartWorkerProcess, schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), log = Function({ String }, {}) }
+--: Question = { text = String, told = results.ResultCallback(List(String)), is_over = Boolean }
 
 local function process(opts, how)
 	--: is(opts, Options); is(how, String)
@@ -39,7 +39,7 @@ local function process(opts, how)
 		local own, question = connection, asked
 		connection, asked = nil, nil
 		if own then own:close() end
-		if question then tell(question, { is = "not now", why = "the indexing process ended unexpectedly", again_in_ms = AGAIN_MS }) end
+		if question then tell(question, { is = "not now", error_message = "the indexing process ended unexpectedly", again_in_ms = AGAIN_MS }) end
 		local all = {} --: is(all, List(Function({ List(String) }, {})))
 		for _, hear in pairs(listening) do all[#all + 1] = hear end
 		for _, hear in ipairs(all) do hear({ filing.HEARD, "", "ended" }) end
@@ -47,10 +47,10 @@ local function process(opts, how)
 
 	local function start()
 		--: returns(Optional(String))
-		local stream, why = opts.start(how == "write" and opts.keeping or "finding/filing_start.lua", { how })
+		local stream, why = opts.start(how == "write" and opts.maintenance_script_path or "finding/filing_start.lua", { how })
 		if not stream then return why or "it can't be started" end
 		local read = telling.reader()
-		connection = streams.link(stream, { got = function(data)
+		connection = streams.link(stream, { on_data = function(data)
 			for _, message in ipairs(read(data)) do
 				local said = telling.unpacked(message)
 				if said[1] == filing.HEARD then
@@ -60,10 +60,10 @@ local function process(opts, how)
 				end
 				local question = asked
 				asked = nil
-				if question then tell(question, results.done(said)) end
+				if question then tell(question, results.success(said)) end
 			end
 			next_one()
-		end, ended = function()
+		end, on_ended = function()
 			opts.log("the indexing process ended unexpectedly")
 			ended_at = opts.now_ms()
 			ended()
@@ -85,7 +85,7 @@ local function process(opts, how)
 				if at and opts.now_ms() - at < AGAIN_MS then why = "the indexing process ended unexpectedly" else why = start() end
 			end
 			local own = connection
-			if why or not own then tell(one, { is = "not now", why = why or "", again_in_ms = AGAIN_MS })
+			if why or not own then tell(one, { is = "not now", error_message = why or "", again_in_ms = AGAIN_MS })
 			else
 				asked = one
 				own:send(telling.packed({ one.text }))
@@ -94,11 +94,11 @@ local function process(opts, how)
 	end
 
 	local function ask(question, is_urgent, told)
-		--: is(question, List(String)); is(is_urgent, Boolean); is(told, results.Told(List(String)))
+		--: is(question, List(String)); is(is_urgent, Boolean); is(told, results.ResultCallback(List(String)))
 		local one = { text = telling.packed(question), told = told, is_over = false } --: is(one, Question)
 		if is_urgent then urgent[#urgent + 1] = one else waiting[#waiting + 1] = one end
-		opts.wake(next_one, opts.now_ms())
-		return { stop = function() if one ~= asked then tell(one, { is = "stopped" }) end end }
+		opts.schedule(next_one, opts.now_ms())
+		return { cancel = function() if one ~= asked then tell(one, { is = "stopped" }) end end }
 	end
 	--: is(ask, filing.Ask)
 	return ask, function()
@@ -116,7 +116,7 @@ return function(opts)
 	local search, end_searching = process(opts, "search")
 	return { open = function(path)
 		--: is(path, String)
-		return filing.file(write, path, search, opts.keeping and listen or nil)
+		return filing.file(write, path, search, opts.maintenance_script_path and listen or nil)
 	end, close = function()
 		end_writing()
 		end_searching()

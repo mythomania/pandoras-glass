@@ -2,8 +2,8 @@
 local lang = require("text.language")
 local memories = require("bind.memory")
 
---: Name = { id = Number, language = String, text = String }
---: Face = { names = Method({}, { List(Name) }), meta = Method({ String }, { Optional(String) }) }
+--: NameRecord = { id = Number, language = String, text = String }
+--: Face = { names = Method({}, { List(NameRecord) }), meta = Method({ String }, { Optional(String) }) }
 
 local M = {}
 

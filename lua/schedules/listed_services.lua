@@ -10,13 +10,13 @@ local rows = require("schedules.service_rows")
 local schedules = require("schedules.service")
 local sources = require("schedules.service_sources")
 
---: Scoped = {
+--: ScopedServiceSource = {
 --:   scope = String,
 --:   source = sources.Source,
 --: }
 --: Options = {
---:   tools = results.Tools,
---:   sources = List(Scoped),
+--:   event_loop = results.EventLoop,
+--:   sources = List(ScopedServiceSource),
 --:   none = String,
 --: }
 -- from: which of the sources has it
@@ -55,27 +55,27 @@ local function row_of(scope, seen)
 	local about, since = service.about, seen.since_unix_seconds
 	if about then all[#all + 1] = text(property.names.note, about) end
 	if phase then all[#all + 1] = text("state", STATES[phase] or phase) end
-	if starts ~= nil then all[#all + 1] = { is = "yes or no", name = "starts_with_computer", is_so = starts } end
+	if starts ~= nil then all[#all + 1] = { is = "yes or no", name = "starts_with_computer", is_true = starts } end
 	if since and phase == "running" then all[#all + 1] = { is = "time", name = "running_since", unix_seconds = since } end
 	local at_start = service.at_start
 	local function choose(whether)
 		--: is(whether, Boolean)
-		--: returns(Optional(Function({ results.Told(results.Nothing) }, { results.Running })))
+		--: returns(Optional(Function({ results.ResultCallback(results.NoValue) }, { results.Operation })))
 		if not at_start or starts ~= not whether then return nil end
 		return function(told)
-			--: is(told, results.Told(results.Nothing))
+			--: is(told, results.ResultCallback(results.NoValue))
 			return at_start.change(whether, told)
 		end
 	end
 	-- What the init system or its tool refuses is said in its words, after what was tried on which service.
 	local function say(verb, act)
-		--: is(verb, String); is(act, Optional(Function({ results.Told(results.Nothing) }, { results.Running })))
-		--: returns(Optional(Function({ results.Told(results.Nothing) }, { results.Running })))
+		--: is(verb, String); is(act, Optional(Function({ results.ResultCallback(results.NoValue) }, { results.Operation })))
+		--: returns(Optional(Function({ results.ResultCallback(results.NoValue) }, { results.Operation })))
 		if not act then return nil end
 		return function(told)
-			--: is(told, results.Told(results.Nothing))
+			--: is(told, results.ResultCallback(results.NoValue))
 			return act(function(result)
-				if result.is == "failed" then return told(results.failed("Can't " .. verb .. " “" .. service.name .. "”: " .. result.why)) end
+				if result.is == "failed" then return told(results.failed("Can't " .. verb .. " “" .. service.name .. "”: " .. result.error_message)) end
 				told(result)
 			end)
 		end
@@ -92,7 +92,7 @@ end
 
 return function(options)
 	--: is(options, Options)
-	local tools, all = options.tools, options.sources
+	local tools, all = options.event_loop, options.sources
 	local known = {} --: is(known, Map(String, Known))
 	local is_listed = false
 	local followers = {} --: is(followers, List(results.Follower(rows.Changes)))
@@ -100,17 +100,17 @@ return function(options)
 
 	-- Every source's services, as rows; and of the sources that couldn't be listed, why.
 	local function look(done)
-		--: is(done, Function({ List(rows.Row), List(results.Loss) }, { }))
-		--: returns(results.Running)
-		local found, losses, left = {}, {}, #all --: is(found, List(rows.Row)); is(losses, List(results.Loss))
-		local runs = {} --: is(runs, List(results.Running))
+		--: is(done, Function({ List(rows.Row), List(results.DataLoss) }, { }))
+		--: returns(results.Operation)
+		local found, losses, left = {}, {}, #all --: is(found, List(rows.Row)); is(losses, List(results.DataLoss))
+		local runs = {} --: is(runs, List(results.Operation))
 		local new = {} --: is(new, Map(String, Known))
 		local function finish()
 			--: returns()
 			known, is_listed = new, true
 			done(found, losses)
 		end
-		if left == 0 then tools.wake(finish, tools.now_ms()) end
+		if left == 0 then tools.schedule(finish, tools.now_ms()) end
 		for i, one in ipairs(all) do
 			runs[i] = one.source.list(function(listed)
 				if listed.is == "done" then
@@ -122,18 +122,18 @@ return function(options)
 							found[#found + 1] = row
 						end
 					end
-				else losses[#losses + 1] = { what = one.scope .. " services", content = nil, why = results.why(listed), since_unix_seconds = nil } end
+				else losses[#losses + 1] = { lost_item_description = one.scope .. " services", content = nil, reason = results.error_message_from_result(listed), since_unix_seconds = nil } end
 				left = left - 1
 				if left == 0 then finish() end
 			end)
 		end
-		return { stop = function() for _, run in ipairs(runs) do run.stop() end end }
+		return { cancel = function() for _, run in ipairs(runs) do run.cancel() end end }
 	end
 
 	local function tell(changes)
 		--: is(changes, rows.Changes)
 		--: returns()
-		for _, follower in ipairs({ unpack(followers) }) do follower.heard(changes) end
+		for _, follower in ipairs({ unpack(followers) }) do follower.on_event(changes) end
 	end
 
 	local function begin()
@@ -142,12 +142,12 @@ return function(options)
 			local follow = one.source.follow
 			if follow then
 				stops[#stops + 1] = follow({ started = function(gap)
-					if not gap.can_have_missed_some then return end
+					if not gap.can_have_missed_events then return end
 					for _, follower in ipairs({ unpack(followers) }) do
 						follower.interrupted("the " .. one.scope .. " services changed as a whole")
-						follower.started({ can_have_missed_some = true })
+						follower.started({ can_have_missed_events = true })
 					end
-				end, interrupted = function() end, heard = function(seens)
+				end, interrupted = function() end, on_event = function(seens)
 					local changes = { rows = {}, gone = {} } --: is(changes, rows.Changes)
 					for _, seen in ipairs(seens.seen) do
 						local row = row_of(one.scope, seen)
@@ -167,64 +167,64 @@ return function(options)
 						end
 					end
 					if #changes.rows > 0 or #changes.gone > 0 then tell(changes) end
-				end }).stop
+				end }).cancel
 			end
 		end
 	end
 
 	local own = { list = function(told)
-		--: is(told, results.Told(results.Part(rows.Row)))
+		--: is(told, results.ResultCallback(results.ListPage(rows.Row)))
 		local is_over = false
 		local running = look(function(found, losses)
 			if is_over then return end
 			is_over = true
 			if #all == 0 then return told(results.failed(options.none)) end
 			local first = losses[1]
-			if first and #losses == #all then return told(results.failed("Can't list services: " .. first.why .. ".")) end
+			if first and #losses == #all then return told(results.failed("Can't list services: " .. first.reason .. ".")) end
 			local function part(from)
 				--: is(from, Number)
-				--: returns(results.Done(results.Part(rows.Row)))
+				--: returns(results.Success(results.ListPage(rows.Row)))
 				local items = {} --: is(items, List(rows.Row))
 				for i = from, math.min(from + PART - 1, #found) do items[#items + 1] = found[i] end
-				local more = nil --: is(more, Optional(Function({ results.Told(results.Part(rows.Row)) }, { results.Running })))
-				if from + PART <= #found then more = function(hear) return results.later(tools, hear, part(from + PART)) end end
-				return results.part(items, more, from == 1 and losses or {})
+				local more = nil --: is(more, Optional(Function({ results.ResultCallback(results.ListPage(rows.Row)) }, { results.Operation })))
+				if from + PART <= #found then more = function(hear) return results.deliver_later(tools, hear, part(from + PART)) end end
+				return results.list_page_result(items, more, from == 1 and losses or {})
 			end
 			told(part(1))
 		end)
-		return { stop = function()
+		return { cancel = function()
 			if is_over then return end
 			is_over = true
-			running.stop()
+			running.cancel()
 			told({ is = "stopped" })
 		end }
 	end, find_one = function(key, told)
 		--: is(key, String)
-		--: is(told, results.Told(Optional(rows.Row)))
+		--: is(told, results.ResultCallback(Optional(rows.Row)))
 		local function answer()
-			--: returns(results.Done(Optional(rows.Row)))
+			--: returns(results.Success(Optional(rows.Row)))
 			local one = known[key]
-			return results.done(one and one.row or nil)
+			return results.success(one and one.row or nil)
 		end
-		if is_listed then return results.later(tools, told, answer()) end
+		if is_listed then return results.deliver_later(tools, told, answer()) end
 		local is_over = false
 		local running = look(function()
 			if is_over then return end
 			is_over = true
 			told(answer())
 		end)
-		return { stop = function()
+		return { cancel = function()
 			if is_over then return end
 			is_over = true
-			running.stop()
+			running.cancel()
 			told({ is = "stopped" })
 		end }
 	end, follow_changes = function(follower)
 		--: is(follower, results.Follower(rows.Changes))
 		followers[#followers + 1] = follower
-		follower.started({ can_have_missed_some = false })
+		follower.started({ can_have_missed_events = false })
 		if #followers == 1 then begin() end
-		return { stop = function()
+		return { cancel = function()
 			for i, one in ipairs(followers) do
 				if one == follower then
 					table.remove(followers, i)

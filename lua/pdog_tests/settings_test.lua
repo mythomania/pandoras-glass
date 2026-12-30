@@ -35,7 +35,7 @@ function IMPLS.sysctl_watched(world)
 	return own
 end
 
-local function find(world, own, name) return world.value(function(told) return settings.find(own.settings, name or own.name, told) end) end
+local function find(world, own, name) return world.value(function(told) return settings.get_setting(own.settings, name or own.name, told) end) end
 
 local tests = neighbors.each(support, IMPLS, require("pdog_tests.setting_checks"))
 

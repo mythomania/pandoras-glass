@@ -23,7 +23,7 @@ local writer_made = require("dbus.made.ca_desrt_dconf_Writer")
 local gsettings, dconf = gsettings_made.itself, dconf_made.itself
 
 --: Database = { name = String, environment = List(String), is_own = Boolean }
---: Options = { tools = results.Tools, gsettings = commands.Program, dconf = commands.Program, place = places.Place, environment = List(String), schema = String, databases = List(Database), writer = Optional(services.Service) }
+--: Options = { tools = results.EventLoop, gsettings = commands.Program, dconf = commands.Program, place = places.Place, environment = List(String), schema = String, databases = List(Database), writer = Optional(services.Service) }
 
 -- What dconf-service calls the database of a person ("user-db:user" in dconf(7)).
 local WRITER = "/ca/desrt/dconf/Writer/user"
@@ -70,7 +70,7 @@ return function(options)
 			is_own[one:match("^[^=]*") or one] = true
 		end
 		for _, one in ipairs(options.environment) do if not is_own[one:match("^[^=]*") or one] then environment[#environment + 1] = one end end
-		return running.new({ tools = tools, program = program, place = options.place, environment = environment, is_busy = function() return false end })
+		return running.new({ event_loop = tools, program = program, working_directory = options.place, environment = environment, is_busy_message = function() return false end })
 	end
 	local of_gsettings, of_defaults, of_dconf = runner_of(options.gsettings, {}), runner_of(options.gsettings, { "GSETTINGS_BACKEND=memory" }), runner_of(options.dconf, {})
 	local of_databases = {} --: is(of_databases, List(running.Runner))
@@ -78,13 +78,13 @@ return function(options)
 
 	local function ask(runner, steps, words, is_change, fail, next_)
 		--: is(runner, running.Runner)
-		--: is(steps, results.Steps)
+		--: is(steps, results.OperationSequence)
 		--: is(words, List(gsettings_made.OfGsettings))
 		--: is(is_change, Boolean)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ String }, {}))
 		--: returns()
-		running.ask(runner, steps, gsettings.call(words), { is_change = is_change }, fail, function(output) next_((output:gsub("\n$", ""))) end)
+		running.ask(runner, steps, gsettings.call(words), { has_side_effects = is_change }, fail, function(output) next_((output:gsub("\n$", ""))) end)
 	end
 	local function about(what, name)
 		--: is(what, String); is(name, String)
@@ -100,8 +100,8 @@ return function(options)
 		--: returns(settings.Setting)
 		-- What is in each database, and whether one of them locks it.
 		local function look(steps, fail, next_)
-			--: is(steps, results.Steps)
-			--: is(fail, Function({ results.Trouble }, {}))
+			--: is(steps, results.OperationSequence)
+			--: is(fail, Function({ results.ErrorResult }, {}))
 			--: is(next_, Function({ List(String), Boolean }, {}))
 			--: returns()
 			local found, at = {}, 0
@@ -111,11 +111,11 @@ return function(options)
 				at = at + 1
 				local runner = of_databases[at]
 				if not runner then
-					return running.look(of_dconf, steps, dconf.call({ dconf.raw("list-locks"), dconf.raw(root) }), fail, function(output)
+					return running.run_read_only(of_dconf, steps, dconf.call({ dconf.raw("list-locks"), dconf.raw(root) }), fail, function(output)
 						next_(found, ("\n" .. output):find("\n" .. root .. name .. "\n", 1, true) ~= nil)
 					end)
 				end
-				running.look(runner, steps, dconf.call({ dconf.raw("read"), dconf.raw(root .. name) }), fail, function(output)
+				running.run_read_only(runner, steps, dconf.call({ dconf.raw("read"), dconf.raw(root .. name) }), fail, function(output)
 					found[at] = output:gsub("\n$", "")
 					next_one()
 				end)
@@ -123,30 +123,30 @@ return function(options)
 			next_one()
 		end
 		local function forget(told)
-			--: is(told, results.Told(settings.Changed))
-			--: returns(results.Running)
+			--: is(told, results.ResultCallback(settings.Changed))
+			--: returns(results.Operation)
 			return running.queued(of_gsettings, function(steps, told_)
 				look(steps, told_, function(_, is_locked)
 					if is_locked then return told_(results.failed("it's locked for everybody")) end
-					ask(of_gsettings, steps, about("reset", name), true, told_, function() told_(settings.changed("now", false)) end)
+					ask(of_gsettings, steps, about("reset", name), true, told_, function() told_(settings.create_change_result("now", false)) end)
 				end)
 			end, told)
 		end
 		local function change(value, told)
 			--: is(value, settings.Value)
-			--: is(told, results.Told(settings.Changed))
-			--: returns(results.Running)
+			--: is(told, results.ResultCallback(settings.Changed))
+			--: returns(results.Operation)
 			local problem = settings.problem_of(value, allowed)
-			if problem then return results.later(tools, told, results.failed(problem)) end
+			if problem then return results.deliver_later(tools, told, results.failed(problem)) end
 			return running.queued(of_gsettings, function(steps, told_)
 				local words = about("set", name)
 				words[#words + 1] = gsettings.raw(gvariant.write(value))
-				ask(of_gsettings, steps, words, true, told_, function() told_(settings.changed("now", false)) end)
+				ask(of_gsettings, steps, words, true, told_, function() told_(settings.create_change_result("now", false)) end)
 			end, told)
 		end
 		local function find_state(told)
-			--: is(told, results.Told(settings.State))
-			--: returns(results.Running)
+			--: is(told, results.ResultCallback(settings.State))
+			--: returns(results.Operation)
 			return running.queued(of_gsettings, function(steps, told_)
 				look(steps, told_, function(found, is_locked)
 					ask(of_gsettings, steps, about("get", name), false, told_, function(in_effect)
@@ -166,7 +166,7 @@ return function(options)
 							for _, place in ipairs(others) do own[#own + 1] = place end
 							for _, place in ipairs(own) do if place.value and not first then first = place end end
 							local state = { in_effect = gvariant.read(in_effect), default = gvariant.read(default), places = own, comes_from = first, waits_for = nil } --: is(state, settings.State)
-							told_(results.done(state))
+							told_(results.success(state))
 						end)
 					end)
 				end)
@@ -175,25 +175,25 @@ return function(options)
 		local writer = options.writer
 		local function follow(follower)
 			--: is(follower, results.Follower(settings.State))
-			--: returns(results.Running)
+			--: returns(results.Operation)
 			local steady, is_first, is_stopped = results.steady(follower), true, false
-			local looking, stop = { stop = function() end }, function() end
-			--: is(looking, results.Running)
+			local looking, stop = { cancel = function() end }, function() end
+			--: is(looking, results.Operation)
 			local function look_again()
 				looking = find_state(function(result)
 					--: is(result, results.Result(settings.State))
 					if is_stopped then return end
-					if result.is ~= "done" then return steady.interrupted(results.why(result)) end
-					steady.started({ can_have_missed_some = not is_first })
+					if result.is ~= "done" then return steady.interrupted(results.error_message_from_result(result)) end
+					steady.started({ can_have_missed_events = not is_first })
 					is_first = false
-					steady.heard(result.value)
+					steady.on_event(result.value)
 				end)
 			end
 			if writer then
 				-- The bus takes what is said to it in order, so all that is changed after this was heard, and gsettings begins later.
 				stop = writer_made.hear.Notify(writer.object(WRITER), function(signal, problem)
 					if is_stopped then return end
-					if not signal then return steady.interrupted(results.why(bus_outcomes.trouble(problem, false))) end
+					if not signal then return steady.interrupted(results.error_message_from_result(bus_outcomes.error_result_from_problem(problem, false))) end
 					local is_ours = false
 					for _, change_ in ipairs(signal.changes) do
 						local path = signal.prefix .. change_
@@ -204,17 +204,17 @@ return function(options)
 				end)
 			end
 			look_again()
-			return { stop = function()
+			return { cancel = function()
 				is_stopped = true
 				stop()
-				looking.stop()
+				looking.cancel()
 			end }
 		end
 		return { name = name, about = described, allowed = allowed, find_state = find_state, change = change, reset = forget, follow = writer and follow or nil }
 	end
 
 	return { list = function(told)
-		--: is(told, results.Told(results.Part(settings.Setting)))
+		--: is(told, results.ResultCallback(results.ListPage(settings.Setting)))
 		return running.queued(of_gsettings, function(steps, told_)
 			ask(of_gsettings, steps, { gsettings.text("list-schemas"), gsettings.print_paths() }, false, told_, function(schemas)
 				local root = nil
@@ -230,7 +230,7 @@ return function(options)
 					local function next_one()
 						--: returns()
 						local name = table.remove(names)
-						if not name then return told_(results.part(all, nil)) end
+						if not name then return told_(results.list_page_result(all, nil)) end
 						ask(of_gsettings, steps, about("range", name), false, told_, function(range)
 							ask(of_gsettings, steps, about("describe", name), false, told_, function(described)
 								-- What GLib prints for no text.

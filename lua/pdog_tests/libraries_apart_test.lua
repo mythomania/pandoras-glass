@@ -33,7 +33,7 @@ int clock_gettime(int clock, struct moment *moment);
 
 local function harfbuzz(headers, directories, may)
 	local library = assert(start({ how = "headers", name = "harfbuzz", version = "", path = HARFBUZZ, directories = directories, library = HARFBUZZ,
-		may = may or libraries.nothing(), more = { headers = headers, where = { "hb-", "lies" } } }))
+		may = may or libraries.no_permissions(), more = { headers = headers, where = { "hb-", "lies" } } }))
 	wait_for(function() return library:state() ~= "starting" end)
 	local state, why = library:state()
 	eq(state, "there", why)
@@ -136,7 +136,7 @@ end
 function tests.it_reaches_only_what_it_was_given()
 	local readable = support.directory()
 	readable.write("file", "x")
-	local may = libraries.nothing()
+	local may = libraries.no_permissions()
 	may.read = { readable.path }
 	with_lies(function(library, directory)
 		local function opens(path) return (call(library, "open", path, c.O_RDONLY) or { -1 })[1] >= 0 end
@@ -169,7 +169,7 @@ end
 
 function tests.a_library_that_is_not_there()
 	local library, why = start({ how = "headers", name = "none", version = "", path = "/nonexistent/libnone.so", directories = {}, library = "/nonexistent/libnone.so",
-		may = libraries.nothing(), more = { headers = { "none.h" } } })
+		may = libraries.no_permissions(), more = { headers = { "none.h" } } })
 	if library then
 		wait_for(function() return library:state() ~= "starting" end)
 		local results, trouble = call(library, "none")

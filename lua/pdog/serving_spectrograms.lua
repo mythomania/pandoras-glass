@@ -24,11 +24,11 @@ local STAYS_MS = 10000
 
 --: Options = {
 --:   path_of = Function({ files.File }, { Optional(String) }),
---:   open = Function({ films.From, films.Opened }, {}),
+--:   open = Function({ films.VideoSource, films.VideoOpenedCallback }, {}),
 --:   tiles = sound_spectrograms.Service,
 --:   look = Function({}, { String, String }),
---:   written = writtens.Written,
---:   tools = results.Tools,
+--:   written = writtens.EncodedImageCache,
+--:   tools = results.EventLoop,
 --: }
 --: Open = {
 --:   of = sound_spectrograms.Spectrogram,
@@ -39,7 +39,7 @@ local STAYS_MS = 10000
 function M.new(o)
 	--: is(o, Options)
 	--: returns(spectrograms.Spectrograms)
-	local now_ms, wake = o.tools.now_ms, o.tools.wake
+	local now_ms, wake = o.tools.now_ms, o.tools.schedule
 	local clock = timers.new()
 	local function run()
 		local next_ms = clock:run(now_ms())
@@ -90,33 +90,33 @@ function M.new(o)
 		end)
 	end
 
-	local own = { look = function(file, told)
+	local own = { read_info = function(file, told)
 		local is_over = false
 		with(file, function(there, why)
 			if is_over then return end
 			if not there then return told(results.failed(why or "the audio can't be read")) end
 			local of, scale = there.of, o.look()
-			local look = { width = of.width, height = of.height, seconds = of.width * of.per / of.rate, rate = of.rate, scale = scale } --: is(look, spectrograms.Look)
-			told(results.done(look))
+			local look = { width = of.width, height = of.height, seconds = of.width * of.per / of.rate, rate = of.rate, scale = scale } --: is(look, spectrograms.SpectrogramInfo)
+			told(results.success(look))
 		end)
-		return { stop = function() is_over = true end }
+		return { cancel = function() is_over = true end }
 	end, read = function(file, told)
 		local is_over, stop = false, nil --: is(stop, Optional(Function({}, {})))
 		with(file, function(there, why)
 			if is_over then return end
 			if not there then return told(results.failed(why or "the audio can't be read")) end
 			local scale, colors = o.look()
-			local request = there.of.picture(scale, colors, nil):read({ number = nil, part = nil, size = nil, fit = nil, is_stored = nil, is_mean = nil, is_deep = nil }, function(image, trouble)
+			local request = there.of.picture(scale, colors, nil):read({ number = nil, crop_rectangle = nil, size = nil, fit = nil, is_stored = nil, should_average_pixels = nil, is_deep = nil }, function(image, trouble)
 				if is_over then return end
 				there.used_ms = now_ms()
 				if not image then return told(results.failed(trouble or "the audio can't be read")) end
 				local pixels = { px = image.px, w = image.w, h = image.h } --: is(pixels, raster.Image)
 				local writing = o.written.write(pixels, told)
-				stop = writing.stop
+				stop = writing.cancel
 			end)
 			stop = function() request:cancel() end
 		end)
-		return { stop = function()
+		return { cancel = function()
 			is_over = true
 			if stop then stop() end
 		end }

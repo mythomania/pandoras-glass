@@ -71,7 +71,7 @@ function M.new(live, known, session_id, uses)
 		--: is(numbers, List(Number)); is(update, Fields)
 		--: returns()
 		if #numbers < 2 then return end
-		uses.drop_updates(numbers, rpc_talking.note("session/update", { sessionId = session_id, update = { is = "object", fields = update } }))
+		uses.drop_updates(numbers, rpc_talking.serialize_notification("session/update", { sessionId = session_id, update = { is = "object", fields = update } }))
 	end
 
 	-- What was written since the last time, in one message. Each has messages of its own, so nothing is there twice if one of them can't be.
@@ -109,7 +109,7 @@ function M.new(live, known, session_id, uses)
 			own = { chunk_kind = kind, chunk_message_id = message_id, chunk_id = id_of(message, "message"), chunk_texts = {}, chunk_bytes = 0, chunk_numbers = {}, is_all_text = true, joined_count = 0 } --: is(own, WrittenSoFar)
 			writing = own
 		end
-		local text = acp_items.text_of(content)
+		local text = acp_items.text_from_content_block(content)
 		own.chunk_texts[#own.chunk_texts + 1], own.chunk_bytes = text, own.chunk_bytes + #text
 		own.chunk_numbers[#own.chunk_numbers + 1] = message.message_number
 		if not acp_items.is_text(content) then own.is_all_text = false end
@@ -130,7 +130,7 @@ function M.new(live, known, session_id, uses)
 	local function entry_of(own)
 		--: is(own, ToolSoFar)
 		--: returns(sessions.Entry)
-		return known.action(own.tool_entry_id, acp_items.doing(own.tool_fields), own.tool_how, own.tool_how ~= "running" and acp_items.result(own.tool_fields) or nil)
+		return known.action(own.tool_entry_id, acp_items.parse_tool_call(own.tool_fields), own.tool_how, own.tool_how ~= "running" and acp_items.output_text_from_tool_call(own.tool_fields) or nil)
 	end
 
 	local function hear_tool(update, message)

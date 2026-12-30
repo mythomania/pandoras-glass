@@ -15,7 +15,7 @@ local M = {}
 --: Found = { name = String, description = String, is_on = Boolean, from_byte = Number, to_byte = Number }
 -- write(text, is_on): the same piece of the file, on or off
 --: Form = { read = Function({ String }, { List(Found) }), write = Function({ String, Boolean }, { String }) }
---: ListMods = Function({ results.Told(List(games.Mod)) }, { results.Running })
+--: ListMods = Function({ results.ResultCallback(List(games.Mod)) }, { results.Operation })
 
 local function listing(folder, name, form)
 	--: is(folder, folders.Folder)
@@ -28,9 +28,9 @@ local function listing(folder, name, form)
 		--: is(found, Found)
 		--: is(before, String)
 		--: is(is_on, Boolean)
-		--: returns(Function({ results.Told(games.Mod) }, { results.Running }))
+		--: returns(Function({ results.ResultCallback(games.Mod) }, { results.Operation }))
 		return function(told)
-			--: is(told, results.Told(games.Mod))
+			--: is(told, results.ResultCallback(games.Mod))
 			local new = form.write(before, is_on)
 			return file.change(function(text)
 				for _, one in ipairs(form.read(text)) do
@@ -39,7 +39,7 @@ local function listing(folder, name, form)
 				return nil, "it has changed since it was loaded"
 			end, function(result)
 				if result.is ~= "done" then return told(result) end
-				told(results.done(make({ name = found.name, description = found.description, is_on = is_on, from_byte = 0, to_byte = 0 }, new)))
+				told(results.success(make({ name = found.name, description = found.description, is_on = is_on, from_byte = 0, to_byte = 0 }, new)))
 			end)
 		end
 	end
@@ -50,13 +50,13 @@ local function listing(folder, name, form)
 		return { name = found.name, description = found.description, is_on = found.is_on, turn_on = set(found, text, true), turn_off = set(found, text, false) }
 	end
 	return function(told)
-		--: is(told, results.Told(List(games.Mod)))
+		--: is(told, results.ResultCallback(List(games.Mod)))
 		return file.read(function(result)
 			if result.is ~= "done" then return told(result) end
 			local all = {}
 			--: is(all, List(games.Mod))
 			for i, one in ipairs(form.read(result.value)) do all[i] = make(one, result.value:sub(one.from_byte, one.to_byte)) end
-			told(results.done(all))
+			told(results.success(all))
 		end)
 	end
 end

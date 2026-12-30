@@ -13,7 +13,7 @@ local places = require("commands.places")
 --: local Place = places.Place
 --: Given = OneOf(String, Number, Place)
 --: Argument = { words = List(String), places = List(Place) }
---: Call = { program = String, words = List(String), places = List(Place) }
+--: Call = { program = String, arguments = List(String), path_capabilities = List(Place) }
 
 local M = {}
 
@@ -68,8 +68,8 @@ function M.option(command, name, values, suffix)
 	--: is(values, List(Given))
 	--: is(suffix, Optional(String))
 	--: returns(Optional(Argument), Optional(String))
-	local called = table.concat(command.words, " ")
-	local _, found = description.find(command, name)
+	local called = table.concat(command.command_path, " ")
+	local _, found = description.find_option(command, name)
 	if not found then return nil, called .. " has no option " .. name end
 	if suffix and not found.suffix then return nil, name .. " has nothing after a colon" end
 	local least = 0
@@ -111,7 +111,7 @@ function M.call(program, first, arguments)
 		for _, word in ipairs(argument.words) do words[#words + 1] = word end
 		for _, place in ipairs(argument.places) do given_places[#given_places + 1] = place end
 	end
-	return { program = program, words = words, places = given_places }
+	return { program = program, arguments = words, path_capabilities = given_places }
 end
 
 return M

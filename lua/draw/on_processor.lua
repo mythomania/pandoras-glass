@@ -89,7 +89,7 @@ function Processor:paint(source, paint, by)
 	--: returns()
 	local s = self.s
 	local where = { x0 = self.x0, y0 = self.y0, x1 = self.x1, y1 = self.y1, left = 0, top = 0, right = s.w, bottom = s.h,
-		is_going_on = self.is_going_on, is_bending = self.is_bending, later = s.later }
+		is_going_on = self.is_going_on, is_bending = self.is_bending, later = s.deferred_render_tasks }
 	--: is(where, scaled.Where)
 	local rows = raster.paints(s):rows(paint, by, where)
 	if rows then raster.paint(self.s, source, self.x0, self.y0, self.x1, self.y1, 0, rows) end
@@ -104,7 +104,7 @@ function Processor:whole(as, contents)
 	if as.blend == "normal" and not as.alone then
 		if source or solid < 1 then
 			local before = raster.spare(s, as.depth)
-			raster.keep(s, before, source, solid, x0, y0, x1, y1)
+			raster.save_backdrop(s, before, source, solid, x0, y0, x1, y1)
 			contents(self)
 			raster.lessen(s, before, source, solid, x0, y0, x1, y1)
 		else
@@ -114,7 +114,7 @@ function Processor:whole(as, contents)
 		local layer = raster.spare(s, as.depth)
 		raster.clip(layer, x0, y0, x1, y1)
 		raster.clear(layer, x0, y0, x1, y1)
-		layer.later = s.later
+		layer.deferred_render_tasks = s.deferred_render_tasks
 		local on = new(layer)
 		on.is_going_on, on.is_bending = self.is_going_on, self.is_bending
 		contents(on)
@@ -159,7 +159,7 @@ function Processor:filtered(plan, x0, y0, x1, y1, contents)
 	local other = #passes > 1 and raster.level(from, w, h) or from
 	for index, pass in ipairs(passes) do
 		if index < #passes then
-			raster.pass(other, from, before, pass)
+			raster.draw_filter_pass(other, from, before, pass)
 			from, other, before = other, from, pass.to
 		else raster.filtered(s, from, before, pass, plan, x0, y0, x1, y1) end
 	end

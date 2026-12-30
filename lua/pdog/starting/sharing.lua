@@ -51,7 +51,7 @@ local written_of = require("picture.written")
 --:   saving = savings.Saving,
 --:   settings = own_settings.Settings,
 --:   look = looks.Looks,
---:   reach = reaching.Reach,
+--:   reach = reaching.ResourceClient,
 --:   types = described.Types,
 --:   disk = files_on_disk.DiskFolders,
 --:   trash = trashes.Trash,
@@ -72,20 +72,20 @@ return function(o)
 	local metadata, cropping, pixels_of = o.ways.metadata, o.ways.cropping, o.ways.pixels_of
 	local listed_schemas, read_kept_schema, reading_sources, note_sources = o.schemas.list, o.schemas.kept, o.sources.readings, o.sources.notes
 	local hash = require("web.hash")
-	local tools = { now_ms = sys.now_ms, wake = sys.wake } --: is(tools, results.Tools)
+	local tools = { now_ms = sys.now_ms, schedule = sys.schedule } --: is(tools, results.EventLoop)
 	local tiles = nil --: is(tiles, Optional(tiles_of.Tiles))
 	-- What each device has done, for as long as the program runs.
 	local histories, made_pictures, open_models = {}, {}, {}
 	--: is(histories, Map(String, shared_folder.History)); is(made_pictures, Map(String, editing_pictures.Made)); is(open_models, Map(String, drawing_models.All))
-	local model_writer, font_line = nil, nil --: is(model_writer, Optional(written_of.Written)); is(font_line, Optional(serving_fonts.Line))
+	local model_writer, font_line = nil, nil --: is(model_writer, Optional(written_of.EncodedImageCache)); is(font_line, Optional(serving_fonts.Line))
 	local function open_picture(from, told)
-		--: is(from, sources.From); is(told, pictures.Opened)
+		--: is(from, sources.MediaSource); is(told, pictures.ImageOpenedCallback)
 		--: returns(pictures.Request)
 		return sys.open_picture(from, told, nil)
 	end
 	local function new_written()
 		local jpeg, png = jpeg_file(sys.memory), png_file(sys.memory)
-		return written_of.new({ tools = tools, write_jpeg = function(image, pause) return jpeg(image, pause) end, write_png = function(image, pause) return png(image, pause) end })
+		return written_of.new({ event_loop = tools, write_jpeg = function(image, pause) return jpeg(image, pause) end, write_png = function(image, pause) return png(image, pause) end })
 	end
 	local function begin_shared(now, gives, device, is_private)
 		--: is(now, sharings.Settings); is(gives, String); is(device, String); is(is_private, Boolean)
@@ -94,31 +94,31 @@ return function(o)
 		histories[device] = history
 		local change = nil --: is(change, Optional(shared_folder.Change))
 		if sharings.may_change(now, gives, is_private) then
-			change = { only_saves = false, trash = trash, at = disk.at, copy = function(entry, place, told) return disk.copy(entry, place, told, nil) end, keep = now.keeps_versions and function(path, content, told)
-				trash.add(path, content, function(new_path, why) told(not new_path and why or nil) end)
+			change = { only_saves = false, trash = trash, at = disk.get_folder, copy = function(entry, place, told) return disk.copy(entry, place, told, nil) end, keep = now.keeps_versions and function(path, content, told)
+				trash.add_file_content(path, content, function(new_path, why) told(not new_path and why or nil) end)
 			end or nil }
 		end
-		local made = made_pictures[device] or editing_pictures.made()
+		local made = made_pictures[device] or editing_pictures.create_edited_image_cache()
 		made_pictures[device] = made
 		local function notebooks_in(outer, label, is_single)
 			--: is(outer, String); is(label, String); is(is_single, Boolean)
 			--: returns(web_page.Notebooks)
-			return function() return shared_notebooks.of(notebook_folders(), outer, label, is_single) end
+			return function() return shared_notebooks.list_shared_notebooks(notebook_folders(), outer, label, is_single) end
 		end
 		local function edits_of(shared)
 			--: is(shared, shared_folder.Shared)
 			local originals = shared.originals
 			return originals and editing_pictures.new({ tools = tools, open = open_picture, cropping = cropping, pixels = pixels_of, made = made, originals = originals,
-				without = require("picture.metadata.removing")({ reading = metadata, open = open_picture, png = png_file(sys.memory), cropping = cropping }) })
+				without = require("picture.metadata.removing")({ metadata_reader = metadata, open = open_picture, png = png_file(sys.memory), cropping = cropping }) })
 		end
 		local function models_of(shared, is_alone)
 			--: is(shared, shared_folder.Shared); is(is_alone, Boolean)
 			if not model_opening or not model_files then return nil end
-			local kept, written = open_models[device] or drawing_models.kept(), model_writer or new_written()
+			local kept, written = open_models[device] or drawing_models.create_model_cache(), model_writer or new_written()
 			open_models[device], model_writer = kept, written
 			return drawing_models.new({ tools = tools, memory = sys.memory, opening = model_opening, on_disk = model_files.on_disk, written = written, path_of = shared.path_of, is_alone = is_alone, kept = kept, most_bytes = function() return model_limits().max_geometry_mebibytes.value * 2 ^ 20 end,
 				page_limits = function() return { geometry_bytes = model_limits().max_web_page_geometry_mebibytes.value * 2 ^ 20, texture_bytes = model_limits().max_web_page_texture_memory_mebibytes.value * 2 ^ 20 } end,
-				set_of = function(path) return look.seen("model", path).model end, opens = require("pdog.ways.model").opens })
+				set_of = function(path) return look.get_theme("model", path).model end, opens = require("pdog.ways.model").camera_options_from_settings })
 		end
 		local function fonts_of(shared)
 			--: is(shared, shared_folder.Shared)
@@ -136,7 +136,7 @@ return function(o)
 		end
 		local function documents_of(shared)
 			--: is(shared, shared_folder.Shared)
-			return require("pdog.rendering_texts")({ tools = { now_ms = sys.now_ms, wake = sys.wake, memory = sys.memory, unix_time = sys.unix_time }, path_of = shared.path_of, can_change = change ~= nil,
+			return require("pdog.rendering_texts")({ tools = { now_ms = sys.now_ms, schedule = sys.schedule, memory = sys.memory, unix_time = sys.unix_time }, path_of = shared.path_of, can_change = change ~= nil,
 				web = loading and { may = loading.drawn.may, get = loading.get, allow = function(path, done) loading.access.allow(path, "file", "", function(why) done(why) end) end } or nil })
 		end
 		local function limited(folder, path, only_saves)
@@ -145,16 +145,16 @@ return function(o)
 			if change then change.only_saves = only_saves end
 			return shared_folder.new({ folder = folder, path = path, history = history, tools = tools, change = change })
 		end
-		local path = sharings.path_of(gives)
-		local kind = path and sys.files.kind(path)
+		local path = sharings.path_from_share_grant(gives)
+		local kind = path and sys.files.find_file_type(path)
 		local place, name = (path or ""):match("^(.*)/([^/]+)$")
 		if path and kind == "dir" then
-			local own = limited(disk.at(path), path, false)
+			local own = limited(disk.get_folder(path), path, false)
 			return { folder = own.folder, name = name or "/", notebooks = notebooks_in(path, name or "/", false), can_change = change ~= nil, files = own.files, removed = own.removed, edits = edits_of(own), models = models_of(own, false), fonts = fonts_of(own), waveforms = waveforms_of(own), spectrograms = spectrograms_of(own), documents = documents_of(own) }
 		end
 		if kind == "file" and name and place then
 			if place == "" then place = "/" end
-			local own = limited(require("folders.single")(disk.at(place), name), place, true)
+			local own = limited(require("folders.single")(disk.get_folder(place), name), place, true)
 			return { folder = own.folder, can_change = change ~= nil, edits = edits_of(own), models = models_of(own, true), fonts = fonts_of(own), waveforms = waveforms_of(own), spectrograms = spectrograms_of(own), documents = documents_of(own), name = "Shared", notebooks = notebooks_in(place, "Shared", true), shows = thing.in_folder(reach, "", name) }
 		end
 		return nil, (name or "The shared item") .. " no longer exists."
@@ -179,7 +179,7 @@ return function(o)
 		--: is(now, sharings.Settings); is(bases, List(String)); is(devices, List(devices_of.Device)); is(keep, Function({ List(devices_of.Device) }, {}))
 		local script = sys.files.read_file(script_path)
 		if not script then return nil, "Can't build the web page." end
-		local tiles_now = tiles or making_tiles.new({ tools = tools, open_picture = open_picture, written = new_written() })
+		local tiles_now = tiles or making_tiles.new({ event_loop = tools, open_picture = open_picture, encoded_image_cache = new_written() })
 		tiles = tiles_now
 		return web_page.serve({ web = sys.web, port = now.port, places = now.listen, bases = bases, devices = devices, keep = keep, begin = function(gives, device, is_private) return begin_shared(now, gives, device, is_private) end, search = function(one, shared)
 			local others, places = reading_sources(), shared_notebooks.new(tools, reach, one, shared)
@@ -190,13 +190,13 @@ return function(o)
 			end, path_of = places.path_of, read = places.read, open = function() end })) do others[#others + 1] = source end
 			return require("pdog.searched")(tools, looking.new({ tools = tools, reach = reach, types = types, roots = function() return { one } end, read_properties = nil }), others)
 		end, tiles = tiles_now, colors = require("pdog.coloring_texts")(coloring.colorer, assert(coloring.outliner, "sharing needs an outliner"), tools),
-			boards = function(side) return require("pdog.reading_boards")({ tools = { now_ms = sys.now_ms, wake = sys.wake, collect_for = sys.collect_for }, side = side, readers = require("pdog.opening_boards").readers({ now_ms = sys.now_ms, wake = sys.wake, unix_time = sys.unix_time, random = sys.random }) }) end,
+			boards = function(side) return require("pdog.reading_boards")({ tools = { now_ms = sys.now_ms, schedule = sys.schedule, collect_for = sys.collect_garbage_for_ms }, side = side, readers = require("pdog.opening_boards").readers({ now_ms = sys.now_ms, schedule = sys.schedule, unix_time = sys.unix_time, random = sys.random }) }) end,
 			helping = require("pdog.helping_texts")(require("pdog.device_helpers")(tools, { settings = o.schemas.settings, list = listed_schemas, kept = read_kept_schema }), tools), script = script,
 			look = settings.fields, background = function(path)
 				if path:sub(1, 2) == "~/" then path = home .. path:sub(2) end
 				local place, name = path:match("^(.*)/([^/]+)$")
 				place = place == "" and "/" or place or "/"
-				return shared_folder.new({ folder = require("folders.single")(disk.at(place), name or ""), path = place, history = shared_folder.history(), tools = tools, change = nil }).folder
+				return shared_folder.new({ folder = require("folders.single")(disk.get_folder(place), name or ""), path = place, history = shared_folder.history(), tools = tools, change = nil }).folder
 			end })
 	end
 	local devices_path = state .. "/devices.json"

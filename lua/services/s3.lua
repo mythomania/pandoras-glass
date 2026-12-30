@@ -1369,7 +1369,7 @@ end
 function M.AbortMultipartUpload(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, AbortMultipartUpload_takes)
-	--: is(done, Function({ Optional(AbortMultipartUpload_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(AbortMultipartUpload_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
@@ -1383,7 +1383,7 @@ function M.AbortMultipartUpload(connection, arguments, done, hearing)
 	local v5 = arguments.RequestPayer
 	if v5 ~= nil then own.RequestPayer = M.write_text(v5) end
 	own.UploadId = M.write_text(arguments.UploadId)
-	return connection.call("AbortMultipartUpload", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("AbortMultipartUpload", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_AbortMultipartUpload_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -1391,7 +1391,7 @@ end
 function M.CompleteMultipartUpload(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, CompleteMultipartUpload_takes)
-	--: is(done, Function({ Optional(CompleteMultipartUpload_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(CompleteMultipartUpload_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
@@ -1439,7 +1439,7 @@ function M.CompleteMultipartUpload(connection, arguments, done, hearing)
 	local v22 = arguments.SSECustomerKeyMD5
 	if v22 ~= nil then own.SSECustomerKeyMD5 = M.write_text(v22) end
 	own.UploadId = M.write_text(arguments.UploadId)
-	return connection.call("CompleteMultipartUpload", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("CompleteMultipartUpload", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_CompleteMultipartUpload_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -1447,7 +1447,7 @@ end
 function M.CreateMultipartUpload(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, CreateMultipartUpload_takes)
-	--: is(done, Function({ Optional(CreateMultipartUpload_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(CreateMultipartUpload_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
@@ -1518,7 +1518,7 @@ function M.CreateMultipartUpload(connection, arguments, done, hearing)
 	if v33 ~= nil then own.Tagging = M.write_text(v33) end
 	local v34 = arguments.WebsiteRedirectLocation
 	if v34 ~= nil then own.WebsiteRedirectLocation = M.write_text(v34) end
-	return connection.call("CreateMultipartUpload", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("CreateMultipartUpload", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_CreateMultipartUpload_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -1526,7 +1526,7 @@ end
 function M.DeleteObject(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, DeleteObject_takes)
-	--: is(done, Function({ Optional(DeleteObject_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(DeleteObject_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
@@ -1549,7 +1549,7 @@ function M.DeleteObject(connection, arguments, done, hearing)
 	if v9 ~= nil then own.RequestPayer = M.write_text(v9) end
 	local v10 = arguments.VersionId
 	if v10 ~= nil then own.VersionId = M.write_text(v10) end
-	return connection.call("DeleteObject", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("DeleteObject", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_DeleteObject_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -1557,7 +1557,7 @@ end
 function M.GetObject(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, GetObject_takes)
-	--: is(done, Function({ Optional(GetObject_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(GetObject_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
@@ -1602,7 +1602,7 @@ function M.GetObject(connection, arguments, done, hearing)
 	if v20 ~= nil then own.SSECustomerKeyMD5 = M.write_text(v20) end
 	local v21 = arguments.VersionId
 	if v21 ~= nil then own.VersionId = M.write_text(v21) end
-	return connection.call("GetObject", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("GetObject", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_GetObject_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -1610,7 +1610,7 @@ end
 function M.GetObjectTagging(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, GetObjectTagging_takes)
-	--: is(done, Function({ Optional(GetObjectTagging_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(GetObjectTagging_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
@@ -1623,7 +1623,7 @@ function M.GetObjectTagging(connection, arguments, done, hearing)
 	if v4 ~= nil then own.RequestPayer = M.write_text(v4) end
 	local v5 = arguments.VersionId
 	if v5 ~= nil then own.VersionId = M.write_text(v5) end
-	return connection.call("GetObjectTagging", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("GetObjectTagging", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_GetObjectTagging_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -1631,7 +1631,7 @@ end
 function M.HeadObject(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, HeadObject_takes)
-	--: is(done, Function({ Optional(HeadObject_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(HeadObject_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
@@ -1676,7 +1676,7 @@ function M.HeadObject(connection, arguments, done, hearing)
 	if v20 ~= nil then own.SSECustomerKeyMD5 = M.write_text(v20) end
 	local v21 = arguments.VersionId
 	if v21 ~= nil then own.VersionId = M.write_text(v21) end
-	return connection.call("HeadObject", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("HeadObject", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_HeadObject_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -1684,7 +1684,7 @@ end
 function M.ListObjectsV2(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, ListObjectsV2_takes)
-	--: is(done, Function({ Optional(ListObjectsV2_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(ListObjectsV2_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
@@ -1710,7 +1710,7 @@ function M.ListObjectsV2(connection, arguments, done, hearing)
 	if v10 ~= nil then own.RequestPayer = M.write_text(v10) end
 	local v11 = arguments.StartAfter
 	if v11 ~= nil then own.StartAfter = M.write_text(v11) end
-	return connection.call("ListObjectsV2", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("ListObjectsV2", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_ListObjectsV2_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -1718,7 +1718,7 @@ end
 function M.PutObject(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, PutObject_takes)
-	--: is(done, Function({ Optional(PutObject_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(PutObject_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
@@ -1819,7 +1819,7 @@ function M.PutObject(connection, arguments, done, hearing)
 	if v48 ~= nil then own.WebsiteRedirectLocation = M.write_text(v48) end
 	local v49 = arguments.WriteOffsetBytes
 	if v49 ~= nil then own.WriteOffsetBytes = M.write_number(v49) end
-	return connection.call("PutObject", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("PutObject", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_PutObject_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -1827,7 +1827,7 @@ end
 function M.PutObjectTagging(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, PutObjectTagging_takes)
-	--: is(done, Function({ Optional(PutObjectTagging_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(PutObjectTagging_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
@@ -1845,7 +1845,7 @@ function M.PutObjectTagging(connection, arguments, done, hearing)
 	own.Tagging = M.write_Tagging(arguments.Tagging)
 	local v8 = arguments.VersionId
 	if v8 ~= nil then own.VersionId = M.write_text(v8) end
-	return connection.call("PutObjectTagging", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("PutObjectTagging", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_PutObjectTagging_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -1853,7 +1853,7 @@ end
 function M.UploadPart(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, UploadPart_takes)
-	--: is(done, Function({ Optional(UploadPart_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(UploadPart_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
@@ -1900,7 +1900,7 @@ function M.UploadPart(connection, arguments, done, hearing)
 	local v22 = arguments.SSECustomerKeyMD5
 	if v22 ~= nil then own.SSECustomerKeyMD5 = M.write_text(v22) end
 	own.UploadId = M.write_text(arguments.UploadId)
-	return connection.call("UploadPart", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("UploadPart", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_UploadPart_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end

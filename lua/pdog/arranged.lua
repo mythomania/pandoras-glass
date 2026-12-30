@@ -69,7 +69,7 @@ function M.new()
 		if name ~= other_name then return name < other_name end
 		return key < other
 	end
-	--: is(before, ordered.Before)
+	--: is(before, ordered.IsBefore)
 	local order = ordered.new(before)
 	local held = nil --: is(held, Optional(String))
 	-- Since the last came or changed: moved: those that are different. left: of these, the ones that were shown. after: what followed each of them when it was taken out.
@@ -112,7 +112,7 @@ function M.new()
 			local at = order.index_of(key)
 			if not at then continue end
 			left[key], after[key] = true, order.key_at(at + 1)
-			order.take(key)
+			order.remove(key)
 			forget(key)
 		end
 		for key in pairs(moved) do
@@ -121,7 +121,7 @@ function M.new()
 			marks[key] = mark
 			if mark and now.fits(key) then
 				set(key, now.filed_of(key))
-				order.put(key)
+				order.insert(key)
 			end
 		end
 		return new
@@ -168,13 +168,13 @@ function M.new()
 	end, changed = file, knows = function(key) return marks[key] ~= nil end, hold = function(key, is_first, value, name)
 		local old = held
 		if old then
-			order.take(old)
+			order.remove(old)
 			forget(old)
 		end
 		held = key
 		if not key then return end
 		set(key, is_first, value, name)
-		order.put(key)
+		order.insert(key)
 	end, count = function() return order.count() end, total = function() return total end, key_at = function(index) return order.key_at(index) end, has = function(key) return order.has(key) end,
 		index_of = function(key)
 			local at = order.index_of(key)

@@ -9,12 +9,12 @@ local weak = require("web.weak")
 local VERSION = "fae3bfe5"
 local M = {}
 -- What each thing is that was given out, by its Entry; and in the page, where each came from.
-local TextHelping_of = weak.create() --: is(TextHelping_of, weak.Weak(carried.Entry, text_helping.TextHelping))
-local TextHelping_at = weak.create() --: is(TextHelping_at, weak.Weak(text_helping.TextHelping, String))
+local TextHelping_of = weak.create() --: is(TextHelping_of, weak.WeakTable(carried.Entry, text_helping.TextHelping))
+local TextHelping_at = weak.create() --: is(TextHelping_at, weak.WeakTable(text_helping.TextHelping, String))
 
 function M.Kind(_)
-	--: is(_, carried.Side)
-	--: returns(carried.Carried(text_helping.Kind))
+	--: is(_, carried.Endpoint)
+	--: returns(carried.JsonCodec(text_helping.Kind))
 	local function write(value)
 		--: is(value, text_helping.Kind)
 		--: returns(String)
@@ -38,8 +38,8 @@ function M.Kind(_)
 end
 
 function M.NewText(_)
-	--: is(_, carried.Side)
-	--: returns(carried.Carried(text_helping.NewText))
+	--: is(_, carried.Endpoint)
+	--: returns(carried.JsonCodec(text_helping.NewText))
 	local function write(value, way)
 		--: is(value, text_helping.NewText)
 		--: is(way, String)
@@ -60,8 +60,8 @@ function M.NewText(_)
 end
 
 function M.Place(_)
-	--: is(_, carried.Side)
-	--: returns(carried.Carried(text_helping.Place))
+	--: is(_, carried.Endpoint)
+	--: returns(carried.JsonCodec(text_helping.Place))
 	local function write(value, way)
 		--: is(value, text_helping.Place)
 		--: is(way, String)
@@ -82,8 +82,8 @@ function M.Place(_)
 end
 
 function M.Change(_)
-	--: is(_, carried.Side)
-	--: returns(carried.Carried(text_helping.Change))
+	--: is(_, carried.Endpoint)
+	--: returns(carried.JsonCodec(text_helping.Change))
 	local function write(value, way)
 		--: is(value, text_helping.Change)
 		--: is(way, String)
@@ -104,8 +104,8 @@ function M.Change(_)
 end
 
 function M.Run(_)
-	--: is(_, carried.Side)
-	--: returns(carried.Carried(text_helping.Run))
+	--: is(_, carried.Endpoint)
+	--: returns(carried.JsonCodec(text_helping.Run))
 	local function write(value, way)
 		--: is(value, text_helping.Run)
 		--: is(way, String)
@@ -126,8 +126,8 @@ function M.Run(_)
 end
 
 function M.Part(side)
-	--: is(side, carried.Side)
-	--: returns(carried.Carried(text_helping.Part))
+	--: is(side, carried.Endpoint)
+	--: returns(carried.JsonCodec(text_helping.Part))
 	local function write(value, way)
 		--: is(value, text_helping.Part)
 		--: is(way, String)
@@ -148,8 +148,8 @@ function M.Part(side)
 end
 
 function M.Choice(side)
-	--: is(side, carried.Side)
-	--: returns(carried.Carried(text_helping.Choice))
+	--: is(side, carried.Endpoint)
+	--: returns(carried.JsonCodec(text_helping.Choice))
 	local function write(value, way)
 		--: is(value, text_helping.Choice)
 		--: is(way, String)
@@ -170,8 +170,8 @@ function M.Choice(side)
 end
 
 function M.Problem(side)
-	--: is(side, carried.Side)
-	--: returns(carried.Carried(text_helping.Problem))
+	--: is(side, carried.Endpoint)
+	--: returns(carried.JsonCodec(text_helping.Problem))
 	local function write(value, way)
 		--: is(value, text_helping.Problem)
 		--: is(way, String)
@@ -192,8 +192,8 @@ function M.Problem(side)
 end
 
 function M.Problems(side)
-	--: is(side, carried.Side)
-	--: returns(carried.Carried(text_helping.Problems))
+	--: is(side, carried.Endpoint)
+	--: returns(carried.JsonCodec(text_helping.Problems))
 	local function write(value, way)
 		--: is(value, text_helping.Problems)
 		--: is(way, String)
@@ -214,8 +214,8 @@ function M.Problems(side)
 end
 
 function M.Choices(side)
-	--: is(side, carried.Side)
-	--: returns(carried.Carried(text_helping.Choices))
+	--: is(side, carried.Endpoint)
+	--: returns(carried.JsonCodec(text_helping.Choices))
 	local function write(value, way)
 		--: is(value, text_helping.Choices)
 		--: is(way, String)
@@ -236,8 +236,8 @@ function M.Choices(side)
 end
 
 function M.Explanation(side)
-	--: is(side, carried.Side)
-	--: returns(carried.Carried(text_helping.Explanation))
+	--: is(side, carried.Endpoint)
+	--: returns(carried.JsonCodec(text_helping.Explanation))
 	local function write(value, way)
 		--: is(value, text_helping.Explanation)
 		--: is(way, String)
@@ -258,36 +258,36 @@ function M.Explanation(side)
 end
 
 function M.TextHelping(side)
-	--: is(side, carried.Side)
-	--: returns(carried.Carried(text_helping.TextHelping))
+	--: is(side, carried.Endpoint)
+	--: returns(carried.JsonCodec(text_helping.TextHelping))
 	local function write(value, way)
 		--: is(value, text_helping.TextHelping)
 		--: is(way, String)
 		--: returns(String)
 		local at = TextHelping_at.get(value)
 		if at then return carried.reference(at, {  }) end
-		local calls = {} --: is(calls, Map(String, carried.Callable))
+		local calls = {} --: is(calls, Map(String, carried.RemoteMethod))
 		local own_list_problems = value.list_problems
-		calls["list_problems"] = { does = "reads", call = function(given, own_way, hear)
+		calls["list_problems"] = { side_effects = "reads", call = function(given, own_way, hear)
 			local own_given = M.NewText(side).read(given)
 			return carried.give(function(told) return own_list_problems(own_given, told) end, M.Problems(side), own_way, hear)
 		end }
 		local own_list_fixes = value.list_fixes
-		calls["list_fixes"] = { does = "reads", call = function(given, own_way, hear)
+		calls["list_fixes"] = { side_effects = "reads", call = function(given, own_way, hear)
 			local own_given = M.Place(side).read(given)
 			return carried.give(function(told) return own_list_fixes(own_given, told) end, M.Choices(side), own_way, hear)
 		end }
 		local own_complete = value.complete
-		calls["complete"] = { does = "reads", call = function(given, own_way, hear)
+		calls["complete"] = { side_effects = "reads", call = function(given, own_way, hear)
 			local own_given = M.Place(side).read(given)
 			return carried.give(function(told) return own_complete(own_given, told) end, M.Choices(side), own_way, hear)
 		end }
 		local own_explain = value.explain
-		calls["explain"] = { does = "reads", call = function(given, own_way, hear)
+		calls["explain"] = { side_effects = "reads", call = function(given, own_way, hear)
 			local own_given = M.Place(side).read(given)
 			return carried.give(function(told) return own_explain(own_given, told) end, M.Explanation(side), own_way, hear)
 		end }
-		local entry = side.add(way, "pdog.text_helping.TextHelping", carried.join({  }), calls)
+		local entry = side.register_object(way, "pdog.text_helping.TextHelping", carried.join({  }), calls)
 		TextHelping_of.set(entry, value)
 		return entry.text
 	end
@@ -297,7 +297,7 @@ function M.TextHelping(side)
 		local f = values.fields(value)
 		local at = values.text(f.at)
 		if values.is_nil(f.can) then
-			local entry = side.find(at)
+			local entry = side.find_object(at)
 			return entry and TextHelping_of.get(entry) or values.wrong("TextHelping")
 		end
 		local own = {

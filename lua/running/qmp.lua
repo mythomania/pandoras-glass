@@ -14,13 +14,13 @@ local streams = require("net.streams")
 --: local Fields = schema.Fields
 --: Waiting = { answered = Function({ Optional(json.Json), Optional(String) }, {}), lost = Function({ String }, {}) }
 --: Following = { heard = Function({ String, Fields }, {}), lost = Function({ String }, {}) }
---: Conversation = { ask = Function({ results.Steps, String, Fields, Boolean, Function({ results.Trouble }, {}), Function({ json.Json }, {}) }, {}), follow = Function({ Function({ String, Fields }, {}), Function({ String }, {}) }, { Function({}, {}) }), number = Function({}, { Number }), close = Function({}, {}) }
+--: Conversation = { ask = Function({ results.OperationSequence, String, Fields, Boolean, Function({ results.ErrorResult }, {}), Function({ json.Json }, {}) }, {}), follow = Function({ Function({ String, Fields }, {}), Function({ String }, {}) }, { Function({}, {}) }), number = Function({}, { Number }), close = Function({}, {}) }
 
 local PATIENCE_MS = 10000
 
 return function(tools, reach)
-	--: is(tools, results.Tools)
-	--: is(reach, streams.Reach)
+	--: is(tools, results.EventLoop)
+	--: is(reach, streams.Connector)
 	local link, is_open, is_opening, count, last = nil, false, false, 0, 0
 	--: is(link, Optional(streams.Link))
 	local waiting, queue, following = {}, {}, {}
@@ -32,7 +32,7 @@ return function(tools, reach)
 		--: returns()
 		local own, all = link, waiting
 		link, is_open, is_opening, waiting, queue = nil, false, false, {}, {}
-		tools.wake(expire, nil)
+		tools.schedule(expire, nil)
 		cancel()
 		if own then own:close() end
 		for _, one in pairs(all) do one.lost(why) end
@@ -62,7 +62,7 @@ return function(tools, reach)
 		end
 		if id == "begin" then
 			is_open, is_opening = true, false
-			tools.wake(expire, nil)
+			tools.schedule(expire, nil)
 			local own, all = link, queue
 			queue = {}
 			for _, one in ipairs(all) do if own then own:send(one) end end
@@ -78,11 +78,11 @@ return function(tools, reach)
 	local function open()
 		if is_open or is_opening then return end
 		is_opening, count = true, count + 1
-		tools.wake(expire, tools.now_ms() + PATIENCE_MS)
+		tools.schedule(expire, tools.now_ms() + PATIENCE_MS)
 		cancel = reach.open(function(stream, why)
 			if not stream then return lose(why or "it can't be reached") end
 			local rest = ""
-			link = streams.link(stream, { got = function(data)
+			link = streams.link(stream, { on_data = function(data)
 				rest = rest .. data
 				while true do
 					local line, after = rest:match("^([^\n]*)\n(.*)$")
@@ -90,16 +90,16 @@ return function(tools, reach)
 					rest = after
 					if line:find("%S") then take(line) end
 				end
-			end, ended = function(own) lose(own) end, sent = nil })
+			end, on_ended = function(own) lose(own) end, on_bytes_sent = nil })
 		end)
 	end
 
 	return { ask = function(steps, command, arguments, is_change, fail, next_)
-		--: is(steps, results.Steps)
+		--: is(steps, results.OperationSequence)
 		--: is(command, String)
 		--: is(arguments, Fields)
 		--: is(is_change, Boolean)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ json.Json }, {}))
 		last = last + 1
 		local id, is_over = ("%d"):format(last), false
@@ -107,14 +107,14 @@ return function(tools, reach)
 		local function finish()
 			is_over = true
 			waiting[id] = nil
-			tools.wake(give_up, nil)
+			tools.schedule(give_up, nil)
 		end
 		local function lost(why)
 			--: is(why, String)
 			--: returns()
 			if is_over then return end
 			finish()
-			if is_change then fail({ is = "unclear", why = why }) else fail({ is = "not now", why = why, again_in_ms = nil }) end
+			if is_change then fail({ is = "unclear", error_message = why }) else fail({ is = "not now", error_message = why, again_in_ms = nil }) end
 		end
 		give_up = function() lost("it doesn't answer") end
 		waiting[id] = { lost = lost, answered = function(value, why)
@@ -123,15 +123,15 @@ return function(tools, reach)
 			if value == nil then return fail(results.failed(why or "it told nothing")) end
 			next_(value)
 		end }
-		tools.wake(give_up, tools.now_ms() + PATIENCE_MS)
+		tools.schedule(give_up, tools.now_ms() + PATIENCE_MS)
 		local line = json.write({ is = "object", fields = { execute = command, arguments = { is = "object", fields = arguments }, id = id } }) .. "\n"
 		local own = link
 		open()
 		if is_open and own then own:send(line) else queue[#queue + 1] = line end
-		steps.now({ stop = function()
+		steps.set_current_operation({ cancel = function()
 			if is_over then return end
 			finish()
-			if is_change then fail({ is = "unclear", why = "it was stopped on the way" }) else fail({ is = "stopped" }) end
+			if is_change then fail({ is = "unclear", error_message = "it was stopped on the way" }) else fail({ is = "stopped" }) end
 		end })
 	end, follow = function(heard, lost)
 		last = last + 1

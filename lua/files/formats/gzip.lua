@@ -15,10 +15,10 @@ local results = require("results")
 local one_content = require("files.one_content")
 local unpacked = require("files.unpacked")
 
---: Tools = { now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), unix_time = Function({}, { Number }), memory = memories.Memory }
---: extends(Tools, unpacked.Tools)
---: extends(Tools, results.Tools)
---: extends(Tools, gzip_packer.Tools)
+--: GzipFormatDependencies = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), unix_time = Function({}, { Number }), memory = memories.Memory }
+--: extends(GzipFormatDependencies, unpacked.Tools)
+--: extends(GzipFormatDependencies, results.EventLoop)
+--: extends(GzipFormatDependencies, gzip_packer.Tools)
 --: Head = { flags = Number, seconds = Number, name = Optional(String), comment = Optional(String) }
 
 -- A head is read as far as this: names and comments of strangers have no limit.
@@ -47,16 +47,16 @@ local function read_head(text)
 end
 
 return function(tools)
-	--: is(tools, Tools)
+	--: is(tools, GzipFormatDependencies)
 	local deflate, inflate = deflates(tools.memory), inflates(tools.memory)
 
 	local function look(steps, file, fail, next_)
-		--: is(steps, results.Steps)
+		--: is(steps, results.OperationSequence)
 		--: is(file, files.File)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ one_content.Seen }, {}))
 		--: returns()
-		steps.now(file.read_part({ from_byte = 0, count_bytes = HEAD }, function(got)
+		steps.set_current_operation(file.read_part({ from_byte = 0, count_bytes = HEAD }, function(got)
 			if got.is ~= "done" then return fail(got) end
 			local head = read_head(got.value)
 			if not head then return fail(results.failed("it isn't gzip data")) end
@@ -70,6 +70,6 @@ return function(tools)
 	end
 
 	return one_content({ tools = tools, name = "gzip", look = look, recognize = function(file, told)
-		return file.read_part({ from_byte = 0, count_bytes = 3 }, function(got) if got.is == "done" then told(results.done(got.value == "\31\139\8")) else told(got) end end)
+		return file.read_part({ from_byte = 0, count_bytes = 3 }, function(got) if got.is == "done" then told(results.success(got.value == "\31\139\8")) else told(got) end end)
 	end })
 end

@@ -26,10 +26,10 @@ local function described(program)
 end
 
 return function(kept, tools)
-	--: is(kept, kept_programs.KeptPrograms); is(tools, results.Tools)
+	--: is(kept, kept_programs.KeptPrograms); is(tools, results.EventLoop)
 	local programs = {}
 	--: is(programs, Map(String, KeptProgram))
-	kept.follow_programs({ started = function() end, interrupted = function() end, heard = function(list)
+	kept.follow_programs({ started = function() end, interrupted = function() end, on_event = function(list)
 		programs = {}
 		for _, one in ipairs(list) do programs[one.kept_id] = one end
 	end })
@@ -40,7 +40,7 @@ return function(kept, tools)
 		local link, is_over = nil, false
 		--: is(link, Optional(streams.Link))
 		local running, pausing, own_programs = {}, {}, {}
-		--: is(running, Map(Number, results.Running)); is(pausing, Map(Number, Function({}, {}))); is(own_programs, List(KeptProgram))
+		--: is(running, Map(Number, results.Operation)); is(pausing, Map(Number, Function({}, {}))); is(own_programs, List(KeptProgram))
 
 		local function say(id, fields, body)
 			--: is(id, Number)
@@ -52,13 +52,13 @@ return function(kept, tools)
 		end
 		local function trouble(id, result)
 			--: is(id, Number)
-			--: is(result, results.Trouble)
+			--: is(result, results.ErrorResult)
 			--: returns()
-			say(id, { is = result.is == "not now" and "not now" or "failed", why = results.why(result) }, "")
+			say(id, { is = result.is == "not now" and "not now" or "failed", why = results.error_message_from_result(result) }, "")
 		end
 		local function plain(id)
 			--: is(id, Number)
-			--: returns(results.Told(results.Nothing))
+			--: returns(results.ResultCallback(results.NoValue))
 			return function(result)
 				if result.is ~= "done" then return trouble(id, result) end
 				say(id, { is = "done" }, "")
@@ -70,19 +70,19 @@ return function(kept, tools)
 			--: is(id, Number)
 			--: is(program, KeptProgram)
 			--: is(after, Number)
-			--: returns(results.Running)
+			--: returns(results.Operation)
 			local heard, was_up_to_now, following = after, false, nil
-			--: is(following, Optional(results.Running))
+			--: is(following, Optional(results.Operation))
 			local function go_on()
 				--: returns()
 				pausing[id] = nil
-				following = program.follow_happenings(heard, { started = function() end, interrupted = function() end, heard = function(happening)
+				following = program.follow_happenings(heard, { started = function() end, interrupted = function() end, on_event = function(happening)
 					if happening.is == "message" then
 						heard = happening.message_number
 						say(id, { is = "message", number = happening.message_number, from = happening.stands_from, by = happening.written_by, at = happening.told_at_unix_seconds }, happening.message_text)
-						if link and link:waiting() > FULL then
+						if link and link:get_buffered_byte_count() > FULL then
 							local own = following
-							if own then own.stop() end
+							if own then own.cancel() end
 							pausing[id] = go_on
 						end
 					elseif happening.is == "up to now" then
@@ -90,17 +90,17 @@ return function(kept, tools)
 						was_up_to_now = true
 					elseif happening.is == "full" then say(id, { is = "full", is_full = happening.has_to_wait, last = happening.kept_until }, "")
 					elseif happening.is == "ended" then
-						local fields = { is = "ended", said = happening.last_said, was_asked = happening.was_asked } --: is(fields, Fields)
+						local fields = { is = "ended", said = happening.stderr_tail, was_asked = happening.was_asked } --: is(fields, Fields)
 						fields.exit_code, fields.signal, fields.why = happening.exit_status, happening.ended_by_signal, happening.end_reason
 						say(id, fields, "")
 					else say(id, { is = "lost track" }, "") end
 				end })
 			end
 			go_on()
-			return { stop = function()
+			return { cancel = function()
 				pausing[id] = nil
 				local own = following
-				if own then own.stop() end
+				if own then own.cancel() end
 			end }
 		end
 
@@ -130,7 +130,7 @@ return function(kept, tools)
 			-- Without a number, nobody could be answered.
 			if not asked or not id or not does then return end
 			if does == "follow list" then
-				running[id] = kept.follow_programs({ started = function() end, interrupted = function() end, heard = function(list)
+				running[id] = kept.follow_programs({ started = function() end, interrupted = function() end, on_event = function(list)
 					local all = {}
 					--: is(all, List(json.Json))
 					for i, one in ipairs(list) do all[i] = described(one) end
@@ -142,7 +142,7 @@ return function(kept, tools)
 				local of = number_of(asked.of) or 0
 				local one = running[of]
 				running[of] = nil
-				if one then one.stop() end
+				if one then one.cancel() end
 				return say(id, { is = "done" }, "")
 			end
 			if does == "start" then return start(id, fields_of(asked.program) or {}) end
@@ -171,17 +171,17 @@ return function(kept, tools)
 		local function finish()
 			if is_over then return end
 			is_over = true
-			for _, one in pairs(running) do one.stop() end
+			for _, one in pairs(running) do one.cancel() end
 			running, pausing = {}, {}
 			if link then link:close() end
 			for _, one in ipairs(own_programs) do one.end_program(PATIENCE_MS, function() one.remove_program(function() end) end) end
 			ended()
 		end
 		local read = messages.reader()
-		link = streams.link(stream, { got = function(data)
+		link = streams.link(stream, { on_data = function(data)
 			for _, message in ipairs(read(data)) do if not is_over then heard(message) end end
-		end, ended = finish, sent = function()
-			if not link or link:waiting() > FULL / 2 then return end
+		end, on_ended = finish, on_bytes_sent = function()
+			if not link or link:get_buffered_byte_count() > FULL / 2 then return end
 			local all = {}
 			--: is(all, List(Function({}, {})))
 			for _, one in pairs(pausing) do all[#all + 1] = one end

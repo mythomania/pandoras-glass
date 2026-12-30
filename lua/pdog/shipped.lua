@@ -30,7 +30,7 @@ local M = {}
 --     the name, else `many`, around the sum
 --: Beside = { id = String, side = String }
 --: Counts = { property = String, one = String, many = List(String) }
---: Person = { sign = Optional(String), question = Optional(List(String)), question_counts = Optional(Counts), about = Optional(String), shows_danger = Optional(Boolean), label = String, begins_with = Optional(String), asks = Optional(String), only_chosen = Optional(Boolean), is_here = Optional(Boolean), of_interface = Optional(Boolean), is_last = Optional(Boolean), is_apart = Optional(Boolean), slot_group = Optional(String), words = Optional(String) }
+--: Person = { sign = Optional(String), question = Optional(List(String)), question_counts = Optional(Counts), about = Optional(String), shows_danger = Optional(Boolean), label = String, begins_with = Optional(String), asks = Optional(String), only_chosen = Optional(Boolean), is_here = Optional(Boolean), of_interface = Optional(Boolean), is_last = Optional(Boolean), is_excluded_from_quick_access = Optional(Boolean), slot_group = Optional(String), words = Optional(String) }
 M.people = {
 	open = { label = "Open", only_chosen = true },
 	open_again = { label = "Open in new window", words = "second another same duplicate view split" },
@@ -62,7 +62,7 @@ M.people = {
 	-- Where "Move to trash" would be, for what is in the trash already.
 	put_back = { label = "Put back", words = "restore undelete recover untrash original location", only_chosen = true, slot_group = "trash" },
 	empty_trash = { label = "Empty trash…", words = "clear erase purge everything recycle bin", shows_danger = true, is_here = true, is_last = true },
-	delete_permanently = { label = "Delete permanently…", words = "delete remove erase destroy trash", shows_danger = true, only_chosen = true, is_last = true, is_apart = true },
+	delete_permanently = { label = "Delete permanently…", words = "delete remove erase destroy trash", shows_danger = true, only_chosen = true, is_last = true, is_excluded_from_quick_access = true },
 	copy = { label = "Copy", sign = "copy" },
 	take = { label = "Cut", sign = "cut", only_chosen = true },
 	put = { label = "Paste", sign = "paste", is_here = true },
@@ -454,10 +454,10 @@ M.people = {
 }
 --: is(M.people, Map(String, Person))
 -- Sorting by a column and showing it, for the lists that aren't folders: worded from the column's label, where nothing above words it.
-for _, kind in ipairs(list_kinds.all) do
+for _, kind in ipairs(list_kinds.all_list_types) do
 	for _, part in ipairs(kind.parts) do
-		local first = texts.first(part.label, 1)
-		local name = part.label:find("^%u%l") and texts.fold(first) .. (texts.after(part.label, first) or "") or part.label
+		local first = texts.first_characters(part.label, 1)
+		local name = part.label:find("^%u%l") and texts.fold(first) .. (texts.strip_prefix(part.label, first) or "") or part.label
 		M.people["sort_by_" .. part.id] = M.people["sort_by_" .. part.id] or { label = "Sort by " .. name, words = "order column", is_here = true }
 		M.people["show_" .. part.id] = M.people["show_" .. part.id] or { label = "Show or hide " .. name, words = "column", is_here = true }
 	end
@@ -563,15 +563,15 @@ for id, words in pairs(WORDS) do
 end
 
 -- The endings of files that it's offered for by the system, with those of the languages.
-M.opens = "mp4 m4v mkv webm mov avi wmv flv mpg mpeg ts mts m2ts ogv 3gp mp3 m4a m4b flac ogg oga opus wav png jpg jpeg gif webp avif bmp svg tif tiff ico heic txt log md csv tsv xlsx xlsm sqlite db json jsonl yaml yml toml ini cfg env"
+M.supported_file_extensions = "mp4 m4v mkv webm mov avi wmv flv mpg mpeg ts mts m2ts ogv 3gp mp3 m4a m4b flac ogg oga opus wav png jpg jpeg gif webp avif bmp svg tif tiff ico heic txt log md csv tsv xlsx xlsm sqlite db json jsonl yaml yml toml ini cfg env"
 
 -- What a drop into a folder does with these keys held, as in Windows' Explorer (pdog.dropping).
-M.drops = { ctrl = "copy", shift = "move", alt = "link", ["ctrl+shift"] = "link" }
---: is(M.drops, Map(String, String))
+M.drop_action_by_modifiers = { ctrl = "copy", shift = "move", alt = "link", ["ctrl+shift"] = "link" }
+--: is(M.drop_action_by_modifiers, Map(String, String))
 
 -- The tooltip of each control beside a thing that only a window offers: what the control does.
-M.hands = { carry = "Drag to copy or move the file", menu = "Click to open the menu", rename = "Click to rename", ["move window"] = "Drag to move the window", copy_path = "Click to copy the path", show_metadata = "Click to show the metadata" }
---: is(M.hands, Map(String, String))
+M.control_tooltips = { carry = "Drag to copy or move the file", menu = "Click to open the menu", rename = "Click to rename", ["move window"] = "Drag to move the window", copy_path = "Click to copy the path", show_metadata = "Click to show the metadata" }
+--: is(M.control_tooltips, Map(String, String))
 
 -- scope: "thing": a window with a thing; "menu" and "palette": while that is open. pointer: "right:down": that button goes down; "handle", "name": those controls beside a thing, with ":click"
 -- or ":drag"; "thing:drag": what is under the pointer is pulled away. "text:double": a double click in a text that is only read. "mouse", "pen", "touch", "reader": with that, on something in the thing, with ":click" or ":double". A Way's page and its lists have the keys of their own kind (ARIA) besides.
@@ -754,13 +754,13 @@ M.bindings = {
 	-- A key in the name of a drag is held for it (ui.bindings): Space and a drag pan a board from anywhere on it, and Space alone does what it's bound to when it's let go.
 	{ id = "pan view", scope = "thing", pointer = { "content:shift+drag", "content:middle+drag", "content:space+drag" } },
 	-- Flying through a model while these are held, as in games and model viewers (pdog.ways.model). Each also applies with Shift held.
-	{ id = "fly forward", scope = "thing", keys = { "w" }, held = true },
-	{ id = "fly back", scope = "thing", keys = { "s" }, held = true },
-	{ id = "fly left", scope = "thing", keys = { "a" }, held = true },
-	{ id = "fly right", scope = "thing", keys = { "d" }, held = true },
-	{ id = "fly down", scope = "thing", keys = { "q" }, held = true },
-	{ id = "fly up", scope = "thing", keys = { "e" }, held = true },
-	{ id = "fly faster", scope = "thing", keys = { "shift" }, held = true },
+	{ id = "fly forward", scope = "thing", keys = { "w" }, is_active_while_pressed = true },
+	{ id = "fly back", scope = "thing", keys = { "s" }, is_active_while_pressed = true },
+	{ id = "fly left", scope = "thing", keys = { "a" }, is_active_while_pressed = true },
+	{ id = "fly right", scope = "thing", keys = { "d" }, is_active_while_pressed = true },
+	{ id = "fly down", scope = "thing", keys = { "q" }, is_active_while_pressed = true },
+	{ id = "fly up", scope = "thing", keys = { "e" }, is_active_while_pressed = true },
+	{ id = "fly faster", scope = "thing", keys = { "shift" }, is_active_while_pressed = true },
 	-- What a drag from empty space does on a board (boards.selecting). Dragging an item moves it.
 	{ id = "select area", scope = "thing", pointer = { "content:drag", "content:shift+drag", "content:ctrl+drag" } },
 	-- With Ctrl the wheel zooms every thing ("larger", "smaller"), a model too.
@@ -823,8 +823,8 @@ M.slots = {
 -- What isn't here isn't shown. Where there is no room beside the window, such as at the edge of the screen, they are over its edge.
 -- "changes" and "tools" come first on their sides: the others there come and go, and would move another button under the pointer. "ask" (what another app asks, docs/asking.md) is
 -- before them: it's there from the beginning, and its buttons are to be in reach where the window is narrow.
-M.beside = { { id = "player", side = "bottom" }, { id = "items", side = "bottom" }, { id = "handle", side = "top_right" }, { id = "tools", side = "top_left" }, { id = "stroke_color", side = "top_left" }, { id = "fill_color", side = "top_left" }, { id = "stroke_size", side = "top_left" }, { id = "speed", side = "top_left" }, { id = "sound_track", side = "top_left" }, { id = "subtitles", side = "top_left" }, { id = "filter", side = "top_left" }, { id = "filter_rows", side = "top_left" }, { id = "sort", side = "top_left" }, { id = "camera", side = "top_left" }, { id = "font_face", side = "top_left" }, { id = "font_style", side = "top_left" }, { id = "font_features", side = "top_left" }, { id = "layout", side = "top_left" }, { id = "actions", side = "top_left" }, { id = "more", side = "top_left" }, { id = "ask", side = "bottom_left" }, { id = "changes", side = "bottom_left" }, { id = "loses", side = "bottom_left" }, { id = "copy_path", side = "bottom_left" }, { id = "info", side = "bottom_left" }, { id = "name", side = "bottom_left" } }
---: is(M.beside, List(Beside))
+M.side_controls = { { id = "player", side = "bottom" }, { id = "items", side = "bottom" }, { id = "handle", side = "top_right" }, { id = "tools", side = "top_left" }, { id = "stroke_color", side = "top_left" }, { id = "fill_color", side = "top_left" }, { id = "stroke_size", side = "top_left" }, { id = "speed", side = "top_left" }, { id = "sound_track", side = "top_left" }, { id = "subtitles", side = "top_left" }, { id = "filter", side = "top_left" }, { id = "filter_rows", side = "top_left" }, { id = "sort", side = "top_left" }, { id = "camera", side = "top_left" }, { id = "font_face", side = "top_left" }, { id = "font_style", side = "top_left" }, { id = "font_features", side = "top_left" }, { id = "layout", side = "top_left" }, { id = "actions", side = "top_left" }, { id = "more", side = "top_left" }, { id = "ask", side = "bottom_left" }, { id = "changes", side = "bottom_left" }, { id = "loses", side = "bottom_left" }, { id = "copy_path", side = "bottom_left" }, { id = "info", side = "bottom_left" }, { id = "name", side = "bottom_left" } }
+--: is(M.side_controls, List(Beside))
 
 -- The buttons beside a window (pdog.offered). "actions": the most used ones, as in the marking menu, at most this many. "changes": what can be done with unsaved changes.
 M.most_buttons = 5
@@ -836,12 +836,12 @@ M.offers = { "edit", "restart", "go_back", "go_forward", "put_back", "empty_tras
 --: is(M.offers, List(String))
 -- The colors that the drawing tools offer. The first is the one they begin with.
 M.palette = { { label = "Red", color = 0xffe5484d }, { label = "Orange", color = 0xfff76b15 }, { label = "Yellow", color = 0xffffc53d }, { label = "Green", color = 0xff30a46c }, { label = "Blue", color = 0xff0090ff }, { label = "Purple", color = 0xff8e4ec6 }, { label = "White", color = 0xffffffff }, { label = "Black", color = 0xff000000 } }
---: is(M.palette, List(color_choosers.Named))
+--: is(M.palette, List(color_choosers.NamedColor))
 -- The key that is proposed to the desktop for an action that somebody wants a shortcut from anywhere for (desktop.global_shortcuts). The person or the desktop decides.
 -- Each has two actions that turn it on and off: its id with "_key", and with "no_" before that.
-M.anywhere = { capture_screen = { key = "print", shift = false, ctrl = false, alt = false, super = false }, shelf = { key = "s", shift = false, ctrl = true, alt = true, super = false },
+M.default_global_shortcuts = { capture_screen = { key = "print", shift = false, ctrl = false, alt = false, super = false }, shelf = { key = "s", shift = false, ctrl = true, alt = true, super = false },
 	hide_all_windows = { key = "h", shift = false, ctrl = true, alt = true, super = false } }
---: is(M.anywhere, Map(String, global_keys.Preferred))
+--: is(M.default_global_shortcuts, Map(String, global_keys.Preferred))
 -- The menu of the tray icon, in groups: actions that need no window, and "find".
 M.tray = { { "find", "shelf", "capture_screen", "hide_all_windows" }, { "hide_tray_icon", "quit" } }
 --: is(M.tray, List(List(String)))
@@ -1193,7 +1193,7 @@ M.groups = {
 --: is(M.groups, List(offered.Group))
 
 -- The appearance that is usual for a color scheme or a type of file, as in the table `appearance` of settings.toml. What is usual otherwise is in pdog.declared_settings. In a folder, a click on empty space ends the selection, and things are dropped there.
-M.look = values.fields(json.read_any([[
+M.default_appearance = values.fields(json.read_any([[
 {
 	"dark": { "colors": { "background": "#15171c", "text": "#e6e9ef", "secondary_text": "#b4bcc9", "border": "#3a404b", "accent": "#5b93f5", "danger": "#ff8a85" } },
 	"by_type": {
@@ -1203,7 +1203,7 @@ M.look = values.fields(json.read_any([[
 	}
 }
 ]]))
---: is(M.look, declared.Fields)
+--: is(M.default_appearance, declared.Fields)
 
 -- What the search window searches, by the source's id (pdog.sources). label: its name in the interface. scope: the prefixes that send a query to it, as in "calc 2^10"; in lower case
 --: Source = { label = String, scope = List(String) }
@@ -1232,6 +1232,6 @@ M.sources = {
 } --: is(M.sources, Map(String, Source))
 
 -- What is around a thing, by the name of one of pdog.around: nothing.
-M.around = "nothing"
+M.window_layout_name = "nothing"
 
 return M

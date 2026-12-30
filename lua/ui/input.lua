@@ -35,7 +35,7 @@ local SLOP = { mouse = 4, pen = 6, touch = 10 }
 local AGAIN_MS, HOLD_SCROLL_MS = 400, 150
 
 -- which: "clipboard" or "primary", the selection that a middle click pastes.
---: Clipboard = { set = Function({ String, String }, {}), get = Function({ String, Function({ Optional(String) }, {}) }, {}), offer = Optional(Function({ String, selections.Offered }, {})), given = Optional(Function({ String }, { Optional(selections.Given) })) }
+--: Clipboard = { set = Function({ String, String }, {}), get = Function({ String, Function({ Optional(String) }, {}) }, {}), offer = Optional(Function({ String, selections.DataSource }, {})), given = Optional(Function({ String }, { Optional(selections.DataOffer) })) }
 -- time: as for keys.
 --: How = { device = String, shift = Boolean, ctrl = Boolean, alt = Optional(Boolean), time = Number }
 -- paths: from the inside out.
@@ -181,7 +181,7 @@ local function is_at(node, x, y)
 end
 
 -- The elements at x, y that take input or have an `is`, from the inside out.
-function Input:at(x, y)
+function Input:list_nodes_at(x, y)
 	--: is(x, Number)
 	--: is(y, Number)
 	--: returns(List(tree.Node))
@@ -207,7 +207,7 @@ end
 
 local function is_of(node)
 	--: is(node, Optional(tree.Node))
-	--: returns(Optional(controls.Is))
+	--: returns(Optional(controls.ControlProperties))
 	return node and node.el.is
 end
 
@@ -230,10 +230,10 @@ end
 local function pressable(self, paths)
 	--: is(self, Input)
 	--: is(paths, List(String))
-	--: returns(Optional(String), Optional(controls.Is))
+	--: returns(Optional(String), Optional(controls.ControlProperties))
 	for _, path in ipairs(paths) do
 		local is = is_of(node_of(self, path))
-		if is and (is.press or is.drag or is.edit or is.left or is.disabled) then return path, is end
+		if is and (is.press or is.drag or is.edit or is.on_pointer_leave or is.disabled) then return path, is end
 	end
 	return nil, nil
 end
@@ -244,7 +244,7 @@ local function point_at(node, p)
 	--: is(p, controls.Pointing)
 	--: returns(Boolean)
 	local is = is_of(node)
-	local point = is and is.point
+	local point = is and is.on_pointer_input
 	if not node or not is or not point or is.disabled then return false end
 	local x, y = tree.place_in(node, p.x, p.y)
 	p.x, p.y, p.w, p.h = x - node.sx, y - node.sy, node.w, node.h
@@ -264,7 +264,7 @@ local function pointed(self, nodes)
 	--: returns(Optional(tree.Node))
 	for _, node in ipairs(nodes) do
 		local is = is_of(node)
-		if is and is.point then return node end
+		if is and is.on_pointer_input then return node end
 		if node.el.kind == "view" or is and (is.press or is.drag or is.edit or is.bar) then return nil end
 	end
 	return nil
@@ -283,7 +283,7 @@ function Input:hover()
 			-- The innermost element that the pointer is still over, including parts that extend beyond its bounds.
 			local here = {}
 			--: is(here, Map(String, Boolean))
-			for _, node in ipairs(self:at(self.x, self.y)) do here[node.path] = true end
+			for _, node in ipairs(self:list_nodes_at(self.x, self.y)) do here[node.path] = true end
 			for _, inner in ipairs(gesture.paths) do
 				local one = node_of(self, inner)
 				if one and (here[inner] or holds(one, gesture, self.x, self.y)) then
@@ -296,14 +296,14 @@ function Input:hover()
 	elseif not gesture and self.inside then
 		local paths = {}
 		--: is(paths, List(String))
-		for _, node in ipairs(self:at(self.x, self.y)) do paths[#paths + 1] = node.path end
+		for _, node in ipairs(self:list_nodes_at(self.x, self.y)) do paths[#paths + 1] = node.path end
 		hovered, over = pressable(self, paths), paths[1]
 	end
 	if hovered == hub.hovered and pressed == hub.pressed and over == self.over and held == self.held then return false end
 	self.over, self.held = over, held
 	local was = hub.hovered ~= hovered and is_of(node_of(self, hub.hovered)) or nil
 	self.ui:point(hovered, pressed, over, held)
-	if was and was.left then was.left() end
+	if was and was.on_pointer_leave then was.on_pointer_leave() end
 	return true
 end
 
@@ -319,7 +319,7 @@ local function drag(node, x, y, start, how, ends)
 	local to = is and is.drag
 	if not node or not to then return end
 	x, y = tree.place_in(node, x, y)
-	to({ x = x - node.sx, y = y - node.sy, w = node.w, h = node.h, start = start, ends = ends or false, ctrl = how.ctrl, device = how.device })
+	to({ x = x - node.sx, y = y - node.sy, w = node.w, h = node.h, start = start, is_end = ends or false, ctrl = how.ctrl, device = how.device })
 end
 
 -- Several events can arrive between two frames. Each has to see the UI as updated by the previous one.
@@ -338,12 +338,12 @@ local function press_field(node, field, x, y, count, extend, adds)
 	--: is(extend, Boolean)
 	--: returns()
 	x, y = tree.place_in(node, x, y)
-	local opens = count == 2 and not extend and not field.on.can_change and field.opens
+	local opens = count == 2 and not extend and not field.edited_text.can_change and field.try_begin_editing
 	if opens then
-		typing.of(field):press(x - node.sx + tree.slide_of(node), y - node.sy, "char", false, false)
+		typing.get_editor(field):press(x - node.sx + tree.slide_of(node), y - node.sy, "char", false, false)
 		if opens() then return field:touched() end
 	end
-	typing.of(field):press(x - node.sx + tree.slide_of(node), y - node.sy, count == 2 and "word" or count > 2 and "paragraph" or "char", extend, adds)
+	typing.get_editor(field):press(x - node.sx + tree.slide_of(node), y - node.sy, count == 2 and "word" or count > 2 and "paragraph" or "char", extend, adds)
 	field:touched()
 end
 
@@ -354,12 +354,12 @@ local function is_on_selected(node, field, x, y)
 	--: is(x, Number)
 	--: is(y, Number)
 	--: returns(Boolean)
-	local from, to = field.on:selection()
-	if from == to or field.on.password then return false end
+	local from, to = field.edited_text:selection()
+	if from == to or field.edited_text.password then return false end
 	x, y = tree.place_in(node, x, y)
 	local own = x - node.sx + tree.slide_of(node)
-	if typing.of(field):is_in_base(own) then return false end
-	local at = typing.of(field):position_at(own, y - node.sy)
+	if typing.get_editor(field):is_in_base(own) then return false end
+	local at = typing.get_editor(field):position_at(own, y - node.sy)
 	return at >= from and at < to
 end
 
@@ -381,7 +381,7 @@ local function leave_tops(self, x, y)
 			hits(top, x, y, found)
 			if #found > 0 then return true end
 			if tree.blocks(top) then
-				local away = above.away
+				local away = above.on_outside_press
 				local goes_on = away and away()
 				catch_up(self)
 				if not goes_on then return false end
@@ -428,7 +428,7 @@ function Input:pans(is_on)
 	--: returns(Boolean)
 	catch_up(self)
 	if is_on then
-		if not self.inside or self.gesture or self.pointing or not pannable(self, self:at(self.x, self.y)) then return false end
+		if not self.inside or self.gesture or self.pointing or not pannable(self, self:list_nodes_at(self.x, self.y)) then return false end
 		self.panning = { is_used = false }
 		self:hover()
 		return true
@@ -449,7 +449,7 @@ function Input:down(x, y, button, how)
 	--: is(paths, List(String))
 	self.x, self.y, self.inside = x, y, how.device ~= "touch"
 	if not leave_tops(self, x, y) then return end
-	local under = self:at(x, y)
+	local under = self:list_nodes_at(x, y)
 	for _, node in ipairs(under) do paths[#paths + 1] = node.path end
 	local panning = self.panning
 	if panning and button == "left" and how.device ~= "touch" and pannable(self, under) then
@@ -479,7 +479,7 @@ function Input:down(x, y, button, how)
 		end
 		return
 	end
-	if button == "right" then return ask_menu(self:at(x, y)[1], x, y, how.device) end
+	if button == "right" then return ask_menu(self:list_nodes_at(x, y)[1], x, y, how.device) end
 	if button ~= "left" then return end
 	self.last_count = count
 	self.last_at, self.last_x, self.last_y = now, x, y
@@ -487,7 +487,7 @@ function Input:down(x, y, button, how)
 	local before = pressed and tree.laid(pressed)
 	for _, path in ipairs(paths) do
 		local is = is_of(node_of(self, path))
-		if is and is.stays then break end
+		if is and is.should_preserve_focus then break end
 		if is and is.focusable and not is.disabled then
 			self.ui:set_focus(path, false)
 			break
@@ -528,7 +528,7 @@ end
 
 local function paintable(node)
 	--: is(node, Optional(tree.Node))
-	--: returns(Optional(controls.Is))
+	--: returns(Optional(controls.ControlProperties))
 	local is = is_of(node)
 	if is and is.set and is.press and not is.disabled and (is.checked == "true" or is.checked == "false") then return is end
 	return nil
@@ -702,7 +702,7 @@ local function claim(self, gesture, x, y)
 	local field = lifted and lifted.el.is and lifted.el.is.edit
 	if lifting and lifted and field and dragged then
 		gesture.lifting = nil
-		local what = { text = field.on:selected_text(), paths = gesture.paths }
+		local what = { text = field.edited_text:selected_text(), paths = gesture.paths }
 		--: is(what, Dragged)
 		if dragged(what) then
 			self.gesture, self.lifted = nil, { path = lifting, version = field:version() }
@@ -751,7 +751,7 @@ local function end_frame(self, framing)
 	--: is(self, Input); is(framing, Framing)
 	--: returns()
 	local node, timer = node_of(self, framing.path), framing.timer
-	if timer then self.ui.hub.kept:timers():stop(timer) end
+	if timer then self.ui.hub.kept:timers():cancel_timer(timer) end
 	framing.timer = nil
 	if node then tree.show_frame(node, nil, 0, 0, 0, 0) end
 end
@@ -781,7 +781,7 @@ local function frame_to(self, framing)
 	frame.chosen(keys, false)
 	local beyond = y < node.sy + FRAME_EDGE and y - node.sy - FRAME_EDGE or y > node.sy + node.h - FRAME_EDGE and y - node.sy - node.h + FRAME_EDGE or 0
 	if beyond ~= 0 and not framing.timer then
-		framing.timer = self.ui.hub.kept:timers():after(FRAME_EVERY, function()
+		framing.timer = self.ui.hub.kept:timers():schedule_after(FRAME_EVERY, function()
 			framing.timer = nil
 			if self.ui:scroll(framing.path, max(-60, min(60, beyond / 2))) then frame_to(self, framing) end
 		end)
@@ -811,7 +811,7 @@ function Input:move(x, y)
 	end
 	if not gesture then
 		self.inside = true
-		point_at(pointed(self, self:at(x, y)), pointing_of("move", x, y, nil, nil, 0, 0, 0))
+		point_at(pointed(self, self:list_nodes_at(x, y)), pointing_of("move", x, y, nil, nil, 0, 0, 0))
 		local before = self.ui.hub.hovered
 		self:hover()
 		local is = is_of(node_of(self, self.ui.hub.hovered))
@@ -829,7 +829,7 @@ function Input:move(x, y)
 				in_x, in_y = in_x - node.sx, in_y - node.sy
 				if is and is.edit then in_x = in_x + tree.slide_of(node) end
 			end
-			entered({ x = x, y = y, in_x = in_x, in_y = in_y, above = above, there = self.ui.hub.hovered == before })
+			entered({ x = x, y = y, in_x = in_x, in_y = in_y, open_overlay_boxes = above, was_over_element = self.ui.hub.hovered == before })
 		end
 		return
 	end
@@ -859,7 +859,7 @@ function Input:move(x, y)
 		self.ui:scroll(scrolling, gesture.last_y - y)
 	elseif node and field then
 		local at_x, at_y = tree.place_in(node, x, y)
-		typing.of(field):drag(at_x - node.sx + tree.slide_of(node), at_y - node.sy)
+		typing.get_editor(field):drag(at_x - node.sx + tree.slide_of(node), at_y - node.sy)
 		field:touched()
 	elseif gesture.selecting then
 		gesture.over = true
@@ -949,7 +949,7 @@ function Input:zooms(x, y)
 	--: is(x, Number); is(y, Number)
 	--: returns(Boolean)
 	catch_up(self)
-	for _, node in ipairs(self:at(x, y)) do
+	for _, node in ipairs(self:list_nodes_at(x, y)) do
 		local is = node.el.is
 		if is and is.zoom then return true end
 	end
@@ -964,7 +964,7 @@ function Input:wheel(x, y, dy, dx, ctrl)
 	--: is(ctrl, Optional(Boolean))
 	catch_up(self)
 	if ctrl then
-		for _, node in ipairs(self:at(x, y)) do
+		for _, node in ipairs(self:list_nodes_at(x, y)) do
 			local is = node.el.is
 			local zoom = is and is.zoom
 			if zoom then
@@ -981,7 +981,7 @@ function Input:wheel(x, y, dy, dx, ctrl)
 		return self.ui:scroll(path, dy, dx)
 	end
 	self.scroll_path = nil
-	for _, node in ipairs(self:at(x, y)) do
+	for _, node in ipairs(self:list_nodes_at(x, y)) do
 		if point_at(node, pointing_of("wheel", x, y, nil, nil, 0, dx or 0, dy)) then
 			self.scroll_path, self.scroll_at = node.path, now
 			return true
@@ -1008,7 +1008,7 @@ function Input:tab(back)
 	catch_up(self)
 	local found, focus = {}, self.ui.hub.focus
 	--: is(found, List(String))
-	tree.stops(self.ui:blocking() or self.ui.root, found, focus)
+	tree.collect_tab_stops(self.ui:blocking() or self.ui.root, found, focus)
 	if #found == 0 then return end
 	local at = back and 1 or 0
 	for i, path in ipairs(found) do
@@ -1064,7 +1064,7 @@ end
 
 -- Pastes `given` instead of what is on the clipboard, where the focus is. Whether something there takes it.
 function Input:paste(given)
-	--: is(given, selections.Given)
+	--: is(given, selections.DataOffer)
 	--: returns(Boolean)
 	local node = node_of(self, self.ui.hub.focus)
 	while node do
@@ -1088,19 +1088,19 @@ local function drop_spot(self, x, y)
 	--: is(self, Input); is(x, Number); is(y, Number)
 	--: returns(Optional(tree.Node), Optional(fields.Field), Number)
 	local paths = {} --: is(paths, List(String))
-	for i, one in ipairs(self:at(x, y)) do paths[i] = one.path end
+	for i, one in ipairs(self:list_nodes_at(x, y)) do paths[i] = one.path end
 	local path, is = pressable(self, paths)
 	local node, field = node_of(self, path), is and is.edit
-	if not node or not is or not field or not is.paste or not field.on.can_change then return nil, nil, 0 end
+	if not node or not is or not field or not is.paste or not field.edited_text.can_change then return nil, nil, 0 end
 	local at_x, at_y = tree.place_in(node, x, y)
 	local own = at_x - node.sx + tree.slide_of(node)
-	if typing.of(field):is_in_base(own) then return nil, nil, 0 end
-	return node, field, (typing.of(field):position_at(own, at_y - node.sy))
+	if typing.get_editor(field):is_in_base(own) then return nil, nil, 0 end
+	return node, field, (typing.get_editor(field):position_at(own, at_y - node.sy))
 end
 
 -- Something is held over what is here: shows where it would be inserted, if that is a text and it has a text. Returns as which type.
 function Input:hold(x, y, given)
-	--: is(x, Number); is(y, Number); is(given, selections.Given)
+	--: is(x, Number); is(y, Number); is(given, selections.DataOffer)
 	--: returns(Optional(String))
 	local as = selections.text_type(given.types)
 	local node, _, at = nil, nil, 0 --: is(node, Optional(tree.Node))
@@ -1122,24 +1122,24 @@ end
 
 -- Inserts what is dropped into the text there. What comes from the same text is moved.
 function Input:drop(x, y, given)
-	--: is(x, Number); is(y, Number); is(given, selections.Given)
+	--: is(x, Number); is(y, Number); is(given, selections.DataOffer)
 	--: returns()
 	local node, field, at = drop_spot(self, x, y)
 	local lifted = self.lifted
 	self.lifted = nil
 	self:let_go()
-	if not node or not field then return given.done() end
+	if not node or not field then return given.finish_reading() end
 	local paste = node.el.is and node.el.is.paste
 	self.ui:set_focus(node.path, false)
 	if lifted and lifted.path == node.path and field:is_at(lifted.version) then
-		field.on:move(at)
+		field.edited_text:move(at)
 		field:touched()
-		return given.done()
+		return given.finish_reading()
 	end
-	field.on:select(at, at)
+	field.edited_text:select(at, at)
 	field:touched()
 	selections.read_text(given, function(text)
-		given.done()
+		given.finish_reading()
 		if text and paste then paste(text) end
 	end)
 end
@@ -1153,15 +1153,15 @@ local function steps(node, key, rtl, active)
 	--: is(active, Optional(String))
 	local el, seen, is = node.el, node.seen, node.el.is
 	local field = is and is.edit
-	if field and field.on.multiline then
-		local line, view = typing.of(field).layout.lines[1], node.parent
+	if field and field.edited_text.multiline then
+		local line, view = typing.get_editor(field).layout.lines[1], node.parent
 		while view and not view.seen do view = view.parent end
 		local page = view and line and max(1, floor(view.h / line.height) - 1) or 1
 		return key == "up" and -1 or key == "down" and 1 or key == "page_up" and -page or key == "page_down" and page or nil
 	end
 	if el.kind ~= "view" or not seen or not key then return nil end
 	active = active or is and is.active
-	return el.fill.by(key, { w = node.w, h = node.h, rtl = rtl }, max(1, seen.last - seen.first),
+	return el.fill.find_item_delta_for_key(key, { w = node.w, h = node.h, rtl = rtl }, max(1, seen.last - seen.first),
 		active and el.source.index_of(active) or 0, el.source.count())
 end
 
@@ -1199,7 +1199,7 @@ local function hand_on(self, e)
 		local is = is_of(node)
 		if is and is.edit and e.key == "tab" then node = nil end
 	end
-	if node and not is_kept and (e.key == "menu" or e.key == "f10" and e.shift) and not e.again then
+	if node and not is_kept and (e.key == "menu" or e.key == "f10" and e.shift) and not e.is_repeat then
 		-- Opens the menu below the active item or the focused element.
 		local is, items = node.el.is, node.seen and node.seen.items
 		local item = is and is.active and items and items[is.active] or node
@@ -1211,8 +1211,8 @@ local function hand_on(self, e)
 		local is = node.el.is
 		local key = is and is.key
 		local path = node.path
-		e.by = steps(node, e.key, self.ui.hub.person.rtl, nil)
-		e.by_then = e.by and function(active)
+		e.item_delta = steps(node, e.key, self.ui.hub.person.rtl, nil)
+		e.by_then = e.item_delta and function(active)
 			local now = node_of(self, path)
 			return now and steps(now, e.key, self.ui.hub.person.rtl, active)
 		end or nil
@@ -1229,7 +1229,7 @@ local function hand_on(self, e)
 		node = node.parent
 	end
 	local focus = is_of(node_of(self, self.ui.hub.focus))
-	if e.key == "tab" and (not e.ctrl or focus and focus.keeps) then
+	if e.key == "tab" and (not e.ctrl or focus and focus.should_capture_key) then
 		self:tab(e.shift)
 		return true
 	end
@@ -1240,12 +1240,12 @@ function Input:keeps(e)
 	--: is(e, controls.Key)
 	--: returns(Boolean)
 	local is = is_of(node_of(self, self.ui.hub.focus))
-	local keeps = is and is.keeps
+	local keeps = is and is.should_capture_key
 	return keeps ~= nil and keeps(e)
 end
 
 -- Whether the focused element has its own function for this key, so that it shouldn't be used outside of the window's content: it keeps it, or can copy or paste.
-function Input:uses(e)
+function Input:can_focused_element_handle_key(e)
 	--: is(e, controls.Key)
 	--: returns(Boolean)
 	if self:keeps(e) then return true end
@@ -1255,7 +1255,7 @@ end
 
 -- Gives up a selection frame that is being drawn: what was chosen before it is chosen again. Or a stroke that paints a value: all that it changed is as before. Whether there was one. For Escape,
 -- before anything else gets it.
-function Input:give_up()
+function Input:cancel_selection_frame_or_painting()
 	--: returns(Boolean)
 	local gesture = self.gesture
 	local framing, painting = gesture and gesture.framing, gesture and gesture.painting
@@ -1291,7 +1291,7 @@ end
 function Input:key(e)
 	--: is(e, controls.Key)
 	--: returns(Boolean)
-	if e.key == "escape" and self:give_up() then return true end
+	if e.key == "escape" and self:cancel_selection_frame_or_painting() then return true end
 	local taken = hand_on(self, e)
 	-- Like :focus-visible in browsers: the focus indicator is only shown when the keyboard is used.
 	local hub = self.ui.hub
@@ -1316,7 +1316,7 @@ function Input:types(e)
 	local is = is_of(node_of(self, self.ui.hub.focus))
 	local field = is and is.edit
 	if not field then return false end
-	return field.on.can_change or e ~= nil and (e.key == "delete" or e.key == "backspace" or self:uses(e))
+	return field.edited_text.can_change or e ~= nil and (e.key == "delete" or e.key == "backspace" or self:can_focused_element_handle_key(e))
 end
 
 function Input:field()

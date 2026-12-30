@@ -26,7 +26,7 @@ local writing = {}
 function reading.as(from)
 	--: is(from, wire.Reader)
 	--: returns(List(String))
-	local list = wire.items(from, 4, calls.reading.s)
+	local list = wire.items(from, 4, calls.readers.s)
 	--: is(list, List(String))
 	return list
 end
@@ -39,51 +39,51 @@ function writing.as(to, value)
 end
 
 function call.SetLocale(object, locale, interactive, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(locale, List(String))
 	--: is(interactive, Boolean)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "SetLocale", signature = "asb", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "SetLocale", signature = "asb", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		writing.as(to, locale)
 		to:b(interactive)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.SetVConsoleKeyboard(object, keymap, keymap_toggle, convert, interactive, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(keymap, String)
 	--: is(keymap_toggle, String)
 	--: is(convert, Boolean)
 	--: is(interactive, Boolean)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "SetVConsoleKeyboard", signature = "ssbb", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "SetVConsoleKeyboard", signature = "ssbb", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(keymap)
 		to:s(keymap_toggle)
 		to:b(convert)
 		to:b(interactive)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.SetX11Keyboard(object, layout, model, variant, options_, convert, interactive, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(layout, String)
 	--: is(model, String)
 	--: is(variant, String)
 	--: is(options_, String)
 	--: is(convert, Boolean)
 	--: is(interactive, Boolean)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "SetX11Keyboard", signature = "ssssbb", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "SetX11Keyboard", signature = "ssssbb", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(layout)
@@ -92,63 +92,63 @@ function call.SetX11Keyboard(object, layout, model, variant, options_, convert, 
 		to:s(options_)
 		to:b(convert)
 		to:b(interactive)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function read.Locale(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(String)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Locale", "as", reading.as, options, done)
 end
 
 function read.X11Layout(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "X11Layout", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "X11Layout", "s", calls.readers.s, options, done)
 end
 
 function read.X11Model(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "X11Model", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "X11Model", "s", calls.readers.s, options, done)
 end
 
 function read.X11Variant(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "X11Variant", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "X11Variant", "s", calls.readers.s, options, done)
 end
 
 function read.X11Options(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "X11Options", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "X11Options", "s", calls.readers.s, options, done)
 end
 
 function read.VConsoleKeymap(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "VConsoleKeymap", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "VConsoleKeymap", "s", calls.readers.s, options, done)
 end
 
 function read.VConsoleKeymapToggle(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "VConsoleKeymapToggle", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "VConsoleKeymapToggle", "s", calls.readers.s, options, done)
 end
 
 local ROWS = {
@@ -215,13 +215,13 @@ end
 
 -- All of its properties, now and whenever some change (dbus.live).
 local function follow(object, options, tell)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
-	--: returns(live.Live)
+	--: returns(live.MirrorSubscription)
 	local none = {}
 	--: is(none, Properties)
-	return live.kept(object, NAME, options, none, read_onto, tell)
+	return live.mirror_typed_properties(object, NAME, options, none, read_onto, tell)
 end
 
 return { call = call, read = read, NAME = NAME, follow = follow }

@@ -65,7 +65,7 @@ local function lower(text, is_dotted)
 	return (text:gsub("[\194-\244][\128-\191]*", all))
 end
 
-function M.changed(text, how, language, before)
+function M.apply(text, how, language, before)
 	--: is(before, String); is(text, String); is(how, String); is(language, Optional(String))
 	--: returns(String)
 	if how == "none" then return text end

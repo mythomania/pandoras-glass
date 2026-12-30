@@ -28,7 +28,7 @@ local M = {}
 -- Gives how to take it back, or why it couldn't be done.
 --: Told = Function({ Optional(Back), Optional(String) }, {})
 --: Back = Function({ Told }, {})
---: Texts = { changed = Function({ String }, { Map(String, String), Set(String) }), apply = Function({ edit_set.EditSet, edit_set.Chosen, Told }, {}), unsaved = Function({ String }, { Number }), save = Function({ String, Function({ Number, Optional(String) }, {}) }, {}) }
+--: Texts = { changed = Function({ String }, { Map(String, String), Set(String) }), apply = Function({ edit_set.EditSet, edit_set.SelectedEntryIndices, Told }, {}), unsaved = Function({ String }, { Number }), save = Function({ String, Function({ Number, Optional(String) }, {}) }, {}) }
 -- One text while it's changed. field: it's open. in_file: what the file has.
 --: One = { path = String, on = edits.Text, field = Optional(fields.Field), in_file = String, was_unsaved = Boolean }
 
@@ -62,9 +62,9 @@ local function fields_of(given)
 end
 
 local function is_text_of(content, text)
-	--: is(content, pieces.Pieces); is(text, String)
+	--: is(content, pieces.PieceTree); is(text, String)
 	--: returns(Boolean)
-	return pieces.is_equal(content, pieces.of(text))
+	return pieces.is_equal(content, pieces.from_text(text))
 end
 
 function M.new(o)
@@ -92,7 +92,7 @@ function M.new(o)
 		for _, path in ipairs(o.written.unsaved()) do
 			if open[path] or not is_below(path, folder) then continue end
 			local saved = o.written.texts(path).text
-			if saved and not is_in_table(path) then out[path] = pieces.whole(saved.content) else others[path] = true end
+			if saved and not is_in_table(path) then out[path] = pieces.get_text(saved.content) else others[path] = true end
 		end
 		return out, others
 	end
@@ -100,12 +100,12 @@ function M.new(o)
 	local function read(path, told)
 		--: is(path, String); is(told, Function({ Optional(files.File), String, Optional(String) }, {}))
 		--: returns()
-		folders.find(o.folder(path:match("^(.*)/[^/]*$") ~= "" and path:match("^(.*)/[^/]*$") or "/"), name_of(path), function(found)
-			if found.is ~= "done" then return told(nil, "", results.why(found)) end
+		folders.get_entry(o.folder(path:match("^(.*)/[^/]*$") ~= "" and path:match("^(.*)/[^/]*$") or "/"), name_of(path), function(found)
+			if found.is ~= "done" then return told(nil, "", results.error_message_from_result(found)) end
 			local entry = found.value
 			if entry.is ~= "file" then return told(nil, "", "It isn't a file anymore.") end
 			entry.file.read(function(got)
-				if got.is ~= "done" then return told(nil, "", results.why(got)) end
+				if got.is ~= "done" then return told(nil, "", results.error_message_from_result(got)) end
 				if not text_files.is_text(got.value) then return told(nil, "", "It isn't text anymore.") end
 				told(entry.file, got.value, nil)
 			end)
@@ -136,15 +136,15 @@ function M.new(o)
 				local field = window and window.field()
 				if window then
 					if not field then return told(nil, "“" .. name_of(one) .. "” is open, but not as text.") end
-					out[one] = { path = one, on = field.on, field = field, in_file = "", was_unsaved = true }
+					out[one] = { path = one, on = field.edited_text, field = field, in_file = "", was_unsaved = true }
 				elseif not in_file then is_missing = true
 				elseif is_in_table(one) then return told(nil, "“" .. name_of(one) .. "” has unsaved changes in its table.")
 				else
 					local saved, was_unsaved = o.written.texts(one).text, o.written.is_unsaved(one)
-					local before = saved and (was_unsaved or is_text_of(saved.content, in_file)) and { content = saved.content, anchor = saved.anchor, caret = saved.caret, affinity = saved.affinity, done = saved.done, undone = saved.undone }
-						or { content = pieces.of(in_file), anchor = 0, caret = 0, affinity = "down", done = {}, undone = {} }
-					--: is(before, edits.Saved)
-					out[one] = { path = one, on = edits.new({ multiline = true, now_ms = o.now_ms, saved = before }), field = nil, in_file = in_file, was_unsaved = was_unsaved }
+					local before = saved and (was_unsaved or is_text_of(saved.content, in_file)) and { content = saved.content, anchor = saved.anchor, caret = saved.caret, affinity = saved.affinity, undo_stack = saved.undo_stack, redo_stack = saved.redo_stack }
+						or { content = pieces.from_text(in_file), anchor = 0, caret = 0, affinity = "down", undo_stack = {}, redo_stack = {} }
+					--: is(before, edits.SavedTextState)
+					out[one] = { path = one, on = edits.new({ multiline = true, now_ms = o.now_ms, saved_state = before }), field = nil, in_file = in_file, was_unsaved = was_unsaved }
 				end
 			end
 			-- Its window was closed while the others were read.
@@ -170,9 +170,9 @@ function M.new(o)
 		--: returns()
 		local field = one.field
 		if field then return field:touched() end
-		local saved = one.on:out()
+		local saved = one.on:create_saved_state()
 		if not saved then return end
-		o.written.adopt(one.path, "text", { content = saved.content, anchor = saved.anchor, caret = saved.caret, affinity = saved.affinity, done = saved.done, undone = saved.undone })
+		o.written.adopt(one.path, "text", { content = saved.content, anchor = saved.anchor, caret = saved.caret, affinity = saved.affinity, undo_stack = saved.undo_stack, redo_stack = saved.redo_stack })
 		-- If the file was changed by others since, it has to be asked about when it's opened, so what it was made from stays.
 		local view = fields_of(fields_of(o.written.before(one.path)).view)
 		local made_from = one.in_file --: is(made_from, Optional(String))
@@ -202,7 +202,7 @@ function M.new(o)
 				local one = now[path]
 				if one then put_back(one) end
 			end
-			told(function(told_back) step(paths, texts, done.back, told_back) end, nil)
+			told(function(told_back) step(paths, texts, done.undo, told_back) end, nil)
 		end)
 	end
 
@@ -229,9 +229,9 @@ function M.new(o)
 			if view.given ~= in_file and view.given ~= text_files.digest(in_file) then return told("Another app changed this file.") end
 			local replace = file.replace
 			if not replace then return told("The file can't be changed.") end
-			local now = pieces.whole(saved.content)
+			local now = pieces.get_text(saved.content)
 			replace(text_files.write(now, form), function(result)
-				if result.is ~= "done" then return told(results.why(result)) end
+				if result.is ~= "done" then return told(results.error_message_from_result(result)) end
 				-- Whoever opened it meanwhile has noticed that the file was changed.
 				if not o.windows()[path] then close(path, now, false) end
 				told(nil)
@@ -244,7 +244,7 @@ function M.new(o)
 		-- Also those without an edit, as a List has no gaps.
 		for i, text in ipairs(set.texts) do texts[i] = edits.new({ text = text.content, multiline = true, now_ms = o.now_ms }) end
 		for i, entry in ipairs(set.entries) do
-			if chosen[i] then for _, part in ipairs(entry.parts) do
+			if chosen[i] then for _, part in ipairs(entry.edit_parts) do
 				local text = set.texts[part.text]
 				if text then paths[part.text] = text.address end
 			end end

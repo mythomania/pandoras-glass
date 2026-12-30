@@ -13,7 +13,7 @@ local json = require("web.json")
 local results = require("results")
 local unpacked = require("files.unpacked")
 
---: local Running = results.Running
+--: local Running = results.Operation
 -- fields: what the archive says about it, but for the files of a folder. offset: behind the names
 -- names: from the top on, as a name from a stranger can have a "/" in it
 --: Entry = { names = List(String), fields = Map(String, json.Json), offset = Optional(Number), size = Number, problem = Optional(String) }
@@ -51,17 +51,17 @@ local function names_bytes(head)
 end
 
 return function(tools)
-	--: is(tools, results.Tools)
+	--: is(tools, results.EventLoop)
 	local directories = weak_map() --: is(directories, Map(archives.Listing, Directory))
 	local known = weak_map() --: is(known, Map(archives.Item, Entry))
 
 	local function list(steps, file, fail, next_)
-		--: is(steps, results.Steps)
+		--: is(steps, results.OperationSequence)
 		--: is(file, files.File)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ archives.Listing }, {}))
 		--: returns()
-		steps.now(file.read_part({ from_byte = 0, count_bytes = 16 }, function(head)
+		steps.set_current_operation(file.read_part({ from_byte = 0, count_bytes = 16 }, function(head)
 			if head.is ~= "done" then return fail(head) end
 			local listing = { items = {}, problems = {}, loses_if_changed = {} } --: is(listing, archives.Listing)
 			if head.value == "" then
@@ -70,7 +70,7 @@ return function(tools)
 			end
 			local count = names_bytes(head.value)
 			if not count or count > MOST_NAMES then return fail(results.failed("it isn't an asar archive")) end
-			steps.now(file.read_part({ from_byte = 16, count_bytes = count }, function(got)
+			steps.set_current_operation(file.read_part({ from_byte = 16, count_bytes = count }, function(got)
 				if got.is ~= "done" then return fail(got) end
 				local value, why = nil, nil
 				--: is(value, Optional(json.Json)); is(why, Optional(String))
@@ -126,24 +126,24 @@ return function(tools)
 		--: returns(archives.Content)
 		local entry = assert(known[item])
 		return { unpacks_before_bytes = file.unpacks_before_bytes, read_part = function(range, told)
-			if entry.problem then return results.later(tools, told, results.failed(entry.problem)) end
-			local steps, count = results.steps(), math.max(0, math.min(range.count_bytes, entry.size - range.from_byte))
-			steps.now(file.read_part({ from_byte = 0, count_bytes = 8 }, function(head)
+			if entry.problem then return results.deliver_later(tools, told, results.failed(entry.problem)) end
+			local steps, count = results.create_operation_sequence(), math.max(0, math.min(range.count_bytes, entry.size - range.from_byte))
+			steps.set_current_operation(file.read_part({ from_byte = 0, count_bytes = 8 }, function(head)
 				if head.is ~= "done" then return told(head) end
-				if count == 0 then return told(results.done("")) end
-				steps.now(file.read_part({ from_byte = 8 + four(head.value, 4) + (entry.offset or 0) + range.from_byte, count_bytes = count }, function(got)
+				if count == 0 then return told(results.success("")) end
+				steps.set_current_operation(file.read_part({ from_byte = 8 + four(head.value, 4) + (entry.offset or 0) + range.from_byte, count_bytes = count }, function(got)
 					if got.is == "done" and #got.value ~= count then told(results.failed("the archive is incomplete")) else told(got) end
 				end))
 			end))
-			return steps.running
+			return steps.operation
 		end }
 	end
 
 	-- next_ gets what the archive says of the hashes of a content.
 	local function hash(steps, whole, fail, next_)
-		--: is(steps, results.Steps)
+		--: is(steps, results.OperationSequence)
 		--: is(whole, String)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ json.Json }, {}))
 		--: returns()
 		local all, one, in_one, blocks = hashes.sha256_in_pieces(), hashes.sha256_in_pieces(), 0, {}
@@ -163,9 +163,9 @@ return function(tools)
 	end
 
 	local function write(steps, job, fail, next_)
-		--: is(steps, results.ProgressingSteps)
+		--: is(steps, results.OperationSequenceWithProgress)
 		--: is(job, archives.Job)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ archives.Writer }, {}))
 		--: returns()
 		local directory, segments, at, new = assert(directories[job.listing]), {}, 0, job.new
@@ -211,7 +211,7 @@ return function(tools)
 				if not there then
 					there = at
 					places[place], at = at, at + entry.size
-					segments[#segments + 1] = archives.part(directory.content_at + offset, entry.size)
+					segments[#segments + 1] = archives.create_range_segment(directory.content_at + offset, entry.size)
 				end
 				fields.offset = ("%.0f"):format(there)
 			end
@@ -256,6 +256,6 @@ return function(tools)
 	end
 
 	return archives.format({ tools = tools, codec = { name = "asar", needs_size = false, takes_pieces = false, has_links = false, has_programs = true, has_same_files = false, list = list, content = content, write = write, recognize = function(file, told)
-		return file.read_part({ from_byte = 0, count_bytes = 17 }, function(got) if got.is == "done" then told(results.done(names_bytes(got.value) ~= nil and got.value:sub(17) == "{")) else told(got) end end)
+		return file.read_part({ from_byte = 0, count_bytes = 17 }, function(got) if got.is == "done" then told(results.success(names_bytes(got.value) ~= nil and got.value:sub(17) == "{")) else told(got) end end)
 	end } })
 end

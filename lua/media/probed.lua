@@ -86,11 +86,11 @@ end
 local ENTRIES = "format=start_time,duration,format_name:format_tags:stream=index,codec_type,codec_name,width,height,sample_aspect_ratio,sample_rate,channels,duration,avg_frame_rate,color_transfer,color_primaries,pix_fmt:stream_tags"
 	.. ":stream_disposition=attached_pic:stream_side_data=rotation:chapter=start_time:chapter_tags"
 
-function M.look(workshop, copy, told)
+function M.probe_file(workshop, copy, told)
 	--: is(workshop, workshops.Workshop)
 	--: is(copy, copies.Copy)
-	--: is(told, results.Told(Facts))
-	--: returns(results.Running)
+	--: is(told, results.ResultCallback(Facts))
+	--: returns(results.Operation)
 	return workshops.ask(workshop, copy.place, command.call({ command.hide_banner(), command.loglevel("error"), command.of("json"), command.show_entries(ENTRIES), command.raw(copy.name) }), function(asked)
 		if asked.is ~= "done" then return told(asked) end
 		local value, why = json.read(asked.value.output)
@@ -113,7 +113,7 @@ function M.look(workshop, copy, told)
 			chapters[i] = { at_seconds = (number_of(fields.start_time) or 0) - start, title = tags_of(fields.tags).title or "" }
 		end
 		local facts = { streams = streams, starts_at_seconds = start, seconds = number_of(format.duration), chapters = chapters, about = about } --: is(facts, Facts)
-		told(results.done(facts))
+		told(results.success(facts))
 	end)
 end
 
@@ -121,8 +121,8 @@ function M.moments(workshop, copy, stream, told)
 	--: is(workshop, workshops.Workshop)
 	--: is(copy, copies.Copy)
 	--: is(stream, Number)
-	--: is(told, results.Told(List(Number)))
-	--: returns(results.Running)
+	--: is(told, results.ResultCallback(List(Number)))
+	--: returns(results.Operation)
 	return workshops.ask(workshop, copy.place, command.call({ command.hide_banner(), command.loglevel("error"), command.select_streams(("%d"):format(stream)), command.of("csv=p=0"), command.show_entries("packet=pts_time,dts_time"), command.raw(copy.name) }), function(asked)
 		if asked.is ~= "done" then return told(asked) end
 		local all = {} --: is(all, List(Number))
@@ -131,7 +131,7 @@ function M.moments(workshop, copy, stream, told)
 			if at then all[#all + 1] = at end
 		end
 		table.sort(all)
-		told(results.done(all))
+		told(results.success(all))
 	end)
 end
 

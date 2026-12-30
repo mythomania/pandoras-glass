@@ -10,12 +10,12 @@ local file_carried = require("files.file_carried")
 local VERSION = "60f457a9"
 local M = {}
 -- What each thing is that was given out, by its Entry; and in the page, where each came from.
-local Waveforms_of = weak.create() --: is(Waveforms_of, weak.Weak(carried.Entry, waveforms.Waveforms))
-local Waveforms_at = weak.create() --: is(Waveforms_at, weak.Weak(waveforms.Waveforms, String))
+local Waveforms_of = weak.create() --: is(Waveforms_of, weak.WeakTable(carried.Entry, waveforms.Waveforms))
+local Waveforms_at = weak.create() --: is(Waveforms_at, weak.WeakTable(waveforms.Waveforms, String))
 
 function M.Waveform(side)
-	--: is(side, carried.Side)
-	--: returns(carried.Carried(waveforms.Waveform))
+	--: is(side, carried.Endpoint)
+	--: returns(carried.JsonCodec(waveforms.Waveform))
 	local function write(value, way)
 		--: is(value, waveforms.Waveform)
 		--: is(way, String)
@@ -36,21 +36,21 @@ function M.Waveform(side)
 end
 
 function M.Waveforms(side)
-	--: is(side, carried.Side)
-	--: returns(carried.Carried(waveforms.Waveforms))
+	--: is(side, carried.Endpoint)
+	--: returns(carried.JsonCodec(waveforms.Waveforms))
 	local function write(value, way)
 		--: is(value, waveforms.Waveforms)
 		--: is(way, String)
 		--: returns(String)
 		local at = Waveforms_at.get(value)
 		if at then return carried.reference(at, {  }) end
-		local calls = {} --: is(calls, Map(String, carried.Callable))
+		local calls = {} --: is(calls, Map(String, carried.RemoteMethod))
 		local own_read = value.read
-		calls["read"] = { does = "reads", lasts = true, call = function(given, own_way, hear)
+		calls["read"] = { side_effects = "reads", is_immutable = true, call = function(given, own_way, hear)
 			local own_given = file_carried.File(side).read(given)
 			return carried.give(function(told) return own_read(own_given, told) end, M.Waveform(side), own_way, hear)
 		end }
-		local entry = side.add(way, "sound.waveforms.Waveforms", carried.join({  }), calls)
+		local entry = side.register_object(way, "sound.waveforms.Waveforms", carried.join({  }), calls)
 		Waveforms_of.set(entry, value)
 		return entry.text
 	end
@@ -60,7 +60,7 @@ function M.Waveforms(side)
 		local f = values.fields(value)
 		local at = values.text(f.at)
 		if values.is_nil(f.can) then
-			local entry = side.find(at)
+			local entry = side.find_object(at)
 			return entry and Waveforms_of.get(entry) or values.wrong("Waveforms")
 		end
 		local own = {

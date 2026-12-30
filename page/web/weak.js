@@ -2,13 +2,13 @@
 /**
  * @template {object} K
  * @template V
- * @typedef {{ get: (key: K) => V | undefined, set: (key: K, value: V) => void }} Weak
+ * @typedef {{ get: (key: K) => V | undefined, set: (key: K, value: V) => void }} WeakTable
  */
 
 /**
  * @template {object} K
  * @template V
- * @returns {Weak<K, V>}
+ * @returns {WeakTable<K, V>}
  */
 export function create() {
 	/** @type {WeakMap<K, V>} */

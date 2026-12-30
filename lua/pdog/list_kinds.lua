@@ -180,9 +180,9 @@ M.drives = { id = "drives", label = "Drives", has_folders = false, words_in = ni
 --: is(M.drives, arranging.Kind)
 
 -- The addresses of the lists that are places (way.View's is_place): what is opened from a row there goes on in the same window, as from a folder.
-M.places = { drives = true } --: is(M.places, Set(String))
+M.navigation_container_addresses = { drives = true } --: is(M.navigation_container_addresses, Set(String))
 
-M.all = { M.programs, M.services, M.sounds, M.drives, M.history, M.trash, M.saved_search, M.software, M.extensions } --: is(M.all, List(arranging.Kind))
+M.all_list_types = { M.programs, M.services, M.sounds, M.drives, M.history, M.trash, M.saved_search, M.software, M.extensions } --: is(M.all_list_types, List(arranging.Kind))
 M.every = { arranging.FOLDER, M.programs, M.services, M.sounds, M.drives, M.history, M.trash, M.saved_search, M.software, M.extensions } --: is(M.every, List(arranging.Kind))
 
 return M

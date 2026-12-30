@@ -33,10 +33,10 @@ local STEP_MS, STEP_PART = 30, 0.2
 local MOST_CELLS = 400
 
 --: Screen = { w = Number, h = Number, density = Number }
---: Options = { name = Function({}, { String }), kept = kept.Kept, place = String, screen = Function({}, { Screen }), ring = Number, borrowed = Optional(borrowing.Borrowed) }
+--: Options = { name = Function({}, { String }), ui_state = kept.Kept, scroll_position_key = String, screen = Function({}, { Screen }), ring = Number, borrowed = Optional(borrowing.Borrowed) }
 --: Spot = { y = Number, h = Number }
 -- Something in a piece that somebody who can't see it is told of, with where it is.
---: Arranged = { of = Optional(viewings.Piece), made = Map(String, elements.Arrange) }
+--: Arranged = { of = Optional(viewings.Piece), made = Map(String, elements.LayoutManager) }
 --: Cell = { name = String, is_heading = Boolean, x = Number, y = Number, w = Number, h = Number }
 --: Row = { cells = List(Cell), x = Number, y = Number, w = Number, h = Number }
 
@@ -49,12 +49,12 @@ function M.new(viewing, options)
 	--: is(viewing, viewings.Viewing); is(options, Options)
 	--: returns(Part)
 	local spots, draws, arranges, fills = {}, {}, {}, {}
-	--: is(spots, Map(String, Spot)); is(draws, Map(String, elements.Draw)); is(arranges, Map(String, Arranged)); is(fills, Map(String, elements.Fill))
+	--: is(spots, Map(String, Spot)); is(draws, Map(String, elements.Draw)); is(arranges, Map(String, Arranged)); is(fills, Map(String, elements.ScrollingLayout))
 	local known = {}
 	--: is(known, Map(String, elements.Element))
-	local all = {} --: is(all, List(controls.Is))
-	local self = setmetatable({ is_still = false, asks = false, controls = all, bar = options.borrowed and options.borrowed.bar or bars.new(), known = known, viewing = viewing, options = options, spots = spots, draws = draws, arranges = arranges, fills = fills, h = 0, start = nil, timer = nil, seeks = nil, origin = nil, looking = nil, searched = nil }, Part)
-	--: is(self.is_still, Optional(Boolean)); is(self.start, Optional(viewings.Point)); is(self.timer, Optional(timers.Timer)); is(self.seeks, Optional(viewings.Point)); is(self.origin, Optional(viewings.Point)); is(self.looking, Optional(timers.Timer)); is(self.searched, Optional(searching.Searched))
+	local all = {} --: is(all, List(controls.ControlProperties))
+	local self = setmetatable({ has_fixed_size = false, asks = false, controls = all, bar = options.borrowed and options.borrowed.bar or bars.new(), known = known, viewing = viewing, options = options, spots = spots, draws = draws, arranges = arranges, fills = fills, h = 0, start = nil, timer = nil, seeks = nil, origin = nil, looking = nil, searched = nil }, Part)
+	--: is(self.has_fixed_size, Optional(Boolean)); is(self.start, Optional(viewings.Point)); is(self.timer, Optional(timers.Timer)); is(self.seeks, Optional(viewings.Point)); is(self.origin, Optional(viewings.Point)); is(self.looking, Optional(timers.Timer)); is(self.searched, Optional(searching.Searched))
 	self.searched = searched(self)
 	return self
 end
@@ -67,8 +67,8 @@ local function canvas(list, w, h, args) list:fill(0, 0, w, h, args[1] or 0xFFFFF
 -- An element of the view that says where it was put.
 local Noted = {}
 Noted.__index = Noted
-function Noted:widths() return self.child:widths() end
-function Noted:least() return self.child:least() end
+function Noted:measure_intrinsic_widths() return self.child:measure_intrinsic_widths() end
+function Noted:get_min_and_empty_width() return self.child:get_min_and_empty_width() end
 function Noted:content() return self.child:content() end
 function Noted:measure(w, h)
 	--: is(w, Number); is(h, Optional(Number))
@@ -77,11 +77,11 @@ function Noted:measure(w, h)
 	self.spot.h = high
 	return wide, high
 end
-function Noted:put(x, y)
+function Noted:set_position(x, y)
 	--: is(x, Number); is(y, Number)
 	--: returns()
 	self.spot.y = y
-	self.child:put(x, y)
+	self.child:set_position(x, y)
 end
 local function noted(child, spot)
 	--: is(child, elements.Child); is(spot, Spot)
@@ -93,10 +93,10 @@ end
 local function move(self, key, index, offset)
 	--: is(self, Part); is(key, Optional(String)); is(index, Number); is(offset, Number)
 	--: returns()
-	local place, at = self.options.kept:place(self.options.place), { key = key, index = index, offset = offset, x = nil }
-	--: is(at, places.At)
+	local place, at = self.options.ui_state:get_scroll_position(self.options.scroll_position_key), { key = key, index = index, offset = offset, x = nil }
+	--: is(at, places.ScrollAnchor)
 	place:set(at)
-	place.changes:wrote("")
+	place.changes:record_change("")
 end
 
 -- All of a piece, or without what is around it.
@@ -123,7 +123,7 @@ local function stop_timer(self)
 	--: returns()
 	local timer = self.timer
 	if timer then
-		self.options.kept:timers():stop(timer)
+		self.options.ui_state:timers():cancel_timer(timer)
 		self.timer = nil
 	end
 end
@@ -144,11 +144,11 @@ end
 local function scroll(self, by)
 	--: is(self, Part); is(by, Number)
 	--: returns()
-	local place = self.options.kept:place(self.options.place)
-	local at = place:out()
+	local place = self.options.ui_state:get_scroll_position(self.options.scroll_position_key)
+	local at = place:get_scroll_anchor()
 	at.offset = at.offset - by
 	place:set(at)
-	place.changes:wrote("")
+	place.changes:record_change("")
 end
 
 local function drag(self, key, d)
@@ -166,7 +166,7 @@ local function drag(self, key, d)
 		if to then self.viewing:select(start, to) end
 	end
 	extend()
-	if d.ends then
+	if d.is_end then
 		self.start = nil
 		return
 	end
@@ -176,9 +176,9 @@ local function drag(self, key, d)
 		if beyond == 0 then return end
 		scroll(self, beyond * STEP_PART)
 		extend()
-		self.timer = self.options.kept:timers():after(STEP_MS, go_on)
+		self.timer = self.options.ui_state:timers():schedule_after(STEP_MS, go_on)
 	end
-	if y < 0 or y > self.h then self.timer = self.options.kept:timers():after(STEP_MS, go_on) end
+	if y < 0 or y > self.h then self.timer = self.options.ui_state:timers():schedule_after(STEP_MS, go_on) end
 end
 
 local function follow(self, lead)
@@ -189,7 +189,7 @@ local function follow(self, lead)
 end
 
 local function press(self, key, p)
-	--: is(self, Part); is(key, String); is(p, controls.Press)
+	--: is(self, Part); is(key, String); is(p, controls.PressEvent)
 	local viewing = self.viewing
 	local lead = viewing:link_at(key, p.x, p.y)
 	if lead and p.count == 1 and not p.shift then return follow(self, lead) end
@@ -219,7 +219,7 @@ local function set_asks(self, so)
 	--: is(self, Part); is(so, Boolean)
 	--: returns()
 	self.asks = so
-	for _, one in ipairs(self.controls) do one.asks = so end
+	for _, one in ipairs(self.controls) do one.is_focus_requested = so end
 end
 function Part:ask() set_asks(self, true) end
 function Part:let_go() set_asks(self, false) end
@@ -252,12 +252,12 @@ local function here(self)
 	local point = viewing:begins() or { text = 1, byte = 0 }
 	--: is(point, viewings.Point)
 	if viewing:begins() then return point end
-	local place = self.options.kept:place(self.options.place)
+	local place = self.options.ui_state:get_scroll_position(self.options.scroll_position_key)
 	local keys, first = viewing:keys(), place.key and viewing:index_of(place.key) or 1
 	for i = first, #keys do
 		local key = keys[i] or ""
 		if viewing:has_text(key) then
-			local piece = viewing:piece(key)
+			local piece = viewing:get_block_layout(key)
 			if piece then point.text = piece.from end
 			return point
 		end
@@ -277,7 +277,7 @@ local function look(self)
 		local key = viewing:next(0, from)
 		if key then self:show(key) end
 	end
-	if not is_done then self.looking = self.options.kept:timers():after(0, function() look(self) end) end
+	if not is_done then self.looking = self.options.ui_state:timers():schedule_after(0, function() look(self) end) end
 end
 
 function searched(self)
@@ -297,18 +297,18 @@ function searched(self)
 		--: returns()
 		local other = engine()
 		wanted, before = text, other
-		if other then return other.find(text) end
+		if other then return other.set_search_text(text) end
 		-- While somebody types, each letter counts from where they were at the first.
 		local origin = text ~= "" and (self.origin or here(self)) or nil
 		self.origin, self.seeks = origin, origin
 		self.viewing:find(text, true)
 		local looking = self.looking
-		if looking then self.options.kept:timers():stop(looking) end
+		if looking then self.options.ui_state:timers():cancel_timer(looking) end
 		look(self)
 	end
-	return { find = find, go = function(by)
+	return { set_search_text = find, move_by_matches = function(by)
 		local other = engine()
-		if other then return other.go(by) end
+		if other then return other.move_by_matches(by) end
 		self.origin = nil
 		local key = self.viewing:next(by, here(self))
 		if key then self:show(key) end
@@ -318,17 +318,17 @@ function searched(self)
 		if other ~= before then
 			-- An engine has taken over, or is gone.
 			before = other
-			self.options.kept:timers():after(0, function() find(wanted) end)
+			self.options.ui_state:timers():schedule_after(0, function() find(wanted) end)
 		end
 		if other then return other.state() end
 		local count, at, is_done = self.viewing:found_now()
 		-- The document has changed since.
-		if not is_done and not self.looking then self.looking = self.options.kept:timers():after(0, function() look(self) end) end
-		return { count = count, at = at, is_done = is_done, said = at and self.viewing:around_found(at) or "" }
+		if not is_done and not self.looking then self.looking = self.options.ui_state:timers():schedule_after(0, function() look(self) end) end
+		return { count = count, current_match_index = at, is_complete = is_done, current_match_text = at and self.viewing:around_found(at) or "" }
 	end }
 end
 
-function Part:go(name)
+function Part:scroll_to_element_id(name)
 	--: is(name, String)
 	--: returns(Boolean)
 	local key = self.viewing:go(name)
@@ -359,12 +359,12 @@ local function rows_of(one)
 			-- Rows can be beside their cells in what is laid out, so they are found by where they are.
 			local parent = row or rows[#rows]
 			for _, other in ipairs(rows) do if y >= other.y - 0.5 and y < other.y + other.h then parent = other end end
-			if parent then parent.cells[#parent.cells + 1] = { name = tree.words(element):gsub("%s+", " "):match("^%s*(.-)%s*$") or "", is_heading = element.name == "th", x = x, y = y, w = own.w, h = own.h } end
+			if parent then parent.cells[#parent.cells + 1] = { name = tree.get_text_content(element):gsub("%s+", " "):match("^%s*(.-)%s*$") or "", is_heading = element.name == "th", x = x, y = y, w = own.w, h = own.h } end
 			return
 		end
 		for _, child in ipairs(own.children) do walk(child, x, y, row) end
 	end
-	walk(one.body, 0, one.above, nil)
+	walk(one.body, 0, one.space_above, nil)
 	if count == 0 or count > MOST_CELLS then return nil end
 	return rows
 end
@@ -373,18 +373,18 @@ end
 -- Each at its place; the size is that of the first.
 local function at_places(areas)
 	--: is(areas, Function({}, { List(Area) }))
-	--: returns(elements.Arrange)
+	--: returns(elements.LayoutManager)
 	return {
-		widths = function() return 0, 0 end,
-		place = function(children, room)
-			--: is(children, elements.Items); is(room, elements.Room)
+		measure_intrinsic_widths = function() return 0, 0 end,
+		place_children = function(children, room)
+			--: is(children, elements.Items); is(room, elements.AvailableSpace)
 			local all = areas()
 			local first = all[1]
 			for i = 1, children.count do
-				local child, at = children.at(i), all[i]
+				local child, at = children.get_child(i), all[i]
 				if at then
 					child:measure(at.w, at.h)
-					child:put(at.x, at.y)
+					child:set_position(at.x, at.y)
 				end
 			end
 			return first and first.w or room.w, first and first.h or 0
@@ -395,8 +395,8 @@ end
 -- One for each as long as the piece is the same, as an element that is given another one is arranged anew: so it's higher as soon as a picture in it has arrived.
 local function arranged(self, key, name, areas)
 	--: is(self, Part); is(key, String); is(name, String); is(areas, Function({}, { List(Area) }))
-	--: returns(elements.Arrange)
-	local one, arranges = self.viewing:piece(key), self.arranges
+	--: returns(elements.LayoutManager)
+	local one, arranges = self.viewing:get_block_layout(key), self.arranges
 	local own = arranges[key]
 	if not own or own.of ~= one then
 		local new = { of = one, made = {} } --: is(new, Arranged)
@@ -414,21 +414,21 @@ end
 -- What is wider than its room can be moved from side to side by itself.
 local function sideways(wide, high)
 	--: is(wide, Function({}, { Number })); is(high, Function({}, { Number }))
-	--: returns(elements.Fill)
+	--: returns(elements.ScrollingLayout)
 	return { fill = function(items, room)
-		--: is(items, elements.Items); is(room, elements.Room)
+		--: is(items, elements.Items); is(room, elements.AvailableSpace)
 		local w, h = max(room.w, wide()), high()
 		-- From the side where the person begins to read; a page has its own, which is the left one for what reaches beyond.
 		local x = max(min(room.x or 0, 0), room.w - w)
 		if room.rtl then x = -max(min(-(room.x or 0), 0), room.w - w) end
 		room.x = x
 		if items.count > 0 then
-			local child = items.at(1)
+			local child = items.get_child(1)
 			child:measure(w, h)
-			child:put(room.rtl and -x or x, 0)
+			child:set_position(room.rtl and -x or x, 0)
 		end
 		return 1, 0
-	end, by = function() return nil end }
+	end, find_item_delta_for_key = function() return nil end }
 end
 
 -- For a view of a single thing.
@@ -454,14 +454,14 @@ local function item(self, key)
 	--: is(self, Part); is(key, String)
 	--: returns(elements.Element)
 	local viewing = self.viewing
-	local one = viewing:piece(key)
+	local one = viewing:get_block_layout(key)
 	if not one then return { kind = "drawing", w = 0, h = 0, draw = nothing, args = {} } end
 	local stamp, room = viewing:stamp(key), viewing.room.w
 	local is_wide = one.wide > room + 1
 	-- Whatever is kept from here has to go by what the piece is then.
 	local function now()
 		--: returns(viewings.Piece)
-		return viewing:piece(key) or one
+		return viewing:get_block_layout(key) or one
 	end
 	local function whole()
 		--: returns(Area)
@@ -479,7 +479,7 @@ local function item(self, key)
 		local inner = { kind = "drawing", w = 0, h = 0, draw = drawer(self, key, false, true), args = stamp }
 		--: is(inner, elements.Drawing)
 		children[1] = { kind = "drawing", w = 0, h = 0, draw = drawer(self, key, true, false), args = stamp }
-		children[2] = { kind = "view", key = "wide", only = inner, source = ONE, item = nobody, grows = true, fill = across }
+		children[2] = { kind = "view", key = "wide", single_element = inner, source = ONE, item = nobody, grows = true, fill = across }
 	else children[1] = { kind = "drawing", w = 0, h = 0, draw = drawer(self, key, true, true), args = stamp } end
 	local rows = rows_of(one)
 	if rows then
@@ -516,16 +516,16 @@ local function item(self, key)
 		if not ring then
 			ring = function(list, _, _, _, status)
 				--: is(list, lists.DisplayList); is(status, elements.Status)
-				if not status.focused or not status.by_key then return end
-				local own, at = (viewing:piece(key) or one).leads[i], area()
-				for _, rect in ipairs(own and own.rects or {}) do list:shape({ x = rect.x - at.x - 2, y = rect.y - at.y - 2, w = rect.w + 4, h = rect.h + 4, round = 3, border = 2 }, self.options.ring) end
+				if not status.focused or not status.is_focused_by_keyboard then return end
+				local own, at = (viewing:get_block_layout(key) or one).leads[i], area()
+				for _, rect in ipairs(own and own.rects or {}) do list:shape({ x = rect.x - at.x - 2, y = rect.y - at.y - 2, w = rect.w + 4, h = rect.h + 4, corner_radius = 3, border = 2 }, self.options.ring) end
 			end
 			--: is(ring, elements.Draw)
 			self.draws[name] = ring
 		end
-		children[#children + 1] = { kind = "drawing", key = "link " .. i, w = 0, h = 0, draw = ring, args = { viewing.version }, is = { role = lead.to and "link" or "button", name = lead.name, expanded = lead.is_open, focusable = true, stays = nil, cursor = "pointer",
+		children[#children + 1] = { kind = "drawing", key = "link " .. i, w = 0, h = 0, draw = ring, args = { viewing.version }, is = { role = lead.to and "link" or "button", name = lead.name, expanded = lead.is_open, focusable = true, should_preserve_focus = nil, cursor = "pointer",
 			press = function(p)
-				--: is(p, controls.Press)
+				--: is(p, controls.PressEvent)
 				local own = now().leads[i] or lead
 				if p.device == "keyboard" or p.device == "reader" then return follow(self, own) end
 				-- Its box also has what stands beside it in the same lines.
@@ -535,7 +535,7 @@ local function item(self, key)
 			key = function(e)
 				--: is(e, controls.Key)
 				if e.key ~= "enter" and (lead.to or e.key ~= " " and e.key ~= "space") or e.ctrl or e.alt or e.super then return false end
-				if not e.again then follow(self, now().leads[i] or lead) end
+				if not e.is_repeat then follow(self, now().leads[i] or lead) end
 				return true
 			end } }
 	end
@@ -565,12 +565,12 @@ function Part:element(key, grows)
 	--: is(source, controls.Source)
 	-- Notes where each piece is, for what reaches over several of them.
 	local lines = { fill = function(items, room, index, offset)
-		--: is(items, elements.Items); is(room, elements.Room); is(index, Number); is(offset, Number)
+		--: is(items, elements.Items); is(room, elements.AvailableSpace); is(index, Number); is(offset, Number)
 		self.spots, self.h = {}, room.h or 0
 		local names = viewing:keys()
-		local own = { count = items.count, at = function(i)
+		local own = { count = items.count, get_child = function(i)
 			--: is(i, Number)
-			local child, name = items.at(i), names[i] or ""
+			local child, name = items.get_child(i), names[i] or ""
 			local spot = { y = huge, h = 0 }
 			--: is(spot, Spot)
 			self.spots[name] = spot
@@ -578,25 +578,25 @@ function Part:element(key, grows)
 		end }
 		--: is(own, elements.Items)
 		return arrange.lines.fill(own, room, index, offset)
-	end, by = function() return nil end }
-	--: is(lines, elements.Fill)
+	end, find_item_delta_for_key = function() return nil end }
+	--: is(lines, elements.ScrollingLayout)
 	local fitted = {
-		widths = function() return 0, 600 end,
-		place = function(children, room)
-			--: is(children, elements.Items); is(room, elements.Room)
+		measure_intrinsic_widths = function() return 0, 600 end,
+		place_children = function(children, room)
+			--: is(children, elements.Items); is(room, elements.AvailableSpace)
 			local screen = options.screen()
 			viewing:fit(room.w, room.h or 0, screen.w, screen.h, screen.density)
-			local canvas_of, pieces = children.at(1), children.at(2)
+			local canvas_of, pieces = children.get_child(1), children.get_child(2)
 			local _, high = pieces:measure(room.w, room.h or 0)
 			if not grows then high = room.h or 0 end
-			pieces:put(0, 0)
+			pieces:set_position(0, 0)
 			canvas_of:measure(room.w, high)
-			canvas_of:put(0, 0)
+			canvas_of:set_position(0, 0)
 			return room.w, high
 		end,
 	}
-	--: is(fitted, elements.Arrange)
-	local is = { role = "document", name = options.name(), focusable = true, asks = self.asks,
+	--: is(fitted, elements.LayoutManager)
+	local is = { role = "document", name = options.name(), focusable = true, is_focus_requested = self.asks,
 		focused = function() self:let_go() end,
 		copy = function()
 			local text = viewing:selected()
@@ -624,27 +624,27 @@ function Part:element(key, grows)
 				return true
 			end
 			return false
-		end } --: is(is, controls.Is)
+		end } --: is(is, controls.ControlProperties)
 	self.controls[#self.controls + 1] = is
-	local view = { kind = "view", key = "pieces", place = options.kept:place(options.place), bar = self.bar, grows = grows, source = source, fill = lines, item = function(name) return item(self, name) end, is = is }
+	local view = { kind = "view", key = "pieces", scroll_position = options.ui_state:get_scroll_position(options.scroll_position_key), bar = self.bar, grows = grows, source = source, fill = lines, item = function(name) return item(self, name) end, is = is }
 	--: is(view, elements.View)
-	local whole = { kind = "group", key = key, arrange = fitted, children = { elements.part("canvas", function()
+	local whole = { kind = "group", key = key, arrange = fitted, children = { elements.create_part("canvas", function()
 		return { kind = "drawing", w = 0, h = 0, draw = canvas, args = { viewing:canvas() } }
 	end, ""), view } }
 	--: is(whole, elements.Group)
 	local borrowed, shown = options.borrowed, whole
 	--: is(shown, elements.Element)
 	if borrowed then
-		local fits = { widths = fitted.widths, place = function(children, room)
-			--: is(children, elements.Items); is(room, elements.Room)
-			local child = children.at(1)
+		local fits = { measure_intrinsic_widths = fitted.measure_intrinsic_widths, place_children = function(children, room)
+			--: is(children, elements.Items); is(room, elements.AvailableSpace)
+			local child = children.get_child(1)
 			borrowed:fit(room.w, room.h or 0, options.screen().density)
 			local _, high = child:measure(room.w, room.h or 0)
-			child:put(0, 0)
+			child:set_position(0, 0)
 			return room.w, high
 		end }
-		--: is(fits, elements.Arrange)
-		shown = { kind = "group", key = key, arrange = fits, children = { elements.part("way", function() return borrowed:element() or whole end, "") } }
+		--: is(fits, elements.LayoutManager)
+		shown = { kind = "group", key = key, arrange = fits, children = { elements.create_part("way", function() return borrowed:element() or whole end, "") } }
 	end
 	self.known[name] = shown
 	return shown

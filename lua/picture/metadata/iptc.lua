@@ -46,7 +46,7 @@ function M.read(s)
 	each(s, function(record, field, from, size)
 		if record ~= 2 or field == 0 then return end
 		local list = out[field] or {} --: is(list, List(String))
-		list[#list + 1] = PREVIEWS[field] and size .. " bytes" or bytes.text((bytes.part(s, from, size):gsub("%z+$", "")))
+		list[#list + 1] = PREVIEWS[field] and size .. " bytes" or bytes.text((bytes.read_byte_range(s, from, size):gsub("%z+$", "")))
 		out[field] = list
 	end)
 	return out
@@ -58,7 +58,7 @@ function M.without_pictures(s, leave)
 	local out = {} --: is(out, List(String))
 	each(s, function(record, field, from, size, begins)
 		if record == 2 and PREVIEWS[field] or record > 2 then return leave("preview") end
-		local data = bytes.part(s, from, size)
+		local data = bytes.read_byte_range(s, from, size)
 		if size > LARGE and (record ~= 2 or not NAMES[field] or bytes.has_data(data) or data:find("[%z\1-\8\14-\31]")) then return leave("unknown data") end
 		out[#out + 1] = s:sub(begins, from + size - 1)
 	end)
@@ -71,7 +71,7 @@ function M.entries(fields)
 	local numbers, out = {}, {} --: is(numbers, List(Number)); is(out, List(entries.Entry))
 	for one in pairs(fields) do numbers[#numbers + 1] = one end
 	table.sort(numbers)
-	for _, one in ipairs(numbers) do entries.add(out, NAMES[one] or "Field 2:" .. one, table.concat(fields[one] or {}, ", ")) end
+	for _, one in ipairs(numbers) do entries.add_text(out, NAMES[one] or "Field 2:" .. one, table.concat(fields[one] or {}, ", ")) end
 	return out
 end
 

@@ -48,27 +48,27 @@ local ANSWER_MS = 1000
 
 --: Tools = {
 --:   now_ms = Function({}, { Number }),
---:   wake = Function({ Function({}, {}), Optional(Number) }, {}),
+--:   schedule = Function({ Function({}, {}), Optional(Number) }, {}),
 --:   collect_for = Optional(Function({ Number }, { Boolean })),
 --: }
---: extends(Tools, results.Tools)
+--: extends(Tools, results.EventLoop)
 --: Embedded = { image = Optional(paints.Image), why = String }
 --: Options = {
---:   palette = List(color_choosers.Named),
+--:   palette = List(color_choosers.NamedColor),
 --:   random = Function({ Number }, { String }),
 --:   tools = Tools,
---:   readers = Map(String, readers.Reader),
+--:   readers = Map(String, readers.BoardCodec),
 --:   read_picture = Function({ String, Number, Function({ Optional(paints.Image), Optional(String) }, {}) }, {}),
 --:   picture_of = Function({ display.DisplayList, Number, Number }, { paints.Image }),
---:   font = Function({ Number }, { layouts.Wanted }),
+--:   font = Function({ Number }, { layouts.TextStyle }),
 --:   kind = Function({ String }, { Optional(String) }),
 --:   read_file = Function({ String }, { Optional(String) }),
 --:   things = Optional(things_at.ThingsAt),
 --: }
 
 function M.readers(tools)
-	--: is(tools, readers.Tools)
-	--: returns(Map(String, readers.Reader))
+	--: is(tools, readers.BoardReaderDependencies)
+	--: returns(Map(String, readers.BoardCodec))
 	return { excalidraw = require("boards.excalidraw").reader(tools), canvas = require("boards.canvas").reader(tools) }
 end
 
@@ -83,14 +83,14 @@ function M.sliced(tools, work, told)
 		ends_ms = tools.now_ms() + SLICE_MS
 		if go_on() then return told() end
 		if collect_for then collect_for(COLLECT_MS) end
-		tools.wake(go, tools.now_ms())
+		tools.schedule(go, tools.now_ms())
 	end
-	tools.wake(go, tools.now_ms())
+	tools.schedule(go, tools.now_ms())
 	return function() is_stopped = true end
 end
 
-function M.changed(tools, reader, content, edits, told)
-	--: is(tools, Tools); is(reader, readers.Reader); is(content, String); is(edits, List(boards.Edit)); is(told, Function({ Optional(String), List(boards.Edit), Optional(String) }, {}))
+function M.apply_edits(tools, reader, content, edits, told)
+	--: is(tools, Tools); is(reader, readers.BoardCodec); is(content, String); is(edits, List(boards.Edit)); is(told, Function({ Optional(String), List(boards.Edit), Optional(String) }, {}))
 	--: returns(Function({}, {}))
 	local written, unfit, why = nil, {}, nil --: is(written, Optional(String)); is(unfit, List(boards.Edit)); is(why, Optional(String))
 	return M.sliced(tools, function(pause)
@@ -123,8 +123,8 @@ function M.new(o)
 		if not reader then return told(nil, {}, nil) end
 		around.read_again(function(content)
 			--: is(content, results.Result(String))
-			if content.is ~= "done" then return told(nil, {}, results.why(content)) end
-			M.changed(o.tools, reader, content.value, edits, told)
+			if content.is ~= "done" then return told(nil, {}, results.error_message_from_result(content)) end
+			M.apply_edits(o.tools, reader, content.value, edits, told)
 		end)
 	end, read = function(around, format, text, told)
 		if text then return read(format, text, told) end
@@ -132,7 +132,7 @@ function M.new(o)
 		around.read_again(function(content)
 			--: is(content, results.Result(String))
 			if is_stopped then return end
-			if content.is ~= "done" then return told(nil, results.why(content)) end
+			if content.is ~= "done" then return told(nil, results.error_message_from_result(content)) end
 			stop = read(format, content.value, told)
 		end)
 		return function()
@@ -147,7 +147,7 @@ function M.new(o)
 			if known then return known.image, known.why end
 			local new = { image = nil, why = "" } --: is(new, Embedded)
 			all[address] = new
-			o.tools.wake(function()
+			o.tools.schedule(function()
 				if is_closed then return end
 				local function put(image, why)
 					--: is(image, Optional(paints.Image)); is(why, Optional(String))
@@ -161,24 +161,24 @@ function M.new(o)
 			end, o.tools.now_ms())
 			return nil, ""
 		end, close = function() is_closed, all = true, {} end }
-	end, take = function(given, embeds, told)
+	end, read_pasted_items = function(given, embeds, told)
 		-- first: what came already.
 		local function take_rest(first)
-			--: is(first, List(clipboards.Came))
+			--: is(first, List(clipboards.PastedItem))
 			--: returns()
-			taking.take(given, { is_there = function(path) return o.kind(path) ~= nil end, later = function(fn) o.tools.wake(fn, o.tools.now_ms() + ANSWER_MS) end }, function(came, why)
+			taking.read_items(given, { path_exists = function(path) return o.kind(path) ~= nil end, schedule_timeout = function(fn) o.tools.schedule(fn, o.tools.now_ms() + ANSWER_MS) end }, function(came, why)
 				local out = first
 				local function go(i)
 					--: is(i, Number)
 					--: returns()
 					local one = came[i]
 					if not one then return told(out, why) end
-					local path, bytes, kind = one.path, one.bytes, one.type
+					local path, bytes, kind = one.path, one.bytes, one.media_type
 					local name = path and path:match("[^/]+$") or one.name or ""
 					local function add(text, link, picture, wide, high)
 						--: is(text, Optional(String)); is(link, Optional(String)); is(picture, Optional(String)); is(wide, Number); is(high, Number)
 						--: returns()
-						out[#out + 1] = { text = text, link = link, picture = picture, wide = wide, high = high, path = path, name = name }
+						out[#out + 1] = { text = text, link = link, picture = picture, width_px = wide, height_px = high, path = path, name = name }
 						go(i + 1)
 					end
 					if path and embeds and o.kind(path) == "file" then
@@ -206,10 +206,10 @@ function M.new(o)
 		if not things or not given.types[handed.OWN] then return take_rest({}) end
 		given.read(handed.OWN, function(text)
 			local _, addresses = handed.read(text or "")
-			local loose, has_files, out = {}, false, {} --: is(loose, List(String)); is(out, List(clipboards.Came))
+			local loose, has_files, out = {}, false, {} --: is(loose, List(String)); is(out, List(clipboards.PastedItem))
 			for _, one in ipairs(addresses) do
-				local at = thing.place(one)
-				if disk.path_of(at) then has_files = true else loose[#loose + 1] = at end
+				local at = thing.strip_version(one)
+				if disk.path_from_address(at) then has_files = true else loose[#loose + 1] = at end
 			end
 			local function name(i)
 				--: is(i, Number)
@@ -222,27 +222,27 @@ function M.new(o)
 				end
 				things.find(at, function(found)
 					local called = found.name ~= "" and found.name or at
-					out[#out + 1] = { text = called, link = links.to(at), picture = nil, wide = 0, high = 0, path = nil, name = called }
+					out[#out + 1] = { text = called, link = links.link_from_resource_address(at), picture = nil, width_px = 0, height_px = 0, path = nil, name = called }
 					name(i + 1)
 				end)
 			end
 			name(1)
 		end)
-	end, small = function(format, content, side, told)
-		--: is(side, Number); is(told, Function({ Optional(way.Small) }, {}))
+	end, create_thumbnail = function(format, content, side, told)
+		--: is(side, Number); is(told, Function({ Optional(way.Thumbnail) }, {}))
 		read(format, content, function(board)
-			local box = board and painting.around(board)
+			local box = board and painting.find_bounding_box(board)
 			if not board or not box then return told(nil) end
 			local beside = math.max(box.w, box.h, 1) * BESIDE
 			local x, y, w, h = box.x - beside, box.y - beside, box.w + 2 * beside, box.h + 2 * beside
 			local scale = math.min(1, side / math.max(w, h))
 			local wide, high, list = math.max(1, math.floor(w * scale + 0.5)), math.max(1, math.floor(h * scale + 0.5)), display.new()
-			local colors = { ink = 0xff1d2127, pale = 0xff454c59, line = 0xffc3c9d4, raised = 0xfff1f3f6, is_dark = false } --: is(colors, painting.Colors)
+			local colors = { ink = 0xff1d2127, muted_color = 0xff454c59, line = 0xffc3c9d4, raised = 0xfff1f3f6, is_dark = false } --: is(colors, painting.Colors)
 			-- Without a background of its own on white, as nobody knows where it's shown. Files and pictures on it are only named.
-			local look = { back = painting.color(board.background, colors), colors = colors, halo = nil, sources = { picture = function() return nil, "" end, file = function(path)
+			local look = { background_color = painting.color(board.background, colors), colors = colors, text_halo = nil, sources = { picture = function() return nil, "" end, file = function(path)
 				--: is(path, String)
-				return { name = path:match("[^/]+$") or path, image = nil, text = nil, why = nil }
-			end } } --: is(look, drawn.Look)
+				return { name = path:match("[^/]+$") or path, image = nil, text = nil, error_message = nil }
+			end } } --: is(look, drawn.BoardRenderOptions)
 			local painter = drawn.new(o.font, o.tools.now_ms)
 			M.sliced(o.tools, function(pause)
 				local function draw()
@@ -252,7 +252,7 @@ function M.new(o)
 					return painter.draw(list, board, x, y, scale, { x = x, y = y, w = w, h = h }, look)
 				end
 				if draw() then return end
-				repeat pause() until painter.go_on()
+				repeat pause() until painter.prepare_next_items()
 				draw()
 			end, function() told({ picture = o.picture_of(list, wide, high) }) end)
 		end)

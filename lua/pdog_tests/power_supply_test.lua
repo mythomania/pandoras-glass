@@ -15,7 +15,7 @@ function M.a_laptop_that_is_made_up()
 		{ name = "hidpp_battery_0", texts = { type = "Battery", status = "Discharging", scope = "Device" }, numbers = { capacity = 7, online = 1 } },
 	}
 	local changed
-	local supply = kernel_supply.supply(world.tools, function(told) return results.later(world.tools, told, results.done(supplies)) end, function(f) changed = f return function() changed = nil end end)
+	local supply = kernel_supply.supply(world.tools, function(told) return results.deliver_later(world.tools, told, results.success(supplies)) end, function(f) changed = f return function() changed = nil end end)
 	supply = require("power.power_supply_watched").PowerSupply(supply, world.watcher)
 	local state = world.value(supply.find_state)
 	eq(state.is_plugged_in, false)

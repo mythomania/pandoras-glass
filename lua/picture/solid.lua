@@ -54,7 +54,7 @@ function M.new(picture, told)
 	local function read(number)
 		--: is(number, Number)
 		--: returns()
-		local wanted = { size = size, number = number, is_mean = true } --: is(wanted, pictures.Wanted)
+		local wanted = { size = size, number = number, should_average_pixels = true } --: is(wanted, pictures.ImageReadOptions)
 		self.request = picture:read(wanted, function(image)
 			self.request = nil
 			if self.is_over then return end
@@ -70,7 +70,7 @@ function M.new(picture, told)
 	return self
 end
 
-function Solid:rects(x, y, scale, leeway, w, h)
+function Solid:list_opaque_rectangles(x, y, scale, leeway, w, h)
 	--: is(x, Number); is(y, Number); is(scale, Number); is(leeway, Number); is(w, Number); is(h, Number)
 	--: returns(Optional(List(Rect)))
 	if not self.is_known or not self.has_any then return nil end
@@ -125,11 +125,11 @@ function Solid:rects_of(memory, across, down, w, h, boxes)
 		local row = cell_of(down(y + 0.5), self.height, rows) * columns
 		for x = 0, w - 1 do if seen:get(row + at:get(x)) ~= 0 then px:set(y * w + x, 0xff000000) end end
 	end
-	local drawn = { px = px, w = w, h = h, stride = w, new = memory } --: is(drawn, filled.Drawn)
+	local drawn = { px = px, w = w, h = h, stride = w, memory = memory } --: is(drawn, filled.PixelBuffer)
 	return filled(drawn, 1, MOST_PLACES)
 end
 
-function Solid:stop()
+function Solid:cancel()
 	self.is_over = true
 	local request = self.request
 	if request then request:cancel() end

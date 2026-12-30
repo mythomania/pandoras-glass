@@ -33,18 +33,18 @@ return function(options)
 		local text, near = search.words, search.near
 		local box = near and ("%.5f,%.5f,%.5f,%.5f"):format(near.longitude - AROUND, near.latitude + AROUND, near.longitude + AROUND, near.latitude - AROUND) or nil
 		return nominatim.search(options.connection, { q = text, format = "jsonv2", limit = 40, viewbox = box, ["accept-language"] = options.language }, function(answer, outcome)
-			if not answer then return told(outcomes.trouble(outcome, false)) end
+			if not answer then return told(outcomes.error_result_from_outcome(outcome, false)) end
 			local all = {}
 			--: is(all, List(places.Place))
 			for _, one in ipairs(answer) do all[#all + 1] = place_of(one.name, one.display_name, one.lat, one.lon, one.type) end
-			told(results.part(all, nil))
+			told(results.list_page_result(all, nil))
 		end)
 	end, find_at = function(position, told)
 		--: is(position, places.Position)
 		return nominatim.reverse(options.connection, { lat = position.latitude, lon = position.longitude, format = "jsonv2", ["accept-language"] = options.language }, function(answer, outcome)
-			if not answer then return told(outcomes.trouble(outcome, false)) end
+			if not answer then return told(outcomes.error_result_from_outcome(outcome, false)) end
 			local place = place_of(answer.name, answer.display_name, answer.lat, answer.lon, answer.type)
-			if place then told(results.done(place)) else told(results.failed(answer.error or "nothing is known there")) end
+			if place then told(results.success(place)) else told(results.failed(answer.error or "nothing is known there")) end
 		end)
 	end }
 end

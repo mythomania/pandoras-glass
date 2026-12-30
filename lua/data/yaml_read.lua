@@ -36,7 +36,7 @@ local function is_float(source)
 	local digits = rest:match("^%.%d+(.*)$") or rest:match("^%d+%.%d*(.*)$") or rest:match("^%d+(.*)$")
 	return digits ~= nil and (digits == "" or digits:find("^[eE][-+]?%d+$") ~= nil)
 end
-function M.kind_of(source)
+function M.node_type_from_plain_scalar(source)
 	--: is(source, String)
 	--: returns(String)
 	local known = KINDS[source]
@@ -45,7 +45,7 @@ function M.kind_of(source)
 	if is_float(source) or source == ".nan" or source == ".NaN" or source == ".NAN" or find(source, "^0o[0-7]+$") or find(source, "^0x%x+$") then return "number" end
 	return "text"
 end
-local kind_of = M.kind_of
+local kind_of = M.node_type_from_plain_scalar
 
 local OLD_WORDS = { yes = "true", on = "true", no = "false", off = "false" } --: is(OLD_WORDS, Map(String, String))
 -- https://yaml.org/type/ has the types of 1.1. It also has y and n, which PyYAML and others leave as texts.
@@ -218,7 +218,7 @@ local function broken(from, to, text, why)
 	--: is(from, Number); is(to, Number); is(text, String); is(why, String)
 	--: returns(Node)
 	local node = tree.new("mistake", from - 1, to)
-	node.value, node.entry.why = sub(text, from, to), why
+	node.value, node.entry.error_message = sub(text, from, to), why
 	return node
 end
 
@@ -377,7 +377,7 @@ local function mark(r, node, anchor, tag, from)
 	--: returns()
 	if tag ~= "" then
 		node.tag = tag
-		if not tree.is_holder(node) and node.kind ~= "mistake" and not PLAIN_TAGS[tag] then node.kind = "text" end
+		if not tree.is_holder(node) and node.node_type ~= "mistake" and not PLAIN_TAGS[tag] then node.node_type = "text" end
 		if not tree.is_holder(node) then node.entry.value_from = from - 1 end
 	end
 	if anchor ~= "" then node.anchor, r.named[anchor] = anchor, node end
@@ -397,8 +397,8 @@ local function value(r, p, col, in_brackets)
 		local name, after = text:match("^%*([^ \t\r\n,%[%]{}]+)()", p)
 		if name and after then
 			local node = tree.new("same", p - 1, after - 1)
-			node.value, node.same = name, r.named[name]
-			if not node.same then node.entry.why = "*" .. name .. " has no anchor &" .. name .. " above it." end
+			node.value, node.alias_target = name, r.named[name]
+			if not node.alias_target then node.entry.error_message = "*" .. name .. " has no anchor &" .. name .. " above it." end
 			return node, after
 		end
 	end
@@ -423,7 +423,7 @@ flow = function(r, p, col)
 		--: is(last, Number); is(why, Optional(String))
 		--: returns(Node, Number)
 		r.depth = r.depth - 1
-		node.entry.value_to, node.entry.to, node.entry.last, node.entry.why = last, last, last, why
+		node.entry.value_to, node.entry.end_byte, node.entry.full_end_byte, node.entry.error_message = last, last, last, why
 		for _, one in ipairs(node.comments) do r.comments[#r.comments + 1] = one end
 		return node, last + 1
 	end
@@ -439,7 +439,7 @@ flow = function(r, p, col)
 		if c == CLOSE_LIST or c == CLOSE_RECORD then return ended(q, "Wrong closing bracket: expected " .. (is_list and "]" or "}") .. ".") end
 		if c == COMMA then
 			if before and not before.entry.comma then
-				before.entry.comma, before.entry.last = q - 1, q
+				before.entry.comma, before.entry.full_end_byte = q - 1, q
 			else
 				local extra = broken(q, q, text, "Extra comma.")
 				node.items[#node.items + 1], before = extra, extra
@@ -448,7 +448,7 @@ flow = function(r, p, col)
 			at, last = q + 1, q
 			continue
 		end
-		if before and not before.entry.comma then before.entry.why = before.entry.why or "Missing comma." end
+		if before and not before.entry.comma then before.entry.error_message = before.entry.error_message or "Missing comma." end
 		local anchor, tag, from = marks_at(r, q)
 		if from > r.stop then return ended(last, missing) end
 		local item, after
@@ -456,7 +456,7 @@ flow = function(r, p, col)
 		if first == COMMA or first == closer then item, after = tree.new("nothing", from - 1, from - 1), from
 		else item, after = value(r, from, col, true) end
 		mark(r, item, anchor, tag, q)
-		item.entry.from, item.entry.first = q - 1, q - 1
+		item.entry.start_byte, item.entry.first = q - 1, q - 1
 		-- A name, if a colon follows.
 		local found = {} --: is(found, List(Span))
 		local colon = gap(r, after, found)
@@ -475,7 +475,7 @@ flow = function(r, p, col)
 				local c2 = byte(text, next_)
 				if next_ > r.stop or line and line <= col or c2 == COMMA or c2 == CLOSE_LIST or c2 == CLOSE_RECORD then
 					item, after = tree.new("nothing", colon, colon), colon + 1
-					item.entry.last = colon
+					item.entry.full_end_byte = colon
 				else
 					for _, one in ipairs(own) do node.comments[#node.comments + 1] = one end
 					local own_anchor, own_tag, own_from = marks_at(r, next_)
@@ -484,19 +484,19 @@ flow = function(r, p, col)
 				end
 			else item = tree.new("nothing", after - 1, after - 1) end
 			local entry = item.entry
-			entry.name, entry.name_from, entry.name_to, entry.from, entry.first = named.value, named.entry.value_from, named.entry.value_to, q - 1, q - 1
-			if tree.is_holder(named) then entry.name, entry.why = sub(text, named.entry.value_from + 1, named.entry.value_to), "A key that is a list or a mapping can only be edited as text." end
-			if named.entry.why and not entry.why then entry.why = named.entry.why end
-			entry.to = max(after - 1, entry.name_to)
-			entry.last = entry.to
+			entry.name, entry.name_from, entry.name_to, entry.start_byte, entry.first = named.value, named.entry.value_from, named.entry.value_to, q - 1, q - 1
+			if tree.is_holder(named) then entry.name, entry.error_message = sub(text, named.entry.value_from + 1, named.entry.value_to), "A key that is a list or a mapping can only be edited as text." end
+			if named.entry.error_message and not entry.error_message then entry.error_message = named.entry.error_message end
+			entry.end_byte = max(after - 1, entry.name_to)
+			entry.full_end_byte = entry.end_byte
 			if is_list then
 				over.items[1] = item
-				over.entry.value_to, over.entry.to, over.entry.last = after - 1, after - 1, after - 1
+				over.entry.value_to, over.entry.end_byte, over.entry.full_end_byte = after - 1, after - 1, after - 1
 				item = over
 			end
 		end
-		item.entry.to = max(item.entry.to, after - 1)
-		item.entry.last = item.entry.to
+		item.entry.end_byte = max(item.entry.end_byte, after - 1)
+		item.entry.full_end_byte = item.entry.end_byte
 		node.items[#node.items + 1], before = item, item
 		if after <= q then after = q + 1 end
 		at, last = after, after - 1
@@ -518,7 +518,7 @@ local function key_at(r, p)
 		local colon = find(text, "[^ \t]", closed + 1)
 		if not colon or byte(text, colon) ~= COLON or not is_space(byte(text, colon + 1)) then return nil end
 		local node = quoted(r, from, 0)
-		return { from = from, to = closed, name = node.value, after = colon + 1, why = node.entry.why }
+		return { from = from, to = closed, name = node.value, after = colon + 1, why = node.entry.error_message }
 	end
 	if c == HASH or c == COMMA or c == OPEN_LIST or c == CLOSE_LIST or c == OPEN_RECORD or c == CLOSE_RECORD or c == 124 or c == 62 or c == 37 or c == 64 or c == 96 or is_space(c) then return nil end
 	if c == DASH and is_space(byte(text, from + 1)) then return nil end
@@ -555,12 +555,12 @@ local function after_mark(r, p, col, is_named, from)
 					table.remove(found, 1)
 				end
 				node, after = block(r, q, far, is_named and far == col and col - 1 or col)
-				if find(sub(text, q - far, q - 1), "\t", 1, true) then node.entry.why = node.entry.why or "YAML doesn't allow tabs for indentation." end
+				if find(sub(text, q - far, q - 1), "\t", 1, true) then node.entry.error_message = node.entry.error_message or "YAML doesn't allow tabs for indentation." end
 				if tree.is_holder(node) and node.style == "block" then for i, one in ipairs(found) do table.insert(node.comments, i, one) end end
 				for _, one in ipairs(found) do r.comments[#r.comments + 1] = one end
 				if behind then
 					r.comments[#r.comments + 1] = behind
-					node.entry.behind = sub(text, behind.from + 1, behind.to)
+					node.entry.trailing_comment = sub(text, behind.from + 1, behind.to)
 				end
 				mark(r, node, anchor, tag, tree.is_holder(node) and s or node.entry.value_from + 1)
 			else
@@ -576,16 +576,16 @@ local function after_mark(r, p, col, is_named, from)
 			local c2 = byte(text, rest)
 			if rest <= r.stop and c2 ~= NEWLINE and not (c2 == HASH and is_space(byte(text, rest - 1))) then
 				local last = region_end(r, first, col)
-				local why = node.entry.why
+				local why = node.entry.error_message
 				if not why then why = c2 == COLON and "A string with “: ” needs quotes." or "Only one value is allowed here." end
 				node, after = broken(first, last, text, why), last + 1
 			end
 		end
 	end
 	local entry = node.entry
-	entry.from, entry.first, entry.name_from, entry.name_to = from - 1, from - 1, from - 1, from - 1
-	entry.to = max(entry.value_to, after - 1)
-	entry.last = entry.to
+	entry.start_byte, entry.first, entry.name_from, entry.name_to = from - 1, from - 1, from - 1, from - 1
+	entry.end_byte = max(entry.value_to, after - 1)
+	entry.full_end_byte = entry.end_byte
 	return node, after
 end
 
@@ -620,7 +620,7 @@ block = function(r, p, col, parent)
 				item = broken(at, after - 1, text, key.why or "")
 			else
 				item, after = after_mark(r, key.after, col, true, at)
-				item.entry.why = item.entry.why or key.why
+				item.entry.error_message = item.entry.error_message or key.why
 			end
 			local entry = item.entry
 			entry.name, entry.name_from, entry.name_to = key.name, key.from - 1, key.to
@@ -629,7 +629,7 @@ block = function(r, p, col, parent)
 			item = broken(at, after - 1, text, is_list and "Items of this list must begin with -." or is_dash(text, at) and "A list item can't be between keys." or "Missing colon and value.")
 		end
 		node.items[#node.items + 1] = item
-		last = max(after - 1, item.entry.to)
+		last = max(after - 1, item.entry.end_byte)
 		local found = {} --: is(found, List(Span))
 		local q, far = gap(r, after, found)
 		if q <= r.stop and far and far > col then
@@ -653,8 +653,8 @@ block = function(r, p, col, parent)
 	r.depth = r.depth - 1
 	local entry = node.entry
 	local own = node.items[#node.items]
-	entry.value_to = own and own.entry.to or last
-	entry.to, entry.last = entry.value_to, entry.value_to
+	entry.value_to = own and own.entry.end_byte or last
+	entry.end_byte, entry.full_end_byte = entry.value_to, entry.value_to
 	return node, last + 1
 end
 
@@ -664,18 +664,18 @@ local function doubts_in(node, uses)
 	--: is(node, Node); is(uses, Map(String, Number))
 	--: returns()
 	local entry = node.entry
-	if node.kind == "text" and node.style == "plain" and node.tag == "" or node.kind == "number" then
+	if node.node_type == "text" and node.style == "plain" and node.tag == "" or node.node_type == "number" then
 		local other = M.doubt(node.value)
-		if other then entry.note = "Some parsers read this as " .. other .. "." end
+		if other then entry.info_message = "Some parsers read this as " .. other .. "." end
 	end
 	local many = node.anchor ~= "" and uses[node.anchor] or 0
-	if many > 0 then entry.uses, entry.note = many, "Also used in " .. many .. (many == 1 and " other place." or " other places.") end
+	if many > 0 then entry.uses, entry.info_message = many, "Also used in " .. many .. (many == 1 and " other place." or " other places.") end
 	for _, one in ipairs(node.items) do doubts_in(one, uses) end
 end
 local function uses_in(node, uses)
 	--: is(node, Node); is(uses, Map(String, Number))
 	--: returns()
-	if node.kind == "same" then uses[node.value] = (uses[node.value] or 0) + 1 end
+	if node.node_type == "same" then uses[node.value] = (uses[node.value] or 0) + 1 end
 	for _, one in ipairs(node.items) do uses_in(one, uses) end
 end
 
@@ -755,7 +755,7 @@ function M.alone(source)
 	--: returns(Optional(Node), Optional(String))
 	local read = M.read(source, nil)
 	local one, first = read.root.items[1], read.mistakes[1]
-	if first then return nil, first.why end
+	if first then return nil, first.error_message end
 	if not one or #read.root.items ~= 1 then return nil, "Only one value is allowed here." end
 	return one, nil
 end

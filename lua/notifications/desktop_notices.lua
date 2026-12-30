@@ -12,8 +12,8 @@ local services = require("dbus.service")
 local values = require("dbus.values")
 local wire = require("dbus.wire")
 
---: Tools = { now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}) }
---: extends(Tools, results.Tools)
+--: Tools = { now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}) }
+--: extends(Tools, results.EventLoop)
 --: Shown = { notice = notices.Notice, keys = List(String) }
 
 local NAME, PATH = "org.freedesktop.Notifications", "/org/freedesktop/Notifications"
@@ -48,13 +48,13 @@ return function(tools, connection)
 		local function answered(id, f)
 			--: is(id, Number)
 			--: is(f, Function({ Shown }, {}))
-			--: returns(Function({ results.Told(results.Nothing) }, { results.Running }))
+			--: returns(Function({ results.ResultCallback(results.NoValue) }, { results.Operation }))
 			return function(told)
-				--: is(told, results.Told(results.Nothing))
+				--: is(told, results.ResultCallback(results.NoValue))
 				local own = shown[id]
-				if not own then return results.later(tools, told, results.failed("it isn't shown any more")) end
+				if not own then return results.deliver_later(tools, told, results.failed("it isn't shown any more")) end
 				f(own)
-				return results.later(tools, told, results.nothing)
+				return results.deliver_later(tools, told, results.success_without_value)
 			end
 		end
 
@@ -74,10 +74,10 @@ return function(tools, connection)
 			local before = replaced ~= 0 and shown[replaced] or nil
 			if not before then last = last % 0xffffffff + 1 end
 			local id = before and replaced or last
-			local urgency = values.get(hints, "urgency")
+			local urgency = values.find_value(hints, "urgency")
 			local function dismiss(told)
-				--: is(told, results.Told(results.Nothing))
-				--: returns(results.Running)
+				--: is(told, results.ResultCallback(results.NoValue))
+				--: returns(results.Operation)
 				return answered(id, function()
 				shown[id] = nil
 				signal_closed(id, DISMISSED)
@@ -85,9 +85,9 @@ return function(tools, connection)
 			local notice = { sender_name = program ~= "" and program or nil, title = title, text = text, urgency = URGENCIES[urgency and values.as_number(urgency) or 1] or "normal", answers = answers,
 				sent_at_unix_seconds = tools.unix_time(), dismiss = dismiss, choose = #answers > 0 and function(answer, told)
 					--: is(answer, Number)
-					--: is(told, results.Told(results.Nothing))
+					--: is(told, results.ResultCallback(results.NoValue))
 					local key = keys[answer]
-					if not key then return results.later(tools, told, results.failed("there is no such answer")) end
+					if not key then return results.deliver_later(tools, told, results.failed("there is no such answer")) end
 					return answered(id, function()
 						shown[id] = nil
 						connection:signal(PATH, NAME, "ActionInvoked", "us", function(to)
@@ -98,11 +98,11 @@ return function(tools, connection)
 					end)(told)
 				end or nil, is_same_as = function(other) return ids[other] == id end }
 			--: is(notice, notices.Notice)
-			call.answer("u", function(to) to:u(id) end)
+			call.reply("u", function(to) to:u(id) end)
 			ids[notice] = id
 			local own = { notice = notice, keys = keys } --: is(own, Shown)
 			shown[id] = own
-			if before then steady.heard({ is = "changed", notice = notice }) else steady.heard({ is = "came", notice = notice }) end
+			if before then steady.on_event({ is = "changed", notice = notice }) else steady.on_event({ is = "came", notice = notice }) end
 		end
 
 		local function serve(call)
@@ -112,20 +112,20 @@ return function(tools, connection)
 			if member == "CloseNotification" and call.message.signature == "u" then
 				local id = call.body:u()
 				local own = shown[id]
-				call.answer("", function() end)
+				call.reply("", function() end)
 				if not own then return end
 				shown[id] = nil
 				signal_closed(id, CLOSED)
-				return steady.heard({ is = "taken back", notice = own.notice })
+				return steady.on_event({ is = "taken back", notice = own.notice })
 			end
 			if member == "GetCapabilities" then
-				return call.answer("as", function(to) to:array(4, function()
+				return call.reply("as", function(to) to:array(4, function()
 					to:s("actions")
 					to:s("body")
 				end) end)
 			end
 			if member == "GetServerInformation" then
-				return call.answer("ssss", function(to) for _, one in ipairs({ "Pandora's Glass", "pdog", "1", "1.3" }) do to:s(one) end end)
+				return call.reply("ssss", function(to) for _, one in ipairs({ "Pandora's Glass", "pdog", "1", "1.3" }) do to:s(one) end end)
 			end
 			call.refuse("org.freedesktop.DBus.Error.UnknownMethod", "there is no " .. (member or "such thing"))
 		end
@@ -140,16 +140,16 @@ return function(tools, connection)
 				if problem then
 					has_missed = true
 					steady.interrupted(problem.text)
-					return tools.wake(try, tools.now_ms() + AGAIN_MS)
+					return tools.schedule(try, tools.now_ms() + AGAIN_MS)
 				end
-				steady.started({ can_have_missed_some = has_missed })
+				steady.started({ can_have_missed_events = has_missed })
 			end)
 		end
-		tools.wake(try, tools.now_ms())
+		tools.schedule(try, tools.now_ms())
 		return { stop = function()
 			if is_stopped then return end
 			is_stopped = true
-			tools.wake(try, nil)
+			tools.schedule(try, nil)
 			for id in pairs(shown) do signal_closed(id, UNDEFINED) end
 			shown = {}
 			release()

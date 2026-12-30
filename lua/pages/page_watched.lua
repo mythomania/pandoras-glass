@@ -7,12 +7,12 @@ local facts_watched = require("pages.facts_watched")
 
 --: Place = OneOf("Answer.values", "Page.text")
 --: Answer = { field = page.Field, values = List(watching.Content) }
---: Page = { address = String, title = String, language = String, text = watching.Content, links = List(page.Link), forms = List(page.Form), feeds = List(page.Feed), facts = List(facts.Fact) }
+--: Page = { address = String, title = String, language = String, text = watching.Content, links = List(page.Link), forms = List(page.Form), feeds = List(page.Feed), facts = List(facts.StructuredDataItem) }
 --: Link_open = { does = "page.Link.open", on = page.Link, result = Optional(results.Result(Page)) }
 --: Form_send = { does = "page.Form.send", on = page.Form, given = List(Answer), result = Optional(results.Result(Page)) }
 --: Web_open = { does = "page.Web.open", on = page.Web, given = String, result = Optional(results.Result(Page)) }
 --: Call = OneOf(Link_open, Form_send, Web_open)
---: Watcher = { began = watching.Began(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
+--: Watcher = { began = watching.CallStartedCallback(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
 --: Visitor = { Link = Optional(Function({ page.Link }, {})), Form = Optional(Function({ page.Form }, {})), Web = Optional(Function({ page.Web }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
@@ -36,13 +36,13 @@ local function facts_watcher(watcher)
 end
 local function kind_facts_Fact(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(facts.Fact, facts.Fact))
+	--: returns(watching.ValueWrapper(facts.StructuredDataItem, facts.StructuredDataItem))
 	return facts_watched.kinds.Fact(facts_watcher(watcher))
 end
 
 function kinds.Link(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(page.Link, page.Link))
+	--: returns(watching.ValueWrapper(page.Link, page.Link))
 	local function unwrap(value)
 		--: is(value, page.Link)
 		--: returns(page.Link)
@@ -58,7 +58,7 @@ function kinds.Link(watcher)
 			text = value.text,
 			address = value.address,
 			relation = value.relation,
-			open = watching.called(own_open, kinds.Page(watcher), watcher.began, function(result)
+			open = watching.wrap_async_function(own_open, kinds.Page(watcher), watcher.began, function(result)
 				local call = { does = "page.Link.open", on = on(), result = result } --: is(call, Link_open)
 				return call
 			end),
@@ -67,7 +67,7 @@ function kinds.Link(watcher)
 		Link_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Link(value)
 	--: is(value, page.Link)
@@ -84,8 +84,8 @@ end
 
 function kinds.Choice(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(page.Choice, page.Choice))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(page.Choice, page.Choice))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Choice(value)
 	--: is(value, page.Choice)
@@ -95,8 +95,8 @@ end
 
 function kinds.FieldType(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(page.FieldType, page.FieldType))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(page.FieldType, page.FieldType))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.FieldType(value)
 	--: is(value, page.FieldType)
@@ -106,8 +106,8 @@ end
 
 function kinds.Field(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(page.Field, page.Field))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(page.Field, page.Field))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Field(value)
 	--: is(value, page.Field)
@@ -117,14 +117,14 @@ end
 
 function kinds.Answer(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(page.Answer, Answer))
+	--: returns(watching.ValueWrapper(page.Answer, Answer))
 	local function note(value)
 		--: is(value, page.Answer)
 		--: returns(Answer)
-		local own = { field = value.field, values = watching.list(watching.content(keeps(watcher, "Answer.values"))).note(value.values) } --: is(own, Answer)
+		local own = { field = value.field, values = watching.list(watching.content(keeps(watcher, "Answer.values"))).create_observed_value(value.values) } --: is(own, Answer)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.Answer(value)
 	--: is(value, Answer)
@@ -134,7 +134,7 @@ end
 
 function kinds.Form(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(page.Form, page.Form))
+	--: returns(watching.ValueWrapper(page.Form, page.Form))
 	local function unwrap(value)
 		--: is(value, page.Form)
 		--: returns(page.Form)
@@ -143,16 +143,16 @@ function kinds.Form(watcher)
 	local function wrap(value)
 		--: is(value, page.Form)
 		--: returns(page.Form)
-		local own_send = value.send
+		local own_send = value.submit
 		local kept = {} --: is(kept, List(page.Form))
 		local function on() return kept[1] or value end
 		local wrapped = {
 			name = value.name,
 			fields = value.fields,
 			button = value.button,
-			send = function(given, told)
-			local given_noted = watching.list(kinds.Answer(watcher)).note(given)
-			return watching.called(function(own_told) return own_send(watching.list(kinds.Answer(watcher)).unwrap(given), own_told) end, kinds.Page(watcher), watcher.began, function(result)
+			submit = function(given, told)
+			local given_noted = watching.list(kinds.Answer(watcher)).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_send(watching.list(kinds.Answer(watcher)).unwrap(given), own_told) end, kinds.Page(watcher), watcher.began, function(result)
 				local call = { does = "page.Form.send", on = on(), given = given_noted, result = result } --: is(call, Form_send)
 				return call
 			end)(told)
@@ -162,7 +162,7 @@ function kinds.Form(watcher)
 		Form_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Form(value)
 	--: is(value, page.Form)
@@ -179,8 +179,8 @@ end
 
 function kinds.Feed(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(page.Feed, page.Feed))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(page.Feed, page.Feed))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Feed(value)
 	--: is(value, page.Feed)
@@ -190,11 +190,11 @@ end
 
 function kinds.Page(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(page.Page, Page))
+	--: returns(watching.ValueWrapper(page.Page, Page))
 	local function note(value)
 		--: is(value, page.Page)
 		--: returns(Page)
-		local own = { address = value.address, title = value.title, language = value.language, text = watching.content(keeps(watcher, "Page.text")).note(value.text), links = value.links, forms = value.forms, feeds = value.feeds, facts = value.facts } --: is(own, Page)
+		local own = { address = value.address, title = value.title, language = value.language, text = watching.content(keeps(watcher, "Page.text")).create_observed_value(value.text), links = value.links, forms = value.forms, feeds = value.feeds, facts = value.facts } --: is(own, Page)
 		return own
 	end
 	local function unwrap(value)
@@ -216,7 +216,7 @@ function kinds.Page(watcher)
 			facts = value.facts,
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, note = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
 end
 function texts.Page(value)
 	--: is(value, Page)
@@ -233,7 +233,7 @@ end
 
 function kinds.Web(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(page.Web, page.Web))
+	--: returns(watching.ValueWrapper(page.Web, page.Web))
 	local function unwrap(value)
 		--: is(value, page.Web)
 		--: returns(page.Web)
@@ -247,8 +247,8 @@ function kinds.Web(watcher)
 		local function on() return kept[1] or value end
 		local wrapped = {
 			open = function(given, told)
-			local given_noted = watching.text.note(given)
-			return watching.called(function(own_told) return own_open(watching.text.unwrap(given), own_told) end, kinds.Page(watcher), watcher.began, function(result)
+			local given_noted = watching.text.create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_open(watching.text.unwrap(given), own_told) end, kinds.Page(watcher), watcher.began, function(result)
 				local call = { does = "page.Web.open", on = on(), given = given_noted, result = result } --: is(call, Web_open)
 				return call
 			end)(told)
@@ -258,7 +258,7 @@ function kinds.Web(watcher)
 		Web_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Web(_)
 	--: is(_, page.Web)

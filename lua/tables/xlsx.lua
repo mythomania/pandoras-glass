@@ -21,13 +21,13 @@ local M = {}
 
 --: local Value = tables.Value
 --: local Element = tags.Element
---: Options = { tools = zips.Tools, look = Function({ results.Told(files.File) }, { results.Running }), has_names = Optional(Boolean) }
+--: Options = { dependencies = zips.ZipFormatDependencies, get_current_file = Function({ results.ResultCallback(files.File) }, { results.Operation }), has_names = Optional(Boolean) }
 -- number: which of the workbook's sheets it is, also counting those that have no rows
 --: Sheet = { name = String, path = String, is_hidden = Boolean, number = Number }
 -- code: how its number is written. seen: what of that is the same for all its values
---: CellLook = { code = Optional(String), is_moment = Boolean, seen = tables.Look }
+--: CellLook = { code = Optional(String), is_moment = Boolean, seen = tables.CellStyle }
 -- What is read from the beginning on: the texts that cells share. is_over: there are no more
---: Shared = { list = List(String), is_over = Boolean, trouble = Optional(results.Trouble), ensure = walked.Ensure }
+--: Shared = { list = List(String), is_over = Boolean, trouble = Optional(results.ErrorResult), ensure = walked.Ensure }
 -- looks: by the number that a cell has. starts_1904: which day is 0. parts: the text of those that were read whole, and "main": the path of the workbook
 -- styles: the path of the part with the looks. new_looks: those that are to be added there, by the number of their format
 --: Book = { styles = String, new_looks = Map(Number, Number), file = files.File, archive = archives.Archive, sheets = List(Sheet), at_first = Optional(String), shared = Shared, looks = Map(Number, CellLook), starts_1904 = Boolean, parts = Map(String, String) }
@@ -36,7 +36,7 @@ local M = {}
 -- A row in a text: from: its tag, inner: behind that, to: its last byte. is_single: it has no end tag
 --: Line = { from = Number, inner = Number, to = Number, number = Number, is_single = Boolean, is_hidden = Boolean, points = Optional(Number), is_high_fixed = Boolean }
 
-local KINDS = { "text", "number", "boolean", "nothing", "moment", "formula" } --: is(KINDS, List(tables.Kind))
+local KINDS = { "text", "number", "boolean", "nothing", "moment", "formula" } --: is(KINDS, List(tables.ValueType))
 local DAY = 86400
 local BLOCK, PIECE = 64, 2 ^ 18
 -- How many rows are looked at for how many columns there are, and whether the first has their names.
@@ -59,7 +59,7 @@ local function moment_of(serial, starts_1904)
 	--: returns(Value)
 	local seconds = math.floor(serial * DAY + 0.5)
 	local days, rest = math.floor(seconds / DAY), seconds % DAY
-	local first = starts_1904 and tables.days_of(1904, 1, 1) or tables.days_of(1899, 12, 30) + (days < 60 and 1 or 0)
+	local first = starts_1904 and tables.unix_days_from_date(1904, 1, 1) or tables.unix_days_from_date(1899, 12, 30) + (days < 60 and 1 or 0)
 	local year, month, day = tables.date_of(first + days)
 	return { is = "moment", text = ("%04d-%02d-%02dT%02d:%02d:%02d"):format(year, month, day, math.floor(rest / 3600), math.floor(rest / 60) % 60, rest % 60) }
 end
@@ -68,7 +68,7 @@ local function serial_of(text, starts_1904)
 	--: returns(Optional(Number))
 	local year, month, day, hour, minute, second = text:match("^(%d%d%d%d)%-(%d%d)%-(%d%d)T(%d%d):(%d%d):(%d%d)$")
 	if not year then return nil end
-	local days = tables.days_of(tonumber(year) or 0, tonumber(month) or 0, tonumber(day) or 0) - (starts_1904 and tables.days_of(1904, 1, 1) or tables.days_of(1899, 12, 30))
+	local days = tables.unix_days_from_date(tonumber(year) or 0, tonumber(month) or 0, tonumber(day) or 0) - (starts_1904 and tables.unix_days_from_date(1904, 1, 1) or tables.unix_days_from_date(1899, 12, 30))
 	if not starts_1904 and days <= 60 then days = days - 1 end
 	if days < 0 then return nil end
 	return days + ((tonumber(hour) or 0) * 3600 + (tonumber(minute) or 0) * 60 + (tonumber(second) or 0)) / DAY
@@ -84,12 +84,12 @@ end
 local function plain(text)
 	--: is(text, String)
 	--: returns(String)
-	text = tags.said(text, false)
+	text = tags.decode_entities(text, false)
 	if not text:find("_x", 1, true) then return text end
 	return (text:gsub("_x(%x%x%x%x)_", function(code)
 		local number = tonumber(code, 16) or 0
 		if number >= 0xD800 and number <= 0xDFFF then return nil end
-		return tags.said("&#x" .. code .. ";", false)
+		return tags.decode_entities("&#x" .. code .. ";", false)
 	end))
 end
 -- The letters of a text with several looks, without how it's spoken.
@@ -194,7 +194,7 @@ local function cells_of(book, text, line)
 				if formula:sub(-1) == "/" then source = "" end
 				local result = nil --: is(result, Optional(Value))
 				if raw then result = value end
-				local made = { is = "formula", source = source ~= "" and plain(source) or ELSEWHERE, result = result } --: is(made, Value)
+				local made = { is = "formula", source = source ~= "" and plain(source) or ELSEWHERE, cached_value = result } --: is(made, Value)
 				value = made
 			end
 		end
@@ -204,16 +204,16 @@ local function cells_of(book, text, line)
 	return cells
 end
 
-local PLAIN = {} --: is(PLAIN, tables.Look)
+local PLAIN = {} --: is(PLAIN, tables.CellStyle)
 local function look_of(book, cell)
 	--: is(book, Book); is(cell, Cell)
-	--: returns(tables.Look)
+	--: returns(tables.CellStyle)
 	local own = book.looks[cell.look]
 	if not own then return PLAIN end
 	local code, seen = own.code, own.seen
 	if not code then return seen end
 	local value = cell.value
-	if type(value) == "table" then if value.is == "formula" then value = tables.given(value.result) else code = own.code end end
+	if type(value) == "table" then if value.is == "formula" then value = tables.value_or_nothing(value.cached_value) else code = own.code end end
 	local text, ink = number_format.write(code or "", value)
 	return { text = text, format = code, fill = seen.fill, ink = ink or seen.ink, is_bold = seen.is_bold, is_slanted = seen.is_slanted, align = seen.align, upright = seen.upright, is_wrapped = seen.is_wrapped }
 end
@@ -223,11 +223,11 @@ local function row_of(book, cells, line, usual)
 	--: is(book, Book); is(cells, List(Cell)); is(line, Line); is(usual, Number)
 	--: returns(tables.Row)
 	local values, looks, last, has_looks = {}, {}, 0, false
-	--: is(values, List(Value)); is(looks, List(tables.Look))
+	--: is(values, List(Value)); is(looks, List(tables.CellStyle))
 	for _, one in ipairs(cells) do
 		local look = book.looks[one.look]
 		-- Many files have looks without anything to see in them, up to the last column that there can be.
-		if tables.kind(one.value) ~= "nothing" or look and look.seen.fill then last = math.max(last, one.column) end
+		if tables.get_value_type(one.value) ~= "nothing" or look and look.seen.fill then last = math.max(last, one.column) end
 	end
 	for i = 1, last do values[i], looks[i] = tables.NOTHING, PLAIN end
 	for _, one in ipairs(cells) do
@@ -237,7 +237,7 @@ local function row_of(book, cells, line, usual)
 			values[one.column], looks[one.column] = one.value, look
 		end
 	end
-	return { key = ("%d"):format(line.number), number = line.number, values = values, looks = has_looks and looks or nil, is_hidden = line.is_hidden or nil, high = line.points and math.max(0.1, line.points / usual), is_high_fixed = line.is_high_fixed or nil }
+	return { key = ("%d"):format(line.number), number = line.number, values = values, cell_styles = has_looks and looks or nil, is_hidden = line.is_hidden or nil, height_in_default_rows = line.points and math.max(0.1, line.points / usual), is_high_fixed = line.is_high_fixed or nil }
 end
 
 -- 18.8.27: colors by number, of which the first eight are there twice.
@@ -306,7 +306,7 @@ local function read_looks(book, styles, theme)
 		if ink == 0xff000000 and not own_fill then ink = nil end
 		local align, upright, wraps = alignment and tags.attribute(alignment, "horizontal"), alignment and tags.attribute(alignment, "vertical"), alignment and tags.attribute(alignment, "wrapText")
 		local seen = { text = nil, fill = own_fill, ink = ink, is_bold = font and is_on(font, "b") or nil, is_slanted = font and is_on(font, "i") or nil, align = align == "left" and "start" or (align == "center" or align == "centerContinuous") and "middle" or align == "right" and "end" or nil, upright = upright == "top" and "top" or (upright == "center" or upright == "justify" or upright == "distributed") and "middle" or nil, is_wrapped = (wraps == "1" or wraps == "true") or nil }
-		--: is(seen, tables.Look)
+		--: is(seen, tables.CellStyle)
 		if not own_fill and not ink and not seen.is_bold and not seen.is_slanted and not seen.align and not seen.upright and not seen.is_wrapped then seen = PLAIN end
 		book.looks[i - 1] = { code = code, is_moment = code ~= nil and number_format.is_moment(code), seen = seen }
 	end
@@ -314,7 +314,7 @@ end
 
 -- The texts that cells share, as far as they were asked for.
 local function share(tools, file)
-	--: is(tools, results.Tools); is(file, Optional(files.File))
+	--: is(tools, results.EventLoop); is(file, Optional(files.File))
 	--: returns(Shared)
 	local shared, left, at = nil, "", 0
 	--: is(shared, Optional(Shared))
@@ -372,12 +372,12 @@ local function path_from(folder, target)
 end
 
 local function open(options, steps, fail, next_)
-	--: is(options, Options); is(steps, results.Steps); is(fail, Function({ results.Trouble }, {})); is(next_, Function({ Book }, {}))
+	--: is(options, Options); is(steps, results.OperationSequence); is(fail, Function({ results.ErrorResult }, {})); is(next_, Function({ Book }, {}))
 	--: returns()
-	steps.now(options.look(function(found)
+	steps.set_current_operation(options.get_current_file(function(found)
 		if found.is ~= "done" then return fail(found) end
 		local file = found.value
-		steps.now(archives.open_file(options.tools, file, function(opened)
+		steps.set_current_operation(archives.open_file(options.dependencies, file, function(opened)
 			if opened.is ~= "done" then return fail(opened) end
 			local archive = opened.value
 			local parts = {}
@@ -386,7 +386,7 @@ local function open(options, steps, fail, next_)
 				--: is(path, String); is(go_on, Function({ Optional(Element) }, {}))
 				--: returns()
 				if not archive.files[path] then return go_on(nil) end
-				steps.now(archive.read(path, function(text)
+				steps.set_current_operation(archive.read(path, function(text)
 					if text.is ~= "done" then return fail(text) end
 					parts[path] = text.value
 					go_on(top_of(text.value))
@@ -414,7 +414,7 @@ local function open(options, steps, fail, next_)
 						local about, views = tags.child(workbook, "workbookPr"), tags.child(workbook, "bookViews")
 						local since, view = about and tags.attribute(about, "date1904"), views and tags.child(views, "workbookView")
 						local active = tonumber(view and tags.attribute(view, "activeTab") or "") or 0
-						local book = { styles = styles, new_looks = {}, file = file, archive = archive, sheets = {}, at_first = nil, shared = share(options.tools, archive.files[strings]), looks = {}, starts_1904 = since == "1" or since == "true", parts = parts }
+						local book = { styles = styles, new_looks = {}, file = file, archive = archive, sheets = {}, at_first = nil, shared = share(options.dependencies, archive.files[strings]), looks = {}, starts_1904 = since == "1" or since == "true", parts = parts }
 						--: is(book, Book)
 						for i, one in ipairs(tags.children(sheets, "sheet")) do
 							local target, state = targets[tags.attribute(one, "id") or ""], tags.attribute(one, "state")
@@ -441,9 +441,9 @@ end
 -- A sheet as far as it was read. pieces: its text, each from the beginning of a row to the end of one. at: where the first row of each block is, or the next one after that: which piece, and which byte. last: the number of the last row that was found,
 -- count: of the last one with something in it. before, after: what stands before the rows and behind them
 --: Mark = { piece = Number, at = Number }
---: Held = { pieces = List(String), marks = List(Mark), last = Number, count = Number, before = String, after = String, is_whole = Boolean, trouble = Optional(results.Trouble), ensure = walked.Ensure }
+--: Held = { pieces = List(String), marks = List(Mark), last = Number, count = Number, before = String, after = String, is_whole = Boolean, trouble = Optional(results.ErrorResult), ensure = walked.Ensure }
 local function hold(tools, file)
-	--: is(tools, results.Tools); is(file, files.File)
+	--: is(tools, results.EventLoop); is(file, files.File)
 	--: returns(Held)
 	local held, left, at, is_begun, is_behind = nil, "", 0, false, false
 	--: is(held, Optional(Held))
@@ -512,13 +512,13 @@ end
 
 -- The rows from one number to another, or nil if there is nothing in any from the first on.
 local function read_between(tools, book, held, first, last, told)
-	--: is(tools, results.Tools); is(book, Book); is(held, Held); is(first, Number); is(last, Number); is(told, results.Told(Optional(List(tables.Row))))
-	--: returns(results.Running)
-	tools.wake(function()
+	--: is(tools, results.EventLoop); is(book, Book); is(held, Held); is(first, Number); is(last, Number); is(told, results.ResultCallback(Optional(List(tables.Row))))
+	--: returns(results.Operation)
+	tools.schedule(function()
 		held.ensure(function() return held.count >= last end, function()
 			local trouble = held.trouble
 			if trouble and held.count < last then return told(trouble) end
-			if first > held.count then return told(results.done(nil)) end
+			if first > held.count then return told(results.success(nil)) end
 			-- 18.3.1.81
 			local usual = math.max(1, tonumber(held.before:match('<sheetFormatPr[^>]-%sdefaultRowHeight="([%d%.]+)"') or "") or 15)
 			local function make(is_again)
@@ -554,12 +554,12 @@ local function read_between(tools, book, held, first, last, told)
 				-- Behind the last one that has something in it.
 				while #rows > held.count - first + 1 do rows[#rows] = nil end
 				for number = next_number, math.min(last, held.count) do rows[#rows + 1] = { key = ("%d"):format(number), number = number, values = {} } end
-				told(results.done(rows))
+				told(results.success(rows))
 			end
 			make(false)
 		end)
 	end, tools.now_ms())
-	return results.steps().running
+	return results.create_operation_sequence().operation
 end
 
 -- What a sheet has besides, by the names of its parts (18.3.1.99).
@@ -568,32 +568,32 @@ local LEFT_OUT = { { "conditionalFormatting", "conditional formatting" }, { "dra
 local function shape_of(held)
 	--: is(held, Held)
 	--: returns(tables.Shape)
-	local shape = { widths = {}, rows_in_sight = 0, columns_in_sight = 0, hidden = {} } --: is(shape, tables.Shape)
+	local shape = { column_widths_in_characters = {}, frozen_row_count = 0, columns_in_sight = 0, hidden = {} } --: is(shape, tables.Shape)
 	for one in held.before:gmatch("<col%s[^>]*>") do
 		if type(one) == "string" then
 			local from, to, width = tonumber(one:match('%smin="(%d+)"') or ""), tonumber(one:match('%smax="(%d+)"') or ""), tonumber(one:match('%swidth="([%d%.]+)"') or "")
 			local is_hidden = one:find('%shidden="[1t]') ~= nil
 			for i = from or 1, math.min(to or 0, 16384) do
-				if width then shape.widths[i] = width end
+				if width then shape.column_widths_in_characters[i] = width end
 				if is_hidden then shape.hidden[i] = true end
 			end
 		end
 	end
 	local pane = held.before:match("<pane%s[^>]*>")
-	if pane and pane:find('%sstate="frozen') then shape.columns_in_sight, shape.rows_in_sight = tonumber(pane:match('%sxSplit="(%d+)') or "") or 0, tonumber(pane:match('%sySplit="(%d+)') or "") or 0 end
+	if pane and pane:find('%sstate="frozen') then shape.columns_in_sight, shape.frozen_row_count = tonumber(pane:match('%sxSplit="(%d+)') or "") or 0, tonumber(pane:match('%sySplit="(%d+)') or "") or 0 end
 	return shape
 end
 local function extras_of(held)
 	--: is(held, Held)
-	--: returns(tables.Extras)
-	local extras = { merged = {}, left_out = {} } --: is(extras, tables.Extras)
+	--: returns(tables.TableLayoutDetails)
+	local extras = { merged = {}, omitted_content_labels = {} } --: is(extras, tables.TableLayoutDetails)
 	for one in held.after:gmatch('<mergeCell%s+ref="([%u%d:]+)"') do
 		if type(one) == "string" then
 			local from_column, from_row, to_column, to_row = one:match("^(%u+)(%d+):(%u+)(%d+)$")
 			if from_column and to_column then extras.merged[#extras.merged + 1] = { from_number = tonumber(from_row or "") or 1, to_number = tonumber(to_row or "") or 1, from_column = column_of(from_column), to_column = column_of(to_column) } end
 		end
 	end
-	for _, one in ipairs(LEFT_OUT) do if held.after:find("<" .. (one[1] or "") .. "[%s/>]") then extras.left_out[#extras.left_out + 1] = one[2] or "" end end
+	for _, one in ipairs(LEFT_OUT) do if held.after:find("<" .. (one[1] or "") .. "[%s/>]") then extras.omitted_content_labels[#extras.omitted_content_labels + 1] = one[2] or "" end end
 	return extras
 end
 
@@ -610,17 +610,17 @@ local function has_names_at_first(rows, count)
 		for k = 2, #rows do
 			local row = rows[k]
 			local other = row and row.values[i]
-			local kind = other ~= nil and tables.kind(other) or "nothing"
+			local kind = other ~= nil and tables.get_value_type(other) or "nothing"
 			are_others = are_others or kind ~= "nothing" and kind ~= "text"
 		end
 	end
 	local second = rows[2]
-	local top, below = first.looks and first.looks[1], second and second.looks and second.looks[1]
+	local top, below = first.cell_styles and first.cell_styles[1], second and second.cell_styles and second.cell_styles[1]
 	return are_others or top ~= nil and (top.is_bold == true and not (below and below.is_bold) or top.fill ~= nil and not (below and below.fill == top.fill))
 end
 
 local function table_of(tools, book, sheet, held, first_rows, has_names)
-	--: is(tools, results.Tools); is(book, Book); is(sheet, Sheet); is(held, Held); is(first_rows, List(tables.Row)); is(has_names, Optional(Boolean))
+	--: is(tools, results.EventLoop); is(book, Book); is(sheet, Sheet); is(held, Held); is(first_rows, List(tables.Row)); is(has_names, Optional(Boolean))
 	--: returns(tables.Table)
 	-- What the file says of its size is only a hint, but all that's known without reading every row.
 	local count, names, heading = column_of(held.before:match('<dimension%s+ref="[^":]*:?(%u*)%d*"') or ""), {}, first_rows[1]
@@ -635,43 +635,43 @@ local function table_of(tools, book, sheet, held, first_rows, has_names)
 		names[i] = value ~= nil and tables.text(value) or ""
 	end
 	local columns, skipped = tables.columns(names, true), are_names and 1 or 0
-	local ways = walked.new({ tools = tools, columns = columns, blocks = { size = BLOCK, read = function(i, told)
-		--: is(i, Number); is(told, results.Told(Optional(List(tables.Row))))
+	local ways = walked.new({ event_loop = tools, columns = columns, blocks = { size = BLOCK, read = function(i, told)
+		--: is(i, Number); is(told, results.ResultCallback(Optional(List(tables.Row))))
 		return read_between(tools, book, held, (i - 1) * BLOCK + 1 + skipped, i * BLOCK + skipped, told)
 	end, count = function(told)
-		--: is(told, results.Told(Number))
-		tools.wake(function()
+		--: is(told, results.ResultCallback(Number))
+		tools.schedule(function()
 			held.ensure(function() return false end, function()
 				local trouble = held.trouble
 				if trouble then return told(trouble) end
-				told(results.done(math.max(0, held.count - skipped)))
+				told(results.success(math.max(0, held.count - skipped)))
 			end)
 		end, tools.now_ms())
-		return results.steps().running
+		return results.create_operation_sequence().operation
 	end, guess = function()
 		if held.is_whole then return math.max(0, held.count - skipped), true end
 		local said_so = tonumber(held.before:match('<dimension%s+ref="[^":]*:?%u*(%d+)"') or "") or 0
 		return math.max(held.count, said_so) - skipped, false
-	end, index_of = function(key)
+	end, find_row_index = function(key)
 		local number = tonumber(key)
 		return number and number - skipped or nil
 	end } })
 	local result = { name = sheet.name, columns = columns, kinds = KINDS, adds = "at the end", removes = false, are_keys_places = true, read_rows = ways.read_rows, count_rows = ways.count_rows, read_shape = function(told)
-		--: is(told, results.Told(tables.Shape))
-		return results.later(tools, told, results.done(shape_of(held)))
+		--: is(told, results.ResultCallback(tables.Shape))
+		return results.deliver_later(tools, told, results.success(shape_of(held)))
 	end, read_extras = function(told)
-		--: is(told, results.Told(tables.Extras))
-		tools.wake(function()
+		--: is(told, results.ResultCallback(tables.TableLayoutDetails))
+		tools.schedule(function()
 			held.ensure(function() return false end, function()
 				local trouble = held.trouble
 				if trouble then return told(trouble) end
-				told(results.done(extras_of(held)))
+				told(results.success(extras_of(held)))
 			end)
 		end, tools.now_ms())
-		return results.steps().running
+		return results.create_operation_sequence().operation
 	end, is_first_row_names = are_names, first_row_as_names = function(want_names, told)
-		--: is(told, results.Told(tables.Table))
-		return results.later(tools, told, results.done(table_of(tools, book, sheet, held, first_rows, want_names)))
+		--: is(told, results.ResultCallback(tables.Table))
+		return results.deliver_later(tools, told, results.success(table_of(tools, book, sheet, held, first_rows, want_names)))
 	end, read_column_as = nil } --: is(result, tables.Table)
 	return result
 end
@@ -735,7 +735,7 @@ local function styles_with(book)
 end
 
 local function add_looks(book, texts, steps, fail, next_)
-	--: is(book, Book); is(texts, Map(String, String)); is(steps, results.Steps); is(fail, Function({ results.Trouble }, {})); is(next_, Function({}, {}))
+	--: is(book, Book); is(texts, Map(String, String)); is(steps, results.OperationSequence); is(fail, Function({ results.ErrorResult }, {})); is(next_, Function({}, {}))
 	--: returns()
 	if not next(book.new_looks) then return next_() end
 	if book.parts[book.styles] then
@@ -745,7 +745,7 @@ local function add_looks(book, texts, steps, fail, next_)
 	-- A new part has to be named in two others.
 	local folder, main = (book.parts.main or ""):match("^(.-)([^/]*)$")
 	local links, path, types = (folder or "") .. "_rels/" .. (main or "") .. ".rels", (folder or "") .. "styles.xml", "[Content_Types].xml"
-	steps.now(book.archive.read(types, function(read)
+	steps.set_current_operation(book.archive.read(types, function(read)
 		if read.is ~= "done" then return fail(read) end
 		local own, linked = book.parts[links] or "", 0
 		texts[types] = read.value:gsub("</([%w_]*:?)Types>", '<%1Override PartName="/' .. path .. '" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></%1Types>', 1)
@@ -758,7 +758,7 @@ end
 
 -- Takes away the results of all formulas, and lets the next program calculate them. gone: cells that are no formula any more, as "B2", by the number of their sheet
 local function forget_results(book, texts, gone, steps, fail, next_)
-	--: is(book, Book); is(texts, Map(String, String)); is(gone, Map(Number, Set(String))); is(steps, results.Steps); is(fail, Function({ results.Trouble }, {})); is(next_, Function({}, {}))
+	--: is(book, Book); is(texts, Map(String, String)); is(gone, Map(Number, Set(String))); is(steps, results.OperationSequence); is(fail, Function({ results.ErrorResult }, {})); is(next_, Function({}, {}))
 	--: returns()
 	local has_formula = false
 	local function finish()
@@ -773,7 +773,7 @@ local function forget_results(book, texts, gone, steps, fail, next_)
 		-- The order in which Excel calculated: a cell in it without a formula is an error to it.
 		local chain = (path:match("^(.*/)") or "") .. "calcChain.xml"
 		if not next(gone) or not book.archive.files[chain] then return next_() end
-		steps.now(book.archive.read(chain, function(read)
+		steps.set_current_operation(book.archive.read(chain, function(read)
 			if read.is ~= "done" then return fail(read) end
 			local sheet = nil
 			--: is(sheet, Optional(String))
@@ -803,7 +803,7 @@ local function forget_results(book, texts, gone, steps, fail, next_)
 		end
 		local known = texts[sheet.path]
 		if known then return strip(known) end
-		steps.now(book.archive.read(sheet.path, function(read)
+		steps.set_current_operation(book.archive.read(sheet.path, function(read)
 			if read.is ~= "done" then return fail(read) end
 			strip(read.value)
 		end))
@@ -817,7 +817,7 @@ local OLD = "a row has changed since it was loaded"
 
 -- The text of a sheet with these changes. next_(text, cells that are no formula any more, as "B2", the numbers of the new rows)
 local function change_sheet(tools, steps, book, sheet, text, changes, fail, next_)
-	--: is(tools, results.Tools); is(steps, results.Steps); is(book, Book); is(sheet, Sheet); is(text, String); is(changes, tables.Changes); is(fail, Function({ results.Trouble }, {})); is(next_, Function({ String, Set(String), List(String) }, {}))
+	--: is(tools, results.EventLoop); is(steps, results.OperationSequence); is(book, Book); is(sheet, Sheet); is(text, String); is(changes, tables.TableChanges); is(fail, Function({ results.ErrorResult }, {})); is(next_, Function({ String, Set(String), List(String) }, {}))
 	--: returns()
 	if #changes.removed > 0 then return fail(results.failed("rows of a sheet can't be deleted here")) end
 	-- With another name for its elements, what is written here would be something else.
@@ -836,7 +836,7 @@ local function change_sheet(tools, steps, book, sheet, text, changes, fail, next
 		local own = of(tonumber(row.key) or 0)
 		for _, cell in ipairs(row.cells) do
 			own.was[#own.was + 1] = cell
-			if tables.same(cell.value, cell.was) then continue end
+			if tables.is_same_value(cell.value, cell.was) then continue end
 			own.new[cell.column] = cell.value
 			local problem = tables.problem_of(sheet.name, KINDS, { cell.value })
 			if problem then return fail(results.failed(problem)) end
@@ -876,11 +876,11 @@ local function change_sheet(tools, steps, book, sheet, text, changes, fail, next
 	local function put_new(number, own)
 		--: is(number, Number); is(own, Work)
 		--: returns()
-		for _, cell in ipairs(own.was) do if tables.kind(cell.was) ~= "nothing" then problem = problem or OLD end end
+		for _, cell in ipairs(own.was) do if tables.get_value_type(cell.was) ~= "nothing" then problem = problem or OLD end end
 		out[#out + 1] = ('<row r="%d">'):format(number)
 		for _, column in ipairs(columns_in(own)) do
 			local value = own.new[column]
-			if value ~= nil and tables.kind(value) ~= "nothing" then out[#out + 1] = written(number, column, "", value) end
+			if value ~= nil and tables.get_value_type(value) ~= "nothing" then out[#out + 1] = written(number, column, "", value) end
 		end
 		out[#out + 1] = "</row>"
 	end
@@ -892,7 +892,7 @@ local function change_sheet(tools, steps, book, sheet, text, changes, fail, next
 		for _, one in ipairs(cells) do by_column[one.column] = one end
 		for _, cell in ipairs(own.was) do
 			local now = by_column[cell.column]
-			if not tables.same(now and now.value, cell.was) then problem = problem or OLD end
+			if not tables.is_same_value(now and now.value, cell.was) then problem = problem or OLD end
 		end
 		local tag = text:sub(line.from, line.inner - 1)
 		out[#out + 1] = text:sub(copied, line.from - 1)
@@ -905,7 +905,7 @@ local function change_sheet(tools, steps, book, sheet, text, changes, fail, next
 			while (columns[next_column] or limit) < limit do
 				local column = columns[next_column] or 0
 				local value = own.new[column]
-				if value ~= nil and tables.kind(value) ~= "nothing" then out[#out + 1] = written(line.number, column, "", value) end
+				if value ~= nil and tables.get_value_type(value) ~= "nothing" then out[#out + 1] = written(line.number, column, "", value) end
 				next_column = next_column + 1
 			end
 		end
@@ -918,7 +918,7 @@ local function change_sheet(tools, steps, book, sheet, text, changes, fail, next
 				if value ~= nil and columns[next_column] == cell.column then
 					local name = tables.letters(cell.column) .. ("%d"):format(line.number)
 					if cell.is_shared then problem = problem or "other cells share the formula of " .. name .. ", too" end
-					if tables.kind(cell.value) == "formula" and tables.kind(value) ~= "formula" then gone[name] = true end
+					if tables.get_value_type(cell.value) == "formula" and tables.get_value_type(value) ~= "formula" then gone[name] = true end
 					out[#out + 1] = written(line.number, cell.column, cell.look > 0 and ("%d"):format(cell.look) or "", value)
 					from, next_column = cell.to + 1, next_column + 1
 				end
@@ -960,7 +960,7 @@ local function change_sheet(tools, steps, book, sheet, text, changes, fail, next
 			local number = last_filled + i
 			local own = of(number)
 			added[i] = ("%d"):format(number)
-			for column, value in ipairs(row.values) do if tables.kind(value) ~= "nothing" then own.new[column] = value end end
+			for column, value in ipairs(row.values) do if tables.get_value_type(value) ~= "nothing" then own.new[column] = value end end
 		end
 		table.sort(wanted)
 		if (wanted[1] or 1) < 1 or (wanted[#wanted] or 1) > MOST_ROWS then return fail(results.failed("a sheet can't have more rows")) end
@@ -1004,7 +1004,7 @@ end
 function M.tables(options)
 	--: is(options, Options)
 	--: returns(tables.Tables)
-	local tools = options.tools
+	local tools = options.dependencies
 	local function sheet_of(book, name)
 		--: is(book, Book); is(name, String)
 		--: returns(Optional(Sheet))
@@ -1015,7 +1015,7 @@ function M.tables(options)
 	local known = nil
 	--: is(known, Optional(Book))
 	local function book_of(steps, fail, next_)
-		--: is(steps, results.Steps); is(fail, Function({ results.Trouble }, {})); is(next_, Function({ Book }, {}))
+		--: is(steps, results.OperationSequence); is(fail, Function({ results.ErrorResult }, {})); is(next_, Function({ Book }, {}))
 		--: returns()
 		local own = known
 		if own then return next_(own) end
@@ -1026,34 +1026,34 @@ function M.tables(options)
 	end
 
 	return { list = function(told)
-		--: is(told, results.Told(tables.Listing))
-		local steps = results.steps()
+		--: is(told, results.ResultCallback(tables.Listing))
+		local steps = results.create_operation_sequence()
 		known = nil
 		book_of(steps, told, function(book)
-			local listing = { tables = {}, at_first = book.at_first } --: is(listing, tables.Listing)
+			local listing = { tables = {}, active_table_name = book.at_first } --: is(listing, tables.Listing)
 			for i, one in ipairs(book.sheets) do listing.tables[i] = { name = one.name, is_hidden = one.is_hidden } end
-			told(results.done(listing))
+			told(results.success(listing))
 		end)
-		return steps.running
+		return steps.operation
 	end, open = function(name, told)
-		--: is(name, String); is(told, results.Told(tables.Table))
-		local steps = results.steps()
-		tools.wake(function()
+		--: is(name, String); is(told, results.ResultCallback(tables.Table))
+		local steps = results.create_operation_sequence()
+		tools.schedule(function()
 			book_of(steps, told, function(book)
 				local sheet = sheet_of(book, name)
 				local file = sheet and book.archive.files[sheet.path]
 				if not sheet or not file then return told(results.failed("there is no table " .. name)) end
 				local held = hold(tools, file)
-				steps.now(read_between(tools, book, held, 1, GUESSED_BY, function(rows)
+				steps.set_current_operation(read_between(tools, book, held, 1, GUESSED_BY, function(rows)
 					if rows.is ~= "done" then return told(rows) end
-					told(results.done(table_of(tools, book, sheet, held, rows.value or {}, options.has_names)))
+					told(results.success(table_of(tools, book, sheet, held, rows.value or {}, options.has_names)))
 				end))
 			end)
 		end, tools.now_ms())
-		return steps.running
+		return steps.operation
 	end, change = function(all, told)
-		--: is(all, List(tables.Changes)); is(told, results.Told(List(tables.Called)))
-		local steps = results.steps()
+		--: is(all, List(tables.TableChanges)); is(told, results.ResultCallback(List(tables.Called)))
+		local steps = results.create_operation_sequence()
 		open(options, steps, told, function(book)
 			local replace = book.file.replace
 			if not replace then return told(results.failed("this file can't be changed here")) end
@@ -1067,11 +1067,11 @@ function M.tables(options)
 				if not changes then
 					return add_looks(book, texts, steps, told, function()
 						forget_results(book, texts, gone, steps, told, function()
-							steps.now(book.archive.write(texts, function(content)
+							steps.set_current_operation(book.archive.write(texts, function(content)
 								if content.is ~= "done" then return told(content) end
-								steps.now(replace(content.value, function(replaced)
+								steps.set_current_operation(replace(content.value, function(replaced)
 									if replaced.is ~= "done" then return told(replaced) end
-									told(results.done(called))
+									told(results.success(called))
 								end))
 							end))
 						end)
@@ -1079,7 +1079,7 @@ function M.tables(options)
 				end
 				local sheet = sheet_of(book, changes.table_name)
 				if not sheet then return told(results.failed("the table " .. changes.table_name .. " no longer exists")) end
-				steps.now(book.archive.read(sheet.path, function(read)
+				steps.set_current_operation(book.archive.read(sheet.path, function(read)
 					if read.is ~= "done" then return told(read) end
 					change_sheet(tools, steps, book, sheet, read.value, changes, told, function(text, no_formulas, added)
 						texts[sheet.path], called[i] = text, { added = added, moved = {}, others = {} }
@@ -1094,11 +1094,11 @@ function M.tables(options)
 				go(1)
 			end)
 		end)
-		return steps.running
-	end, what_is_lost = function(all, told)
-		--: is(all, List(tables.Changes)); is(told, results.Told(List(results.Loss)))
-		if #all == 0 then return results.later(tools, told, results.done({})) end
-		local steps, count = results.steps(), 0
+		return steps.operation
+	end, preview_data_losses = function(all, told)
+		--: is(all, List(tables.TableChanges)); is(told, results.ResultCallback(List(results.DataLoss)))
+		if #all == 0 then return results.deliver_later(tools, told, results.success({})) end
+		local steps, count = results.create_operation_sequence(), 0
 		local function ask(is_again)
 			--: is(is_again, Boolean)
 			--: returns()
@@ -1110,11 +1110,11 @@ function M.tables(options)
 					local sheet = book.sheets[i]
 					if not sheet then
 						local losses = {}
-						--: is(losses, List(results.Loss))
-						if count > 0 then losses[1] = { what = count == 1 and "the result of the formula" or ("the results of all %d formulas"):format(count), content = nil, why = "they may be outdated after an edit. An app that calculates formulas restores them" } end
-						return told(results.done(losses))
+						--: is(losses, List(results.DataLoss))
+						if count > 0 then losses[1] = { lost_item_description = count == 1 and "the result of the formula" or ("the results of all %d formulas"):format(count), content = nil, reason = "they may be outdated after an edit. An app that calculates formulas restores them" } end
+						return told(results.success(losses))
 					end
-					steps.now(book.archive.read(sheet.path, function(read)
+					steps.set_current_operation(book.archive.read(sheet.path, function(read)
 						if read.is ~= "done" then
 							-- Somebody has written the file since it was opened.
 							known = nil
@@ -1129,8 +1129,8 @@ function M.tables(options)
 				go(1)
 			end)
 		end
-		tools.wake(function() ask(false) end, tools.now_ms())
-		return steps.running
+		tools.schedule(function() ask(false) end, tools.now_ms())
+		return steps.operation
 	end, add_table = nil }
 end
 

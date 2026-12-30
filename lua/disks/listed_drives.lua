@@ -14,12 +14,12 @@ local property = require("finding.property")
 local results = require("results")
 local rows = require("disks.drive_rows")
 
---: local Nothing = results.Nothing
+--: local Nothing = results.NoValue
 --: Options = {
---:   tools = results.Tools,
+--:   event_loop = results.EventLoop,
 --:   disks = disks.Disks,
 --:   again_ms = Number,
---:   said = Function({ String }, {}),
+--:   show_message = Function({ String }, {}),
 --: }
 -- written: the same text while the row says the same and the same can be done with it. is_told: a person would want to hear that it came
 --: Known = {
@@ -27,9 +27,9 @@ local rows = require("disks.drive_rows")
 --:   written = String,
 --:   is_told = Boolean,
 --: }
---: Made = {
+--: DriveListService = {
 --:   listing = rows.Listing,
---:   mount_image = Optional(Function({ String, results.Told(String) }, { results.Running })),
+--:   mount_image = Optional(Function({ String, results.ResultCallback(String) }, { results.Operation })),
 --:   watch_new = Function({ Function({ String, String }, {}) }, { Function({}, {}) }),
 --: }
 
@@ -52,8 +52,8 @@ local function text(name, value)
 end
 local function number(name, value)
 	--: is(name, String); is(value, Number)
-	--: returns(property.OwnNumber)
-	local own = { is = "number", name = name, number = value } --: is(own, property.OwnNumber)
+	--: returns(property.NumberProperty)
+	local own = { is = "number", name = name, number = value } --: is(own, property.NumberProperty)
 	return own
 end
 
@@ -71,15 +71,15 @@ end
 
 -- What UDisks or the kernel says, without the names of D-Bus errors before it and the period after it.
 local function reason(trouble)
-	--: is(trouble, results.Trouble)
+	--: is(trouble, results.ErrorResult)
 	--: returns(String)
-	local why = results.why(trouble):gsub("^GDBus%.Error:[%w_.]+: ", "")
+	local why = results.error_message_from_result(trouble):gsub("^GDBus%.Error:[%w_.]+: ", "")
 	return (why:gsub("%.+$", ""))
 end
 
 return function(options)
 	--: is(options, Options)
-	local tools, all = options.tools, options.disks
+	local tools, all = options.event_loop, options.disks
 	local known, is_listed = {}, false --: is(known, Map(String, Known))
 	local followers = {} --: is(followers, List(results.Follower(rows.Changes)))
 	local watchers = {} --: is(watchers, List(Function({ String, String }, {})))
@@ -88,10 +88,10 @@ return function(options)
 
 	-- What is refused is said as the app says it: what was tried on what, then the reason.
 	local function say(verb, name, act, after)
-		--: is(verb, String); is(name, String); is(act, Function({ results.Told(Nothing) }, { results.Running })); is(after, Optional(Function({}, {})))
-		--: returns(Function({ results.Told(Nothing) }, { results.Running }))
+		--: is(verb, String); is(name, String); is(act, Function({ results.ResultCallback(Nothing) }, { results.Operation })); is(after, Optional(Function({}, {})))
+		--: returns(Function({ results.ResultCallback(Nothing) }, { results.Operation }))
 		return function(told)
-			--: is(told, results.Told(Nothing))
+			--: is(told, results.ResultCallback(Nothing))
 			return act(function(result)
 				if result.is == "failed" or result.is == "not now" then return told(results.failed("Can't " .. verb .. " “" .. name .. "”: " .. reason(result) .. ".")) end
 				if result.is ~= "done" then return told(result) end
@@ -104,11 +104,11 @@ return function(options)
 
 	-- Opens a volume that needs no password, or with this one -> the path of its folder.
 	local function open_volume(volume, name, passphrase, told)
-		--: is(volume, disks.Volume); is(name, String); is(passphrase, Optional(String)); is(told, results.Told(String))
-		--: returns(results.Running)
+		--: is(volume, disks.Volume); is(name, String); is(passphrase, Optional(String)); is(told, results.ResultCallback(String))
+		--: returns(results.Operation)
 		local open = volume.open
-		if not open then return results.later(tools, told, results.failed("Can't open “" .. name .. "”: it has no file system that can be mounted.")) end
-		local steps = results.steps()
+		if not open then return results.deliver_later(tools, told, results.failed("Can't open “" .. name .. "”: it has no file system that can be mounted.")) end
+		local steps = results.create_operation_sequence()
 		local function hear(result)
 			--: is(result, results.Result(disks.Opened))
 			if result.is ~= "done" then
@@ -120,15 +120,15 @@ return function(options)
 				look_again()
 				local place = opened.place
 				if not place then return told(results.failed("Can't open “" .. name .. "”: its folder isn't on this computer.")) end
-				return told(results.done(place))
+				return told(results.success(place))
 			end
 			if not passphrase then return told(results.failed("Can't mount “" .. name .. "”: it's locked. Unlock it first.")) end
 			if not opened.is_first then return told(results.failed("Can't unlock “" .. name .. "”: wrong passphrase.")) end
-			steps.now(opened.go_on({ user_name = "", password = passphrase }, hear))
+			steps.set_current_operation(opened.go_on({ user_name = "", password = passphrase }, hear))
 		end
-		--: is(hear, results.Told(disks.Opened))
-		steps.now(open(hear))
-		return steps.running
+		--: is(hear, results.ResultCallback(disks.Opened))
+		steps.set_current_operation(open(hear))
+		return steps.operation
 	end
 
 	-- space: of a volume that is mounted, where it could be asked.
@@ -143,7 +143,7 @@ return function(options)
 		local format = volume and volume.format
 		if format then all_[#all_ + 1] = text("file_system", format) end
 		if place then all_[#all_ + 1] = text("mounted_at", place) end
-		if volume then all_[#all_ + 1] = { is = "yes or no", name = "is_encrypted", is_so = volume.is_encrypted } end
+		if volume then all_[#all_ + 1] = { is = "yes or no", name = "is_encrypted", is_true = volume.is_encrypted } end
 		if space and space.total_bytes > 0 then
 			all_[#all_ + 1] = number("free_bytes", space.free_bytes)
 			all_[#all_ + 1] = number("used_share", math.max(0, math.min(1, 1 - space.free_bytes / space.total_bytes)))
@@ -152,29 +152,29 @@ return function(options)
 		local can_open = volume ~= nil and not is_locked and (place ~= nil or open ~= nil)
 		local row = { key = key_of(volume and volume.id or "disk-" .. disk.id), name = name, properties = all_,
 			open_place = volume and can_open and function(told)
-				--: is(told, results.Told(String))
-				if place then return results.later(tools, told, results.done(place)) end
+				--: is(told, results.ResultCallback(String))
+				if place then return results.deliver_later(tools, told, results.success(place)) end
 				return open_volume(volume, name, nil, told)
 			end or nil,
 			unlock_place = volume and is_locked and open and function(passphrase, told)
-				--: is(passphrase, String); is(told, results.Told(Nothing))
+				--: is(passphrase, String); is(told, results.ResultCallback(Nothing))
 				return open_volume(volume, name, passphrase, function(result)
-					if result.is == "done" then return told(results.nothing) end
+					if result.is == "done" then return told(results.success_without_value) end
 					told(result)
 				end)
 			end or nil,
 			mount_drive = volume and not is_locked and not place and open and function(told)
-				--: is(told, results.Told(Nothing))
+				--: is(told, results.ResultCallback(Nothing))
 				return open_volume(volume, name, nil, function(result)
-					if result.is == "done" then return told(results.nothing) end
+					if result.is == "done" then return told(results.success_without_value) end
 					told(result)
 				end)
 			end or nil,
 			unmount_drive = close and say("unmount", name, close, nil) or nil,
-			eject_drive = take_out and say("eject", disk.name, take_out, disk.kind == "removable" and function() options.said("“" .. disk.name .. "” can be removed.") end or nil) or nil }
+			eject_drive = take_out and say("eject", disk.name, take_out, disk.kind == "removable" and function() options.show_message("“" .. disk.name .. "” can be removed.") end or nil) or nil }
 		--: is(row, rows.Row)
 		local parts = { row.key, tostring(row.open_place ~= nil), tostring(row.unlock_place ~= nil), tostring(row.mount_drive ~= nil), tostring(row.unmount_drive ~= nil), tostring(row.eject_drive ~= nil) } --: is(parts, List(String))
-		for _, one in ipairs(all_) do parts[#parts + 1] = one.name .. "=" .. (one.is == "text" and one.text or one.is == "number" and tostring(one.number) or one.is == "yes or no" and tostring(one.is_so) or "") end
+		for _, one in ipairs(all_) do parts[#parts + 1] = one.name .. "=" .. (one.is == "text" and one.text or one.is == "number" and tostring(one.number) or one.is == "yes or no" and tostring(one.is_true) or "") end
 		local own = { row = row, written = table.concat(parts, "\n"), is_told = TOLD[disk.kind] == true and (row.open_place ~= nil or row.unlock_place ~= nil) } --: is(own, Known)
 		return own
 	end
@@ -227,15 +227,15 @@ return function(options)
 		for key in pairs(known) do if not new[key] then changes.gone[#changes.gone + 1] = key end end
 		known, is_listed = new, true
 		if not was_listed then return end
-		if #changes.rows > 0 or #changes.gone > 0 then for _, follower in ipairs({ unpack(followers) }) do follower.heard(changes) end end
+		if #changes.rows > 0 or #changes.gone > 0 then for _, follower in ipairs({ unpack(followers) }) do follower.on_event(changes) end end
 		for _, one in ipairs(came) do for _, hear in ipairs({ unpack(watchers) }) do hear(one.row.key, one.row.name) end end
 	end
 
 	local function look(done)
 		--: is(done, Function({ Optional(String) }, {}))
-		--: returns(results.Running)
+		--: returns(results.Operation)
 		return all.list(function(listed)
-			if listed.is ~= "done" then return done(results.why(listed)) end
+			if listed.is ~= "done" then return done(results.error_message_from_result(listed)) end
 			rows_of(listed.value, function(now)
 				take(now)
 				done(nil)
@@ -264,7 +264,7 @@ return function(options)
 			return
 		end
 		look_again()
-		tools.wake(tick, tools.now_ms() + options.again_ms)
+		tools.schedule(tick, tools.now_ms() + options.again_ms)
 	end
 	local function begin()
 		--: returns()
@@ -272,14 +272,14 @@ return function(options)
 		local follow, stop = all.follow, function() end
 		stop_following = function()
 			stop()
-			tools.wake(tick, nil)
+			tools.schedule(tick, nil)
 			is_ticking = false
 		end
 		if follow then
-			stop = follow({ started = function() end, interrupted = function() end, heard = function(found)
+			stop = follow({ started = function() end, interrupted = function() end, on_event = function(found)
 				--: is(found, List(disks.Disk))
 				rows_of(found, take)
-			end }).stop
+			end }).cancel
 		end
 	end
 	local function end_if_alone()
@@ -291,7 +291,7 @@ return function(options)
 	end
 
 	local listing = { list = function(told)
-		--: is(told, results.Told(results.Part(rows.Row)))
+		--: is(told, results.ResultCallback(results.ListPage(rows.Row)))
 		local is_over = false
 		local running = look(function(why)
 			if is_over then return end
@@ -300,41 +300,41 @@ return function(options)
 			local found = {} --: is(found, List(rows.Row))
 			for _, one in pairs(known) do found[#found + 1] = one.row end
 			table.sort(found, function(a, b) return a.key < b.key end)
-			told(results.part(found, nil, {}))
+			told(results.list_page_result(found, nil, {}))
 		end)
-		return { stop = function()
+		return { cancel = function()
 			if is_over then return end
 			is_over = true
-			running.stop()
+			running.cancel()
 			told({ is = "stopped" })
 		end }
 	end, find_one = function(key, told)
 		--: is(key, String)
-		--: is(told, results.Told(Optional(rows.Row)))
+		--: is(told, results.ResultCallback(Optional(rows.Row)))
 		local is_over = false
 		-- Looked at each time: what can be done with a volume is another thing after each action.
 		local running = look(function()
 			if is_over then return end
 			is_over = true
 			local one = known[key]
-			told(results.done(one and one.row or nil))
+			told(results.success(one and one.row or nil))
 		end)
-		return { stop = function()
+		return { cancel = function()
 			if is_over then return end
 			is_over = true
-			running.stop()
+			running.cancel()
 			told({ is = "stopped" })
 		end }
 	end, follow_changes = function(follower)
 		--: is(follower, results.Follower(rows.Changes))
 		followers[#followers + 1] = follower
-		follower.started({ can_have_missed_some = false })
+		follower.started({ can_have_missed_events = false })
 		begin()
 		if not is_ticking then
 			is_ticking = true
-			tools.wake(tick, tools.now_ms() + options.again_ms)
+			tools.schedule(tick, tools.now_ms() + options.again_ms)
 		end
-		return { stop = function()
+		return { cancel = function()
 			for i, one in ipairs(followers) do
 				if one == follower then
 					table.remove(followers, i)
@@ -348,24 +348,24 @@ return function(options)
 
 	local add_image = all.add_image
 	local function mount_image(path, told)
-		--: is(path, String); is(told, results.Told(String))
-		--: returns(results.Running)
-		local name, steps = path:match("[^/]*$") or path, results.steps()
-		if not add_image then return results.later(tools, told, results.failed("Can't mount “" .. name .. "”: not supported on this computer.")) end
+		--: is(path, String); is(told, results.ResultCallback(String))
+		--: returns(results.Operation)
+		local name, steps = path:match("[^/]*$") or path, results.create_operation_sequence()
+		if not add_image then return results.deliver_later(tools, told, results.failed("Can't mount “" .. name .. "”: not supported on this computer.")) end
 		local function fail(trouble)
-			--: is(trouble, results.Trouble)
+			--: is(trouble, results.ErrorResult)
 			--: returns()
 			if trouble.is == "failed" or trouble.is == "not now" then return told(results.failed("Can't mount “" .. name .. "”: " .. reason(trouble) .. ".")) end
 			told(trouble)
 		end
-		steps.now(add_image(path, function(added)
+		steps.set_current_operation(add_image(path, function(added)
 			if added.is ~= "done" then return fail(added) end
 			-- The disk is there at once; what is on it is known a moment later, when the system has looked at it.
 			local tries = 0
 			local function find()
 				--: returns()
 				tries = tries + 1
-				steps.now(all.list(function(listed)
+				steps.set_current_operation(all.list(function(listed)
 					if listed.is ~= "done" then return fail(listed) end
 					local disk = nil --: is(disk, Optional(disks.Disk))
 					for _, one in ipairs(listed.value) do if one.id == added.value then disk = one end end
@@ -373,26 +373,26 @@ return function(options)
 					for _, one in ipairs(disk and disk.volumes or {}) do if not volume and (one.place or one.open) then volume = one end end
 					if disk and volume then
 						local place = volume.place
-						if place then return told(results.done(place)) end
-						return steps.now(open_volume(volume, name, nil, told))
+						if place then return told(results.success(place)) end
+						return steps.set_current_operation(open_volume(volume, name, nil, told))
 					end
 					if tries < 10 then
 						local again = function() find() end
-						steps.now({ stop = function() tools.wake(again, nil) end })
-						return tools.wake(again, tools.now_ms() + 200)
+						steps.set_current_operation({ cancel = function() tools.schedule(again, nil) end })
+						return tools.schedule(again, tools.now_ms() + 200)
 					end
 					local take_out = disk and disk.take_out
 					local function give_up()
 						--: returns()
 						told(results.failed("Can't mount “" .. name .. "”: no file system found."))
 					end
-					if take_out then return steps.now(take_out(function() give_up() end)) end
+					if take_out then return steps.set_current_operation(take_out(function() give_up() end)) end
 					give_up()
 				end))
 			end
 			find()
 		end))
-		return steps.running
+		return steps.operation
 	end
 
 	local made = { listing = listing, mount_image = add_image and mount_image or nil, watch_new = function(heard)
@@ -414,6 +414,6 @@ return function(options)
 			end_if_alone()
 		end
 	end }
-	--: is(made, Made)
+	--: is(made, DriveListService)
 	return made
 end

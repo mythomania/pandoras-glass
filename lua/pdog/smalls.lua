@@ -23,12 +23,12 @@ local thing = require("pdog.thing")
 local way = require("pdog.way")
 
 --: local Json = json.Json
---: Kept = { around = Function({ String, Function({ String, Function({ results.Told(String) }, {}), Number, Function({ Optional(way.Small) }, {}), way.SmallOf }, {}) }, { Function({ String, Function({ results.Told(String) }, {}), Number, Function({ Optional(way.Small) }, {}), way.SmallOf }, {}) }), forget = Function({ List(String) }, {}) }
---: Options = { kept = Optional(Kept), glance = Optional(Function({ String, Number, Function({ Optional(listed.Glance) }, {}) }, {})), reach = reaching.Reach, types = described.Types, ways = List(way.Way), side = Function({}, { Number }), most_bytes = Number, target_of = Function({ String }, { String }),
---:     looked = Function({ thing.Thing }, { String }), follow_look = Function({ Function({}, {}) }, { Function({}, {}) }) }
+--: Kept = { around = Function({ String, Function({ String, Function({ results.ResultCallback(String) }, {}), Number, Function({ Optional(way.Thumbnail) }, {}), way.ThumbnailRequest }, {}) }, { Function({ String, Function({ results.ResultCallback(String) }, {}), Number, Function({ Optional(way.Thumbnail) }, {}), way.ThumbnailRequest }, {}) }), forget = Function({ List(String) }, {}) }
+--: Options = { disk_cache = Optional(Kept), glance = Optional(Function({ String, Number, Function({ Optional(listed.Glance) }, {}) }, {})), resource_client = reaching.ResourceClient, types = described.Types, viewers = List(way.Viewer), get_max_size_px = Function({}, { Number }), most_bytes = Number, target_of = Function({ String }, { String }),
+--:     get_preview_settings_key = Function({ thing.Resource }, { String }), follow_look = Function({ Function({}, {}) }, { Function({}, {}) }) }
 -- looked(one): the settings that its preview depends on, as a text; "" for none. follow_look(hear): hear() when settings changed.
---: One = { at = String, small = Optional(way.Small), number = Number, ask = Optional(Function({}, {})) }
---: Smalls = { forget = Function({ List(String) }, {}), of_bytes = Function({ String, String, String, Function({ Optional(way.Small) }, {}) }, {}), small = Function({ thing.Thing }, { Optional(way.Small) }), small_at = Function({ String }, { Optional(way.Small) }), again = Function({ List(thing.Thing) }, {}), again_where = Function({ Function({ String }, { Boolean }) }, {}) }
+--: One = { at = String, small = Optional(way.Thumbnail), number = Number, ask = Optional(Function({}, {})) }
+--: Smalls = { forget = Function({ List(String) }, {}), of_bytes = Function({ String, String, String, Function({ Optional(way.Thumbnail) }, {}) }, {}), find_thumbnail = Function({ thing.Resource }, { Optional(way.Thumbnail) }), find_thumbnail_by_address = Function({ String }, { Optional(way.Thumbnail) }), refresh_thumbnails = Function({ List(thing.Resource) }, {}), again_where = Function({ Function({ String }, { Boolean }) }, {}) }
 
 local KEPT, AT_ONCE = 600, 4
 -- The maximum number of names in the preview of a folder.
@@ -36,7 +36,7 @@ local NAMES = 12
 
 return function(o)
 	--: is(o, Options)
-	local reach, noted, known, count, last, waiting, busy = o.reach, changes.new(), {}, 0, 0, {}, 0
+	local reach, noted, known, count, last, waiting, busy = o.resource_client, changes.new(), {}, 0, 0, {}, 0
 	--: is(known, Map(String, One)); is(waiting, List(Function({ Function({}, {}) }, {}))); is(busy, Number)
 	local function go_on()
 		--: returns()
@@ -52,11 +52,11 @@ return function(o)
 		end
 	end
 	local function find(one, told, done)
-		--: is(one, thing.Thing)
-		--: is(told, Function({ Optional(way.Small) }, {})); is(done, Function({}, {}))
-		local file, content = thing.part(o.types, one, "files.file.File"), nil
+		--: is(one, thing.Resource)
+		--: is(told, Function({ Optional(way.Thumbnail) }, {})); is(done, Function({}, {}))
+		local file, content = thing.find_part_of_type(o.types, one, "files.file.File"), nil
 		--: is(content, Optional(results.Result(String)))
-		local folder = thing.part(o.types, one, "folders.folder.Folder")
+		local folder = thing.find_part_of_type(o.types, one, "folders.folder.Folder")
 		if folder then
 			-- The preview of a folder is a list of its content.
 			local function list(given)
@@ -66,7 +66,7 @@ return function(o)
 					told({ picture = nil, text = table.concat(given.names, "\n"), way = "folder", count = given.count })
 					return done()
 				end
-				thing.list(reach, o.types, folder.at, function(all)
+				thing.list(reach, o.types, folder.address, function(all)
 					local names = {} --: is(names, List(String))
 					for _, each in ipairs(all or {}) do if not thing.is_hidden(each) then names[#names + 1] = each.name end end
 					table.sort(names, function(a, b) return texts.fold(a) < texts.fold(b) end)
@@ -77,16 +77,16 @@ return function(o)
 				end)
 			end
 			local glance = o.glance
-			if glance then return glance(folder.at, NAMES, list) end
+			if glance then return glance(folder.address, NAMES, list) end
 			return list(nil)
 		end
 		if not file then
 			-- A thing that is no file, such as a row of a list: the Way that shows its type makes the preview from what the thing has, and there is nothing to read.
-			for _, own in ipairs(o.ways) do
-				local small, part = own.small, thing.part(o.types, one, own.shows)
+			for _, own in ipairs(o.viewers) do
+				local small, part = own.create_thumbnail, thing.find_part_of_type(o.types, one, own.supported_type_name)
 				if small and part then
-					local of = { at = one.at, name = one.name, reach = reach, types = o.types, part = part } --: is(of, way.SmallOf)
-					return small("", function(hear) hear(results.failed("It isn't a file.")) end, o.side(), function(found)
+					local of = { at = one.address, name = one.name, reach = reach, types = o.types, viewed_part = part } --: is(of, way.ThumbnailRequest)
+					return small("", function(hear) hear(results.failed("It isn't a file.")) end, o.get_max_size_px(), function(found)
 						if found then
 							found.way = own.id
 							told(found)
@@ -97,9 +97,9 @@ return function(o)
 			end
 			return done()
 		end
-		local file_at, size = file.seen, file.value.size_bytes
+		local file_at, size = file.versioned_address, file.value.size_bytes
 		local function read(hear)
-			--: is(hear, results.Told(String))
+			--: is(hear, results.ResultCallback(String))
 			--: returns()
 			local there = content
 			if there then return hear(there) end
@@ -107,7 +107,7 @@ return function(o)
 			reach.call(file_at, "read", nil, function(got)
 				local value = got.is == "done" and got.value.value or nil
 				if type(value) ~= "string" then return hear(results.failed("Can't read the file.")) end
-				local result = results.done(value) --: is(result, results.Result(String))
+				local result = results.success(value) --: is(result, results.Result(String))
 				content = result
 				hear(result)
 			end)
@@ -119,15 +119,15 @@ return function(o)
 			local function ask()
 				--: returns()
 				last = last + 1
-				local own = o.ways[last]
+				local own = o.viewers[last]
 				if not own then return done() end
-				local small = own.small
-				local part = thing.part(o.types, one, own.shows)
+				local small = own.create_thumbnail
+				local part = thing.find_part_of_type(o.types, one, own.supported_type_name)
 				if not small or not part then return ask() end
-				local of = { at = one.at, name = one.name, reach = reach, types = o.types, part = part } --: is(of, way.SmallOf)
+				local of = { at = one.address, name = one.name, reach = reach, types = o.types, viewed_part = part } --: is(of, way.ThumbnailRequest)
 				local is_told = false
 				local function got(found)
-					--: is(found, Optional(way.Small))
+					--: is(found, Optional(way.Thumbnail))
 					--: returns()
 					-- A Way can tell a better preview of the same thing later (way.small).
 					if is_told then
@@ -143,24 +143,24 @@ return function(o)
 					told(found)
 					done()
 				end
-				local kept = o.kept
-				if kept and own.keeps_small and own.keeps_small(begins, one.name) then small = kept.around(one.at, small) end
-				small(begins, read, o.side(), got, of)
+				local kept = o.disk_cache
+				if kept and own.keeps_small and own.keeps_small(begins, one.name) then small = kept.around(one.address, small) end
+				small(begins, read, o.get_max_size_px(), got, of)
 			end
 			ask()
 		end)
 	end
-	o.follow_look(function() noted:wrote("looked") end)
+	o.follow_look(function() noted:record_change("looked") end)
 	-- Changed content needs a new preview.
 	local function key_of(one)
-		--: is(one, thing.Thing)
+		--: is(one, thing.Resource)
 		--: returns(Optional(String))
-		local folder = thing.part(o.types, one, "folders.folder.Folder")
-		local own = thing.part(o.types, one, "files.file.File") or folder
-		if not own then return one.at .. " " .. one.seen end
-		local told_by = thing.told_by(one)
+		local folder = thing.find_part_of_type(o.types, one, "folders.folder.Folder")
+		local own = thing.find_part_of_type(o.types, one, "files.file.File") or folder
+		if not own then return one.address .. " " .. one.versioned_address end
+		local told_by = thing.find_entity_tag(one)
 		local changed, size = own.value.changed_at_unix_seconds, own.value.size_bytes
-		local key = one.at --: is(key, String)
+		local key = one.address --: is(key, String)
 		if told_by then key = key .. " " .. told_by end
 		-- For a folder, told_by doesn't tell whether its content has changed.
 		if folder then changed = one.value.changed_at_unix_seconds end
@@ -168,7 +168,7 @@ return function(o)
 			if type(changed) == "number" then key = key .. " " .. changed end
 			if type(size) == "number" then key = key .. " " .. size .. " B" end
 		end
-		local looked = o.looked(one)
+		local looked = o.get_preview_settings_key(one)
 		if looked ~= "" then
 			noted:read("looked")
 			key = key .. " " .. looked
@@ -180,12 +180,12 @@ return function(o)
 	local leads = {} --: is(leads, Map(String, String))
 	local small_at
 	local function small_of(one)
-		--: is(one, thing.Thing)
-		--: returns(Optional(way.Small))
-		if one.type == thing.LINK then
-			local to = leads[one.at] or o.target_of(one.at)
-			leads[one.at] = to
-			return to ~= one.at and small_at(to) or nil
+		--: is(one, thing.Resource)
+		--: returns(Optional(way.Thumbnail))
+		if one.type_name == thing.LINK then
+			local to = leads[one.address] or o.target_of(one.address)
+			leads[one.address] = to
+			return to ~= one.address and small_at(to) or nil
 		end
 		local key = key_of(one)
 		if not key then return nil end
@@ -197,24 +197,24 @@ return function(o)
 			return there.small
 		end
 		-- What it looked like before is shown until the new one is there.
-		local before = known[latest[one.at] or ""]
-		latest[one.at] = key
-		local new = { at = one.at, small = before and before.small, number = last, ask = nil } --: is(new, One)
+		local before = known[latest[one.address] or ""]
+		latest[one.address] = key
+		local new = { at = one.address, small = before and before.small, number = last, ask = nil } --: is(new, One)
 		local function ask()
 			--: returns()
 			waiting[#waiting + 1] = function(done)
-				local found, is_done = nil, false --: is(found, Optional(way.Small))
+				local found, is_done = nil, false --: is(found, Optional(way.Thumbnail))
 				find(one, function(small)
 					found = small
 					-- A better one that comes later takes its place.
 					if is_done then
 						new.small = small
-						noted:wrote(key)
+						noted:record_change(key)
 					end
 				end, function()
 					is_done = true
 					new.small = found
-					noted:wrote(key)
+					noted:record_change(key)
 					done()
 				end)
 			end
@@ -237,25 +237,25 @@ return function(o)
 		ask()
 		return new.small
 	end
-	local by_at, asked = {}, {} --: is(by_at, Map(String, thing.Thing)); is(asked, Set(String))
+	local by_at, asked = {}, {} --: is(by_at, Map(String, thing.Resource)); is(asked, Set(String))
 	local function look_at(at)
 		--: is(at, String)
 		--: returns()
 		if asked[at] then return end
 		asked[at] = true
-		reach.find(at, function(found)
+		reach.find_resource(at, function(found)
 			-- One that isn't there isn't asked for again at each frame.
 			if found.is ~= "done" then return end
-			local own, seen = thing.read(o.types, found.value.type, found.value.value), found.value.at
+			local own, seen = thing.read(o.types, found.value.type_name, found.value.value), found.value.address
 			if not own then return end
 			asked[at] = nil
-			by_at[at] = { at = at, seen = seen, type = own.type, name = own.name, value = own.value, can = own.can }
-			noted:wrote("at " .. at)
+			by_at[at] = { address = at, versioned_address = seen, type_name = own.type_name, name = own.name, value = own.value, can = own.can }
+			noted:record_change("at " .. at)
 		end)
 	end
 	function small_at(at)
 		--: is(at, String)
-		--: returns(Optional(way.Small))
+		--: returns(Optional(way.Thumbnail))
 		noted:read("at " .. at)
 		local one = by_at[at]
 		if one then return small_of(one) end
@@ -264,31 +264,31 @@ return function(o)
 	end
 	-- Of something that has no file yet.
 	local function of_bytes(name, begins, bytes, told)
-		--: is(name, String); is(begins, String); is(bytes, String); is(told, Function({ Optional(way.Small) }, {}))
+		--: is(name, String); is(begins, String); is(bytes, String); is(told, Function({ Optional(way.Thumbnail) }, {}))
 		--: returns()
-		local nowhere, last = { at = "", seen = "", type = "files.file.File", name = name, value = {}, can = {} }, 0 --: is(nowhere, thing.Thing)
+		local nowhere, last = { address = "", versioned_address = "", type_name = "files.file.File", name = name, value = {}, can = {} }, 0 --: is(nowhere, thing.Resource)
 		local function ask()
 			--: returns()
 			last = last + 1
-			local own = o.ways[last]
+			local own = o.viewers[last]
 			if not own then return told(nil) end
-			local small = own.small
-			if not small or own.shows ~= nowhere.type then return ask() end
-			small(begins, function(hear) hear(results.done(bytes)) end, o.side(), function(found)
+			local small = own.create_thumbnail
+			if not small or own.supported_type_name ~= nowhere.type_name then return ask() end
+			small(begins, function(hear) hear(results.success(bytes)) end, o.get_max_size_px(), function(found)
 				if not found then return ask() end
 				found.way = own.id
 				told(found)
-			end, { at = "", name = name, reach = reach, types = o.types, part = nowhere })
+			end, { at = "", name = name, reach = reach, types = o.types, viewed_part = nowhere })
 		end
 		ask()
 	end
 	local smalls = { forget = function(paths)
-		local kept = o.kept
+		local kept = o.disk_cache
 		if kept then kept.forget(paths) end
-	end, of_bytes = of_bytes, small = small_of, small_at = small_at, again = function(all)
+	end, of_bytes = of_bytes, find_thumbnail = small_of, find_thumbnail_by_address = small_at, refresh_thumbnails = function(all)
 		for _, one in ipairs(all) do
-			local to = leads[one.at]
-			leads[one.at] = nil
+			local to = leads[one.address]
+			leads[one.address] = nil
 			if to and by_at[to] then look_at(to) end
 			local there = known[key_of(one) or ""]
 			local ask = there and there.ask

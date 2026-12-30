@@ -122,7 +122,7 @@ local function count_of(text, most)
 	return math.min(most, math.max(1, value))
 end
 
-function M.of(page, styling, options)
+function M.create(page, styling, options)
 	--: is(page, tree.Page); is(styling, styles.Styling); is(options, Options)
 	--: returns(Tree)
 	local texts, quote_depth = {}, 0
@@ -161,7 +161,7 @@ function M.of(page, styling, options)
 			if start then value = floor(start)
 			elseif step < 0 then
 				value = 0
-				for _, one in ipairs(tree.all(owner, "li")) do
+				for _, one in ipairs(tree.list_elements_by_name(owner, "li")) do
 					local around = one.parent
 					while around and not LISTS[around.name] do around = around.parent end
 					if around == owner and styling.of(one).style.display == "list-item" then value = value + 1 end

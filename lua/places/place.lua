@@ -14,20 +14,20 @@ local results = require("results")
 
 local M = {}
 
---: local Running = results.Running
+--: local Running = results.Operation
 --: Position = { latitude = Number, longitude = Number }
 --: Place = { name = String, address = String, position = Position, tags = List(String) }
 --: PlaceSearch = { words = String, near = Optional(Position) }
---: Places = { find = results.ReadOnly(Function({ PlaceSearch, results.Told(results.Part(Place)) }, { Running })), find_at = results.ReadOnly(Function({ Position, results.Told(Place) }, { Running })) }
+--: Places = { find = results.ReadOnly(Function({ PlaceSearch, results.ResultCallback(results.ListPage(Place)) }, { Running })), find_at = results.ReadOnly(Function({ Position, results.ResultCallback(Place) }, { Running })) }
 --: Trip = { from = Position, to = Position }
 --: Step = { road = String, meters = Number, seconds = Number, from = Position }
 --: Way = { meters = Number, seconds = Number, line = List(Position), steps = List(Step) }
 --: By = OneOf("foot", "bicycle", "car")
---: Ways = { by = By, find_ways = results.ReadOnly(Function({ Trip, results.Told(List(Way)) }, { Running })) }
+--: Ways = { by = By, find_ways = results.ReadOnly(Function({ Trip, results.ResultCallback(List(Way)) }, { Running })) }
 --: Sky = OneOf("clear", "cloudy", "fog", "rain", "snow", "thunder", "unknown")
 --: Hour = { at_unix_seconds = Number, celsius = Number, rain_millimeters = Optional(Number), wind_meters_per_second = Optional(Number), sky = Sky }
 --: Forecast = { made_by = String, hours = List(Hour) }
---: Weather = { read_forecast = results.ReadOnly(Function({ Position, results.Told(Forecast) }, { Running })) }
+--: Weather = { read_forecast = results.ReadOnly(Function({ Position, results.ResultCallback(Forecast) }, { Running })) }
 
 -- On a sphere, which is at most half a percent off.
 function M.meters(from, to)

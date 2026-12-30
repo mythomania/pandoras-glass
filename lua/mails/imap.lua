@@ -23,9 +23,9 @@ local results = require("results")
 local schema = require("net.schema")
 local services = require("net.service")
 
---: Tools = { now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), unix_time = Function({}, { Number }), random = Function({ Number }, { String }) }
---: extends(Tools, results.Tools)
---: Options = { tools = results.Tools, connect = Function({}, { services.Connection }), name = String, close_after_ms = Optional(Number) }
+--: Tools = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), unix_time = Function({}, { Number }), random = Function({ Number }, { String }) }
+--: extends(Tools, results.EventLoop)
+--: Options = { tools = results.EventLoop, connect = Function({}, { services.Connection }), name = String, close_after_ms = Optional(Number) }
 --: AccountOptions = { tools = Tools, connect = Function({}, { services.Connection }), from = Optional(mails.Person), close_after_ms = Optional(Number) }
 --: Purpose = OneOf("ordinary", "inbox", "drafts", "sent", "trash", "junk", "archive")
 -- What the server says of a mail that was added: message_id, and with UIDPLUS also where it is.
@@ -33,11 +33,11 @@ local services = require("net.service")
 -- sent: nil for a draft.
 --: ToAdd = { name = String, mail = mails.NewMail, sent = Optional(mails.SentMail) }
 -- What a mailbox has to know of the account that it is in.
---: Surroundings = { is_for = Purpose, name_of = Function({ mails.Mailbox }, { Optional(String) }), trash = Function({}, { Optional(String) }), add = Optional(Function({ ToAdd, Function({ results.Trouble }, {}), Function({ Added }, {}) }, { results.Running })), remove = Optional(Function({ results.Told(results.Nothing) }, { results.Running })), rename = Optional(Function({ String, results.Told(mails.Mailbox) }, { results.Running })) }
+--: Surroundings = { is_for = Purpose, name_of = Function({ mails.Mailbox }, { Optional(String) }), trash = Function({}, { Optional(String) }), add = Optional(Function({ ToAdd, Function({ results.ErrorResult }, {}), Function({ Added }, {}) }, { results.Operation })), remove = Optional(Function({ results.ResultCallback(results.NoValue) }, { results.Operation })), rename = Optional(Function({ String, results.ResultCallback(mails.Mailbox) }, { results.Operation })) }
 -- close(why): for good. hold(is_held): while it's held, it isn't closed by itself.
 --: Resting = { connection = services.Connection, hold = Function({ Boolean }, {}), close = Function({ String }, {}) }
---: local Running = results.Running
---: local Nothing = results.Nothing
+--: local Running = results.Operation
+--: local Nothing = results.NoValue
 --: local Mail = mails.Mail
 --: local Mailbox = mails.Mailbox
 --: local Json = json.Json
@@ -99,7 +99,7 @@ local function persons(value)
 	for _, one in ipairs(each(value)) do
 		local mailbox, host = text(field(one, "addr-mailbox")), text(field(one, "addr-host"))
 		-- Without a host it's the name of a group, or its end.
-		if host ~= "" then all[#all + 1] = { name = message.words(text(field(one, "addr-name"))), address = mailbox .. "@" .. host } end
+		if host ~= "" then all[#all + 1] = { name = message.decode_header_value(text(field(one, "addr-name"))), address = mailbox .. "@" .. host } end
 	end
 	return all
 end
@@ -185,15 +185,15 @@ end
 
 -- A connection that is open only as long as somebody needs it. happened: nil if nobody wants to hear of anything; "away", too, when it closes by itself.
 local function resting(tools, connect, close_after_ms, happened)
-	--: is(tools, results.Tools)
+	--: is(tools, results.EventLoop)
 	--: is(connect, Function({}, { services.Connection }))
 	--: is(close_after_ms, Number)
-	--: is(happened, Optional(Function({ services.Happening }, {})))
+	--: is(happened, Optional(Function({ services.ServiceEvent }, {})))
 	--: returns(Resting)
 	-- Opens nothing as long as nothing is called.
 	local first, current = connect(), nil
 	--: is(first, Optional(services.Connection)); is(current, Optional(services.Connection))
-	local about = first and first.about or connect().about
+	local about = first and first.service_description or connect().service_description
 	local count, is_held, closed_why = 0, false, nil
 	--: is(closed_why, Optional(String))
 	local function let_go(why)
@@ -203,10 +203,10 @@ local function resting(tools, connect, close_after_ms, happened)
 		current = nil
 		local close = own and own.close
 		if close then close() end
-		if own and happened then happened({ is = "away", why = why, again_ms = nil }) end
+		if own and happened then happened({ is = "away", error_message = why, again_ms = nil }) end
 	end
 	local function rest() if count == 0 and not is_held then let_go("nobody needed the connection") end end
-	local function rest_later() if count == 0 and not is_held then tools.wake(rest, tools.now_ms() + close_after_ms) end end
+	local function rest_later() if count == 0 and not is_held then tools.schedule(rest, tools.now_ms() + close_after_ms) end end
 	local function opened()
 		--: returns(services.Connection)
 		local own = current
@@ -217,31 +217,31 @@ local function resting(tools, connect, close_after_ms, happened)
 		if happened and follow then follow(function(happening) if current == new then happened(happening) end end) end
 		return new
 	end
-	return { connection = { about = about, call = function(name, arguments, hearing)
+	return { connection = { service_description = about, call = function(name, arguments, hearing)
 		local why = closed_why
 		if why then
 			local is_over = false
 			local function ended(outcome)
-				--: is(outcome, services.Outcome)
+				--: is(outcome, services.CallOutcome)
 				--: returns()
-				if not is_over then is_over = true hearing.ended(outcome) end
+				if not is_over then is_over = true hearing.on_ended(outcome) end
 			end
-			tools.wake(function() ended({ is = "refused", code = "CLOSED", why = why, value = { is = "null" } }) end, tools.now_ms())
-			return { stop = function() ended({ is = "stopped", was_sent = false }) end }
+			tools.schedule(function() ended({ is = "refused", code = "CLOSED", error_message = why, value = { is = "null" } }) end, tools.now_ms())
+			return { cancel = function() ended({ is = "stopped", was_sent = false }) end }
 		end
 		count = count + 1
-		tools.wake(rest, nil)
-		return opened().call(name, arguments, { part = hearing.part, progress = hearing.progress, ended = function(outcome)
+		tools.schedule(rest, nil)
+		return opened().call(name, arguments, { on_partial_result = hearing.on_partial_result, progress = hearing.progress, on_ended = function(outcome)
 			count = count - 1
 			rest_later()
-			hearing.ended(outcome)
+			hearing.on_ended(outcome)
 		end })
 	end }, hold = function(is_wanted)
 		is_held = is_wanted
-		if is_wanted then tools.wake(rest, nil) else rest_later() end
+		if is_wanted then tools.schedule(rest, nil) else rest_later() end
 	end, close = function(why)
 		closed_why = why
-		tools.wake(rest, nil)
+		tools.schedule(rest, nil)
 		let_go(why)
 	end }
 end
@@ -260,12 +260,12 @@ local function mailbox_of(options, surroundings)
 	local validity, next_number = nil, nil
 	--: is(validity, Optional(Number)); is(next_number, Optional(Number))
 	local followers = {}
-	--: is(followers, Set(Function({ services.Happening }, {})))
+	--: is(followers, Set(Function({ services.ServiceEvent }, {})))
 	local function tell(happening)
-		--: is(happening, services.Happening)
+		--: is(happening, services.ServiceEvent)
 		--: returns()
 		local all = {}
-		--: is(all, List(Function({ services.Happening }, {})))
+		--: is(all, List(Function({ services.ServiceEvent }, {})))
 		for hear in pairs(followers) do all[#all + 1] = hear end
 		for _, hear in ipairs(all) do if followers[hear] then hear(happening) end end
 	end
@@ -280,32 +280,32 @@ local function mailbox_of(options, surroundings)
 		--: is(data, List(Json))
 		--: returns()
 		for _, one in ipairs(data) do
-			if field(one, "EXISTS") then return tools.wake(function() tell({ is = "changed", what = "EXISTS", value = one }) end, tools.now_ms()) end
+			if field(one, "EXISTS") then return tools.schedule(function() tell({ is = "changed", event_name = "EXISTS", value = one }) end, tools.now_ms()) end
 		end
 	end
 
 	local function trouble(outcome, is_change)
-		--: is(outcome, services.Outcome)
+		--: is(outcome, services.CallOutcome)
 		--: is(is_change, Boolean)
-		--: returns(results.Trouble)
+		--: returns(results.ErrorResult)
 		-- The session was a new one, in which no mailbox was open yet.
-		if outcome.is == "refused" and not validity then return { is = "not now", why = "the connection was interrupted", again_in_ms = 0 } end
-		return outcomes.trouble(outcome, is_change)
+		if outcome.is == "refused" and not validity then return { is = "not now", error_message = "the connection was interrupted", again_in_ms = 0 } end
+		return outcomes.error_result_from_outcome(outcome, is_change)
 	end
 
 	-- Opens the mailbox unless it is.
 	local function open(steps, fail, next_)
-		--: is(steps, results.Steps)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(steps, results.OperationSequence)
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ Number }, {}))
 		--: returns()
 		local own = validity
 		if own then return next_(own) end
-		steps.now(imap.capability(connection, {}, function(about, asked)
-			if not about then return fail(outcomes.trouble(asked, false)) end
+		steps.set_current_operation(imap.capability(connection, {}, function(about, asked)
+			if not about then return fail(outcomes.error_result_from_outcome(asked, false)) end
 			for _, one in ipairs(about.data) do add_all(can, field(one, "CAPABILITY")) end
-			steps.now(imap.select(connection, { mailbox = name }, function(answer, outcome)
-				if not answer then return fail(outcomes.trouble(outcome, false)) end
+			steps.set_current_operation(imap.select(connection, { mailbox = name }, function(answer, outcome)
+				if not answer then return fail(outcomes.error_result_from_outcome(outcome, false)) end
 				local now, following = 0, nil
 				stays = nil
 				for _, one in ipairs(answer.data) do
@@ -328,28 +328,28 @@ local function mailbox_of(options, surroundings)
 
 	-- As open, for something that is done to a mail that was told before.
 	local function open_again(steps, before, fail, next_)
-		--: is(steps, results.Steps)
+		--: is(steps, results.OperationSequence)
 		--: is(before, Number)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({}, {}))
 		--: returns()
 		open(steps, fail, function(now)
-			if now ~= before then return tools.wake(function() fail(results.failed("the server has assigned new IDs, so this mail can't be identified anymore")) end, tools.now_ms()) end
+			if now ~= before then return tools.schedule(function() fail(results.failed("the server has assigned new IDs, so this mail can't be identified anymore")) end, tools.now_ms()) end
 			next_()
 		end)
 	end
 
 	-- wanted: what of each mail. next_ gets the mails that are there.
 	local function fetch(steps, numbers, wanted, fail, next_, progress)
-		--: is(steps, results.Steps)
+		--: is(steps, results.OperationSequence)
 		--: is(numbers, List(Number))
 		--: is(wanted, List(Json))
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ Map(Number, Map(String, Json)) }, {}))
 		--: is(progress, Optional(Function({ Number, Optional(Number) }, {})))
 		--: returns()
 		if #numbers == 0 then return next_({}) end
-		steps.now(imap.uid_fetch(connection, { ["sequence-set"] = table.concat(numbers, ","), word = items(wanted) }, function(answer, outcome)
+		steps.set_current_operation(imap.uid_fetch(connection, { ["sequence-set"] = table.concat(numbers, ","), word = items(wanted) }, function(answer, outcome)
 			if not answer then return fail(trouble(outcome, false)) end
 			notice(answer.data)
 			next_(fetched(answer.data))
@@ -357,10 +357,10 @@ local function mailbox_of(options, surroundings)
 	end
 
 	local function mails_of(steps, own, numbers, fail, next_)
-		--: is(steps, results.Steps)
+		--: is(steps, results.OperationSequence)
 		--: is(own, Number)
 		--: is(numbers, List(Number))
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ List(Mail) }, {}))
 		--: returns()
 		fetch(steps, numbers, { "UID", "FLAGS", "INTERNALDATE", "ENVELOPE" }, fail, function(found)
@@ -376,16 +376,16 @@ local function mailbox_of(options, surroundings)
 	end
 
 	local function search(steps, keys, fail, next_)
-		--: is(steps, results.Steps)
+		--: is(steps, results.OperationSequence)
 		--: is(keys, List(Json))
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ List(Number) }, {}))
 		--: returns()
 		-- What came since isn't found until the server has told of it, which it may put off until it's asked (RFC 9051, section 7).
-		steps.now(imap.noop(connection, {}, function(news, noticed)
+		steps.set_current_operation(imap.noop(connection, {}, function(news, noticed)
 			if not news then return fail(trouble(noticed, false)) end
 			notice(news.data)
-			steps.now(imap.uid_search(connection, { ["search-return-opts"] = nil, ["search-program"] = { CHARSET = "UTF-8", ["search-key"] = keys } }, function(answer, outcome)
+			steps.set_current_operation(imap.uid_search(connection, { ["search-return-opts"] = nil, ["search-program"] = { CHARSET = "UTF-8", ["search-key"] = keys } }, function(answer, outcome)
 				if not answer then return fail(trouble(outcome, false)) end
 				notice(answer.data)
 				local numbers, is_told = {}, false
@@ -407,12 +407,12 @@ local function mailbox_of(options, surroundings)
 		--: is(number, Number)
 		--: is(sign, String)
 		--: is(flags, List(Json))
-		--: is(steps, results.Steps)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(steps, results.OperationSequence)
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({}, {}))
 		--: returns()
 		open_again(steps, own, fail, function()
-			steps.now(imap.uid_store(connection, { ["sequence-set"] = ("%d"):format(number), ["store-att-flags"] = { word = sign, FLAGS = { [".SILENT"] = nil, word = items(flags) } } }, function(answer, outcome)
+			steps.set_current_operation(imap.uid_store(connection, { ["sequence-set"] = ("%d"):format(number), ["store-att-flags"] = { word = sign, FLAGS = { [".SILENT"] = nil, word = items(flags) } } }, function(answer, outcome)
 				if not answer then return fail(trouble(outcome, true)) end
 				notice(answer.data)
 				next_()
@@ -422,19 +422,19 @@ local function mailbox_of(options, surroundings)
 
 	-- Puts a mail here, and tells it as it's here then. fail: also with what is "unclear" as it was added, but can't be found.
 	local function add(steps, mail, sent, fail, next_)
-		--: is(steps, results.Steps)
+		--: is(steps, results.OperationSequence)
 		--: is(mail, mails.NewMail)
 		--: is(sent, Optional(mails.SentMail))
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ Mail }, {}))
 		--: returns()
 		local put = surroundings and surroundings.add
 		if not put then return end
-		steps.now(put({ name = name, mail = mail, sent = sent }, fail, function(added)
+		steps.set_current_operation(put({ name = name, mail = mail, sent = sent }, fail, function(added)
 			local function unclear(why)
-				--: is(why, results.Trouble)
+				--: is(why, results.ErrorResult)
 				--: returns()
-				fail({ is = "unclear", why = "it was added, but can't be found: " .. results.why(why) })
+				fail({ is = "unclear", error_message = "it was added, but can't be found: " .. results.error_message_from_result(why) })
 			end
 			open(steps, unclear, function(own)
 				local number, key = added.number, object({ HEADER = object({ ["header-fld-name"] = "Message-ID", astring = added.message_id }) })
@@ -468,58 +468,58 @@ local function mailbox_of(options, surroundings)
 		local permanent = stays
 		local can_flag, can_label = not permanent or permanent["\\flagged"] == true, permanent ~= nil and permanent["\\*"] == true
 		local function now(steps, told)
-			--: is(steps, results.Steps)
-			--: is(told, results.Told(Mail))
+			--: is(steps, results.OperationSequence)
+			--: is(told, results.ResultCallback(Mail))
 			--: returns()
-			mails_of(steps, own, { number }, function() told({ is = "unclear", why = "the server didn't confirm whether it was marked" }) end, function(all)
+			mails_of(steps, own, { number }, function() told({ is = "unclear", error_message = "the server didn't confirm whether it was marked" }) end, function(all)
 				--: is(all, List(Mail))
 				local mail = all[1]
-				if mail then told(results.done(mail)) else told(results.failed("the mail no longer exists")) end
+				if mail then told(results.success(mail)) else told(results.failed("the mail no longer exists")) end
 			end)
 		end
 		local function marked(sign, flag)
 			--: is(sign, String)
 			--: is(flag, String)
-			--: returns(Function({ results.Told(Mail) }, { Running }))
+			--: returns(Function({ results.ResultCallback(Mail) }, { Running }))
 			return function(told)
-				--: is(told, results.Told(Mail))
-				local steps = results.steps()
+				--: is(told, results.ResultCallback(Mail))
+				local steps = results.create_operation_sequence()
 				mark(own, number, sign, { flag }, steps, told, function() now(steps, told) end)
-				return steps.running
+				return steps.operation
 			end
 		end
 		local function set_labels(wanted, told)
 			--: is(wanted, List(String))
-			--: is(told, results.Told(Mail))
+			--: is(told, results.ResultCallback(Mail))
 			--: returns(Running)
 			local had, wants, more, less = {}, {}, {}, {}
 			--: is(had, Set(String)); is(wants, Set(String)); is(more, List(Json)); is(less, List(Json))
 			for _, one in ipairs(labels) do had[one:lower()] = true end
 			for _, one in ipairs(wanted) do
 				-- RFC 9051: atom
-				if one == "" or one:find("^%$") or one:find('[%c%s(){}%%*"\\%]\128-\255]') then return results.later(tools, told, results.failed(("the server doesn't support %q as a label"):format(one))) end
+				if one == "" or one:find("^%$") or one:find('[%c%s(){}%%*"\\%]\128-\255]') then return results.deliver_later(tools, told, results.failed(("the server doesn't support %q as a label"):format(one))) end
 				if not had[one:lower()] and not wants[one:lower()] then more[#more + 1] = one end
 				wants[one:lower()] = true
 			end
 			for _, one in ipairs(labels) do if not wants[one:lower()] then less[#less + 1] = one end end
-			local steps = results.steps()
+			local steps = results.create_operation_sequence()
 			local function take_away()
 				if #less == 0 then return now(steps, told) end
 				mark(own, number, "-", less, steps, function(why)
-					--: is(why, results.Trouble)
-					told(#more > 0 and { is = "unclear", why = "it has the new labels, but may still have the old ones: " .. results.why(why) } or why)
+					--: is(why, results.ErrorResult)
+					told(#more > 0 and { is = "unclear", error_message = "it has the new labels, but may still have the old ones: " .. results.error_message_from_result(why) } or why)
 				end, function() now(steps, told) end)
 			end
 			if #more > 0 then mark(own, number, "+", more, steps, told, take_away) else take_away() end
-			return steps.running
+			return steps.operation
 		end
 		local function move(to, told)
 			--: is(to, String)
-			--: is(told, results.Told(Nothing))
+			--: is(told, results.ResultCallback(Nothing))
 			--: returns(Running)
-			local steps = results.steps()
+			local steps = results.create_operation_sequence()
 			open_again(steps, own, told, function()
-				steps.now(imap.uid_move(connection, { ["sequence-set"] = ("%d"):format(number), mailbox = to }, function(answer, outcome)
+				steps.set_current_operation(imap.uid_move(connection, { ["sequence-set"] = ("%d"):format(number), mailbox = to }, function(answer, outcome)
 					if not answer then return told(trouble(outcome, true)) end
 					notice(answer.data)
 					-- It says OK for a mail that isn't there, too, but then moves nothing.
@@ -527,33 +527,33 @@ local function mailbox_of(options, surroundings)
 					for _, one in ipairs(answer.data) do
 						is_moved = is_moved or field(one, "EXPUNGE") ~= nil or field(one, "word") == "EXPUNGE" or field(field(field(one, "resp-text"), "resp-text-code"), "COPYUID") ~= nil
 					end
-					if is_moved then told(results.nothing) else told(results.failed("the mail no longer exists")) end
+					if is_moved then told(results.success_without_value) else told(results.failed("the mail no longer exists")) end
 				end))
 			end)
-			return steps.running
+			return steps.operation
 		end
 		local around, move_to, move_to_trash = surroundings, nil, nil
-		--: is(move_to, Optional(Function({ Mailbox, results.Told(Nothing) }, { Running }))); is(move_to_trash, Optional(Function({ results.Told(Nothing) }, { Running })))
+		--: is(move_to, Optional(Function({ Mailbox, results.ResultCallback(Nothing) }, { Running }))); is(move_to_trash, Optional(Function({ results.ResultCallback(Nothing) }, { Running })))
 		if around and can.move then
 			move_to = function(to, told)
 				local where = around.name_of(to)
-				if not where then return results.later(tools, told, results.failed("this mailbox is on another account")) end
-				if where == name then return results.later(tools, told, results.failed("it's already in this mailbox")) end
+				if not where then return results.deliver_later(tools, told, results.failed("this mailbox is on another account")) end
+				if where == name then return results.deliver_later(tools, told, results.failed("it's already in this mailbox")) end
 				return move(where, told)
 			end
 			local trash = around.trash()
 			if trash and trash ~= name then move_to_trash = function(told) return move(trash, told) end end
 		end
 		local function raw(steps, fail, next_)
-			--: is(steps, results.ProgressingSteps)
-			--: is(fail, Function({ results.Trouble }, {}))
+			--: is(steps, results.OperationSequenceWithProgress)
+			--: is(fail, Function({ results.ErrorResult }, {}))
 			--: is(next_, Function({ String }, {}))
 			--: returns()
 			open_again(steps, own, fail, function()
 				fetch(steps, { number }, { object({ ["BODY.PEEK"] = object({ section = object({}) }) }) }, fail, function(found)
 					local bytes = schema.text(field(found[number] and found[number].BODY, "nstring"))
 					if bytes then next_(bytes) else fail(results.failed("the mail no longer exists")) end
-				end, function(done, all) steps.tell_progress({ done = done, total = all, unit = "bytes" }) end)
+				end, function(done, all) steps.report_progress({ completed_count = done, total = all, unit = "bytes" }) end)
 			end)
 		end
 		local flagged = nil
@@ -561,31 +561,31 @@ local function mailbox_of(options, surroundings)
 		if can_flag then flagged = is_flagged end
 		local place, id, answers = own .. "/" .. number, text(field(envelope, "env-message-id")), text(field(envelope, "env-in-reply-to")):match("<[^<>%s]+>") or ""
 		local made = { key = place, sender = persons(field(envelope, "env-from"))[1], recipients = persons(field(envelope, "env-to")), copy_recipients = persons(field(envelope, "env-cc")), hidden_recipients = persons(field(envelope, "env-bcc")),
-			subject = message.words(text(field(envelope, "env-subject"))), reference = id ~= "" and { message_id = id, earlier_message_ids = answers ~= "" and { answers } or {} } or nil, arrived_at_unix_seconds = seconds(text(about.INTERNALDATE)), is_read = is_read,
+			subject = message.decode_header_value(text(field(envelope, "env-subject"))), reference = id ~= "" and { message_id = id, earlier_message_ids = answers ~= "" and { answers } or {} } or nil, arrived_at_unix_seconds = seconds(text(about.INTERNALDATE)), is_read = is_read,
 			is_flagged = flagged, labels = labels,
 			set_labels = can_label and set_labels or nil, move_to = move_to, move_to_trash = move_to_trash,
 			read = function(told)
 				local steps = results.steps_with_progress()
-				raw(steps, told, function(bytes) told(results.done(message.read(tools, bytes))) end)
-				return steps.running
+				raw(steps, told, function(bytes) told(results.success(message.read(tools, bytes))) end)
+				return steps.operation
 			end,
 			mark_as_read = marked("+", "\\Seen"), mark_as_unread = marked("-", "\\Seen"),
 			mark_as_flagged = can_flag and marked("+", "\\Flagged") or nil, mark_as_unflagged = can_flag and marked("-", "\\Flagged") or nil,
 			remove_for_good = can.uidplus and function(told)
-				local steps = results.steps()
+				local steps = results.create_operation_sequence()
 				mark(own, number, "+", { "\\Deleted" }, steps, told, function()
-					steps.now(imap.uid_expunge(connection, { ["sequence-set"] = ("%d"):format(number) }, function(answer, outcome)
+					steps.set_current_operation(imap.uid_expunge(connection, { ["sequence-set"] = ("%d"):format(number) }, function(answer, outcome)
 						if answer then
 							notice(answer.data)
-							return told(results.nothing)
+							return told(results.success_without_value)
 						end
 						local why = trouble(outcome, true)
 						-- Else it would go as soon as anybody clears up.
-						mark(own, number, "-", { "\\Deleted" }, results.steps(), function() end, function() end)
+						mark(own, number, "-", { "\\Deleted" }, results.create_operation_sequence(), function() end, function() end)
 						told(why)
 					end))
 				end)
-				return steps.running
+				return steps.operation
 			end or nil } --: is(made, Mail)
 		if around and around.is_for == "drafts" and around.add then
 			local remove = made.remove_for_good
@@ -595,11 +595,11 @@ local function mailbox_of(options, surroundings)
 					local new, losses = message.draft(bytes, made)
 					told(results.with_losses(new, losses))
 				end)
-				return steps.running
+				return steps.operation
 			end, replace = remove and function(mail, told)
 				--: is(mail, mails.NewMail)
-				--: is(told, results.Told(results.WithLosses(Mail)))
-				local steps = results.steps()
+				--: is(told, results.ResultCallback(results.WithDataLosses(Mail)))
+				local steps = results.create_operation_sequence()
 				open_again(steps, own, told, function()
 					mails_of(steps, own, { number }, told, function(all)
 						if #all == 0 then return told(results.failed("the draft no longer exists")) end
@@ -607,12 +607,12 @@ local function mailbox_of(options, surroundings)
 						add(steps, mail, nil, told, function(new)
 							-- Stopping it now would only leave both.
 							remove(function(removed)
-								told(results.with_losses(new, removed.is ~= "done" and { { what = "that the draft before is gone", why = results.why(removed) } } or {}))
+								told(results.with_losses(new, removed.is ~= "done" and { { lost_item_description = "that the draft before is gone", reason = results.error_message_from_result(removed) } } or {}))
 							end)
 						end)
 					end)
 				end)
-				return steps.running
+				return steps.operation
 			end or nil } --: is(draft, mails.Draft)
 			made.draft = draft
 		end
@@ -621,42 +621,42 @@ local function mailbox_of(options, surroundings)
 
 	-- The mails with these numbers, from `at` on.
 	local function part(steps, own, numbers, at, told)
-		--: is(steps, results.Steps)
+		--: is(steps, results.OperationSequence)
 		--: is(own, Number)
 		--: is(numbers, List(Number))
 		--: is(at, Number)
-		--: is(told, results.Told(results.Part(Mail)))
+		--: is(told, results.ResultCallback(results.ListPage(Mail)))
 		--: returns()
 		local now = {}
 		--: is(now, List(Number))
 		for i = at, math.min(at + PART - 1, #numbers) do now[#now + 1] = numbers[i] end
 		mails_of(steps, own, now, told, function(found)
-			told(results.part(found, at + PART <= #numbers and function(more)
-				local others = results.steps()
+			told(results.list_page_result(found, at + PART <= #numbers and function(more)
+				local others = results.create_operation_sequence()
 				open_again(others, own, more, function() part(others, own, numbers, at + PART, more) end)
-				return others.running
+				return others.operation
 			end or nil))
 		end)
 	end
 
 	local function list_by(keys, told)
 		--: is(keys, List(Json))
-		--: is(told, results.Told(results.Part(Mail)))
+		--: is(told, results.ResultCallback(results.ListPage(Mail)))
 		--: returns(Running)
-		local steps = results.steps()
+		local steps = results.create_operation_sequence()
 		open(steps, told, function(own)
 			search(steps, keys, told, function(numbers) part(steps, own, numbers, 1, told) end)
 		end)
-		return steps.running
+		return steps.operation
 	end
 
 	-- The one of these that is the one, or nil.
 	local function one_of(steps, own, numbers, is_it, told)
-		--: is(steps, results.Steps); is(own, Number); is(numbers, List(Number)); is(is_it, Function({ Mail }, { Boolean })); is(told, results.Told(Optional(Mail)))
+		--: is(steps, results.OperationSequence); is(own, Number); is(numbers, List(Number)); is(is_it, Function({ Mail }, { Boolean })); is(told, results.ResultCallback(Optional(Mail)))
 		--: returns()
 		mails_of(steps, own, numbers, told, function(all)
-			for _, one in ipairs(all) do if is_it(one) then return told(results.done(one)) end end
-			told(results.done(nil))
+			for _, one in ipairs(all) do if is_it(one) then return told(results.success(one)) end end
+			told(results.success(nil))
 		end)
 	end
 	local around = surroundings
@@ -666,16 +666,16 @@ local function mailbox_of(options, surroundings)
 		name = name_for_people(name), is_for = is_for,
 		list_mails = function(told) return list_by({ "ALL" }, told) end,
 		find_one = function(key, told)
-			local steps, validity, number = results.steps(), key:match("^(%d+)/(%d+)$")
+			local steps, validity, number = results.create_operation_sequence(), key:match("^(%d+)/(%d+)$")
 			open(steps, told, function(own)
 				-- With another validity, all numbers are others.
-				if tonumber(validity or "") ~= own then return steps.now(results.later(tools, told, results.done(nil))) end
+				if tonumber(validity or "") ~= own then return steps.set_current_operation(results.deliver_later(tools, told, results.success(nil))) end
 				one_of(steps, own, { tonumber(number or "") or 0 }, function() return true end, told)
 			end)
-			return steps.running
+			return steps.operation
 		end,
 		find_one_by_message_id = function(message_id, told)
-			local steps = results.steps()
+			local steps = results.create_operation_sequence()
 			local function is_it(one)
 				--: is(one, Mail)
 				--: returns(Boolean)
@@ -688,28 +688,28 @@ local function mailbox_of(options, surroundings)
 			end
 			-- For a server that can't look for it.
 			local function go_through(part)
-				--: is(part, results.Result(results.Part(Mail)))
+				--: is(part, results.Result(results.ListPage(Mail)))
 				if part.is ~= "done" then return told(part) end
-				for _, one in ipairs(part.value.items) do if is_it(one) then return told(results.done(one)) end end
+				for _, one in ipairs(part.value.items) do if is_it(one) then return told(results.success(one)) end end
 				local more = part.value.list_more
-				if more then steps.now(more(go_through)) else told(results.done(nil)) end
+				if more then steps.set_current_operation(more(go_through)) else told(results.success(nil)) end
 			end
-			--: is(go_through, results.Told(results.Part(Mail)))
+			--: is(go_through, results.ResultCallback(results.ListPage(Mail)))
 			open(steps, told, function(own)
 				having(message_id, function(numbers)
 					if #numbers > 0 then return one_of(steps, own, numbers, is_it, told) end
 					-- Nothing in it is in all that have one (RFC 9051, section 6.4.4). Stalwart finds none of these either.
 					having("", function(any)
-						if #any > 0 then return told(results.done(nil)) end
-						steps.now(list_by({ "ALL" }, go_through))
+						if #any > 0 then return told(results.success(nil)) end
+						steps.set_current_operation(list_by({ "ALL" }, go_through))
 					end)
 				end)
 			end)
-			return steps.running
+			return steps.operation
 		end,
-		find = function(conditions, told) return finding.find(true, function(narrowed, hear)
+		find_items = function(conditions, told) return finding.search_mails(true, function(narrowed, hear)
 			--: is(narrowed, finding.Narrowed)
-			--: is(hear, results.Told(results.Part(Mail)))
+			--: is(hear, results.ResultCallback(results.ListPage(Mail)))
 			local keys = { "ALL" }
 			--: is(keys, List(Json))
 			local function add(key, value)
@@ -732,23 +732,23 @@ local function mailbox_of(options, surroundings)
 		end, conditions, told) end,
 		add_draft = can_add and is_for == "drafts" and function(mail, told)
 			--: is(mail, mails.NewMail)
-			--: is(told, results.Told(Mail))
-			local steps = results.steps()
-			add(steps, mail, nil, told, function(one) told(results.done(one)) end)
-			return steps.running
+			--: is(told, results.ResultCallback(Mail))
+			local steps = results.create_operation_sequence()
+			add(steps, mail, nil, told, function(one) told(results.success(one)) end)
+			return steps.operation
 		end or nil,
 		add_sent_mail = can_add and is_for == "sent" and function(copy, told)
 			--: is(copy, mails.SentCopy)
-			--: is(told, results.Told(Mail))
-			local steps = results.steps()
-			add(steps, copy.mail, copy.sent, told, function(one) told(results.done(one)) end)
-			return steps.running
+			--: is(told, results.ResultCallback(Mail))
+			local steps = results.create_operation_sequence()
+			add(steps, copy.mail, copy.sent, told, function(one) told(results.success(one)) end)
+			return steps.operation
 		end or nil,
 		rename = around and around.rename,
 		remove_with_all_mails = around and around.remove,
 		follow_new_mails = function(given)
 			--: is(given, results.Follower(Mail))
-			local steps, is_over, follower = results.steps(), false, results.steady(given)
+			local steps, is_over, follower = results.create_operation_sequence(), false, results.steady(given)
 			-- from: the number from which on mails are new, among those of `own`.
 			local own, from, is_looking, is_again = nil, 0, false, false
 			--: is(own, Optional(Number))
@@ -763,17 +763,17 @@ local function mailbox_of(options, surroundings)
 			local function looked(has_new)
 				--: is(has_new, Boolean)
 				--: returns()
-				tools.wake(check, tools.now_ms() + (is_check and not has_new and RARELY_MS or SOON_MS))
+				tools.schedule(check, tools.now_ms() + (is_check and not has_new and RARELY_MS or SOON_MS))
 				is_looking, is_check = false, false
 				if is_again and not is_over then look() end
 			end
 			local function fail(result)
-				--: is(result, results.Trouble)
+				--: is(result, results.ErrorResult)
 				--: returns()
 				if is_over then return end
-				follower.interrupted(results.why(result))
+				follower.interrupted(results.error_message_from_result(result))
 				is_looking, is_check = false, false
-				tools.wake(function() if not is_over then look() end end, tools.now_ms() + AGAIN_MS)
+				tools.schedule(function() if not is_over then look() end end, tools.now_ms() + AGAIN_MS)
 			end
 			look = function()
 				--: returns()
@@ -794,27 +794,27 @@ local function mailbox_of(options, surroundings)
 							--: is(all, List(Mail))
 							if is_over then return end
 							from = math.max(from, (fresh[#fresh] or 0) + 1)
-							follower.started({ can_have_missed_some = not is_known and not is_first })
-							for _, one in ipairs(all) do if not is_over then follower.heard(one) end end
+							follower.started({ can_have_missed_events = not is_known and not is_first })
+							for _, one in ipairs(all) do if not is_over then follower.on_event(one) end end
 							if not is_over then looked(#all > 0) end
 						end)
 					end)
 				end)
 			end
 			local function hear(happening)
-				--: is(happening, services.Happening)
+				--: is(happening, services.ServiceEvent)
 				--: returns()
-				if happening.is == "away" then follower.interrupted(happening.why)
+				if happening.is == "away" then follower.interrupted(happening.error_message)
 				else look() end
 			end
 			followers[hear] = true
 			kept.hold(true)
 			look()
-			return { stop = function()
+			return { cancel = function()
 				is_over = true
 				followers[hear] = nil
-				tools.wake(check, nil)
-				steps.running.stop()
+				tools.schedule(check, nil)
+				steps.operation.cancel()
 				if next(followers) == nil then kept.hold(false) end
 			end }
 		end,
@@ -854,7 +854,7 @@ local function account(options)
 	local function add(from, given, fail, next_)
 		--: is(from, mails.Person)
 		--: is(given, ToAdd)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ Added }, {}))
 		--: returns(Running)
 		local sent = given.sent
@@ -886,29 +886,29 @@ local function account(options)
 		if before and before.is_for == is_for then return before.mailbox end
 		forget(name, GONE)
 		local function remove(told)
-			--: is(told, results.Told(Nothing))
+			--: is(told, results.ResultCallback(Nothing))
 			--: returns(Running)
 			return imap.delete(own, { mailbox = name }, outcomes.expect(true, told, function()
 				forget(name, GONE)
-				told(results.nothing)
+				told(results.success_without_value)
 			end))
 		end
 		local function rename(to, told)
 			--: is(to, String)
-			--: is(told, results.Told(Mailbox))
+			--: is(told, results.ResultCallback(Mailbox))
 			--: returns(Running)
 			local encoded = new_name(to)
-			if not encoded then return results.later(tools, told, NO_NAME) end
-			local steps = results.steps()
-			steps.now(imap.rename(own, { mailbox = { name, encoded } }, outcomes.expect(true, told, function()
+			if not encoded then return results.deliver_later(tools, told, NO_NAME) end
+			local steps = results.create_operation_sequence()
+			steps.set_current_operation(imap.rename(own, { mailbox = { name, encoded } }, outcomes.expect(true, told, function()
 				forget(name, "the mailbox is now called " .. to)
 				-- Those inside of it have other names now, too.
-				M.list(steps, function(why) told({ is = "unclear", why = "it was renamed, but can't be found: " .. results.why(why) }) end, function()
+				M.list(steps, function(why) told({ is = "unclear", error_message = "it was renamed, but can't be found: " .. results.error_message_from_result(why) }) end, function()
 					local new = known[encoded]
-					if new then told(results.done(new.mailbox)) else told({ is = "unclear", why = "it was renamed, but the server doesn't show it" }) end
+					if new then told(results.success(new.mailbox)) else told({ is = "unclear", error_message = "it was renamed, but the server doesn't show it" }) end
 				end)
 			end)))
-			return steps.running
+			return steps.operation
 		end
 		local from = options.from
 		local mailbox, close = mailbox_of({ tools = tools, connect = options.connect, name = name, close_after_ms = options.close_after_ms }, { is_for = is_for, name_of = function(other) return names[other] end, trash = function() return trash end,
@@ -918,15 +918,15 @@ local function account(options)
 	end
 
 	function M.list(steps, fail, next_)
-		--: is(steps, results.Steps)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(steps, results.OperationSequence)
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ List(Mailbox) }, {}))
 		--: returns()
 		local function ask(returns, refused)
 			--: is(returns, Optional(List(Json)))
-			--: is(refused, Function({ services.Outcome }, {}))
+			--: is(refused, Function({ services.CallOutcome }, {}))
 			--: returns()
-			steps.now(imap.list(own, { ["list-select-opts"] = nil, mailbox = "", ["mbox-or-pat"] = "*", ["list-return-opts"] = returns and { RETURN = returns } or nil }, function(answer, outcome)
+			steps.set_current_operation(imap.list(own, { ["list-select-opts"] = nil, mailbox = "", ["mbox-or-pat"] = "*", ["list-return-opts"] = returns and { RETURN = returns } or nil }, function(answer, outcome)
 				if not answer then return refused(outcome) end
 				local all, found, is_there = {}, {}, {}
 				--: Found = { name = String, is_for = Purpose }
@@ -952,22 +952,22 @@ local function account(options)
 		end
 		-- A server without RFC 6154 refuses that; others say what each is for only if they are asked.
 		ask({ "SPECIAL-USE" }, function(first)
-			if first.is ~= "refused" then return fail(outcomes.trouble(first, false)) end
-			ask(nil, function(outcome) fail(outcomes.trouble(outcome, false)) end)
+			if first.is ~= "refused" then return fail(outcomes.error_result_from_outcome(first, false)) end
+			ask(nil, function(outcome) fail(outcomes.error_result_from_outcome(outcome, false)) end)
 		end)
 	end
 
 	return { list_mailboxes = function(told)
-		--: is(told, results.Told(List(Mailbox)))
-		local steps = results.steps()
-		M.list(steps, told, function(all) told(results.done(all)) end)
-		return steps.running
+		--: is(told, results.ResultCallback(List(Mailbox)))
+		local steps = results.create_operation_sequence()
+		M.list(steps, told, function(all) told(results.success(all)) end)
+		return steps.operation
 	end, add_mailbox = function(name, told)
 		--: is(name, String)
-		--: is(told, results.Told(Mailbox))
+		--: is(told, results.ResultCallback(Mailbox))
 		local encoded = new_name(name)
-		if not encoded then return results.later(tools, told, NO_NAME) end
-		return imap.create(own, { mailbox = encoded }, outcomes.expect(true, told, function() told(results.done(M.mailbox(encoded, "ordinary"))) end))
+		if not encoded then return results.deliver_later(tools, told, NO_NAME) end
+		return imap.create(own, { mailbox = encoded }, outcomes.expect(true, told, function() told(results.success(M.mailbox(encoded, "ordinary"))) end))
 	end }, function()
 		for _, name in ipairs(known_names()) do forget(name, "it was closed") end
 		kept.close("it was closed")

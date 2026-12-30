@@ -61,7 +61,7 @@ function Pool:drop(b)
 	if id then self.conn:destroy(id, 0) end
 	if own then own:free() end
 	if place then
-		if place.card:writer() == place.writer then place.card:gone(place.id) end
+		if place.card:writer() == place.writer then place.card:release_image(place.id) end
 		place.card:give_id(place.id)
 	end
 end
@@ -144,13 +144,13 @@ function Pool:draw_here(b, list, changed, scale)
 	local surface, w, h, px = self.surface, b.w, b.h, b.px
 	if not px then error("the processor can't draw into this buffer", 0) end
 	if not surface or surface.w ~= w or surface.h ~= h then
-		surface = raster.over(self.new, px, w, h)
+		surface = raster.wrap_pixels(self.new, px, w, h)
 		self.surface = surface
 	end
 	surface.px = px
 	for _, other in ipairs(self.list) do region.add_all(other.stale, changed) end
 	if self.takes_time then self:forget_later(b.stale, w, h) end
-	surface.later = self.takes_time and self.later or nil
+	surface.deferred_render_tasks = self.takes_time and self.later or nil
 	frame(surface, list, b.stale, scale, self.glyphs, self.translucent)
 	b.stale = {}
 end
@@ -170,7 +170,7 @@ function Pool:draw_on_card(card, writer, b, list, changed, scale, done)
 		--: is(on, OnCard)
 		self.on, self.surface, self.later, self.fresh = on, nil, {}, {}
 		writer:picture(on.id, w, h)
-		rects = region.within({ { 0, 0, w, h } }, w, h)
+		rects = region.clip_to_size({ { 0, 0, w, h } }, w, h)
 	end
 	if self.takes_time then self:forget_later(rects, w, h) end
 	for _, r in ipairs(rects) do list:draw(writer:start(on.id, w, r[1], r[2], r[3], r[4], self.takes_time and self.later or nil), 0, 0, scale, self.glyphs) end
@@ -180,11 +180,11 @@ function Pool:draw_on_card(card, writer, b, list, changed, scale, done)
 		if place then writer:copy(on.id, place.id, r[1], r[2], r[3] - r[1], r[4] - r[2]) else writer:read(on.id, 0, r[2], w, r[4] - r[2], r[2] * w * 4) end
 	end
 	b.stale = {}
-	card:send(own and own.fd, function(is_done)
+	card:submit_commands(own and own.fd, function(is_done)
 		if self.is_closed then return end
 		if not is_done then
 			self:leave_card()
-			local all = region.within({ { 0, 0, w, h } }, w, h)
+			local all = region.clip_to_size({ { 0, 0, w, h } }, w, h)
 			if place then
 				-- It was lost with the card. The others are removed when the next one is needed.
 				local left = {}
@@ -206,7 +206,7 @@ function Pool:draw_on_card(card, writer, b, list, changed, scale, done)
 		done(id, rects)
 	end)
 	-- In an order of its own: this one is answered, and its picture handed over, before the card begins with that.
-	if writer:prepare() then card:send(nil, function() end) end
+	if writer:prepare() then card:submit_commands(nil, function() end) end
 end
 
 -- Parts that are drawn again request their slow work again if they still need it.
@@ -215,7 +215,7 @@ function Pool:forget_later(rects, w, h)
 	--: is(w, Number); is(h, Number)
 	--: returns()
 	local left = {}
-	--: is(left, List(scaled.Later))
+	--: is(left, List(scaled.DeferredRenderTask))
 	for _, one in ipairs(self.later) do
 		local is_in = false
 		for _, r in ipairs(rects) do
@@ -236,7 +236,7 @@ function Pool:go_on(now_ms)
 	while now_ms() < stop do
 		local one = table.remove(self.later, 1)
 		if not one then return end
-		one.make()
+		one.run()
 		self.fresh[#self.fresh + 1] = { one.x0, one.y0, one.x1, one.y1 }
 	end
 end
@@ -247,7 +247,7 @@ function Pool:leave_card()
 	local on = self.on
 	if not on then return end
 	self.on = nil
-	on.writer:let_go(on.id)
+	on.writer:release_image(on.id)
 	on.card:give_id(on.id)
 end
 
@@ -270,7 +270,7 @@ function Pool:draw(list, changed, w, h, scale, done)
 		for _, r in ipairs(self.fresh) do all[#all + 1] = r end
 		self.fresh = {}
 	end
-	local rects = region.within(all, w, h)
+	local rects = region.clip_to_size(all, w, h)
 	if card and writer then return self:draw_on_card(card, writer, b, list, rects, scale, done) end
 	self:leave_card()
 	self:draw_here(b, list, rects, scale)
@@ -284,7 +284,7 @@ function Pool:close()
 	local on = self.on
 	self:leave_card()
 	-- Release it on the card now, instead of when something else is drawn.
-	if on and on.card:writer() == on.writer then on.card:send(nil, function() end) end
+	if on and on.card:writer() == on.writer then on.card:submit_commands(nil, function() end) end
 end
 --: extends(Pool, pictures.Pictures)
 
@@ -299,7 +299,7 @@ return function(conn, shm, new, shared_memory, glyphs, card, dmabuf, translucent
 	--: is(shared_memory, Function({ Number }, { Optional(SharedMemory), Optional(String) }))
 	local pool = setmetatable({ conn = conn, shm = shm, new = new, shared_memory = shared_memory, glyphs = glyphs, card = card, dmabuf = dmabuf, translucent = translucent, on_release = on_release,
 		list = {}, surface = nil, on = nil, is_closed = false, takes_time = false, later = {}, fresh = {} }, Pool)
-	--: is(pool.later, List(scaled.Later))
+	--: is(pool.later, List(scaled.DeferredRenderTask))
 	--: is(pool.fresh, List(region.Rect))
 	return pool
 end

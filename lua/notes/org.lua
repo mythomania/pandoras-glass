@@ -32,7 +32,7 @@ local M = {}
 --: local Index = keepings.Index
 --: local Placed = keepings.Placed
 --: Habits = { daily_folder = String, daily_name = String, inbox = String }
---: Options = { tools = results.Tools, clock = day_names.Clock, habits = Optional(Habits) }
+--: Options = { event_loop = results.EventLoop, clock = day_names.Clock, file_conventions = Optional(Habits) }
 -- ":NAME: value" or "#+name: value". from_source, to_source: with its end. value_from: where the value begins
 --: Line = { name = String, value = String, from_source = Number, to_source = Number, value_from = Number }
 --: Drawer = { lines = List(Line), from_source = Number, to_source = Number, end_from = Number }
@@ -111,7 +111,7 @@ end
 local function begin_of(content, at)
 	--: is(content, String); is(at, source.BlockPlace)
 	--: returns(Number)
-	return (content:match("^%s*\n()", at.from_source + 1) or at.from_source + 1) - 1
+	return (content:match("^%s*\n()", at.source_start_byte + 1) or at.source_start_byte + 1) - 1
 end
 local function outline_of(read_)
 	--: is(read_, keepings.Read)
@@ -335,7 +335,7 @@ end
 function M.notation(options)
 	--: is(options, Options)
 	--: returns(keepings.Notation)
-	local tools, clock, habits = options.tools, options.clock, options.habits or M.HABITS
+	local tools, clock, habits = options.event_loop, options.clock, options.file_conventions or M.HABITS
 	local names, no_days = day_names.moment(habits.daily_name)
 
 	local function day_at(key)
@@ -387,13 +387,13 @@ function M.notation(options)
 				local line = content:sub(headed.text_to + 1, headed.planned_to)
 				local due_day, hour, minute, more = stamp("DEADLINE", line)
 				local due = nil
-				--: is(due, Optional(tasks.Due))
-				if due_day and hour and minute then due = { is = "time", unix_seconds = clock.from(due_day, hour, minute), zone_name = nil } elseif due_day then due = { is = "day", day = due_day } end
+				--: is(due, Optional(tasks.DueDateOrTime))
+				if due_day and hour and minute then due = { is = "time", unix_seconds = clock.unix_seconds_from_local_time(due_day, hour, minute), zone_name = nil } elseif due_day then due = { is = "day", day = due_day } end
 				local _, _, _, other = stamp("SCHEDULED", line)
 				local over, over_hour, over_minute = stamp("CLOSED", line)
 				local comes_back = (more .. other):find("%+%d") ~= nil
 				local letter = headed.look.priority
-				own.tasks[#own.tasks + 1] = { block = headed.block, title = headed.block.text, due = due, priority = letter and PRIORITIES[letter], labels = headed.look.tag_names, is_done = headed.look.is_done, done_at_unix_seconds = over and clock.from(over, over_hour or 0, over_minute or 0) or nil, comes_back = comes_back, can_finish = not comes_back,
+				own.tasks[#own.tasks + 1] = { block = headed.block, title = headed.block.text, due = due, priority = letter and PRIORITIES[letter], labels = headed.look.tag_names, is_done = headed.look.is_done, done_at_unix_seconds = over and clock.unix_seconds_from_local_time(over, over_hour or 0, over_minute or 0) or nil, comes_back = comes_back, can_finish = not comes_back,
 					from_source = headed.from_source, to_source = headed.planned_to }
 			end
 		end
@@ -421,7 +421,7 @@ function M.notation(options)
 	local function new_id(seed)
 		--: is(seed, String)
 		--: returns(String)
-		local digits = hash.hex(hash.sha1(seed .. clock.now()))
+		local digits = hash.hex(hash.sha1(seed .. clock.now_unix_seconds()))
 		return digits:sub(1, 8) .. "-" .. digits:sub(9, 12) .. "-4" .. digits:sub(14, 16) .. "-8" .. digits:sub(18, 20) .. "-" .. digits:sub(21, 32)
 	end
 
@@ -519,10 +519,10 @@ function M.notation(options)
 				--: returns()
 				for _, block in ipairs(blocks) do
 					local own = read_.reading.blocks_at[block]
-					if own and at and own.from_source < at and at <= own.to_source and own.from_source >= from then best, from = block, own.from_source end
+					if own and at and own.source_start_byte < at and at <= own.source_end_byte and own.source_start_byte >= from then best, from = block, own.source_start_byte end
 					if own and not at and named and not best and begin_of(content, own) >= named - 1 then best = block end
 					local go = look
-					go(documents.inner(block))
+					go(documents.get_child_blocks(block))
 				end
 			end
 			look(read_.document.blocks)
@@ -538,7 +538,7 @@ function M.notation(options)
 		--: returns(Optional(String), Optional(String), Optional(String))
 		local at = read_.reading.blocks_at[block]
 		if not at then return nil, nil, "links can't point to this" end
-		local name = hash.hex(hash.sha1(content .. at.from_source)):sub(1, 8)
+		local name = hash.hex(hash.sha1(content .. at.source_start_byte)):sub(1, 8)
 		if block.is == "heading" then
 			local own = heading_at(read_, block)
 			if not own then return nil, nil, "links can't point to this" end
@@ -550,12 +550,12 @@ function M.notation(options)
 			local said, why = in_drawer(content, drawer, own.put_at, true, "custom_id", "h" .. name)
 			return said and "#h" .. name, said, why
 		end
-		local before = content:sub(begin_of(content, at) + 1, at.to_source):match("^[ \t]*<<([^<>\n]+)>>")
+		local before = content:sub(begin_of(content, at) + 1, at.source_end_byte):match("^[ \t]*<<([^<>\n]+)>>")
 		if before then return before, content, nil end
 		if block.is == "paragraph" then
 			local text_at = read_.reading.texts[block]
-			local first = text_at and text_at.pieces[1]
-			local from, ends = noted.line(content, first and first.from_source or begin_of(content, at))
+			local first = text_at and text_at.source_segments[1]
+			local from, ends = noted.line(content, first and first.source_start_byte or begin_of(content, at))
 			local line = content:sub(from + 1, ends)
 			local before = line:match("^[ \t]*[-+*][ \t]+()") or line:match("^[ \t]*%d+[.)][ \t]+()") or line:match("^[ \t]*()") or 1
 			before = line:match("^%[[ X-]%][ \t]+()", before) or before
@@ -644,8 +644,8 @@ function M.notation(options)
 		if is_taken(index, title, "") then return nil, "there is already a note with this title" end
 		local stem, with_id = title:gsub("[%z\1-\31/\\:*?\"<>|%[%]]", "_"):gsub("^%.", "_"):gsub("%.$", "_"):sub(1, 150), has_ids(index)
 		if with_id and not day then
-			local today, hour, minute = clock.at(clock.now())
-			stem = ("%04d%02d%02d%02d%02d%02d-"):format(today.year, today.month, today.day, hour, minute, clock.now() % 60) .. folded(stem):gsub("[%s%p]+", "_")
+			local today, hour, minute = clock.local_time_from_unix_seconds(clock.now_unix_seconds())
+			stem = ("%04d%02d%02d%02d%02d%02d-"):format(today.year, today.month, today.day, hour, minute, clock.now_unix_seconds() % 60) .. folded(stem):gsub("[%s%p]+", "_")
 		end
 		local others = {}
 		--: is(others, List(property.Property))
@@ -704,9 +704,9 @@ function M.notation(options)
 		local key = paths.join(paths.folder(head.key), title .. ".org")
 		if has_file(index, key, head.key) then return nil, "there is already a note with this name" end
 		return { key = key, content = head.content }, nil
-	end, set = set, add = add, write_blocks = org.written, jot = function(index, text)
-		local blocks, today, hour, minute = noted.blocks_typed(text), clock.at(clock.now())
-		local written = org.written(blocks, function() end)
+	end, set = set, add = add, write_blocks = org.serialize, jot = function(index, text)
+		local blocks, today, hour, minute = noted.blocks_typed(text), clock.local_time_from_unix_seconds(clock.now_unix_seconds())
+		local written = org.serialize(blocks, function() end)
 		local key, has_daily = habits.inbox, false
 		if names then
 			for _, head in ipairs(index.heads) do if head.read.day then has_daily = true end end
@@ -756,7 +756,7 @@ function M.notation(options)
 		if doing.is == "remove" then return content:sub(1, own.from_source) .. content:sub(subtree_to(made, own) + 1), nil
 		elseif doing.is == "finish" then
 			if task.is_done then return content, nil end
-			local today, hour, minute = clock.at(clock.now())
+			local today, hour, minute = clock.local_time_from_unix_seconds(clock.now_unix_seconds())
 			return with_word(planned(content, own, "CLOSED", "[" .. stamped(today, hour, minute) .. "]"), "DONE"), nil
 		elseif doing.is == "reopen" then
 			if not task.is_done then return content, nil end
@@ -770,13 +770,13 @@ function M.notation(options)
 			if due then
 				local day, hour, minute = nil, nil, nil
 				--: is(day, Optional(days.Day)); is(hour, Optional(Number)); is(minute, Optional(Number))
-				if due.is == "day" then day = due.day else day, hour, minute = clock.at(due.unix_seconds) end
+				if due.is == "day" then day = due.day else day, hour, minute = clock.local_time_from_unix_seconds(due.unix_seconds) end
 				if day then content = planned(content, own, "DEADLINE", "<" .. stamped(day, hour, minute) .. ">") end
 			elseif changes.is_without_due then content = planned(content, own, "DEADLINE", nil) end
 			local letter = own.look.priority
 			if priority then letter = LETTERS[priority] elseif changes.is_without_priority then letter = nil end
 			local line = (content:sub(own.from_source + 1, word_at - 1)) .. word .. " " .. (letter and "[#" .. letter .. "] " or "")
-			line = line .. (title and org.written({ { is = "heading", level = 1, text = title, marks = {} } }, function() end):sub(3) or own.raw)
+			line = line .. (title and org.serialize({ { is = "heading", level = 1, text = title, marks = {} } }, function() end):sub(3) or own.raw)
 			local tags = labels or own.look.tag_names
 			if #tags > 0 then line = line .. " :" .. table.concat(tags, ":") .. ":" end
 			return content:sub(1, own.from_source) .. line .. content:sub(own.text_to + 1), nil
@@ -786,13 +786,13 @@ function M.notation(options)
 end
 
 -- unfinished: as in notes.kept
---: Files = { tools = results.Tools, clock = day_names.Clock, name = String, folder = folders.Folder, unfinished = Optional(kept.Unfinished), habits = Optional(Habits) }
+--: Files = { tools = results.EventLoop, clock = day_names.Clock, name = String, folder = folders.Folder, unfinished = Optional(kept.Unfinished), habits = Optional(Habits) }
 function M.open(files, told)
-	--: is(files, Files); is(told, results.Told(notebooks.Notebook))
-	--: returns(results.Running)
+	--: is(files, Files); is(told, results.ResultCallback(notebooks.Notebook))
+	--: returns(results.Operation)
 	local tools = files.tools
-	local keeping = in_folder.keeping({ tools = tools, unix_time = files.clock.now, folder = files.folder, is_note = function(path) return path:find("%.org$") ~= nil end, is_hidden = function(path) return ("/" .. path):find("/%.") ~= nil end, trash = ".trash", files_in = "files" })
-	return results.later(tools, told, results.done(kept({ tools = tools, name = files.name, keeping = keeping, notation = M.notation({ tools = tools, clock = files.clock, habits = files.habits }), unfinished = files.unfinished })))
+	local keeping = in_folder.create_notebook_backend({ tools = tools, unix_time = files.clock.now_unix_seconds, folder = files.folder, is_note = function(path) return path:find("%.org$") ~= nil end, is_hidden = function(path) return ("/" .. path):find("/%.") ~= nil end, trash = ".trash", files_in = "files" })
+	return results.deliver_later(tools, told, results.success(kept({ tools = tools, name = files.name, keeping = keeping, notation = M.notation({ event_loop = tools, clock = files.clock, file_conventions = files.habits }), unfinished = files.unfinished })))
 end
 
 return M

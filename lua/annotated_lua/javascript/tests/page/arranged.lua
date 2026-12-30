@@ -23,8 +23,8 @@ end
 local Child = {}
 Child.__index = Child
 
-function Child:widths() return self.narrow, self.narrow + self.wide end
-function Child:least()
+function Child:measure_intrinsic_widths() return self.narrow, self.narrow + self.wide end
+function Child:get_min_and_empty_width()
 	--: returns(Optional(Number), Number)
 	if self.high % 2 == 0 then return self.narrow, 0 end
 	return nil, 0
@@ -40,7 +40,7 @@ function Child:content()
 	--: returns(Optional(Number))
 	return nil
 end
-function Child:put(x, y)
+function Child:set_position(x, y)
 	--: is(x, Number)
 	--: is(y, Number)
 	--: returns()
@@ -80,29 +80,29 @@ function M.run(seed, count, line)
 			children[#children + 1] = child(roll(40), roll(90) - 1, roll(30), ("%d"):format(i))
 			shares[#shares + 1] = roll(3) - 1
 		end
-		local items = { count = #children, at = function(i) return children[i] or child(1, 1, 1, "?") end }
+		local items = { count = #children, get_child = function(i) return children[i] or child(1, 1, 1, "?") end }
 		--: is(items, elements.Items)
 		local room = { w = roll(300) + roll(7) / 7, h = roll(3) > 1 and roll(200) or nil, rtl = roll(3) == 1 }
-		--: is(room, elements.Room)
+		--: is(room, elements.AvailableSpace)
 		local which = roll(5)
 		local w, h = 0, 0
 		if which == 1 then
-			w, h = arrange.column(roll(9), roll(2) == 1 and shares or nil).place(items, room)
+			w, h = arrange.column(roll(9), roll(2) == 1 and shares or nil).place_children(items, room)
 		elseif which == 2 then
 			local row = arrange.row(roll(9), roll(2) == 1 and shares or nil)
-			local narrow, wide = row.widths(items)
+			local narrow, wide = row.measure_intrinsic_widths(items)
 			said[#said + 1] = shown(narrow) .. "-" .. shown(wide)
-			w, h = row.place(items, room)
+			w, h = row.place_children(items, room)
 		elseif which == 3 then
-			w, h = arrange.behind(roll(9), roll(9)).place(items, room)
+			w, h = arrange.padded_with_background(roll(9), roll(9)).place_children(items, room)
 		elseif which == 4 then
 			w, h = arrange.lines.fill(items, room, roll(8), roll(700) - 350)
 		else
 			local tiles = arrange.grid(roll(4) > 1 and 20 + roll(50) or nil, roll(9) - 1, roll(9), roll(9))
-			local many = { count = 57, at = function(i) return child(20, 20, 20, ("%d"):format(i)) end }
+			local many = { count = 57, get_child = function(i) return child(20, 20, 20, ("%d"):format(i)) end }
 			--: is(many, elements.Items)
 			w, h = tiles.fill(many, room, roll(57), roll(100) - 50)
-			local by = tiles.by
+			local by = tiles.find_item_delta_for_key
 			local key = ({ "left", "right", "up", "down", "page_up", "page_down" })[roll(6)] or "left"
 			local far = by and by(key, room, roll(20), roll(58) - 1, 57)
 			said[#said + 1] = far and shown(far) or "stays"
@@ -110,14 +110,14 @@ function M.run(seed, count, line)
 		local box = { x = roll(200), y = roll(200), w = roll(90), h = roll(20) }
 		--: is(box, controls.Box)
 		local one = child(roll(100), roll(200), roll(150), "group")
-		arrange.below(one, box, room)
-		arrange.beside(one, box, room)
-		arrange.at(roll(50), roll(50))(one, box, room)
+		arrange.place_below(one, box, room)
+		arrange.place_beside(one, box, room)
+		arrange.create_placement_at_point(roll(50), roll(50))(one, box, room)
 
 		local from = roll(1000) / 1001
-		local start, size = bars.thumb(from, math.min(1, from + roll(50) / 100), roll(300), 20)
+		local start, size = bars.compute_thumb_extent(from, math.min(1, from + roll(50) / 100), roll(300), 20)
 		local place = places.new(roll(2) == 1 and { key = nil, index = roll(3), offset = roll(3) - 2 } or nil)
-		local at = place:out()
+		local at = place:get_scroll_anchor()
 		line(table.concat({ ("%d"):format(step), shown(w), shown(h), shown(start), shown(size), place:at_start() and "start" or "on the way",
 			shown(at.index), shown(at.offset), table.concat(said, " ") }, "|"))
 	end

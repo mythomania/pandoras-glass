@@ -58,7 +58,7 @@ function M.begins_json(begins)
 	return false
 end
 
-function M.words(text)
+function M.count_words(text)
 	--: is(text, String)
 	--: returns(Number)
 	local _, count = text:gsub("%S+", "")

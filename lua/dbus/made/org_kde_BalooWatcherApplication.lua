@@ -18,20 +18,20 @@ function writing.as(to, value)
 end
 
 function call.renamedFiles(object, from_, to_, listFiles, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(from_, String)
 	--: is(to_, String)
 	--: is(listFiles, List(String))
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "renamedFiles", signature = "ssas", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "renamedFiles", signature = "ssas", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(from_)
 		to:s(to_)
 		writing.as(to, listFiles)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 return { call = call, NAME = NAME }

@@ -51,8 +51,8 @@ local function copy(tiff, name, at, is_file, leave)
 	if #tags == 0 then return "" end
 	local head, data, next_at = { bytes.write(#tags, 2, tiff.is_little) }, {}, at + 2 + #tags * 12 + 4 --: is(head, List(String)); is(data, List(String))
 	for _, tag in ipairs(tags) do
-		local list, value = inner[tag.number], bytes.part(tiff.bytes, tag.at, tag.size)
-		local begins = bytes.part(tiff.bytes, tag.entry_at, 4)
+		local list, value = inner[tag.number], bytes.read_byte_range(tiff.bytes, tag.at, tag.size)
+		local begins = bytes.read_byte_range(tiff.bytes, tag.entry_at, 4)
 		if list then
 			local made = copy(tiff, list, next_at, is_file, leave)
 			head[#head + 1] = begins:sub(1, 2) .. bytes.write(4, 2, tiff.is_little) .. bytes.write(1, 4, tiff.is_little) .. bytes.write(next_at, 4, tiff.is_little)

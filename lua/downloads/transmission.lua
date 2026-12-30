@@ -11,9 +11,9 @@ local results = require("results")
 local schema = require("net.schema")
 
 --: local Json = json.Json
---: local Running = results.Running
---: local Nothing = results.Nothing
---: Options = { tools = results.Tools, ask = json_rpc.Ask, directory = String, poll_ms = Number }
+--: local Running = results.Operation
+--: local Nothing = results.NoValue
+--: Options = { tools = results.EventLoop, ask = json_rpc.CallMethod, directory = String, poll_ms = Number }
 
 local FIELDS = { is = "list", items = { "name", "status", "error", "error_string", "left_until_done", "size_when_done", "have_valid", "files", "metadata_percent_complete" } }
 --: is(FIELDS, Json)
@@ -30,11 +30,11 @@ local function field(value, name)
 end
 -- For what has an answer in which nothing is of interest.
 local function done(told)
-	--: is(told, results.Told(Nothing))
-	--: returns(results.Told(Json))
+	--: is(told, results.ResultCallback(Nothing))
+	--: returns(results.ResultCallback(Json))
 	return function(result)
 		--: is(result, results.Result(Json))
-		if result.is == "done" then told(results.nothing) else told(result) end
+		if result.is == "done" then told(results.success_without_value) else told(result) end
 	end
 end
 
@@ -56,7 +56,7 @@ return function(options)
 		--: returns(downloads.Download)
 		local ids = { is = "list", items = { id } } --: is(ids, Json)
 		local function read_state(told)
-			--: is(told, results.Told(downloads.State))
+			--: is(told, results.ResultCallback(downloads.State))
 			--: returns(Running)
 			return ask("torrent_get", object({ ids = ids, fields = FIELDS }), false, function(result)
 				if result.is ~= "done" then return told(result) end
@@ -73,37 +73,37 @@ return function(options)
 				local has_failed, why = count(own.error) == 3, schema.text(own.error_string) or ""
 				local state = { is = has_failed and "failed" or is_complete and "complete" or status == 0 and "paused" or (WAITING[status] or not is_known) and "waiting" or "loading", why = why, name = schema.text(own.name) or "",
 					done_bytes = is_known and total - left or 0, total_bytes = is_known and total or nil, is_shared = is_complete and status >= 5, files = files } --: is(state, downloads.State)
-				told(results.done(state))
+				told(results.success(state))
 			end)
 		end
 		local function simple(method, more, told)
 			--: is(method, String)
 			--: is(more, schema.Fields)
-			--: is(told, results.Told(Nothing))
+			--: is(told, results.ResultCallback(Nothing))
 			--: returns(Running)
 			more.ids = ids
 			return ask(method, object(more), true, done(told))
 		end
 		return { read_state = read_state, follow = function(follower) return downloads.following(tools, read_state, options.poll_ms, follower) end, pause = function(told) return simple("torrent_stop", {}, told) end,
 			go_on = function(told) return simple("torrent_start", {}, told) end, remove = function(told)
-				local steps = results.steps()
-				steps.now(read_state(function(state)
+				local steps = results.create_operation_sequence()
+				steps.set_current_operation(read_state(function(state)
 					if state.is ~= "done" then return told(state) end
 					if steps.is_stopped() then return told({ is = "stopped" }) end
-					steps.now(simple("torrent_remove", { delete_local_data = state.value.is ~= "complete" }, told))
+					steps.set_current_operation(simple("torrent_remove", { delete_local_data = state.value.is ~= "complete" }, told))
 				end))
-				return steps.running
+				return steps.operation
 			end }
 	end
 	local function add(fields, told)
 		--: is(fields, schema.Fields)
-		--: is(told, results.Told(downloads.Download))
+		--: is(told, results.ResultCallback(downloads.Download))
 		--: returns(Running)
 		fields.download_dir = options.directory
 		return ask("torrent_add", object(fields), true, function(result)
 			if result.is ~= "done" then return told(result) end
 			local id = schema.text(field(field(result.value, "torrent_added") or field(result.value, "torrent_duplicate"), "hash_string"))
-			if id then told(results.done(download_of(id))) else told(results.failed("it didn't say which one it is")) end
+			if id then told(results.success(download_of(id))) else told(results.failed("it didn't say which one it is")) end
 		end)
 	end
 	return { start = function(address, told) return add({ filename = address }, told) end, start_torrent = function(content, told) return add({ metainfo = hash.base64(content) }, told) end, list = function(told)
@@ -112,7 +112,7 @@ return function(options)
 			local all = {}
 			--: is(all, List(downloads.Download))
 			for _, one in ipairs(schema.items(field(result.value, "torrents")) or {}) do all[#all + 1] = download_of(schema.text(field(one, "hash_string")) or "") end
-			told(results.done(all))
+			told(results.success(all))
 		end)
 	end, limit_speed = function(bytes_per_second, told)
 		-- It counts in thousands of bytes.

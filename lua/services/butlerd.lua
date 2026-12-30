@@ -1017,13 +1017,13 @@ end
 function M.Meta_Authenticate(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Meta_Authenticate_takes)
-	--: is(done, Function({ Optional(Meta_Authenticate_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(Meta_Authenticate_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.secret = M.write_text(arguments.secret)
-	return connection.call("Meta.Authenticate", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("Meta.Authenticate", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_Meta_Authenticate_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -1031,7 +1031,7 @@ end
 function M.Fetch_Caves(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Fetch_Caves_takes)
-	--: is(done, Function({ Optional(Fetch_Caves_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(Fetch_Caves_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
@@ -1050,7 +1050,7 @@ function M.Fetch_Caves(connection, arguments, done, hearing)
 	if v6 ~= nil then own.cursor = M.write_text(v6) end
 	local v7 = arguments.profileId
 	if v7 ~= nil then own.profileId = M.write_number(v7) end
-	return connection.call("Fetch.Caves", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("Fetch.Caves", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_Fetch_Caves_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -1058,7 +1058,7 @@ end
 function M.Fetch_Cave(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Fetch_Cave_takes)
-	--: is(done, Function({ Optional(Fetch_Cave_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(Fetch_Cave_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
@@ -1066,7 +1066,7 @@ function M.Fetch_Cave(connection, arguments, done, hearing)
 	own.caveId = M.write_text(arguments.caveId)
 	local v2 = arguments.profileId
 	if v2 ~= nil then own.profileId = M.write_number(v2) end
-	return connection.call("Fetch.Cave", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("Fetch.Cave", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_Fetch_Cave_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -1074,7 +1074,7 @@ end
 function M.Uninstall_Perform(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Uninstall_Perform_takes)
-	--: is(done, Function({ Optional(Map(String, Json)), services.Outcome }, {}))
+	--: is(done, Function({ Optional(Map(String, Json)), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
@@ -1082,7 +1082,7 @@ function M.Uninstall_Perform(connection, arguments, done, hearing)
 	own.caveId = M.write_text(arguments.caveId)
 	local v2 = arguments.hard
 	if v2 ~= nil then own.hard = M.write_boolean(v2) end
-	return connection.call("Uninstall.Perform", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("Uninstall.Perform", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_Map_of_any(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -1090,7 +1090,7 @@ end
 function M.Install_Locations_Add(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Install_Locations_Add_takes)
-	--: is(done, Function({ Optional(Install_Locations_Add_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(Install_Locations_Add_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
@@ -1098,7 +1098,7 @@ function M.Install_Locations_Add(connection, arguments, done, hearing)
 	local v1 = arguments.id
 	if v1 ~= nil then own.id = M.write_text(v1) end
 	own.path = M.write_text(arguments.path)
-	return connection.call("Install.Locations.Add", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("Install.Locations.Add", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_Install_Locations_Add_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -1106,14 +1106,14 @@ end
 function M.Install_Locations_Scan(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Install_Locations_Scan_takes)
-	--: is(done, Function({ Optional(Install_Locations_Scan_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(Install_Locations_Scan_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	local v1 = arguments.legacyMarketPath
 	if v1 ~= nil then own.legacyMarketPath = M.write_text(v1) end
-	return connection.call("Install.Locations.Scan", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("Install.Locations.Scan", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_Install_Locations_Scan_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
@@ -1121,7 +1121,7 @@ end
 function M.Launch(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Launch_takes)
-	--: is(done, Function({ Optional(Map(String, Json)), services.Outcome }, {}))
+	--: is(done, Function({ Optional(Map(String, Json)), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
@@ -1147,7 +1147,7 @@ function M.Launch(connection, arguments, done, hearing)
 	if v10 ~= nil then own.allowedStrategies = M.write_List_of_text(v10) end
 	local v11 = arguments.defaults
 	if v11 ~= nil then own.defaults = M.write_LaunchDefaults(v11) end
-	return connection.call("Launch", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+	return connection.call("Launch", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_Map_of_any(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end

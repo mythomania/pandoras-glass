@@ -20,24 +20,24 @@ function T.a_reader_is_told_once_of_what_it_read()
 		noted:read("a")
 		return true
 	end
-	changes.reading(reader, read)
-	noted:wrote("b") eq(told, 0, "another key")
-	noted:wrote("a") noted:wrote("a") eq(told, 1, "once")
-	noted:wrote("a") eq(told, 1, "until it has read again")
-	changes.reading(reader, read)
+	changes.track_reads(reader, read)
+	noted:record_change("b") eq(told, 0, "another key")
+	noted:record_change("a") noted:record_change("a") eq(told, 1, "once")
+	noted:record_change("a") eq(told, 1, "until it has read again")
+	changes.track_reads(reader, read)
 	changes.forget(reader)
-	noted:wrote("a") eq(told, 1, "forgotten")
+	noted:record_change("a") eq(told, 1, "forgotten")
 	eq(next(noted.readers), nil, "nothing is left of it")
 end
 
 function T.what_was_written_since()
 	--: returns()
 	local noted = changes.new()
-	noted:wrote("a")
+	noted:record_change("a")
 	local version = noted.version
-	noted:wrote("b") noted:wrote("c")
+	noted:record_change("b") noted:record_change("c")
 	eq(table.concat(noted:since(version) or {}, " "), "b c")
-	for _ = 1, 5000 do noted:wrote("d") end
+	for _ = 1, 5000 do noted:record_change("d") end
 	eq(noted:since(version), nil, "too long ago")
 end
 
@@ -70,7 +70,7 @@ function T.sorted_is_the_same_as_sorting_all_of_it()
 		for _ = 1, ({ 1, 5, 60 })[random(3)] or 1 do
 			local key = "k" .. random(320)
 			words[key] = random(4) > 1 and "Word " .. random(80) or nil
-			noted:wrote(key)
+			noted:record_change(key)
 		end
 		if random(3) == 1 then
 			wanted = ({ "", "word 1", "word 12", "7" })[random(4)] or ""
@@ -106,21 +106,21 @@ function T.what_is_gone_has_the_place_where_it_was()
 		return at .. (there and "" or " gone")
 	end
 	words.b = nil
-	noted:wrote("b")
+	noted:record_change("b")
 	eq(place("b"), "2 gone") eq(index:key_at(wanted, 2), "c")
 	words.d = nil
-	noted:wrote("d")
+	noted:record_change("d")
 	eq(place("d"), "3 gone") eq(index:count(wanted), 2)
 	words.b = "b"
-	noted:wrote("b")
+	noted:record_change("b")
 	eq(place("b"), "2") eq(place("d"), "4 gone")
 	-- What a search leaves out after it was changed was where it was, not where it would be now.
 	words.a, words.b, words.c = "x a", "x b", "x c"
-	noted:wrote("a") noted:wrote("b") noted:wrote("c")
+	noted:record_change("a") noted:record_change("b") noted:record_change("c")
 	wanted = "x"
 	eq(index:count(wanted), 3)
 	words.b = "z"
-	noted:wrote("b")
+	noted:record_change("b")
 	eq(place("b"), "2 gone") eq(index:count(wanted), 2)
 	wanted = "" eq(place("b"), "3")
 end

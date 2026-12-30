@@ -15,12 +15,12 @@ local results = require("results")
 local M = {}
 
 --: What = OneOf("file", "function", "type", "variable", "call", "name", "text", "number", "comment", "condition", "loop", "result", "block", "other")
---: Node = { what = What, called = String, from_byte = Number, to_byte = Number, name = Optional(results.Content(String)), is_wrong = Boolean, nodes = List(Node) }
+--: Node = { node_type = What, called = String, from_byte = Number, to_byte = Number, name = Optional(results.Content(String)), is_wrong = Boolean, nodes = List(Node) }
 --: Problem = { from_byte = Number, to_byte = Number, message = results.Content(String) }
 --: Syntax = { tree = Node, problems = List(Problem) }
---: SyntaxReader = { language_name = String, read = results.ReadOnly(Function({ results.Content(String), results.Told(Syntax) }, { results.Running })) }
+--: SyntaxReader = { language_name = String, read = results.ReadOnly(Function({ results.Content(String), results.ResultCallback(Syntax) }, { results.Operation })) }
 
-function M.at(node, byte)
+function M.find_path_at_byte(node, byte)
 	--: is(node, Node); is(byte, Number)
 	--: returns(List(Node))
 	local path = { node }
@@ -34,7 +34,7 @@ function M.at(node, byte)
 	end
 end
 
-function M.all(node, what)
+function M.list_nodes_of_type(node, what)
 	--: is(node, Node); is(what, What)
 	--: returns(List(Node))
 	local found = {}
@@ -42,7 +42,7 @@ function M.all(node, what)
 	local function look(one)
 		--: is(one, Node)
 		--: returns()
-		if one.what == what then found[#found + 1] = one end
+		if one.node_type == what then found[#found + 1] = one end
 		for _, inner in ipairs(one.nodes) do look(inner) end
 	end
 	look(node)
@@ -52,7 +52,7 @@ end
 function M.is_text(node, byte)
 	--: is(node, Node); is(byte, Number)
 	--: returns(Boolean)
-	for _, one in ipairs(M.at(node, byte)) do if one.what == "text" or one.what == "comment" then return true end end
+	for _, one in ipairs(M.find_path_at_byte(node, byte)) do if one.node_type == "text" or one.node_type == "comment" then return true end end
 	return false
 end
 

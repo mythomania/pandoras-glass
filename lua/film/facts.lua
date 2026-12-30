@@ -698,23 +698,23 @@ function M.of_text(bytes)
 end
 
 function M.of_file(file, told)
-	--: is(file, files.File); is(told, results.Told(Optional(Facts)))
-	--: returns(results.Running)
-	local steps, size, is_over = results.steps(), file.size_bytes, false
+	--: is(file, files.File); is(told, results.ResultCallback(Optional(Facts)))
+	--: returns(results.Operation)
+	local steps, size, is_over = results.create_operation_sequence(), file.size_bytes, false
 	if not size then
-		told(results.done(nil))
-		return steps.running
+		told(results.success(nil))
+		return steps.operation
 	end
 	M.read(size, function(at, count, give)
 		if is_over then return end
-		steps.now(file.read_part({ from_byte = at, count_bytes = count }, function(part)
+		steps.set_current_operation(file.read_part({ from_byte = at, count_bytes = count }, function(part)
 			if part.is == "done" then return give(part.value) end
 			is_over = true
-			if part.is == "failed" then return told(results.done(nil)) end
+			if part.is == "failed" then return told(results.success(nil)) end
 			told(part)
 		end))
-	end, function(found) if not is_over then told(results.done(found)) end end)
-	return steps.running
+	end, function(found) if not is_over then told(results.success(found)) end end)
+	return steps.operation
 end
 
 function M.bits_per_second(facts, size)
@@ -752,15 +752,15 @@ function M.found_by(others)
 	--: is(others, file_finding.ReadProperties)
 	--: returns(file_finding.ReadProperties)
 	local function read(file, name, told)
-		--: is(file, files.File); is(name, Optional(String)); is(told, results.Told(Optional(List(property.Property))))
-		local kind = name and kinds.of(name) or ""
+		--: is(file, files.File); is(name, Optional(String)); is(told, results.ResultCallback(Optional(List(property.Property))))
+		local kind = name and kinds.category_id_from_file_name(name) or ""
 		if kind ~= "video" and kind ~= "audio" then return others.read(file, name, told) end
 		return M.of_file(file, function(read_)
 			-- Without them, the file can still be found by its name.
-			if read_.is == "failed" then return told(results.done(nil)) end
+			if read_.is == "failed" then return told(results.success(nil)) end
 			if read_.is ~= "done" then return told(read_) end
 			local found = read_.value
-			told(results.done(found and M.properties(found, file.size_bytes) or nil))
+			told(results.success(found and M.properties(found, file.size_bytes) or nil))
 		end)
 	end
 	--: is(read, file_finding.ReadPropertiesOf)

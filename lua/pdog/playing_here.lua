@@ -32,37 +32,37 @@ local way = require("pdog.way")
 local M = {}
 
 --: local Json = json.Json
---: local Look = moving_levels.Look
+--: local Look = moving_levels.AudioAnalysis
 --: local Display = moving_levels.Display
 --: Voice = {
 --:   play = Function({}, {}),
 --:   pause = Function({}, {}),
---:   go = Function({ Number, Boolean }, {}),
+--:   seek = Function({ Number, Boolean }, {}),
 --:   set_volume = Function({ Number }, {}),
 --:   close = Function({}, {}),
 --:   is_playing = Function({}, { Boolean }),
---:   is_over = Function({}, { Boolean }),
---:   position = Function({}, { Number }),
+--:   has_playback_ended = Function({}, { Boolean }),
+--:   get_position_seconds = Function({}, { Number }),
 --:   length = Function({}, { Number }),
 --:   problem = Function({}, { Optional(String) }),
---:   look = Function({}, { Optional(Look) }),
+--:   read_audio_analysis = Function({}, { Optional(Look) }),
 --:   peaks = Function({}, { Optional(toolbars.Wave) }),
 --:   about = Optional(Function({}, { Map(String, String) })),
 --: }
 --: Wanted = {
---:   at = Number,
+--:   start_seconds = Number,
 --:   volume = Number,
 --:   speed = Number,
 --: }
 --: Voices = {
 --:   first_volume = Function({}, { Number }),
---:   after = Function({}, { String }),
+--:   get_end_action = Function({}, { String }),
 --:   display = Function({}, { Display }),
---:   show = Function({ String }, {}),
---:   open = Function({ thing.Thing, Wanted, Function({}, {}), Function({ Optional(Voice), String }, {}) }, {}),
+--:   set_visualization_type = Function({ String }, {}),
+--:   open = Function({ thing.Resource, Wanted, Function({}, {}), Function({ Optional(Voice), String }, {}) }, {}),
 --: }
 --: Host = {
---:   thing = Function({ String }, { Optional(thing.Thing) }),
+--:   thing = Function({ String }, { Optional(thing.Resource) }),
 --:   order = Function({}, { list_view.Order }),
 --:   redraw = Function({ String }, {}),
 --:   chosen = Function({}, { List(String) }),
@@ -124,11 +124,11 @@ end
 function M.is_sound(name)
 	--: is(name, String)
 	--: returns(Boolean)
-	return kinds.of(name) == "audio"
+	return kinds.category_id_from_file_name(name) == "audio"
 end
 
 function M.new(around, voices, host, stage)
-	--: is(around, way.Around); is(voices, Voices); is(host, Host); is(stage, one_playing.Stage)
+	--: is(around, way.ViewerContext); is(voices, Voices); is(host, Host); is(stage, one_playing.Stage)
 	--: returns(Playing)
 	local noted, current, is_closed = changes.new(), nil, false --: is(current, Optional(Current)); is(is_closed, Boolean)
 
@@ -136,7 +136,7 @@ function M.new(around, voices, host, stage)
 		--: is(now, Current)
 		--: returns()
 		local write, voice = around.keep_view, now.voice
-		if voice then now.position = voice.is_over() and 0 or voice.position() end
+		if voice then now.position = voice.has_playback_ended() and 0 or voice.get_position_seconds() end
 		if not write then return end
 		local fields = {} --: is(fields, Map(String, Json))
 		for name, one in pairs(now.fields) do fields[name] = one end
@@ -163,7 +163,7 @@ function M.new(around, voices, host, stage)
 		if holder then stage.leave(holder) end
 		if told then told.leave() end
 		if voice then voice.close() end
-		noted:wrote("now")
+		noted:record_change("now")
 		host.redraw(now.key)
 	end
 	local step = nil --: is(step, Optional(Function({ Number }, { Boolean })))
@@ -175,18 +175,18 @@ function M.new(around, voices, host, stage)
 		local problem = voice.problem()
 		if problem then
 			stop()
-			return around.say("Can't play “" .. now.name .. "”: " .. problem .. ".")
+			return around.show_message("Can't play “" .. now.name .. "”: " .. problem .. ".")
 		end
-		local is_over = voice.is_over()
-		local said = ("%s %s %d %d"):format(tostring((voice.is_playing())), tostring(is_over), floor(voice.position() * 4), floor(voice.length()))
+		local is_over = voice.has_playback_ended()
+		local said = ("%s %s %d %d"):format(tostring((voice.is_playing())), tostring(is_over), floor(voice.get_position_seconds() * 4), floor(voice.length()))
 		if said == now.said then return end
 		local was_over = now.said:find("^%a+ true") ~= nil
 		now.said = said
-		noted:wrote("now")
+		noted:record_change("now")
 		host.redraw(now.key)
 		tell(now, false)
 		if is_over and not was_over then
-			local after = voices.after()
+			local after = voices.get_end_action()
 			if after == "repeat" then return voice.play() end
 			if after == "next" and step and step(1) then return end
 			now.is_ended = true
@@ -205,7 +205,7 @@ function M.new(around, voices, host, stage)
 		if not one or is_closed then return end
 		stop()
 		local keep_before = around.kept_view
-		local before = keep_before and keep_before(one.at) or nil
+		local before = keep_before and keep_before(one.address) or nil
 		local fields = type(before) == "table" and before.is == "object" and before.fields or {} --: is(fields, Map(String, Json))
 		local function number(name, least, most, usual)
 			--: is(name, String); is(least, Number); is(most, Number); is(usual, Number)
@@ -213,25 +213,25 @@ function M.new(around, voices, host, stage)
 			local n = fields[name]
 			return type(n) == "number" and n >= least and n <= most and n or usual
 		end
-		local now = { key = key, at = one.at, name = one.name, fields = fields, position = number("at", 0, math.huge, 0), volume = number("volume", 0, 1, voices.first_volume()), is_muted = fields.is_muted == true,
+		local now = { key = key, at = one.address, name = one.name, fields = fields, position = number("at", 0, math.huge, 0), volume = number("volume", 0, 1, voices.first_volume()), is_muted = fields.is_muted == true,
 			speed = number("speed", 0.25, 4, 1), voice = nil, dragged = nil, is_wanted = true, is_ended = false, said = "", kept_ms = around.now_ms(), holder = nil, told = nil } --: is(now, Current)
-		local holder = { at = one.at, state = function()
+		local holder = { at = one.address, state = function()
 			local voice = now.voice
 			local position, is_playing = now.position, now.is_wanted
-			if voice then position, is_playing = voice.is_over() and 0 or voice.position(), voice.is_playing() end
+			if voice then position, is_playing = voice.has_playback_ended() and 0 or voice.get_position_seconds(), voice.is_playing() end
 			return { position = position, volume = now.volume, is_muted = now.is_muted, speed = now.speed, is_playing = is_playing }
 		end, stop = stop, look = function()
 			local voice = now.voice
-			return voice and voice.look() or nil
+			return voice and voice.read_audio_analysis() or nil
 		end } --: is(holder, one_playing.Holder)
 		now.holder = holder
 		current = now
 		stage.begin(holder)
 		local remote = remote_of
 		now.told = remote and stage.announce(remote(now, holder)) or nil
-		noted:wrote("now")
+		noted:record_change("now")
 		host.redraw(key)
-		voices.open(one, { at = now.position, volume = now.is_muted and 0 or now.volume, speed = now.speed }, hear, function(voice, why)
+		voices.open(one, { start_seconds = now.position, volume = now.is_muted and 0 or now.volume, speed = now.speed }, hear, function(voice, why)
 			if current ~= now then
 				if voice then voice.close() end
 				return
@@ -240,9 +240,9 @@ function M.new(around, voices, host, stage)
 				current = nil
 				local told = now.told
 				if told then told.leave() end
-				noted:wrote("now")
+				noted:record_change("now")
 				host.redraw(key)
-				return around.say("Can't play “" .. now.name .. "”: " .. why .. ".")
+				return around.show_message("Can't play “" .. now.name .. "”: " .. why .. ".")
 			end
 			now.voice = voice
 			if now.is_wanted then voice.play() end
@@ -264,7 +264,7 @@ function M.new(around, voices, host, stage)
 			now.is_ended = false
 			voice.play()
 		end
-		noted:wrote("now")
+		noted:record_change("now")
 		host.redraw(key)
 		tell(now, false)
 	end
@@ -303,7 +303,7 @@ function M.new(around, voices, host, stage)
 		now.volume, now.is_muted = max(0, min(1, to)), false
 		local voice = now.voice
 		if voice then voice.set_volume(now.volume) end
-		noted:wrote("now")
+		noted:record_change("now")
 		tell(now, false)
 		if is_final then keep(now) end
 	end
@@ -313,24 +313,24 @@ function M.new(around, voices, host, stage)
 		now.is_muted = not now.is_muted
 		local voice = now.voice
 		if voice then voice.set_volume(now.is_muted and 0 or now.volume) end
-		noted:wrote("now")
+		noted:record_change("now")
 		tell(now, false)
 		keep(now)
 	end
 
-	local moving = moving_levels.new({ timers = around.timers, now_ms = around.now_ms, display = voices.display, look = function()
+	local moving = moving_levels.new({ timers = around.timers, now_ms = around.now_ms, display = voices.display, read_audio_analysis = function()
 		local now = current
 		local voice = now and now.voice
-		return voice and voice.look() or nil
+		return voice and voice.read_audio_analysis() or nil
 	end, sounds = function()
 		local now = current
 		return now ~= nil and is_playing(now)
-	end, changed = function() noted:wrote("levels") end })
+	end, on_values_changed = function() noted:record_change("levels") end })
 	local function show_next()
-		local after = moving_levels.next_kind(voices.display().kind)
-		voices.show(after)
-		noted:wrote("now")
-		around.say("Visualization: " .. (moving_levels.NAMES[after] or after))
+		local after = moving_levels.next_kind(voices.display().visualization_type)
+		voices.set_visualization_type(after)
+		noted:record_change("now")
+		around.show_message("Visualization: " .. (moving_levels.NAMES[after] or after))
 	end
 
 	local function label(id)
@@ -349,14 +349,14 @@ function M.new(around, voices, host, stage)
 		--: is(id, String); is(sign, String); is(text, String); is(least, Optional(Number))
 		--: returns(toolbars.Button)
 		local key = around.key(id)
-		local new = { is = "button", id = id, sign = sign, label = key and text .. " (" .. key .. ")" or text, least = least } --: is(new, toolbars.Button)
+		local new = { is = "button", id = id, sign = sign, label = key and text .. " (" .. key .. ")" or text, min_toolbar_width_px = least } --: is(new, toolbars.Button)
 		return new
 	end
 	local function position(now)
 		--: is(now, Current)
 		--: returns(Number)
 		local voice = now.voice
-		return now.dragged or now.is_ended and 0 or voice and voice.position() or now.position
+		return now.dragged or now.is_ended and 0 or voice and voice.get_position_seconds() or now.position
 	end
 	local function length(now)
 		--: is(now, Current)
@@ -373,9 +373,9 @@ function M.new(around, voices, host, stage)
 		now.dragged = is_dragged and at or nil
 		if not is_dragged then
 			now.is_ended = false
-			voice.go(at, false)
+			voice.seek(at, false)
 		end
-		noted:wrote("now")
+		noted:record_change("now")
 		host.redraw(now.key)
 		if not is_dragged then
 			keep(now)
@@ -404,7 +404,7 @@ function M.new(around, voices, host, stage)
 	end
 	-- Where the file is, for what draws it for each frame (ui.toolbar's `live`): while it plays, "position" is written for the screen's next frame, or as much later
 	-- as it takes to move by a FINEST of the whole.
-	local next_frame = each_frame.new(around.timers, function() noted:wrote("position") end)
+	local next_frame = each_frame.new(around.timers, function() noted:record_change("position") end)
 	local function share_now()
 		--: returns(Number)
 		noted:read("now")
@@ -431,7 +431,7 @@ function M.new(around, voices, host, stage)
 		local voice = current and current.voice
 		return voice and voice.peaks() or nil
 	end } --: is(timeline, toolbars.Slider)
-	local volume = { is = "slider", id = "volume", label = "Volume", wide = 72, value = function()
+	local volume = { is = "slider", id = "volume", label = "Volume", width_px = 72, value = function()
 		local now = current
 		return now and not now.is_muted and now.volume or 0
 	end, text = function()
@@ -440,7 +440,7 @@ function M.new(around, voices, host, stage)
 	end, set = function(value, is_dragged)
 		local now = current
 		if now then set_volume(now, value, not is_dragged) end
-	end, tip = function(value) return { text = percent(value), picture = nil } end, least = 330 } --: is(volume, toolbars.Slider)
+	end, tip = function(value) return { text = percent(value), picture = nil } end, min_toolbar_width_px = 330 } --: is(volume, toolbars.Slider)
 	-- Only what draws them reads "levels" (ui.toolbar's `levels`), so nothing else is made anew with them.
 	local function levels_now()
 		-- "now": after a pause nothing moves, until it plays again.
@@ -448,7 +448,7 @@ function M.new(around, voices, host, stage)
 		noted:read("levels")
 		return moving.values()
 	end
-	local bar = { id = "player", label = "Player", is_idle_hidden = function() return false end, parts = function()
+	local bar = { id = "player", label = "Player", is_idle_hidden = function() return false end, list_items = function()
 		noted:read("now")
 		local now = current
 		if not now then return {} end
@@ -457,11 +457,11 @@ function M.new(around, voices, host, stage)
 			button("next_audio", "step_forward", around.label("next_audio"), 440), timeline,
 			{ is = "text", id = "time", text = clock(position(now)) .. " / " .. whole, widest = whole:gsub("%d", "0") .. " / " .. whole:gsub("%d", "0") },
 			button("mute", (now.is_muted or now.volume == 0) and "no_sound" or "sound", now.is_muted and "Unmute" or around.label("mute"), nil), volume,
-			{ is = "text", id = "name", text = now.name, widest = now.name, least = 640 }, button("close_player", "close", around.label("close_player"), nil) } --: is(out, List(toolbars.Part))
+			{ is = "text", id = "name", text = now.name, widest = now.name, min_toolbar_width_px = 640 }, button("close_player", "close", around.label("close_player"), nil) } --: is(out, List(toolbars.ToolbarItem))
 		-- A click on what moves plays or pauses, as in the file's own window; the button beside it goes to the next kind, also from none.
-		local kind = voices.display().kind
+		local kind = voices.display().visualization_type
 		if kind ~= "none" then
-			table.insert(out, #out - 1, { is = "levels", id = "levels", action = "play_pause", label = is_playing(now) and "Pause" or "Play", kind = kind, wide = WIDE, values = levels_now, least = 600 })
+			table.insert(out, #out - 1, { is = "levels", id = "levels", action = "play_pause", label = is_playing(now) and "Pause" or "Play", visualization_type = kind, width_px = WIDE, values = levels_now, min_toolbar_width_px = 600 })
 		end
 		table.insert(out, #out - 1, button("next_visualization", "levels", around.label("next_visualization"), 560))
 		return out
@@ -473,7 +473,7 @@ function M.new(around, voices, host, stage)
 		local function add(id, run)
 			--: is(id, String); is(run, Function({}, {}))
 			--: returns()
-			out[#out + 1] = { id = id, needs = {}, run = function(_, context)
+			out[#out + 1] = { id = id, required_parameters = {}, run = function(_, context)
 				run()
 				context.finish()
 			end }
@@ -484,8 +484,8 @@ function M.new(around, voices, host, stage)
 		add("mute", mute)
 		add("close_player", stop)
 		add("next_visualization", show_next)
-		add("previous_audio", function() if step and not step(-1) then around.say("No previous audio file") end end)
-		add("next_audio", function() if step and not step(1) then around.say("No next audio file") end end)
+		add("previous_audio", function() if step and not step(-1) then around.show_message("No previous audio file") end end)
+		add("next_audio", function() if step and not step(1) then around.show_message("No next audio file") end end)
 		return out
 	end
 

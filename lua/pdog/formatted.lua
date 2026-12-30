@@ -8,7 +8,7 @@ local M = {}
 local ENDINGS = { md = "markdown", markdown = "markdown", mdown = "markdown", mkd = "markdown", mkdn = "markdown", html = "html", htm = "html", xhtml = "html", org = "org", docx = "docx", docm = "docx", epub = "epub", odt = "odt", ott = "odt" } --: is(ENDINGS, Map(String, String))
 M.PACKED = { docx = true, epub = true, odt = true, character_card = true, sillytavern_chat = true } --: is(M.PACKED, Set(String))
 
-function M.of(name)
+function M.format_from_file_name(name)
 	--: is(name, String)
 	--: returns(Optional(String))
 	local ending = name:match("%.([^.]+)$")

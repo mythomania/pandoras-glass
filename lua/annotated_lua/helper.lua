@@ -1,7 +1,7 @@
 -- The checker as a Helper of lua/writing/helper.lua: errors, types, where a name comes from and where it is used, for the Lua files of a folder with the
 -- texts that are open. What it says of a text is what a new check of the same texts says.
 --
--- helper(outside, { tools, read, list }) -> helper, texts. outside: of starting.lua. tools: { now_ms, wake } of lua/results.lua. read, list: as in texts.lua
+-- helper(outside, { tools, read, list }) -> helper, texts. outside: of starting.lua. tools: { now_ms, schedule } of lua/results.lua. read, list: as in texts.lua
 --   texts: of texts.lua. texts.was_changed has to be called when others change files of the folder: the answers are about what they were until then
 --
 -- What it does after a change: every answer is from a checker over the store that check.lua also uses (kept.lua), so a file is only walked if it can have
@@ -82,7 +82,7 @@ return function(outside, options)
 	local function wake()
 		if not is_awake then
 			is_awake = true
-			tools.wake(step, tools.now_ms())
+			tools.schedule(step, tools.now_ms())
 		end
 	end
 	local function begin(job)
@@ -137,7 +137,7 @@ return function(outside, options)
 		local job = { body = body, told = told }
 		table.insert(queues[level], job)
 		wake()
-		return { stop = function()
+		return { cancel = function()
 			if job.is_over then
 				return
 			end
@@ -148,7 +148,7 @@ return function(outside, options)
 					break
 				end
 			end
-			tools.wake(function()
+			tools.schedule(function()
 				told({ is = "stopped" })
 			end, tools.now_ms())
 		end }
@@ -407,7 +407,7 @@ return function(outside, options)
 			message[#message + 1] = "help: " .. one.help
 		end
 		local from = math.min(one.from, #text + 1)
-		return { from_byte = from - 1, to_byte = math.max(from - 1, math.min(one.to, #text)), kind = "mistake", message = table.concat(message, "\n"),
+		return { from_byte = from - 1, to_byte = math.max(from - 1, math.min(one.to, #text)), diagnostic_severity = "mistake", message = table.concat(message, "\n"),
 			related_places = #related > 0 and related or nil, list_fixes = function(told)
 				local fixes = {}
 				if one.fix then
@@ -417,7 +417,7 @@ return function(outside, options)
 					end
 					fixes[1] = { title = one.fix.title, changes = changes }
 				end
-				return results.later(tools, told, results.done(fixes))
+				return results.deliver_later(tools, told, results.success(fixes))
 			end }
 	end
 
@@ -478,9 +478,9 @@ return function(outside, options)
 	-- For a place without origins: an empty list would say that there is no such place, which is only true if there is no name.
 	local function none_for(path, naming, one, still)
 		if not naming or still then
-			return { is = "not now", why = path .. " can't be read as it is now, and nothing certain is known about this place", again_in_ms = nil }
+			return { is = "not now", error_message = path .. " can't be read as it is now, and nothing certain is known about this place", again_in_ms = nil }
 		end
-		return one and results.failed("nobody knows where '" .. one.name .. "' comes from") or results.done({})
+		return one and results.failed("nobody knows where '" .. one.name .. "' comes from") or results.success({})
 	end
 	local function find_definitions(path, at_byte)
 		local naming, one, still = name_at(ASKED, path, at_byte)
@@ -498,7 +498,7 @@ return function(outside, options)
 			end
 			places[#places + 1] = place_of(origin.path, from, to)
 		end
-		return results.done(places)
+		return results.success(places)
 	end
 
 	-- Uses --------------------------------------------------------------------------------------------------------------
@@ -680,7 +680,7 @@ return function(outside, options)
 			is_own = is_own and not (parts and parts.by_from[origin.from])
 		end
 		if still and wanted[path] and not is_own then
-			return { is = "not now", why = path .. " can't be read as it is now, so nobody knows what others use of it", again_in_ms = nil }
+			return { is = "not now", error_message = path .. " can't be read as it is now, so nobody knows what others use of it", again_in_ms = nil }
 		end
 		local name = one.name
 		local function look_in(other)
@@ -717,7 +717,7 @@ return function(outside, options)
 		for _, other in ipairs(is_own and { path } or texts.paths()) do
 			local why = not is_foreign(other) and look_in(other) or nil
 			if why then
-				return { is = "not now", why = why, again_in_ms = nil }
+				return { is = "not now", error_message = why, again_in_ms = nil }
 			end
 		end
 		table.sort(places, function(a, b)
@@ -726,7 +726,7 @@ return function(outside, options)
 			end
 			return a.from_byte < b.from_byte
 		end)
-		return results.done(places)
+		return results.success(places)
 	end
 
 	-- The interface -----------------------------------------------------------------------------------------------------
@@ -735,7 +735,7 @@ return function(outside, options)
 	local is_closed = false
 	local open_text
 	local function later(told, result)
-		return results.later(tools, told, result)
+		return results.deliver_later(tools, told, result)
 	end
 	local CHANGED = results.failed("this text was changed or closed since")
 
@@ -762,7 +762,7 @@ return function(outside, options)
 			end
 			current = path
 			texts.open(path, new)
-			return later(told, results.done(open_text(path, new)))
+			return later(told, results.success(open_text(path, new)))
 		end
 		own = { name = path, content = content, list_problems = function(told)
 			return ask(path == current and ASKED or PROBLEMS, told, function()
@@ -772,7 +772,7 @@ return function(outside, options)
 				for index, one in ipairs(list) do
 					all[index] = told_problem(path, one)
 				end
-				return results.done(all)
+				return results.success(all)
 			end)
 		end, change = change, edit = function(edits, told)
 			local changes = {}
@@ -789,7 +789,7 @@ return function(outside, options)
 				opened[path], problems[path], parsed[path] = nil, nil, nil
 				texts.close(path)
 			end
-			return later(told, results.nothing)
+			return later(told, results.success_without_value)
 		end, find_definitions = function(at_byte, told)
 			return ask(ASKED, told, function()
 				return find_definitions(path, at_byte)
@@ -800,7 +800,7 @@ return function(outside, options)
 			end)
 		end, explain = function(at_byte, told)
 			return ask(ASKED, told, function()
-				return results.done(explain(path, at_byte))
+				return results.success(explain(path, at_byte))
 			end)
 		end }
 		opened[path] = own
@@ -817,13 +817,13 @@ return function(outside, options)
 		end
 		texts.open(new.name, new.content)
 		current = new.name
-		return later(told, results.done(open_text(new.name, new.content)))
+		return later(told, results.success(open_text(new.name, new.content)))
 	end, close = function(told)
 		is_closed = true
 		for path in pairs(opened) do
 			texts.close(path)
 		end
 		opened, problems, parsed, views, sessions = {}, {}, {}, {}, {}
-		return later(told, results.nothing)
+		return later(told, results.success_without_value)
 	end }, texts
 end

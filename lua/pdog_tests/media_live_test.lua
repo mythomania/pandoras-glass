@@ -77,7 +77,7 @@ function CHECKS.is_kept(world, of)
 	local source = of(100)
 	local progressed = false
 	local both = world.value(function(told)
-		local keeping = live.keep({ tools = world.tools, memory = memory }, source, { seconds = 60, bytes = 2 ^ 28 }, told)
+		local keeping = live.record_to_memory({ tools = world.tools, memory = memory }, source, { seconds = 60, bytes = 2 ^ 28 }, told)
 		keeping.follow_progress(function(progress)
 			if progress.done >= 1 and not progressed then
 				progressed = true
@@ -95,9 +95,9 @@ function CHECKS.is_kept(world, of)
 	local image = world.value(function(told) return painting.paint({ tools = world.tools, memory = memory, painter = painter(world) }, { picture = film.picture, scale = 1, at_seconds = 0.5 }, told) end)
 	near(image.values:get(0) / 65535, 1, 0.02)
 	-- Only as much as there's room for.
-	both = world.value(function(told) return live.keep({ tools = world.tools, memory = memory }, source, { seconds = 60, bytes = 50000 }, told) end)
+	both = world.value(function(told) return live.record_to_memory({ tools = world.tools, memory = memory }, source, { seconds = 60, bytes = 50000 }, told) end)
 	eq(both.losses[1].why, "there's no more room for it")
-	both = world.value(function(told) return live.keep({ tools = world.tools, memory = memory }, source, { seconds = 0.5, bytes = 2 ^ 28 }, told) end)
+	both = world.value(function(told) return live.record_to_memory({ tools = world.tools, memory = memory }, source, { seconds = 0.5, bytes = 2 ^ 28 }, told) end)
 	near(both.value.seconds, 0.5, 1e-6)
 	eq(#both.losses <= 1, true)
 end

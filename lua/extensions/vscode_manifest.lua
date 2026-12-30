@@ -34,8 +34,8 @@ local M = {}
 --:   claimed_homepage = Optional(String),
 --:   claimed_repository = Optional(String),
 --:   has_code = Boolean,
---:   can_do = List(String),
---:   begins_when = List(String),
+--:   capability_descriptions = List(String),
+--:   activation_descriptions = List(String),
 --:   contributions = List(Contribution),
 --:   needed_ids = List(String),
 --:   brought_ids = List(String),
@@ -84,7 +84,7 @@ function M.read(text, translations)
 	local function parsed(written)
 		--: is(written, String)
 		--: returns(Optional(Json), Optional(String))
-		written = texts.after(written, "\239\187\191") or written
+		written = texts.strip_prefix(written, "\239\187\191") or written
 		if not json.is_utf8(written) then return nil, "it isn't UTF-8" end
 		return json.read(written)
 	end
@@ -103,7 +103,7 @@ function M.read(text, translations)
 		local full = type(found) == "string" and found or type(message) == "string" and message or value
 		local line = full:gsub("%c+", " "):match("^%s*(.-)%s*$") or ""
 		if line == "" then return nil end
-		local short = texts.first(line, LONGEST)
+		local short = texts.first_characters(line, LONGEST)
 		return short == line and line or short .. "…"
 	end
 	local function ids(value)
@@ -275,7 +275,7 @@ function M.read(text, translations)
 
 	local manifest = { claimed_id = publisher .. "." .. called, claimed_name = said(own.displayName) or called, claimed_publisher = publisher, claimed_version = said(version) or version, claimed_about = said(own.description),
 		made_for = said(fields_of(own.engines).vscode), claimed_license = said(own.license), claimed_homepage = said(own.homepage), claimed_repository = said(repository) or said(fields_of(repository).url), has_code = has_code,
-		can_do = can, begins_when = starts, contributions = adds, needed_ids = needs, brought_ids = brings } --: is(manifest, ExtensionManifest)
+		capability_descriptions = can, activation_descriptions = starts, contributions = adds, needed_ids = needs, brought_ids = brings } --: is(manifest, ExtensionManifest)
 	return manifest, nil
 end
 

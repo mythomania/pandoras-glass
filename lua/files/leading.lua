@@ -12,7 +12,7 @@ local M = {}
 -- As Linux has it, for links that lead to themselves.
 local MOST_LINKS = 40
 
-function M.places(files, path)
+function M.list_links_and_target(files, path)
 	--: is(files, Files); is(path, String)
 	--: returns(List(Place))
 	local out, rest, at, count = {}, {}, "", 0 --: is(out, List(Place)); is(rest, List(String))
@@ -45,10 +45,10 @@ function M.places(files, path)
 end
 
 --: Watched = { directory = String, name = String, is_above = Boolean }
---: WatchedFiles = { is_link = Function({ String }, { Boolean }), read_link = Function({ String }, { Optional(String), Optional(String) }), can_write = Function({ String }, { Boolean }), kind = Function({ String }, { Optional(String) }) }
+--: WatchedFiles = { is_link = Function({ String }, { Boolean }), read_link = Function({ String }, { Optional(String), Optional(String) }), can_write = Function({ String }, { Boolean }), find_file_type = Function({ String }, { Optional(String) }) }
 --: extends(WatchedFiles, Files)
 
-function M.watched(files, path)
+function M.list_watch_locations(files, path)
 	--: is(files, WatchedFiles); is(path, String)
 	--: returns(List(Watched))
 	local out, known = {}, {} --: is(out, List(Watched)); is(known, Set(String))
@@ -56,18 +56,18 @@ function M.watched(files, path)
 		--: is(directory, String); is(name, String); is(is_above, Boolean)
 		--: returns()
 		local key = directory .. "\0" .. name
-		if known[key] or files.kind(directory) ~= "dir" then return end
+		if known[key] or files.find_file_type(directory) ~= "dir" then return end
 		known[key] = true
 		out[#out + 1] = { directory = directory, name = name, is_above = is_above }
 	end
-	for _, place in ipairs(M.places(files, path)) do
+	for _, place in ipairs(M.list_links_and_target(files, path)) do
 		add(place.directory, place.name, false)
 		local at = place.directory
 		while at ~= "/" do
 			local above, name = at:match("^(.*)/([^/]+)$")
 			if not above or not name then break end
 			if above == "" then above = "/" end
-			if files.kind(at) == "dir" and not files.can_write(above) then break end
+			if files.find_file_type(at) == "dir" and not files.can_write(above) then break end
 			add(above, name, true)
 			at = above
 		end

@@ -13,9 +13,9 @@ local stores = require("things.store")
 --: Options = {
 --:   store = stores.Store,
 --: }
---: Kinds = {
---:   of = Function({ String }, { Optional(property_kind.Kind) }),
---:   text_of = Function({ String }, { Optional(String) }),
+--: PropertyTypeStore = {
+--:   find_property_type = Function({ String }, { Optional(property_kind.PropertyType) }),
+--:   find_property_type_text = Function({ String }, { Optional(String) }),
 --:   names = Function({}, { List(String) }),
 --:   declare = Function({ String, Optional(String), Function({ Optional(String) }, {}) }, {}),
 --: }
@@ -27,10 +27,10 @@ return function(o)
 	local store = o.store
 	-- The names of all that are declared, with a line break after each: one thing to read instead of a search for each list that is opened.
 	local all = store.named(ALL)
-	local things, read = {}, {} --: is(things, Map(String, stores.Thing)); is(read, Map(String, property_kind.Kind))
+	local things, read = {}, {} --: is(things, Map(String, stores.StoredObject)); is(read, Map(String, property_kind.PropertyType))
 	local function thing_of(name)
 		--: is(name, String)
-		--: returns(stores.Thing)
+		--: returns(stores.StoredObject)
 		local own = things[name] or store.named(KIND .. "\0" .. name)
 		things[name] = own
 		return own
@@ -48,15 +48,15 @@ return function(o)
 		table.sort(out)
 		return out
 	end
-	local own = { of = function(name)
+	local own = { find_property_type = function(name)
 		local text = text_of(name)
 		if not text then return nil end
 		local kind = read[text] or property_kind.read(text)
 		if kind then read[text] = kind end
 		return kind
-	end, text_of = text_of, names = names, declare = function(name, text, ended)
+	end, find_property_type_text = text_of, names = names, declare = function(name, text, ended)
 		if name == "" or name:find("\n", 1, true) then return ended("a property's name is one line") end
-		local kind, why = nil, nil --: is(kind, Optional(property_kind.Kind)); is(why, Optional(String))
+		local kind, why = nil, nil --: is(kind, Optional(property_kind.PropertyType)); is(why, Optional(String))
 		if text then kind, why = property_kind.read(text) end
 		if text and not kind then return ended(why or "not a type") end
 		local written = kind and property_kind.write(kind) or nil
@@ -70,6 +70,6 @@ return function(o)
 			thing.set("type", written)
 			all.set("names", table.concat(now, "\n"))
 		end, function(trouble) ended(trouble) end) then ended(nil) end
-	end } --: is(own, Kinds)
+	end } --: is(own, PropertyTypeStore)
 	return own
 end

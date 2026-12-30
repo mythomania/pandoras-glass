@@ -33,7 +33,7 @@ local tables_of = require("font.tables")
 local woff = require("font.woff")
 local woff2 = require("font.woff2")
 
---: System = { film = Optional(child.Film), readable = List(child.Readable), place = child.Place, memory = memories.Memory, now_ms = Function({}, { Number }), libraries = { harfbuzz = c_harfbuzz.Library } }
+--: System = { film = Optional(child.Film), readable = List(child.Readable), place = child.SharedMemoryWriter, memory = memories.Memory, now_ms = Function({}, { Number }), libraries = { harfbuzz = c_harfbuzz.Library } }
 -- list: of the face with these axes and features, made when it's needed. tables: of the file. ranges: its characters, count: how many. given: the glyphs whose outlines were written
 --: Own = { index = Number, tables = font_file.Tables, face = fonts.Face, list = Optional(fonts.FontList), ranges = List(Number), count = Number, given = Set(Number) }
 --: local Json = json.Json
@@ -77,7 +77,7 @@ function Film:bytes(from, count)
 	local wanted, got = math.max(0, math.min(count, self.count - from)), 0
 	local room = self.memory.Bytes(wanted)
 	while got < wanted do
-		local more = self.film.read(from + got, room:part(got, wanted - got))
+		local more = self.film.read(from + got, room:subarray(got, wanted - got))
 		if not more or more == 0 then break end
 		got = got + more
 	end
@@ -106,7 +106,7 @@ local function work(sys)
 
 
 	local function new_fonts()
-		return fonts({ hb = hb, files = { open = function() return file, nil end }, locale = "en", system = nil, home = nil })
+		return fonts({ hb = hb, files = { open = function() return file, nil end }, locale = "en", system = nil, home_folder_path = nil })
 	end
 
 	local function write(numbers)
@@ -114,7 +114,7 @@ local function work(sys)
 		--: returns()
 		local room = memory.Doubles(math.max(1, #numbers))
 		for i, value in ipairs(numbers) do room:set(i - 1, value) end
-		if #numbers > 0 and not place.write(0, room:part(0, #numbers):bytes()) then error("the shared memory can't be written", 0) end
+		if #numbers > 0 and not place.write(0, room:subarray(0, #numbers):bytes()) then error("the shared memory can't be written", 0) end
 	end
 
 	local function now()
@@ -133,7 +133,7 @@ local function work(sys)
 		local face = made.face(NAME, one.index, next(axes) and axes or nil, nil, next(features) and features or nil)
 		if not face then error("the face can't be read", 0) end
 		one.face = face
-		local list = made.list({ face }, { system = false, primary = nil, last = nil, weight = nil, own = nil, families = nil })
+		local list = made.list({ face }, { system = false, primary = nil, last_resort_face = nil, weight = nil, user_selected_faces = nil, families = nil })
 		one.list = list
 		return list
 	end
@@ -188,10 +188,10 @@ local function work(sys)
 			if value then out[key] = text(value) end
 		end
 		local there = file and file:size() or 0
-		for _, table_of in pairs(one.tables) do if table_of.at + table_of.size > there then out.is_incomplete = true end end
+		for _, table_of in pairs(one.tables) do if table_of.file_offset + table_of.size > there then out.is_incomplete = true end end
 		local ranges, all_axes, styles, all_features = {}, {}, {}, {} --: is(ranges, List(Json)); is(all_axes, List(Json)); is(styles, List(Json)); is(all_features, List(Json))
 		for i, value in ipairs(one.ranges) do ranges[i] = value end
-		local fvar = one.tables.fvar and one.tables.fvar:all()
+		local fvar = one.tables.fvar and one.tables.fvar:read_all_bytes()
 		local varied = fvar and tables_of.variations(fvar) or { axes = {}, styles = {} } --: is(varied, tables_of.Variations)
 		for i, axis in ipairs(hb_face:axes()) do
 			local more = varied.axes[i]
@@ -208,14 +208,14 @@ local function work(sys)
 		local lists = {} --: is(lists, List(memories.View))
 		for _, tag in ipairs({ "GSUB", "GPOS" }) do
 			local found = one.tables[tag]
-			local view = found and found:all()
+			local view = found and found:read_all_bytes()
 			if view then lists[#lists + 1] = view end
 		end
 		for _, feature in ipairs(tables_of.features(lists)) do
 			all_features[#all_features + 1] = { is = "object", fields = { tag = text(feature.tag), name = text(feature.name and by_id[feature.name] or "") } }
 		end
 		out.ranges, out.axes, out.styles, out.features = { is = "list", items = ranges }, { is = "list", items = all_axes }, { is = "list", items = styles }, { is = "list", items = all_features }
-		out.sample, out.letters = samples.of(one.ranges, languages), samples.letters(one.ranges, languages)
+		out.sample, out.letters = samples.get_sample_text(one.ranges, languages), samples.letters(one.ranges, languages)
 		return json.write({ is = "object", fields = out })
 	end
 
@@ -278,7 +278,7 @@ local function work(sys)
 		own = one
 		local text = described(one)
 		local room = memory.Bytes(#text)
-		room:put(0, text)
+		room:write_string(0, text)
 		if not place.write(0, room) then error("the shared memory can't be written", 0) end
 		return { #text }
 	end
@@ -293,7 +293,7 @@ local function work(sys)
 		end
 		local text = json.write({ is = "list", items = out })
 		local room = memory.Bytes(#text)
-		room:put(0, text)
+		room:write_string(0, text)
 		if not place.write(0, room) then error("the shared memory can't be written", 0) end
 		return { #text }
 	end
@@ -335,7 +335,7 @@ local function work(sys)
 		layout:set_width(width)
 		local out, glyphs, count = {}, {}, 0 --: is(out, List(Number)); is(glyphs, List(Number))
 		for _, line in ipairs(layout.lines) do
-			for _, run in ipairs(line.runs) do
+			for _, run in ipairs(line.glyph_runs) do
 				local pen = line.x + run.x
 				for _, glyph in ipairs(run.glyphs) do
 					local shift = glyph.shift

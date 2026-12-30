@@ -47,4 +47,4 @@ local OF_LANGUAGE = { ja = "shift_jis", ko = "euc-kr", zh = "gb18030", ["zh-TW"]
 	el = "windows-1253", tr = "windows-1254", az = "windows-1254", he = "windows-1255", ar = "windows-1256", fa = "windows-1256", ur = "windows-1256", lt = "windows-1257", lv = "windows-1257", et = "windows-1257",
 	vi = "windows-1258", th = "windows-874" } --: is(OF_LANGUAGE, Map(String, String))
 
-return { all = ALL, languages = LANGUAGES, signs = SIGNS, of_language = OF_LANGUAGE }
+return { encoding_list = ALL, languages = LANGUAGES, signs = SIGNS, of_language = OF_LANGUAGE }

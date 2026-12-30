@@ -21,16 +21,16 @@ local sources = require("finding.sources")
 
 local M = {}
 
---: local Running = results.Running
---: Found = { entry = folders.Entry, folder_names = List(String) }
---: Tools = { now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}) }
---: extends(Tools, results.Tools)
+--: local Running = results.Operation
+--: FolderSearchResult = { entry = folders.Entry, folder_names = List(String) }
+--: Tools = { now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}) }
+--: extends(Tools, results.EventLoop)
 --: ToFind = { about = Optional(Function({ folders.Entry }, { String })), most_followed = Optional(Number), tools = Tools, folder = folders.Folder, read_text = Optional(file_finding.ReadText), read_properties = Optional(file_finding.ReadProperties) }
 -- ms: how long a name isn't reported again. is_again: whether it changed again in that time
 --: Recent = { ms = Number, is_again = Boolean }
---: List_ = Function({ results.Told(results.Part(folders.Entry)) }, { Running })
+--: List_ = Function({ results.ResultCallback(results.ListPage(folders.Entry)) }, { Running })
 -- The remaining work: a folder to list, or known items from `at` on. Immutable, so that the next Part can be requested more than once.
---: Left = { folder_names = List(String), list = Optional(List_), known = List(Found), at = Number, below = Optional(Left) }
+--: Left = { folder_names = List(String), list = Optional(List_), known = List(FolderSearchResult), at = Number, below = Optional(Left) }
 
 -- The `what` of the loss for a folder that can't be listed. content: its path.
 M.LOST_FOLDER = "the content of a folder"
@@ -43,41 +43,41 @@ local PIECE = 8
 -- How many files are asked for at the same time.
 local AT_ONCE = 64
 -- A folder that is looked up: folder: nil if there's none. waiting: until it's known
---: Lookup = { folder = Optional(folders.Folder), trouble = Optional(results.Trouble), waiting = Optional(List(Function({ Lookup }, {}))) }
+--: Lookup = { folder = Optional(folders.Folder), trouble = Optional(results.ErrorResult), waiting = Optional(List(Function({ Lookup }, {}))) }
 
 function M.list_below(tools, folder)
-	--: is(tools, results.Tools); is(folder, folders.Folder)
-	--: returns(Function({ results.Told(results.Part(Found)) }, { Running }))
+	--: is(tools, results.EventLoop); is(folder, folders.Folder)
+	--: returns(Function({ results.ResultCallback(results.ListPage(FolderSearchResult)) }, { Running }))
 	local walk = nil
-	--: is(walk, Optional(Function({ Left, results.Told(results.Part(Found)) }, { Running })))
+	--: is(walk, Optional(Function({ Left, results.ResultCallback(results.ListPage(FolderSearchResult)) }, { Running })))
 	local function part_of(left, losses)
-		--: is(left, Optional(Left)); is(losses, List(results.Loss))
-		--: returns(results.Result(results.Part(Found)))
+		--: is(left, Optional(Left)); is(losses, List(results.DataLoss))
+		--: returns(results.Result(results.ListPage(FolderSearchResult)))
 		local items, again = {}, walk
-		--: is(items, List(Found))
+		--: is(items, List(FolderSearchResult))
 		if left and not left.list then
 			for i = left.at, math.min(left.at + PIECE - 1, #left.known) do items[#items + 1] = left.known[i] end
 			if left.at + PIECE > #left.known then left = left.below
 			else left = { folder_names = left.folder_names, list = nil, known = left.known, at = left.at + PIECE, below = left.below } end
 		end
 		local next_left = left
-		return results.part(items, next_left and again and function(more) return again(next_left, more) end or nil, losses)
+		return results.list_page_result(items, next_left and again and function(more) return again(next_left, more) end or nil, losses)
 	end
 	walk = function(left, told)
 		local list, names, none = left.list, left.folder_names, {}
-		--: is(none, List(results.Loss))
-		if not list then return results.later(tools, told, part_of(left, none)) end
+		--: is(none, List(results.DataLoss))
+		if not list then return results.deliver_later(tools, told, part_of(left, none)) end
 		return list(function(listed)
-			--: is(listed, results.Result(results.Part(folders.Entry)))
+			--: is(listed, results.Result(results.ListPage(folders.Entry)))
 			if listed.is == "stopped" then return told(listed) end
 			if listed.is ~= "done" then
 				if #names == 0 then return told(listed) end
-				return told(part_of(left.below, { { what = M.LOST_FOLDER, content = table.concat(names, "/"), why = results.why(listed) } }))
+				return told(part_of(left.below, { { lost_item_description = M.LOST_FOLDER, content = table.concat(names, "/"), reason = results.error_message_from_result(listed) } }))
 			end
 			local listing = listed.value
-			--: is(listing, results.Part(folders.Entry))
+			--: is(listing, results.ListPage(folders.Entry))
 			local entries, known, below, list_more = {}, {}, left.below, listing.list_more
-			--: is(entries, List(folders.Entry)); is(known, List(Found)); is(below, Optional(Left))
+			--: is(entries, List(folders.Entry)); is(known, List(FolderSearchResult)); is(below, Optional(Left))
 			for i, entry in ipairs(listing.items) do entries[i] = entry end
 			table.sort(entries, function(a, b) return a.name < b.name end)
 			for i = #entries, 1, -1 do
@@ -104,19 +104,19 @@ end
 -- wanted: properties are only read from files that don't match these conditions without them; nil: from all
 local function asking(read_text, read_properties, wanted)
 	--: is(read_text, Optional(file_finding.ReadText)); is(read_properties, Optional(file_finding.ReadProperties)); is(wanted, Optional(List(property.Condition)))
-	--: returns(sources.AskFor(Found))
+	--: returns(sources.RequestProperties(FolderSearchResult))
 	return function(steps, one, fail, next_)
-		--: is(steps, results.Steps); is(one, Found); is(fail, Function({ results.Trouble }, {}))
+		--: is(steps, results.OperationSequence); is(one, FolderSearchResult); is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ List(property.Property), Optional(List(property.UnreadText)) }, {}))
 		local entry = one.entry
-		local own = { property.title(entry.name), { is = "yes or no", name = "is_folder", is_so = entry.is == "folder" } }
+		local own = { property.title(entry.name), { is = "yes or no", name = "is_folder", is_true = entry.is == "folder" } }
 		--: is(own, List(property.Property))
 		if entry.is ~= "file" then return next_(own, nil) end
 		local file = entry.file
 		local size, changed_at, is_program = file.size_bytes, file.changed_at_unix_seconds, file.is_program
 		if size then own[#own + 1] = { is = "number", name = "size_bytes", number = size } end
 		if changed_at then own[#own + 1] = { is = "time", name = "changed_at", unix_seconds = changed_at } end
-		if is_program ~= nil then own[#own + 1] = { is = "yes or no", name = "is_program", is_so = is_program } end
+		if is_program ~= nil then own[#own + 1] = { is = "yes or no", name = "is_program", is_true = is_program } end
 		local more_of = read_properties
 		if wanted and property.fits(own, wanted) then more_of = nil end
 		return file_finding.ask_for(steps, file, entry.name, read_text, fail, function(said, unread)
@@ -126,15 +126,15 @@ local function asking(read_text, read_properties, wanted)
 	end
 end
 
-M.asking = asking
+M.create_property_reader = asking
 
 function M.findable(tools, folder, read_text, read_properties)
 	--: is(read_properties, Optional(file_finding.ReadProperties))
-	--: is(tools, results.Tools); is(folder, folders.Folder); is(read_text, Optional(file_finding.ReadText))
-	--: returns(finding.Findable(Found))
-	return { find = function(conditions, told)
+	--: is(tools, results.EventLoop); is(folder, folders.Folder); is(read_text, Optional(file_finding.ReadText))
+	--: returns(finding.SearchableSource(FolderSearchResult))
+	return { find_items = function(conditions, told)
 		--: is(conditions, List(property.Condition))
-		return finding.by_asking(M.list_below(tools, folder), asking(read_text, read_properties, conditions)).find(conditions, told)
+		return finding.by_asking(M.list_below(tools, folder), asking(read_text, read_properties, conditions)).find_items(conditions, told)
 	end }
 end
 
@@ -158,11 +158,11 @@ end
 
 function M.source(options)
 	--: is(options, ToFind)
-	--: returns(sources.Source(Found))
+	--: returns(sources.Source(FolderSearchResult))
 	local tools, outer = options.tools, options.folder
 	local can_follow = outer.follow_changes ~= nil
 	local tell, followed, count_followed, are_some_left, is_waiting, recent = nil, {}, 0, false, false, {}
-	--: is(tell, Optional(sources.Tell)); is(followed, Map(String, Running)); is(are_some_left, Boolean); is(is_waiting, Boolean); is(recent, Map(String, Recent))
+	--: is(tell, Optional(sources.ChangeCallback)); is(followed, Map(String, Running)); is(are_some_left, Boolean); is(is_waiting, Boolean); is(recent, Map(String, Recent))
 
 	local about, most_followed = options.about or function() return "" end, options.most_followed or MOST_FOLLOWED
 	local function stamp_of(entry)
@@ -172,7 +172,7 @@ function M.source(options)
 		return own ~= "" and own .. about(entry) or ""
 	end
 	local function path_of(found)
-		--: is(found, Found)
+		--: is(found, FolderSearchResult)
 		--: returns(String)
 		return in_it(table.concat(found.folder_names, "/"), found.entry.name)
 	end
@@ -183,7 +183,7 @@ function M.source(options)
 		for own, running in pairs(followed) do
 			if own == path or own:sub(1, #path + 1) == path .. "/" then
 				followed[own], count_followed = nil, count_followed - 1
-				running.stop()
+				running.cancel()
 			end
 		end
 	end
@@ -194,7 +194,7 @@ function M.source(options)
 		--: returns()
 		follow_one(path, folder)
 		local function hear(part)
-			--: is(part, results.Result(results.Part(Found)))
+			--: is(part, results.Result(results.ListPage(FolderSearchResult)))
 			local hear_keys = tell
 			if part.is ~= "done" or not hear_keys then return end
 			local keys, more = {}, part.value.list_more
@@ -207,13 +207,13 @@ function M.source(options)
 			if #keys > 0 then hear_keys(keys, false) end
 			if more then more(hear) end
 		end
-		--: is(hear, results.Told(results.Part(Found)))
+		--: is(hear, results.ResultCallback(results.ListPage(FolderSearchResult)))
 		M.list_below(tools, folder)(hear)
 	end
 	local function wait(path, own)
 		--: is(path, String); is(own, Recent)
 		--: returns()
-		tools.wake(function()
+		tools.schedule(function()
 			local hear = tell
 			if not hear then return end
 			hear({ path }, false)
@@ -259,9 +259,9 @@ function M.source(options)
 		count_followed = count_followed + 1
 		followed[path] = follow({ started = function(gap)
 			local hear = tell
-			if hear and gap.can_have_missed_some and not is_first then hear(nil, true) end
+			if hear and gap.can_have_missed_events and not is_first then hear(nil, true) end
 			is_first = false
-		end, heard = function(name) heard(path, folder, name) end, interrupted = function()
+		end, on_event = function(name) heard(path, folder, name) end, interrupted = function()
 			-- It was removed, or the system's limit is reached.
 			if path ~= "" then unfollow(path) end
 			are_some_left = true
@@ -269,21 +269,21 @@ function M.source(options)
 	end
 
 	return { list_changes = function(known, told)
-		local steps, there = results.steps(), { [""] = true }
+		local steps, there = results.create_operation_sequence(), { [""] = true }
 		--: is(there, Set(String))
 		are_some_left = false
 		follow_one("", outer)
 		local function hear(tell_part)
-			--: is(tell_part, results.Told(changes.Changes(Found)))
-			--: returns(results.Told(results.Part(Found)))
+			--: is(tell_part, results.ResultCallback(changes.ChangeSet(FolderSearchResult)))
+			--: returns(results.ResultCallback(results.ListPage(FolderSearchResult)))
 			return function(part)
-				--: is(part, results.Result(results.Part(Found)))
+				--: is(part, results.Result(results.ListPage(FolderSearchResult)))
 				if part.is ~= "done" then return tell_part(part) end
 				local listed, by_key, new, more = {}, {}, changes.none(true), part.value.list_more
-				--: is(listed, List(changes.Listed)); is(by_key, Map(String, Found)); is(new, changes.Changes(Found))
+				--: is(listed, List(changes.StampedKey)); is(by_key, Map(String, FolderSearchResult)); is(new, changes.ChangeSet(FolderSearchResult))
 				new.losses = part.value.losses
 				for _, one in ipairs(part.value.losses) do
-					if one.what == M.LOST_FOLDER and one.content then new.unknown_below[#new.unknown_below + 1] = one.content .. "/" else new.is_all = false end
+					if one.lost_item_description == M.LOST_FOLDER and one.content then new.unknown_below[#new.unknown_below + 1] = one.content .. "/" else new.is_complete = false end
 				end
 				for i, one in ipairs(part.value.items) do
 					local path, entry = path_of(one), one.entry
@@ -294,30 +294,30 @@ function M.source(options)
 					else continue end
 				end
 				if more then new.list_more = function(told_more)
-					steps.now(more(hear(told_more)))
-					return steps.running
+					steps.set_current_operation(more(hear(told_more)))
+					return steps.operation
 				end
 				else
 					for path in pairs(followed) do if not there[path] and followed[path] then unfollow(path) end end
 					if tell and are_some_left and not is_waiting then
 						is_waiting = true
-						tools.wake(function()
+						tools.schedule(function()
 							is_waiting = false
 							local own = tell
 							if own then own(nil, false) end
 						end, tools.now_ms() + sources.AGAIN_MS)
 					end
 				end
-				steps.now(changes.compare(known, listed, tell_part, function(same, others)
-					new.same = same
-					for i, one in ipairs(others) do new.changed[i] = { key = one.key, stamp = one.stamp, thing = by_key[one.key] } end
-					tell_part(results.done(new))
+				steps.set_current_operation(changes.compare(known, listed, tell_part, function(same, others)
+					new.unchanged_keys = same
+					for i, one in ipairs(others) do new.changed_items[i] = { key = one.key, stamp = one.stamp, item = by_key[one.key] } end
+					tell_part(results.success(new))
 				end))
 			end
 		end
-		steps.now(M.list_below(tools, outer)(hear(told)))
-		return steps.running
-	end, find_several = function(keys, told_all)
+		steps.set_current_operation(M.list_below(tools, outer)(hear(told)))
+		return steps.operation
+	end, find_by_keys = function(keys, told_all)
 		-- Each folder is only looked up once for all that are in it.
 		local known, lookups = { [""] = { folder = outer, trouble = nil, waiting = nil } }, {} --: is(known, Map(String, Lookup)); is(lookups, List(Running))
 		local function find_folder(path, next_)
@@ -352,32 +352,32 @@ function M.source(options)
 			end)
 		end
 		local running = sources.one_by_one(function(key, told)
-			local steps, path = results.steps(), key:match("^(.*)/[^/]*$") or ""
+			local steps, path = results.create_operation_sequence(), key:match("^(.*)/[^/]*$") or ""
 			find_folder(path, function(own)
 				local folder = own.folder
-				if not folder then return told(own.trouble or results.done(nil)) end
-				steps.now(folder.find_one(key:match("[^/]*$") or "", function(found)
+				if not folder then return told(own.trouble or results.success(nil)) end
+				steps.set_current_operation(folder.find_one(key:match("[^/]*$") or "", function(found)
 					if found.is ~= "done" then return told(found) end
 					local entry, folder_names = found.value, {} --: is(folder_names, List(String))
-					if not entry then return told(results.done(nil)) end
+					if not entry then return told(results.success(nil)) end
 					for name in path:gmatch("[^/]+") do folder_names[#folder_names + 1] = tostring(name) end
-					local new = { key = key, stamp = stamp_of(entry), thing = { entry = entry, folder_names = folder_names } } --: is(new, changes.Changed(Found))
-					told(results.done(new))
+					local new = { key = key, stamp = stamp_of(entry), item = { entry = entry, folder_names = folder_names } } --: is(new, changes.ChangedItem(FolderSearchResult))
+					told(results.success(new))
 				end))
 			end)
-			return steps.running
+			return steps.operation
 		end, AT_ONCE)(keys, told_all)
-		return { stop = function()
-			running.stop()
-			for _, one in ipairs(lookups) do one.stop() end
+		return { cancel = function()
+			running.cancel()
+			for _, one in ipairs(lookups) do one.cancel() end
 		end }
 	end, ask_for = asking(options.read_text, options.read_properties, nil), follow = can_follow and function(hear)
 		tell = hear
-		return { stop = function()
+		return { cancel = function()
 			tell = nil
 			for path, running in pairs(followed) do
 				followed[path] = nil
-				running.stop()
+				running.cancel()
 			end
 			count_followed = 0
 		end }
@@ -386,7 +386,7 @@ function M.source(options)
 		--: is(all, List(String))
 		for path, one in pairs(recent) do if one.is_again then all[#all + 1] = path end end
 		return all
-	end, is_heard = function() return tell ~= nil and not are_some_left end, again_ms = sources.AGAIN_MS, is_tree = true, version = (options.read_text and "texts 1" or "1") .. OWN .. (options.read_properties and " " .. options.read_properties.version or "") }
+	end, is_notified_immediately = function() return tell ~= nil and not are_some_left end, again_ms = sources.AGAIN_MS, is_tree = true, version = (options.read_text and "texts 1" or "1") .. OWN .. (options.read_properties and " " .. options.read_properties.version or "") }
 end
 
 return M

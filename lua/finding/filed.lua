@@ -25,7 +25,7 @@ local M = {}
 --: Thing = { key = String, stamp = String, properties = Optional(List(property.Property)), unread = List(String) }
 --: Unread = { name = String, count = Number, count_failed = Number }
 --: Found = { key = String, stamp = String }
---: Known = {
+--: IndexedItem = {
 --:   stamp = String,
 --:   properties = List(property.Property),
 --: }
@@ -91,7 +91,7 @@ end
 local function through(query, values, f)
 	--: is(query, rows.Query); is(values, List(rows.Value)); is(f, Function({}, {}))
 	--: returns()
-	query:each(values, function()
+	query:for_each_row(values, function()
 		f()
 		return nil
 	end)
@@ -126,7 +126,7 @@ function M.open(options)
 	opened = self
 	local ok, trouble = pcall(function()
 		local has = database:query("select count(*) from sqlite_master where name = 'about'")
-		has:one({})
+		has:read_first_row({})
 		local is_there = has:number(1) == 1
 		if options.is_only_read then
 			if not is_there or self:said("version") ~= tostring(VERSION) then error("it isn't ready", 0) end
@@ -142,7 +142,7 @@ function M.open(options)
 			is_there = false
 		end
 		if not is_there then
-			if not database:change(function() if has:one({}) and has:number(1) == 0 then database:run(TABLES .. by_value.TABLES .. "insert into about values ('version', " .. VERSION .. ")") end end) then error("another process is creating it", 0) end
+			if not database:change(function() if has:read_first_row({}) and has:number(1) == 0 then database:run(TABLES .. by_value.TABLES .. "insert into about values ('version', " .. VERSION .. ")") end end) then error("another process is creating it", 0) end
 		end
 		database:run(OPENING)
 		-- Waiting for another writer is fine, because this process has nothing else to do.
@@ -169,7 +169,7 @@ function File:said(name)
 	--: is(name, String)
 	--: returns(String)
 	local about = self:query("about")
-	if not about:one({ name }) then return "" end
+	if not about:read_first_row({ name }) then return "" end
 	return about:text(1) or ("%.0f"):format(about:number(1) or 0)
 end
 
@@ -184,10 +184,10 @@ function File:name(name, is_new)
 	--: is(name, String); is(is_new, Boolean)
 	--: returns(Optional(Number))
 	local known = self:query("name")
-	if known:one({ rows.bytes(name) }) then return known:number(1) end
+	if known:read_first_row({ rows.bytes(name) }) then return known:number(1) end
 	if not is_new then return nil end
 	local added = self:query("add_name")
-	added:one({ rows.bytes(name) })
+	added:read_first_row({ rows.bytes(name) })
 	return added:number(1)
 end
 
@@ -202,19 +202,19 @@ function File:stamps(keys)
 	--: returns(List(String))
 	local all, own = {}, self:query("thing")
 	--: is(all, List(String))
-	for i, key in ipairs(keys) do all[i] = own:one({ rows.bytes(key) }) and own:text(2) or "" end
+	for i, key in ipairs(keys) do all[i] = own:read_first_row({ rows.bytes(key) }) and own:text(2) or "" end
 	return all
 end
 
 function File:look_up(keys, names)
 	--: is(keys, List(String)); is(names, List(String))
-	--: returns(List(Known))
+	--: returns(List(IndexedItem))
 	local all, own, wanted = {}, self:query("thing"), {}
-	--: is(all, List(Known)); is(wanted, Set(String))
+	--: is(all, List(IndexedItem)); is(wanted, Set(String))
 	for _, name in ipairs(names) do wanted[name] = true end
 	for i, key in ipairs(keys) do
-		local one = { stamp = "", properties = {} } --: is(one, Known)
-		if own:one({ rows.bytes(key) }) then
+		local one = { stamp = "", properties = {} } --: is(one, IndexedItem)
+		if own:read_first_row({ rows.bytes(key) }) then
 			local n = own:number(1) or 0
 			one.stamp = own:text(2) or ""
 			one.properties = self.values:written(n, wanted)
@@ -230,16 +230,16 @@ function File:put(list)
 	self:change(function()
 		local known = self:query("thing")
 		for _, one in ipairs(list) do
-			local n = known:one({ rows.bytes(one.key) }) and known:number(1) or nil
+			local n = known:read_first_row({ rows.bytes(one.key) }) and known:number(1) or nil
 			if n then self:query("restamp"):run({ rows.bytes(one.stamp), n })
 			else
 				local added = self:query("add")
-				added:one({ rows.bytes(one.key), rows.bytes(one.stamp) })
+				added:read_first_row({ rows.bytes(one.key), rows.bytes(one.stamp) })
 				n = added:number(1)
 			end
 			local number = n or 0
 			self:query("there"):run({ number })
-			self.values:put(number, one.properties)
+			self.values:set_properties(number, one.properties)
 			self:set_unread(number, one.unread)
 		end
 	end)
@@ -266,7 +266,7 @@ function File:keep(keys)
 	--: returns()
 	local known, there = self:query("thing"), self:query("there")
 	for _, key in ipairs(keys) do
-		local n = known:one({ rows.bytes(key) }) and known:number(1)
+		local n = known:read_first_row({ rows.bytes(key) }) and known:number(1)
 		if n then there:run({ n }) end
 	end
 end
@@ -300,7 +300,7 @@ function File:remove(some)
 	--: returns()
 	self:change(function()
 		for _, n in ipairs(some) do
-			self.values:put(n, nil)
+			self.values:set_properties(n, nil)
 			self:set_unread(n, {})
 			self:query("remove"):run({ n })
 		end
@@ -313,7 +313,7 @@ function File:take_out(keys, is_tree)
 	local some, known = {}, self:query("thing")
 	--: is(some, List(Number))
 	for _, key in ipairs(keys) do
-		if known:one({ rows.bytes(key) }) then some[#some + 1] = known:number(1) end
+		if known:read_first_row({ rows.bytes(key) }) then some[#some + 1] = known:number(1) end
 		if is_tree then self:each_below(key .. "/", function(inner) self:remove(inner) end) end
 	end
 	if #some > 0 then self:remove(some) end
@@ -362,7 +362,7 @@ function File:give_up(key)
 	--: is(key, String)
 	--: returns()
 	local known = self:query("thing")
-	local n = known:one({ rows.bytes(key) }) and known:number(1)
+	local n = known:read_first_row({ rows.bytes(key) }) and known:number(1)
 	if not n then return end
 	self:change(function() for _, name in ipairs(self:unread_of(n)) do self:query("fail_unread"):run({ n, name }) end end)
 end
@@ -380,7 +380,7 @@ function File:count(names)
 	--: returns(Number, List(Number))
 	local own, counts = self:query("count"), {}
 	--: is(counts, List(Number))
-	own:one({})
+	own:read_first_row({})
 	for i, name in ipairs(names) do
 		local n = self:name(name, false)
 		counts[i] = n and self.values:count(n) or 0
@@ -402,7 +402,7 @@ function File:search(conditions, below)
 				after = own:text(2) or after
 			end)
 			return some, #some == 0, false
-		end }, has = function(n) return one:one({ n, rows.bytes(below), rows.bytes(behind(below)) }) end }
+		end }, has = function(n) return one:read_first_row({ n, rows.bytes(below), rows.bytes(behind(below)) }) end }
 	end
 	local numbers, about = self.values:search(conditions, function(n)
 		--: is(n, Number)
@@ -415,7 +415,7 @@ function File:search(conditions, below)
 		local some, is_end = numbers.go_on(count, ms)
 		local found = {}
 		--: is(found, List(Found))
-		for _, n in ipairs(some) do if about:one({ n }) then found[#found + 1] = { key = about:text(1) or "", stamp = about:text(2) or "" } end end
+		for _, n in ipairs(some) do if about:read_first_row({ n }) then found[#found + 1] = { key = about:text(1) or "", stamp = about:text(2) or "" } end end
 		return found, is_end
 	end }
 end
@@ -424,13 +424,13 @@ function File:unread_text(name)
 	--: is(name, Number)
 	--: returns(property.UnreadText)
 	local own = self:query("name_of")
-	own:one({ name })
+	own:read_first_row({ name })
 	return { name = own:text(1) or "", read = function() error("nothing is read here", 0) end }
 end
 
 function File:tidy()
 	--: returns()
-	self:query("tidy"):one({})
+	self:query("tidy"):read_first_row({})
 end
 
 function File:close()

@@ -24,13 +24,13 @@ local CERTIFICATES = { "/etc/ssl/certs/ca-certificates.crt", "/etc/pki/tls/certs
 
 --: Options = { c = libc.Library, memory = memories.Memory, socket = sockets.M, now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), read_file = Function({ String }, { Optional(String) }), random = Function({ Number }, { String }), decoder = Function({}, { net_http.Decoder }), tls = Optional(c_tls.Library) }
 
---: local Tools = networks.Tools
---: extends(Tools, routes.Tools)
---: extends(Tools, tls.Tools)
+--: local Tools = networks.NetworkClientDependencies
+--: extends(Tools, routes.HttpServiceDependencies)
+--: extends(Tools, tls.EventLoop)
 
 return function(opts)
 	--: is(opts, Options)
-	local tools = { now_ms = opts.now_ms, unix_time = opts.unix_time, wake = opts.socket.wake, decoder = opts.decoder, random = opts.random }
+	local tools = { now_ms = opts.now_ms, unix_time = opts.unix_time, schedule = opts.socket.schedule, decoder = opts.decoder, random = opts.random }
 	--: is(tools, Tools)
 	local to = dialing({ c = opts.c, memory = opts.memory, socket = opts.socket, now_ms = opts.now_ms, read_file = opts.read_file, random = opts.random })
 	local trusted = nil
@@ -42,19 +42,19 @@ return function(opts)
 		if trusted then return trusted, nil end
 		for _, path in ipairs(CERTIFICATES) do
 			local pem = opts.read_file(path)
-			if pem then trusted = tls.trust(library, opts.memory, pem) end
+			if pem then trusted = tls.trust_store_from_pem(library, opts.memory, pem) end
 			if trusted then return trusted, nil end
 		end
 		return nil, "this system has no trusted root certificates"
 	end
-	local network = { to = to, trust = trust, tools = tools, program = speaking({ c = opts.c, memory = opts.memory, socket = opts.socket, now_ms = opts.now_ms }),
+	local network = { create_tcp_connector = to, load_trust_store = trust, dependencies = tools, program = speaking({ c = opts.c, memory = opts.memory, socket = opts.socket, now_ms = opts.now_ms }),
 		secure = function(host, port, is_allowed)
 			--: is(host, String)
 			--: is(port, Number)
 			--: is(is_allowed, Optional(Function({ String }, { Boolean })))
 			local own, why = trust()
 			if not own then return nil, why end
-			return tls.over(tools, own, to(host, port, is_allowed), host), nil
+			return tls.create_tls_connector(tools, own, to(host, port, is_allowed), host), nil
 		end } --: is(network, networks.Network)
 	return network
 end

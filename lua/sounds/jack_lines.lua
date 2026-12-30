@@ -13,7 +13,7 @@ local memories = require("bind.memory")
 local results = require("results")
 local sound_lines = require("sounds.sound_line")
 
---: Options = { alsa = alsa_library.Alsa, name = String, ports = List(String), is_recording = Boolean, tools = results.Tools, memory = memories.Memory }
+--: Options = { alsa = alsa_library.Alsa, name = String, ports = List(String), is_recording = Boolean, tools = results.EventLoop, memory = memories.Memory }
 
 local M = {}
 

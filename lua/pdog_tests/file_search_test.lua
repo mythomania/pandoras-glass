@@ -20,8 +20,8 @@ local function world(all)
 	local own = { all = all, tools = tools }
 	local function file(path)
 		local was = all[path]
-		return { size_bytes = #was, read = function(told) told(results.done(all[path])) return RUNNING end, read_part = function(range, told) told(results.done(all[path]:sub(range.from_byte + 1, range.from_byte + range.count_bytes))) return RUNNING end, replace = function(content, told)
-			if all[path] ~= was then told(results.failed("it has changed")) else all[path] = content told(results.done(file(path))) end
+		return { size_bytes = #was, read = function(told) told(results.success(all[path])) return RUNNING end, read_part = function(range, told) told(results.success(all[path]:sub(range.from_byte + 1, range.from_byte + range.count_bytes))) return RUNNING end, replace = function(content, told)
+			if all[path] ~= was then told(results.failed("it has changed")) else all[path] = content told(results.success(file(path))) end
 			return RUNNING
 		end }
 	end
@@ -43,9 +43,9 @@ local function world(all)
 		return { list = function(told)
 			local out = {}
 			for _, one in pairs(entries()) do out[#out + 1] = one end
-			told(results.part(out, nil, {}))
+			told(results.list_page_result(out, nil, {}))
 			return RUNNING
-		end, find_one = function(name, told) told(results.done(entries()[name])) return RUNNING end }
+		end, find_one = function(name, told) told(results.success(entries()[name])) return RUNNING end }
 	end
 	return own
 end
@@ -100,11 +100,11 @@ function T.open_and_closed_texts()
 	local back, why
 	local function told(...) back, why = ... end
 	texts.apply(set, { true, true }, told)
-	eq(why, nil) eq(field:text(), "1") eq(pieces.whole(written.texts("/a").text.content), "one\n2\n") eq(own.all["/a"], "one\r\ntwo\r\n") eq(texts.unsaved("/"), 2) eq(texts.changed("/")["/a"], "one\n2\n")
+	eq(why, nil) eq(field:text(), "1") eq(pieces.get_text(written.texts("/a").text.content), "one\n2\n") eq(own.all["/a"], "one\r\ntwo\r\n") eq(texts.unsaved("/"), 2) eq(texts.changed("/")["/a"], "one\n2\n")
 	-- Taken back and done again, also when the window was closed meanwhile.
 	back(told) eq(why, nil) eq(field:text(), "one") eq(texts.unsaved("/"), 0) eq(#written.texts("/a").text.done, 2)
 	open["/b"] = nil
-	back(told) eq(why, nil) eq(pieces.whole(written.texts("/b").text.content), "1") eq(texts.unsaved("/"), 2)
+	back(told) eq(why, nil) eq(pieces.get_text(written.texts("/b").text.content), "1") eq(texts.unsaved("/"), 2)
 	-- Somebody else has changed one.
 	own.all["/b"] = "other"
 	local count

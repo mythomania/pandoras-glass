@@ -4,7 +4,7 @@
 --   Work: is_stopped(). when_stopped(f): f runs once if it's called off; the last f given is the one. done(): it's over, however it ended
 local M = {}
 
---: Work = { is_stopped = Function({}, { Boolean }), when_stopped = Function({ Function({}, {}) }, {}), done = Function({}, {}) }
+--: Work = { is_stopped = Function({}, { Boolean }), when_stopped = Function({ Function({}, {}) }, {}), mark_finished = Function({}, {}) }
 --: Pending = { start = Function({}, { Work }), cancel = Function({}, { Boolean }), is_active = Function({}, { Boolean }) }
 --: One = { is_stopped = Boolean, stopped = Optional(Function({}, {})) }
 
@@ -25,7 +25,7 @@ function M.new()
 		start = function()
 			local one = { is_stopped = false, stopped = nil } --: is(one, One)
 			all[#all + 1] = one
-			return { is_stopped = function() return one.is_stopped end, when_stopped = function(f) one.stopped = f end, done = function() drop(one) end }
+			return { is_stopped = function() return one.is_stopped end, when_stopped = function(f) one.stopped = f end, mark_finished = function() drop(one) end }
 		end,
 		cancel = function()
 			local one = table.remove(all)

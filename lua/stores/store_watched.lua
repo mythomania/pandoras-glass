@@ -7,9 +7,9 @@ local amount_watched = require("money.amount_watched")
 
 --: Details = { text = watching.Content, tags = List(String), released = String }
 --: Offer_look = { does = "store.Offer.look", on = store.Offer, result = Optional(results.Result(Details)) }
---: Store_search = { does = "store.Store.search", on = store.Store, given = String, part = Number, result = Optional(results.Result(watching.SomeOf(store.Offer))) }
+--: Store_search = { does = "store.Store.search", on = store.Store, given = String, part = Number, result = Optional(results.Result(watching.ObservedListPage(store.Offer))) }
 --: Call = OneOf(Offer_look, Store_search)
---: Watcher = { began = watching.Began(Call), keeps_content = Optional(Function({ "Details.text" }, { Boolean })) }
+--: Watcher = { began = watching.CallStartedCallback(Call), keeps_content = Optional(Function({ "Details.text" }, { Boolean })) }
 --: Visitor = { Offer = Optional(Function({ store.Offer }, {})), Store = Optional(Function({ store.Store }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
@@ -32,14 +32,14 @@ local function amount_watcher(watcher)
 end
 local function kind_amount_Amount(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(amount.Amount, amount.Amount))
+	--: returns(watching.ValueWrapper(amount.Amount, amount.Amount))
 	return amount_watched.kinds.Amount(amount_watcher(watcher))
 end
 
 function kinds.Price(_)
 	--: is(_, Watcher)
-	--: returns(watching.Kind(store.Price, store.Price))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+	--: returns(watching.ValueWrapper(store.Price, store.Price))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Price(value)
 	--: is(value, store.Price)
@@ -49,14 +49,14 @@ end
 
 function kinds.Details(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(store.Details, Details))
+	--: returns(watching.ValueWrapper(store.Details, Details))
 	local function note(value)
 		--: is(value, store.Details)
 		--: returns(Details)
-		local own = { text = watching.content(keeps(watcher, "Details.text")).note(value.text), tags = value.tags, released = value.released } --: is(own, Details)
+		local own = { text = watching.content(keeps(watcher, "Details.text")).create_observed_value(value.text), tags = value.tags, released = value.released } --: is(own, Details)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
 end
 function texts.Details(value)
 	--: is(value, Details)
@@ -66,7 +66,7 @@ end
 
 function kinds.Offer(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(store.Offer, store.Offer))
+	--: returns(watching.ValueWrapper(store.Offer, store.Offer))
 	local function unwrap(value)
 		--: is(value, store.Offer)
 		--: returns(store.Offer)
@@ -84,7 +84,7 @@ function kinds.Offer(watcher)
 			makers = value.makers,
 			price = value.price,
 			page_address = value.page_address,
-			look = watching.called(own_look, kinds.Details(watcher), watcher.began, function(result)
+			look = watching.wrap_async_function(own_look, kinds.Details(watcher), watcher.began, function(result)
 				local call = { does = "store.Offer.look", on = on(), result = result } --: is(call, Offer_look)
 				return call
 			end),
@@ -93,7 +93,7 @@ function kinds.Offer(watcher)
 		Offer_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Offer(value)
 	--: is(value, store.Offer)
@@ -110,7 +110,7 @@ end
 
 function kinds.Store(watcher)
 	--: is(watcher, Watcher)
-	--: returns(watching.Kind(store.Store, store.Store))
+	--: returns(watching.ValueWrapper(store.Store, store.Store))
 	local function unwrap(value)
 		--: is(value, store.Store)
 		--: returns(store.Store)
@@ -125,8 +125,8 @@ function kinds.Store(watcher)
 		local wrapped = {
 			name = value.name,
 			search = function(given, told)
-			local given_noted = watching.text.note(given)
-			return watching.listed(function(own_told) return own_search(watching.text.unwrap(given), own_told) end, kinds.Offer(watcher), watcher.began, function(part, result)
+			local given_noted = watching.text.create_observed_value(given)
+			return watching.wrap_list_function(function(own_told) return own_search(watching.text.unwrap(given), own_told) end, kinds.Offer(watcher), watcher.began, function(part, result)
 				local call = { does = "store.Store.search", on = on(), given = given_noted, part = part, result = result } --: is(call, Store_search)
 				return call
 			end, 1)(told)
@@ -136,7 +136,7 @@ function kinds.Store(watcher)
 		Store_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.Store(value)
 	--: is(value, store.Store)

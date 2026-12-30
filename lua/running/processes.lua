@@ -15,8 +15,8 @@ local running = require("running.running_program")
 
 --: Machine = { processes = Function({}, { List(Number) }), process = Function({ Number }, { Optional(machines.Process), Optional(String) }) }
 --: Signal = OneOf("stop", "continue", "terminate", "kill")
---: Options = { tools = results.Tools, machine = Machine, read_file = Function({ String }, { Optional(String) }), watch = Function({ Number, Function({}, {}) }, { Optional(Function({}, {})), Optional(String) }),
---:     signal = Function({ Number, Signal }, { Boolean, Optional(String) }), user_id = Optional(Number), below = Optional(Number) }
+--: Options = { event_loop = results.EventLoop, machine = Machine, read_file = Function({ String }, { Optional(String) }), watch = Function({ Number, Function({}, {}) }, { Optional(Function({}, {})), Optional(String) }),
+--:     signal = Function({ Number, Signal }, { Boolean, Optional(String) }), user_id = Optional(Number), ancestor_pid = Optional(Number) }
 --: Known = { pid = Number, began = Number }
 
 -- include/asm-generic/param.h: USER_HZ, in which /proc counts time on every architecture that this runs on.
@@ -26,7 +26,7 @@ local AT_ONCE, LOOK_MS = 64, 2
 
 return function(options)
 	--: is(options, Options)
-	local tools, machine = options.tools, options.machine
+	local tools, machine = options.event_loop, options.machine
 	local knowns = weak_map() --: is(knowns, Map(running.RunningProgram, Known))
 
 	-- One that is dead but not yet asked about by who started it doesn't run any more.
@@ -84,7 +84,7 @@ return function(options)
 	-- done(why): once all of it stands still, or nil as why. A signal arrives a little after it was sent.
 	local function stop_all(known, steps, done)
 		--: is(known, Known)
-		--: is(steps, results.Steps)
+		--: is(steps, results.OperationSequence)
 		--: is(done, Function({ Optional(String) }, {}))
 		--: returns()
 		local is_over = false
@@ -105,17 +105,17 @@ return function(options)
 					end
 				end
 			end
-			if waits then return tools.wake(again, tools.now_ms() + LOOK_MS) end
+			if waits then return tools.schedule(again, tools.now_ms() + LOOK_MS) end
 			is_over = true
 			done(nil)
 		end
-		steps.now({ stop = function()
+		steps.set_current_operation({ cancel = function()
 			if is_over then return end
 			is_over = true
-			tools.wake(again, nil)
+			tools.schedule(again, nil)
 			done("stopped")
 		end })
-		tools.wake(again, tools.now_ms())
+		tools.schedule(again, tools.now_ms())
 	end
 	local function go_on_all(known)
 		--: is(known, Known)
@@ -129,31 +129,31 @@ return function(options)
 	local function wait_for_end(known, begin, told)
 		--: is(known, Known)
 		--: is(begin, Function({}, { Optional(String) }))
-		--: is(told, results.Told(results.Nothing))
-		--: returns(results.Running)
+		--: is(told, results.ResultCallback(results.NoValue))
+		--: returns(results.Operation)
 		local is_over, stop_watching = false, function() end
 		local function tell(result)
-			--: is(result, results.Result(results.Nothing))
+			--: is(result, results.Result(results.NoValue))
 			--: returns()
 			if is_over then return end
 			is_over = true
 			stop_watching()
 			told(result)
 		end
-		tools.wake(function()
+		tools.schedule(function()
 			if is_over then return end
 			-- First, so that its end can't be missed; and if the number belongs to another one by now, look says so.
-			local stop, why = options.watch(known.pid, function() tell(results.nothing) end)
+			local stop, why = options.watch(known.pid, function() tell(results.success_without_value) end)
 			if not look(known) then
 				if stop then stop() end
-				return tell(results.nothing)
+				return tell(results.success_without_value)
 			end
 			if not stop then return tell(results.failed(why or "it can't be watched")) end
 			stop_watching = stop
 			local trouble = begin()
 			if trouble then tell(results.failed(trouble)) end
 		end, tools.now_ms())
-		return { stop = function() tell({ is = "unclear", why = "it was asked to end, and may still do so" }) end }
+		return { cancel = function() tell({ is = "unclear", error_message = "it was asked to end, and may still do so" }) end }
 	end
 
 	local function kilobytes(text, key)
@@ -174,9 +174,9 @@ return function(options)
 		if whole:sub(1, #name) == name then name = whole end
 
 		local function measure(told)
-			--: is(told, results.Told(running.Use))
-			--: returns(results.Running)
-			if not look(known) then return results.later(tools, told, results.failed("it has ended")) end
+			--: is(told, results.ResultCallback(running.Use))
+			--: returns(results.Operation)
+			if not look(known) then return results.deliver_later(tools, told, results.failed("it has ended")) end
 			local seconds = 0
 			local use = { processor_seconds = nil, memory_bytes = 0, read_bytes = nil, written_bytes = nil }
 			--: is(use, running.Use)
@@ -193,10 +193,10 @@ return function(options)
 					local io = options.read_file(("/proc/%d/io"):format(one.pid))
 					local more_read, more_written = tonumber((io or ""):match("\nread_bytes: (%d+)") or ""), tonumber((io or ""):match("\nwrite_bytes: (%d+)") or "")
 					read, written = read and more_read and read + more_read, written and more_written and written + more_written
-				elseif i == 1 then return results.later(tools, told, results.failed("it has ended")) end
+				elseif i == 1 then return results.deliver_later(tools, told, results.failed("it has ended")) end
 			end
 			use.processor_seconds, use.read_bytes, use.written_bytes = seconds, read, written
-			return results.later(tools, told, results.done(use))
+			return results.deliver_later(tools, told, results.success(use))
 		end
 
 		local program = { name = name, command = #own.arguments > 0 and table.concat(own.arguments, " ") or nil, started_at_unix_seconds = began_at and began_at + known.began / TICKS or nil,
@@ -204,10 +204,10 @@ return function(options)
 				local now, state = look(known), "ended"
 				--: is(state, running.State)
 				if now then state = is_stopped(now) and "paused" or "running" end
-				return results.later(tools, told, results.done(state))
+				return results.deliver_later(tools, told, results.success(state))
 			end, measure = measure, pausing = { pause = function(told)
-				if not look(known) then return results.later(tools, told, results.failed("it has ended")) end
-				local steps = results.steps()
+				if not look(known) then return results.deliver_later(tools, told, results.failed("it has ended")) end
+				local steps = results.create_operation_sequence()
 				stop_all(known, steps, function(why)
 					if steps.is_stopped() then
 						go_on_all(known)
@@ -217,13 +217,13 @@ return function(options)
 						go_on_all(known)
 						return told(results.failed(why))
 					end
-					told(results.nothing)
+					told(results.success_without_value)
 				end)
-				return steps.running
+				return steps.operation
 			end, go_on = function(told)
-				if not look(known) then return results.later(tools, told, results.failed("it has ended")) end
+				if not look(known) then return results.deliver_later(tools, told, results.failed("it has ended")) end
 				local why = go_on_all(known)
-				return results.later(tools, told, why and results.failed(why) or results.nothing)
+				return results.deliver_later(tools, told, why and results.failed(why) or results.success_without_value)
 			end }, ask_to_end = function(told)
 				return wait_for_end(known, function()
 					local why = send(known, "terminate")
@@ -252,11 +252,11 @@ return function(options)
 		local own = look(known)
 		return own and program_of(known, own) or nil
 	end, list = function(told)
-		--: is(told, results.Told(List(running.RunningProgram)))
+		--: is(told, results.ResultCallback(List(running.RunningProgram)))
 		local numbers, at, is_over = machine.processes(), 1, false
 		local seen, children = {}, {}
 		--: is(seen, Map(Number, machines.Process)); is(children, Map(Number, List(Number)))
-		local wanted, below = options.user_id, options.below
+		local wanted, below = options.user_id, options.ancestor_pid
 		local function finish()
 			local all, chosen = {}, {}
 			--: is(all, List(running.RunningProgram)); is(chosen, List(Number))
@@ -277,7 +277,7 @@ return function(options)
 				if own and began then all[#all + 1] = program_of({ pid = pid, began = began }, own) end
 			end
 			is_over = true
-			told(results.done(all))
+			told(results.success(all))
 		end
 		local go_on = function() end
 		go_on = function()
@@ -296,13 +296,13 @@ return function(options)
 					if not wanted or whose == wanted then seen[pid] = own end
 				end
 			end
-			tools.wake(go_on, tools.now_ms())
+			tools.schedule(go_on, tools.now_ms())
 		end
-		tools.wake(go_on, tools.now_ms())
+		tools.schedule(go_on, tools.now_ms())
 		return { stop = function()
 			if is_over then return end
 			is_over = true
-			tools.wake(go_on, nil)
+			tools.schedule(go_on, nil)
 			told({ is = "stopped" })
 		end }
 	end }

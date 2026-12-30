@@ -21,19 +21,19 @@ return function(o)
 	local slow_disk = nil --: is(slow_disk, Optional(folders_on_disk.DiskFolders))
 	local function open_indexes()
 		local text_files, open_text = require("pdog.text_files"), require("pdog.open_text")
-		local limit, room = sys.most_followed(), sys.room
-		return indexed_folders.new({ keeps_apart = true, tools = { now_ms = sys.now_ms, wake = sys.wake, unix_time = sys.unix_time }, settings = settings,
+		local limit, room = sys.get_max_watched_folders(), sys.room
+		return indexed_folders.new({ keeps_apart = true, tools = { now_ms = sys.now_ms, schedule = sys.schedule, unix_time = sys.unix_time }, settings = settings,
 			folder_at = function(path)
 				local disk = slow_disk or sys.disk_folders(true)
 				slow_disk = disk
-				return disk.at(path)
-			end, is_folder = function(path) return sys.files.kind(path) == "dir" end, open_index = sys.open_index, place_of = function(path, directory) return sys.place_of(path, directory) end,
+				return disk.get_folder(path)
+			end, is_folder = function(path) return sys.files.find_file_type(path) == "dir" end, open_index = sys.open_index, place_of = function(path, directory) return sys.get_storage_properties(path, directory) end,
 			prepare = function()
 				local there, why = sys.files.make_private(indexes_at)
 				return not there and "Can't create " .. indexes_at .. ": " .. tostring(why) or nil
 			end, directory = indexes_at, list_files = function()
 				local names = {}
-				for i, one in ipairs(sys.files.kind(indexes_at) == "dir" and sys.files.list(indexes_at) or {}) do names[i] = one.name end
+				for i, one in ipairs(sys.files.find_file_type(indexes_at) == "dir" and sys.files.list(indexes_at) or {}) do names[i] = one.name end
 				return names
 			end, remove_file = function(name) sys.files.remove(indexes_at .. "/" .. name) end, size_of = function(name)
 				local there = sys.files.status(indexes_at .. "/" .. name)
@@ -50,8 +50,8 @@ return function(o)
 	local indexes = open_indexes()
 
 	-- The names in searched folders that have no index, kept in memory.
-	local names = known_names.new({ tools = { now_ms = sys.now_ms, wake = sys.wake, unix_time = sys.unix_time },
-		listing = sys.collect_often, titled = function(path)
+	local names = known_names.new({ tools = { now_ms = sys.now_ms, schedule = sys.schedule, unix_time = sys.unix_time },
+		listing = sys.set_frequent_garbage_collection, titled = function(path)
 			for _, one in ipairs(notebook_folders()) do if one.path == path then return require("pdog.note_files").titled(one) end end
 			return nil
 		end })

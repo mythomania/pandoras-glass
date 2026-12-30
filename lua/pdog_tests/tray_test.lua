@@ -200,7 +200,7 @@ function M.the_entry_follows_a_folder_that_was_moved()
 	there["/old/run"], there["/old/icon"] = nil, nil
 	eq(entry(there, '/a $"\\ b').follow_program(), nil)
 	local keys = entries.read(there[FILE])
-	eq_all(entries.words(keys.Exec), { '/a $"\\ b/run' })
+	eq_all(entries.parse_exec_without_field_codes(keys.Exec), { '/a $"\\ b/run' })
 	eq_all({ keys.TryExec, keys.Icon }, { '/a $"\\ b/run', '/a $"\\ b/icon' })
 	eq(entry(there, "/new").set_added(false), nil)
 	eq(there[FILE], nil)

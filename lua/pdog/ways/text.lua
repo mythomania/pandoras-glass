@@ -20,20 +20,20 @@ local TROUBLE = 96
 
 -- place: pdog.text_place, where the program knows the caret.
 return function(coloring, help, place)
-	--: is(coloring, open_text.Coloring); is(help, Optional(Function({ way.Around, fields.Field }, {})))
-	--: is(place, Optional(Function({ way.Around, fields.Field }, { Optional(String), Boolean })))
+	--: is(coloring, open_text.Coloring); is(help, Optional(Function({ way.ViewerContext, fields.Field }, {})))
+	--: is(place, Optional(Function({ way.ViewerContext, fields.Field }, { Optional(String), Boolean })))
 	local function small(begins, _, _, told)
 		--: is(begins, String)
-		--: is(told, Function({ Optional(way.Small) }, {}))
+		--: is(told, Function({ Optional(way.Thumbnail) }, {}))
 		--: returns()
 		local id = text_files.recognized(begins, coloring.language, way.BEGINS)
 		if begins == "" or not id then return told(nil) end
 		local text = text_files.whole_letters(text_files.decoded(begins, id), way.BEGINS)
-		local short = texts.first(text, SMALL_LETTERS)
+		local short = texts.first_characters(text, SMALL_LETTERS)
 		told({ text = short == text and text or short .. "…" })
 	end
 	local function open(around, told)
-		--: is(around, way.Around)
+		--: is(around, way.ViewerContext)
 		--: is(told, Function({ Optional(way.View) }, {}))
 		--: returns()
 		open_text.open(around, coloring, nil, function(text)
@@ -42,7 +42,7 @@ return function(coloring, help, place)
 			local kept_scale = text.saved.scale
 			if type(kept_scale) == "number" then scale = kept_scale end
 			local lines, letters, sizes = 0, LETTERS, {} --: is(sizes, List(Number))
-			local begins = field.on:between(0, BEGINS) .. "\n"
+			local begins = field.edited_text:get_text_range(0, BEGINS) .. "\n"
 			if field.code then
 				for line in begins:gmatch("(.-)\n") do sizes[#sizes + 1] = texts.size((line:gsub("\t", "    "))) end
 				table.sort(sizes)
@@ -56,21 +56,21 @@ return function(coloring, help, place)
 			field:ask()
 			told({ page = function()
 				noted:read("scale")
-				return text.page(around.seen("text", around.thing).text(scale), {})
+				return text.page(around.get_theme("text", around.resource).text(scale), {})
 			end, size = function()
 				local size = around.person.style(16).size
 				local high = lines * size * 1.5 + AROUND + (text.is_troubled() and TROUBLE or 0)
 				return field.code and math.ceil(letters * LETTER * size) + BESIDE or WIDE, math.floor(math.max(LEAST_HIGH, math.min(field.code and CODE_HIGH or MOST_HIGH, high)))
 			end, close = text.close, closing = text.closing, is_shared = text.is_shared, unsaved = text.unsaved, tools = text.tools, begins_editing = around.is_draft, notes = place and function()
-				local tells = place --: is(tells, Function({ way.Around, fields.Field }, { Optional(String), Boolean }))
+				local tells = place --: is(tells, Function({ way.ViewerContext, fields.Field }, { Optional(String), Boolean }))
 				return tells(around, field)
-			end or nil, out = function() return text.out({ scale = scale }) end, actions = text.actions, history = text.history, zoom = function(by)
+			end or nil, serialize_state = function() return text.out({ scale = scale }) end, actions = text.actions, history = text.history, zoom = function(by)
 				scale = by and math.max(0.5, math.min(4, scale * by)) or 1
-				noted:wrote("scale")
-				around.keep()
-			end, is_paper = true, text = function() return field end, looked = text.looked, reload = text.reload })
+				noted:record_change("scale")
+				around.on_state_changed()
+			end, is_paper = true, text = function() return field end, check_for_changes = text.looked, reload = text.reload })
 		end)
 	end
-	local own = { id = "text", shows = "files.file.File", open = open, small = small } --: is(own, way.Way)
+	local own = { id = "text", supported_type_name = "files.file.File", open = open, create_thumbnail = small } --: is(own, way.Viewer)
 	return own
 end

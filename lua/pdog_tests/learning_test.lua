@@ -48,7 +48,7 @@ function CHECKS.learns(world, own, eq)
 	add("Plum", "Another")
 	add("Quince", "A third")
 	eq(#all_cards(world, own.again()), 3, "all")
-	eq(#all_cards(world, deck, property.typed("another")), 1, "found by the answer")
+	eq(#all_cards(world, deck, property.conditions_from_search_text("another")), 1, "found by the answer")
 	eq(#world.value(deck.list_due), 3, "all are due")
 	-- Better known, later asked.
 	local function card(name) for _, one in ipairs(all_cards(world, deck)) do if plain(one.question):find(name, 1, true) then return one end end error("no " .. name) end

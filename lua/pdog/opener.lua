@@ -13,6 +13,6 @@ local M = {}
 --: Where = { path = String }
 --: Inside = { path = String, within = List(String) }
 --: Place = { address = String }
---: Opener = { open_folder = results.ReadOnly(Function({ Where, results.Told(folders.Folder) }, { results.Running })), open_inside = results.ReadOnly(Function({ Inside, results.Told(folders.Folder) }, { results.Running })), open_place = results.ReadOnly(Function({ Place, results.Told(folders.Folder) }, { results.Running })) }
+--: Opener = { open_folder = results.ReadOnly(Function({ Where, results.ResultCallback(folders.Folder) }, { results.Operation })), open_inside = results.ReadOnly(Function({ Inside, results.ResultCallback(folders.Folder) }, { results.Operation })), open_place = results.ReadOnly(Function({ Place, results.ResultCallback(folders.Folder) }, { results.Operation })) }
 
 return M

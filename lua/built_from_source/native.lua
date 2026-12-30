@@ -158,7 +158,7 @@ local function make_ffmpeg(library, exported, flags, dav1d_options, options)
 		must(joined(cc, "-c", "-O2", "-I.", "-I" .. headers .. "/ffmpeg", "-o", work .. "/comb.o", headers .. "/ffmpeg/source/comb.c"), { at = ffmpeg })
 		local archives = {}
 		for _, folder in ipairs(programs.names(ffmpeg, "^lib")) do
-			if programs.files.kind(ffmpeg .. "/" .. folder) == "dir" then
+			if programs.files.find_file_type(ffmpeg .. "/" .. folder) == "dir" then
 				for _, name in ipairs(programs.names(ffmpeg .. "/" .. folder, "^lib.*%.a$")) do archives[#archives + 1] = folder .. "/" .. name end
 			end
 		end
@@ -338,7 +338,7 @@ end
 local function build_language(language, folder, ...)
 	local more = { ... }
 	for _, scanner in ipairs({ folder .. "/scanner.c", folder .. "/../scanner.c" }) do
-		if programs.files.kind(scanner) == "file" then more[#more + 1] = scanner end
+		if programs.files.find_file_type(scanner) == "file" then more[#more + 1] = scanner end
 	end
 	local includes = { "-I" .. folder, "-I" .. folder .. "/..", "-I" .. folder .. "/../include", "-I" .. folder .. "/tree_sitter", "-ffile-prefix-map=" .. work .. "=." }
 	local into, name = out .. "/languages", language .. (is_windows and ".dll" or ".so")

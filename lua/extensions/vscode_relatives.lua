@@ -2,7 +2,7 @@
 -- are: `--extensions-dir` in a wrapper, VSCODE_EXTENSIONS, a portable installation and code-server's settings can all put them elsewhere.
 --
 --   relatives.KNOWN: the names of their commands, and what people call them
---   relatives.new({ relative, own_command, runs_in, handed_environment, event_loop, disk_files, pack_folder }) -> an ExtensibleProgram. relative: one of KNOWN. own_command: of commands.running. runs_in: where it runs
+--   relatives.new({ relative, own_command, runs_in, handed_environment, command_event_loop, disk_files, pack_folder }) -> an ExtensibleProgram. relative: one of KNOWN. own_command: of commands.running. runs_in: where it runs
 --     handed_environment: "NAME=value" for each it is to have. It mustn't have VSCODE_IPC_HOOK_CLI, by which `code` in a terminal of its own asks the window there instead
 --     pack_folder(folder, path, told): writes a new ZIP file to `path` in which the content of `folder` is called "extension"
 --
@@ -24,18 +24,18 @@ local words = require("commands.words")
 
 local M = {}
 
---: local Nothing = results.Nothing
+--: local Nothing = results.NoValue
 --: Relative = { command_name = String, relative_name = String }
 --: RelativeParts = {
 --:   relative = Relative,
 --:   own_command = running.Program,
---:   runs_in = places.Place,
+--:   command_working_directory = places.Place,
 --:   handed_environment = List(String),
---:   event_loop = results.Tools,
+--:   command_event_loop = results.EventLoop,
 --:   disk_files = on_disk.Files,
---:   pack_folder = Function({ String, String, results.Told(Nothing) }, { results.Running }),
+--:   pack_folder = Function({ String, String, results.ResultCallback(Nothing) }, { results.Operation }),
 --: }
---: WaitingCommand = { given_words = List(String), changes_something = Boolean, tell_output = results.Told(String) }
+--: WaitingCommand = { given_words = List(String), changes_something = Boolean, tell_output = results.ResultCallback(String) }
 
 M.KNOWN = { { command_name = "code", relative_name = "VS Code" }, { command_name = "codium", relative_name = "VSCodium" }, { command_name = "openvscode-server", relative_name = "OpenVSCode Server" },
 	{ command_name = "code-server", relative_name = "code-server" } } --: is(M.KNOWN, List(Relative))
@@ -69,7 +69,7 @@ end
 function M.new(o)
 	--: is(o, RelativeParts)
 	--: returns(extensible.ExtensibleProgram)
-	local tools, disk, called = o.event_loop, o.disk_files, o.relative.relative_name
+	local tools, disk, called = o.command_event_loop, o.disk_files, o.relative.relative_name
 
 	-- One command after the other, as two that change the same list of extensions could each write it without what the other did.
 	local waiting, is_busy = {}, false --: is(waiting, List(WaitingCommand))
@@ -89,19 +89,19 @@ function M.new(o)
 			--: returns()
 			if is_over then return end
 			is_over, is_busy = true, false
-			tools.wake(late, nil)
+			tools.schedule(late, nil)
 			asked.tell_output(result)
 			go_on()
 		end
 		local arguments = {} --: is(arguments, List(words.Argument))
 		for i, one in ipairs(asked.given_words) do arguments[i] = words.raw(one) end
-		local run, why = o.own_command:run(words.call(o.own_command.name, {}, arguments), { directory = o.runs_in, environment = o.handed_environment }, { output = function(bytes) output[#output + 1] = bytes end, said = function(bytes)
+		local run, why = o.own_command:run(words.call(o.own_command.name, {}, arguments), { directory = o.command_working_directory, environment = o.handed_environment }, { output = function(bytes) output[#output + 1] = bytes end, on_stderr = function(bytes)
 			if kept_bytes < MOST_SAID then said[#said + 1], kept_bytes = bytes, kept_bytes + #bytes end
-		end, ended = function(ending)
-			if ending.code == 0 then return finish(results.done(table.concat(output))) end
+		end, on_exit = function(ending)
+			if ending.code == 0 then return finish(results.success(table.concat(output))) end
 			if is_late then
 				local text = called .. " didn't answer in time"
-				return finish(asked.changes_something and { is = "unclear", why = text } or results.failed(text))
+				return finish(asked.changes_something and { is = "unclear", error_message = text } or results.failed(text))
 			end
 			finish(results.failed(reason(table.concat(said), called)))
 		end })
@@ -110,16 +110,16 @@ function M.new(o)
 			is_late = true
 			run:stop()
 		end
-		tools.wake(late, tools.now_ms() + (asked.changes_something and CHANGE_MS or LIST_MS))
+		tools.schedule(late, tools.now_ms() + (asked.changes_something and CHANGE_MS or LIST_MS))
 	end
 	-- What was begun isn't stopped halfway: nobody would know what is installed then. Only what still waits can be called off.
 	local function ask(arguments, is_change, told)
-		--: is(arguments, List(String)); is(is_change, Boolean); is(told, results.Told(String))
-		--: returns(results.Running)
+		--: is(arguments, List(String)); is(is_change, Boolean); is(told, results.ResultCallback(String))
+		--: returns(results.Operation)
 		local asked = { given_words = arguments, changes_something = is_change, tell_output = told } --: is(asked, WaitingCommand)
 		waiting[#waiting + 1] = asked
-		tools.wake(go_on, tools.now_ms())
-		return { stop = function()
+		tools.schedule(go_on, tools.now_ms())
+		return { cancel = function()
 			for i, one in ipairs(waiting) do
 				if one == asked then
 					table.remove(waiting, i)
@@ -143,32 +143,32 @@ function M.new(o)
 	end
 
 	local function changing(arguments, told)
-		--: is(arguments, List(String)); is(told, results.Told(Nothing))
-		--: returns(results.Running)
+		--: is(arguments, List(String)); is(told, results.ResultCallback(Nothing))
+		--: returns(results.Operation)
 		return ask(arguments, true, function(result)
 			if result.is ~= "done" then return told(result) end
-			told(results.nothing)
+			told(results.success_without_value)
 		end)
 	end
 
-	local own = { program_id = o.relative.command_name, app_name = called, file_ending = "vsix", afterwards = "Windows of " .. called .. " that are open now may need “Restart Extensions”.", file_notice = called .. " won't update it by itself.", list_extensions = function(told)
-		local steps = results.steps()
-		steps.now(ask({ "--list-extensions", "--show-versions" }, false, function(listed)
+	local own = { program_id = o.relative.command_name, app_name = called, file_ending = "vsix", activation_notice = "Windows of " .. called .. " that are open now may need “Restart Extensions”.", file_notice = called .. " won't update it by itself.", list_extensions = function(told)
+		local steps = results.create_operation_sequence()
+		steps.set_current_operation(ask({ "--list-extensions", "--show-versions" }, false, function(listed)
 			if listed.is ~= "done" then return told(listed) end
 			local all, by_id, arguments = {}, {}, {} --: is(all, List(extensible.InstalledExtension)); is(by_id, Map(String, extensible.InstalledExtension)); is(arguments, List(String))
 			for line in listed.value:gmatch("[^\r\n]+") do
 				local id, version = line:match("^(%w[%w-]*%.%w[%w._-]*)@(%S+)$")
 				if id and version and not by_id[id:lower()] then
-					local one = { extension_id = id, extension_name = id, extension_version = version, extension_about = nil, extension_folder = nil, takes_along = {}, extension_fixed = nil } --: is(one, extensible.InstalledExtension)
+					local one = { extension_id = id, extension_name = id, extension_version = version, extension_about = nil, extension_folder = nil, also_removed_extension_ids = {}, extension_fixed = nil } --: is(one, extensible.InstalledExtension)
 					all[#all + 1], by_id[id:lower()] = one, one
 					arguments[#arguments + 1], arguments[#arguments + 2] = "--locate-extension", id
 				end
 			end
 			local state = { extensions = all, program_fixed = nil } --: is(state, extensible.InstalledThere)
 			if #all == 0 then return told(results.with_losses(state, {})) end
-			steps.now(ask(arguments, false, function(located)
+			steps.set_current_operation(ask(arguments, false, function(located)
 				if located.is ~= "done" then return told(located) end
-				local losses, packs = {}, {} --: is(losses, List(results.Loss)); is(packs, Map(String, List(String)))
+				local losses, packs = {}, {} --: is(losses, List(results.DataLoss)); is(packs, Map(String, List(String)))
 				for path in located.value:gmatch("[^\r\n]+") do
 					local manifest = path:sub(1, 1) == "/" and manifests.read(disk.read_file(path .. "/package.json") or "", disk.read_file(path .. "/package.nls.json")) or nil
 					local one = manifest and by_id[manifest.claimed_id:lower()]
@@ -181,7 +181,7 @@ function M.new(o)
 				end
 				for _, one in ipairs(all) do
 					if not one.extension_folder then
-						losses[#losses + 1] = { what = one.extension_id .. " in " .. called, why = "its folder can't be read" }
+						losses[#losses + 1] = { lost_item_description = one.extension_id .. " in " .. called, reason = "its folder can't be read" }
 						one.extension_fixed = "its folder can't be found"
 					end
 					local taken = { [one.extension_id:lower()] = true } --: is(taken, Set(String))
@@ -192,7 +192,7 @@ function M.new(o)
 							local found = by_id[other:lower()]
 							if found and not taken[other:lower()] then
 								taken[other:lower()] = true
-								one.takes_along[#one.takes_along + 1] = found.extension_id
+								one.also_removed_extension_ids[#one.also_removed_extension_ids + 1] = found.extension_id
 								take(other:lower())
 							end
 						end
@@ -202,11 +202,11 @@ function M.new(o)
 				told(results.with_losses(state, losses))
 			end))
 		end))
-		return steps.running
+		return steps.operation
 	end, install_file = function(path, told) return changing({ "--install-extension", path, "--force" }, told) end, remove_extension = function(id, told) return changing({ "--uninstall-extension", id }, told) end,
 		update_extension = function(id, told) return changing({ "--install-extension", id, "--force" }, told) end, pack_extension = function(extension, path, told)
 			local folder = extension.extension_folder
-			if not folder then return results.later(tools, told, results.failed("its folder can't be found")) end
+			if not folder then return results.deliver_later(tools, told, results.failed("its folder can't be found")) end
 			return o.pack_folder(folder, path, told)
 		end } --: is(own, extensible.ExtensibleProgram)
 	return own

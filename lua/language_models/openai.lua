@@ -13,7 +13,7 @@ local schema = require("net.schema")
 local streams = require("net.streams")
 
 --: local Json = json.Json
---: Options = { tools = http.Tools, reach = streams.Reach, headers = List(http.Header), silent_ms = Number, base = String }
+--: Options = { tools = http.HttpClientDependencies, reach = streams.Connector, headers = List(http.Header), silent_ms = Number, base = String }
 
 local ENDS = { stop = "finished", length = "too long", content_filter = "refused" }
 --: is(ENDS, Map(String, OneOf("finished", "too long", "refused")))
@@ -47,7 +47,7 @@ return function(options)
 				messages[#messages + 1] = object({ role = one.by == "person" and "user" or "assistant", content = #texts == #parts and table.concat(texts, "\n") or { is = "list", items = parts } })
 			end
 			return events.ask(how, { model = name, messages = { is = "list", items = messages }, stream = true, max_tokens = question.most_tokens }, function(fields)
-				if fields.error ~= nil then return { trouble = events.trouble(500, fields, {}) } end
+				if fields.error ~= nil then return { trouble = events.error_result_from_response(500, fields, {}) } end
 				local choice = schema.fields((schema.items(fields.choices) or {})[1])
 				local delta = choice and schema.fields(choice.delta)
 				local reason = choice and schema.text(choice.finish_reason)
@@ -56,7 +56,7 @@ return function(options)
 		end }
 	end
 	return { list_models = function(told)
-		return events.get(how, options.base .. "/models", function(result)
+		return events.get_json(how, options.base .. "/models", function(result)
 			if result.is ~= "done" then return told(result) end
 			local all = {}
 			--: is(all, List(model.Model))
@@ -65,7 +65,7 @@ return function(options)
 				local name = own and schema.text(own.id)
 				if name then all[#all + 1] = model_of(name) end
 			end
-			told(results.done(all))
+			told(results.success(all))
 		end)
 	end }
 end
