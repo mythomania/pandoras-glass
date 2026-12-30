@@ -392,7 +392,7 @@ lua/picture/converting_companion.lua:18 words create_worker_arguments
 lua/picture/flattened.lua:41 find find_format_by_mimetype
 lua/picture/libraries.lua:19 find create_library_finder
 lua/picture/looks.lua:36 around wrap_with_cache
-lua/picture/metadata/bytes.lua:33 part read_bytes
+lua/picture/metadata/bytes.lua:33 part read_byte_range
 lua/picture/metadata/cropping.lua:70 turned create_orientation_part
 lua/picture/metadata/cropping.lua:76 kept filter_for_cropped_image
 lua/picture/metadata/entries.lua:86 text_of find_text
@@ -580,3 +580,4 @@ lua/writing/languages.lua:89 called find_by_name
 lua/writing/shebang.lua:84 find find_interpreter
 lua/writing/shipped_languages.lua:18 all languages
 lua/writing/unclosed.lua:68 find find_patch
+lua/pdog/starting/sound_connections.lua:94 places create_sound_connection_roots

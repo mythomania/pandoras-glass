@@ -54,8 +54,8 @@ lua/boards/board.lua:48 points relative_points
 lua/boards/board.lua:49 End LineEnd
 lua/boards/board.lua:49 thing connected_item_id
 lua/boards/board.lua:50 points relative_points
-lua/boards/board.lua:50 from line_start
-lua/boards/board.lua:50 to line_end
+lua/boards/board.lua:50 from source_end
+lua/boards/board.lua:50 to target_end
 lua/boards/board.lua:52 What ItemContent
 lua/boards/board.lua:53 place rectangle
 lua/boards/board.lua:53 look style
@@ -363,7 +363,7 @@ lua/draw/list.lua:56 at map_to_source
 lua/draw/list.lua:58 own contents
 lua/draw/list.lua:58 how filter
 lua/draw/list.lua:58 edge content_rect
-lua/draw/list.lua:65 at translation
+lua/draw/list.lua:65 at translation_xy
 lua/draw/list.lua:65 within clip_rect
 lua/draw/list.lua:65 cut clip_shape
 lua/draw/on_card.lua:391 let_go release_image
@@ -409,8 +409,8 @@ lua/drawings/clipboard.lua:37 take read_pasted_items
 lua/drawings/clipboard.lua:40 cut cut_selection
 lua/drawings/drawing.lua:28 stays is_active_after_undo
 lua/pdog/way.lua:308 stays is_active_after_undo
-lua/drawings/drawing.lua:28 says instructions
-lua/pdog/way.lua:308 says instructions
+lua/drawings/drawing.lua:28 says usage_hint
+lua/pdog/way.lua:308 says usage_hint
 lua/drawings/drawing.lua:28 begin activate
 lua/pdog/way.lua:308 begin activate
 lua/drawings/drawing.lua:28 give_up cancel_current_operation
@@ -440,7 +440,7 @@ lua/extensions/extensible.lua:39 afterwards activation_notice
 lua/extensions/listed_extensions.lua:20 ExtensionThere ProgramExtension
 lua/extensions/vscode_manifest.lua:37 can_do capability_descriptions
 lua/extensions/vscode_manifest.lua:38 begins_when activation_descriptions
-lua/extensions/vscode_relatives.lua:32 runs_in working_directory
+lua/extensions/vscode_relatives.lua:32 runs_in command_working_directory
 lua/files/collection.lua:26 find find_items
 lua/finding/finding.lua:24 find find_items
 lua/learning/deck.lua:26 find find_items
@@ -489,7 +489,7 @@ lua/files/own_places.lua:31 OwnPlaces AppFolders
 lua/files/own_places.lua:31 own_place resolve_app_folder
 lua/files/packing.lua:29 Tools ArchiveWriterDependencies
 lua/files/packing.lua:32 tools dependencies
-lua/files/packing.lua:33 ending file_extension
+lua/files/packing.lua:33 ending archive_extension
 lua/files/read_values.lua:29 wake schedule
 lua/files/read_values.lua:33 mark version_tag
 lua/files/read_values.lua:40 tools event_loop
@@ -522,7 +522,7 @@ lua/files/staying.lua:15 has is_permanent
 lua/files/trash.lua:18 Put TrashedPathCallback
 lua/files/trash.lua:19 Told TrashCompletionCallback
 lua/files/trash.lua:20 Noted TrashInfo
-lua/files/trash.lua:26 put move_to_trash
+lua/files/trash.lua:26 put move_path_to_trash
 lua/files/trash.lua:27 put_back restore_from_trash
 lua/files/trash.lua:28 add add_file_content
 lua/files/trash.lua:30 is_in is_in_trash
@@ -548,7 +548,7 @@ lua/film/player.lua:603 coming find_likely_next_frame
 lua/film/player.lua:661 go seek
 lua/film/player.lua:689 step step_frames
 lua/film/player.lua:739 recent read_recent_samples
-lua/film/player.lua:828 is_over has_ended
+lua/film/player.lua:828 is_over has_playback_ended
 lua/film/player.lua:828 changed on_display_changed
 lua/film/source.lua:6 From MediaSource
 lua/film/track.lua:29 place shared_memory
@@ -678,7 +678,7 @@ lua/folders/indexed.lua:283 tools dependencies
 lua/folders/indexed.lua:283 folder_at get_folder
 lua/folders/indexed.lua:300 tools event_loop
 lua/folders/indexed.lua:300 below path_prefix
-lua/folders/left_out.lua:22 from folder_path
+lua/folders/left_out.lua:22 from relative_folder_path
 lua/folders/left_out.lua:22 above outer_path_prefix
 lua/folders/left_out.lua:23 FolderAt GetFolder
 lua/folders/on_disk.lua:31 wake schedule
@@ -740,7 +740,7 @@ lua/kept_programs/rpc_talking.lua:29 waits_in_vain on_program_blocked
 lua/kept_programs/talking.lua:21 waits_in_vain on_program_blocked
 lua/kept_programs/talking.lua:23 waits_in_vain on_program_blocked
 lua/kept_programs/rpc_talking.lua:31 HeardAnswer ResponseCallback
-lua/kept_programs/talking.lua:23 heard_message on_message
+lua/kept_programs/talking.lua:23 heard_message on_kept_message
 lua/kept_programs/talking.lua:25 ProgramTalk MessageClient
 lua/kernel/netlink.lua:30 type message_type
 lua/kernel/netlink.lua:507 answer decode_message
@@ -778,7 +778,7 @@ lua/locked/child.lua:23 Place SharedMemoryWriter
 lua/locked/child.lua:24 Inside ChildProcessPlatform
 lua/locked/child.lua:24 place shared_memory
 lua/locked/child.lua:24 begin share_memory  # or announce_shared_memory: Linux sends the file descriptor, Windows only a message that the memory is there
-lua/locked/child.lua:24 hear read_bytes
+lua/locked/child.lua:24 hear receive_bytes
 lua/locked/child.lua:24 say write_bytes
 lua/locked/process.lua:46 Other ProcessHandle
 lua/locked/process.lua:46 hear set_readable_handler
@@ -829,7 +829,7 @@ lua/model/sent.lua:28 parts component_count
 lua/model/sent.lua:37 part primitive_index
 lua/model/sent.lua:40 least bounds_min
 lua/model/sent.lua:40 most bounds_max
-lua/model/sent.lua:41 parts primitives
+lua/model/sent.lua:41 parts mesh_primitives
 lua/model/sent.lua:41 draws draw_calls
 lua/model/sent.lua:41 lacks warnings
 lua/model/sent.lua:42 Sent WebGlModel
@@ -845,7 +845,7 @@ lua/net/http.lua:27 Tools HttpClientDependencies
 lua/net/json_rpc.lua:14 Ask CallMethod
 lua/net/keeping.lua:17 Tools EventLoop
 lua/net/lasting.lua:14 needs_way is_connection_needed
-lua/net/lasting.lua:14 heard_framed on_message
+lua/net/lasting.lua:14 heard_framed on_framed_message
 lua/net/lasting.lua:14 way_broke on_connection_failed  # or on_disconnected: also called when no connection could be opened
 lua/net/lasting.lua:15 LastingWay ReconnectingMessageStream
 lua/net/lasting.lua:15 way_is_good reset_retry_delay
@@ -888,7 +888,7 @@ lua/net/types.lua:20 most max_length
 lua/net/types.lua:21 is_whole is_integer
 lua/net/types.lua:21 least min_value
 lua/net/types.lua:21 most max_value
-lua/net/types.lua:25 of item_type
+lua/net/types.lua:25 of element_type
 lua/net/types.lua:25 least min_items
 lua/net/types.lua:25 most max_items
 lua/net/types.lua:26 others additional_fields_type
@@ -990,7 +990,7 @@ lua/pdog/model_views.lua:20 Part MeshPrimitive
 lua/pdog/model_views.lua:24 part primitive_index
 lua/pdog/model_views.lua:25 least bounds_min
 lua/pdog/model_views.lua:25 most bounds_max
-lua/pdog/model_views.lua:26 parts primitives
+lua/pdog/model_views.lua:26 parts mesh_primitives
 lua/pdog/model_views.lua:26 draws draw_calls
 lua/pdog/model_views.lua:26 lacks warnings
 lua/pdog/model_views.lua:27 at start_byte
@@ -1018,7 +1018,7 @@ lua/pdog/picture_edits.lua:26 add save_as_new_file
 lua/pdog/picture_formats.lua:20 How ImageFormatOptions
 lua/pdog/picture_formats.lua:20 step quality_preset
 lua/pdog/playing_here.lua:40 go seek
-lua/pdog/playing_here.lua:44 is_over has_ended
+lua/pdog/playing_here.lua:44 is_over has_playback_ended
 lua/pdog/playing_here.lua:45 position get_position_seconds
 lua/pdog/playing_here.lua:48 look read_audio_analysis
 lua/pdog/playing_here.lua:53 at start_seconds
@@ -1056,7 +1056,7 @@ lua/pdog/presentation.lua:98 pass_on allow_next_window_activation
 lua/ui/window.lua:182 pass_on allow_next_window_activation
 lua/pdog/presentation.lua:105 Beside SidePreviewContext
 lua/pdog/presentation.lua:105 options main_window_options
-lua/pdog/presentation.lua:105 side side_preview
+lua/pdog/presentation.lua:105 side preview_panel
 lua/pdog/presentation.lua:105 things contained_items  # has to be the same as the name of way.View's `things`
 lua/pdog/reach.lua:23 at address
 lua/pdog/reach.lua:23 type type_name
@@ -1237,7 +1237,7 @@ lua/pdog/ways/picture.lua:53 Opened OpenedImage
 lua/pdog/ways/picture.lua:53 show start_display
 lua/pdog/ways/picture.lua:53 again reload
 lua/pdog/ways/picture.lua:53 without create_copy_without_metadata
-lua/pdog/ways/picture.lua:54 first open_image
+lua/pdog/ways/picture.lua:54 first open_viewed_image
 lua/pdog/ways/picture.lua:54 small create_thumbnail
 lua/people/kept.lua:19 Tools AddressBookDependencies
 lua/people/kept.lua:21 tools dependencies
@@ -1458,7 +1458,7 @@ lua/sounds/sound_line.lua:29 rest mark_samples_complete
 lua/sounds/sound_output.lua:22 Wanted PlaybackOptions
 lua/sounds/sound_output.lua:22 from start_sample
 lua/sounds/sound_output.lua:23 heard get_position_samples
-lua/sounds/sound_output.lua:23 is_over has_ended
+lua/sounds/sound_output.lua:23 is_over has_playback_ended
 lua/svg/drawings.lua:12 wake schedule
 lua/svg/letters.lua:15 All FontProvider
 lua/tables/changed.lua:30 What TableEditsChange
@@ -1522,7 +1522,7 @@ lua/tasks/task.lua:38 comes_back is_recurring
 lua/tasks/task.lua:38 parts subtasks
 lua/terminals/kept.lua:18 tools event_loop
 lua/terminals/kept.lua:18 changed on_terminal_count_changed
-lua/terminals/part.lua:46 ending exit_status
+lua/terminals/part.lua:46 ending exit_result
 lua/terminals/part.lua:50 why error_message
 lua/terminals/part.lua:52 kept ui_state
 lua/terminals/part.lua:52 said on_event
@@ -1672,9 +1672,9 @@ lua/things/store.lua:47 drop cancel
 lua/things/store.lua:59 things list_changed_object_ids
 lua/things/store.lua:61 Ended CompletionCallback
 lua/things/store.lua:84 Thing StoredObject
-lua/things/store.lua:85 parts list_parts
+lua/things/store.lua:85 parts list_child_objects
 lua/things/store.lua:85 is_gone is_deleted
-lua/things/store.lua:88 add add_link
+lua/things/store.lua:88 add add_object_link
 lua/things/store.lua:88 take remove_link
 lua/things/store.lua:96 kind object_type
 lua/things/store.lua:106 thing find_object
@@ -1718,7 +1718,7 @@ lua/ui/buttons.lua:20 about description
 lua/ui/buttons.lua:20 is_on is_checked
 lua/ui/buttons.lua:21 over on_hint_changed
 lua/ui/buttons.lua:21 shows button_content
-lua/ui/choice.lua:76 has is_selected
+lua/ui/choice.lua:76 has is_key_selected
 lua/ui/choice.lua:146 all get_selected_keys
 lua/ui/choice.lua:175 only select_only
 lua/ui/chooser.lua:40 note secondary_text
@@ -1966,7 +1966,7 @@ lua/ui/shown.lua:49 large find_large_image
 lua/ui/shown.lua:49 kept ui_state
 lua/ui/state.lua:33 at focused_path
 lua/ui/state.lua:65 holds has_focus_within
-lua/ui/tab_strip.lua:17 is_shown is_selected
+lua/ui/tab_strip.lua:17 is_shown is_active
 lua/ui/tab_strip.lua:23 show on_tab_selected
 lua/ui/tab_strip.lua:27 over on_hovered_tab_changed
 lua/ui/things.lua:16 look style_rule
@@ -2110,8 +2110,8 @@ lua/web/connecting.lua:32 gives access_description
 lua/web/connecting.lua:136 things create_elements
 lua/web/described.lua:17 holds sensitivity
 lua/web/described.lua:24 of value_type
-lua/web/described.lua:25 of item_type
-lua/web/described.lua:26 of item_type
+lua/web/described.lua:25 of element_type
+lua/web/described.lua:26 of element_type
 lua/web/described.lua:27 of value_type
 lua/web/described.lua:29 Kind TypeExpression
 lua/web/described.lua:30 kind data_type
@@ -2213,7 +2213,7 @@ lua/writing/helped.lua:42 told_value answer_value
 lua/writing/helped.lua:240 add add_assistant
 lua/writing/helped.lua:419 has_any has_assistants
 lua/writing/helper.lua:32 seen_place source_excerpt
-lua/writing/helper.lua:36 kind severity
+lua/writing/helper.lua:36 kind diagnostic_severity
 lua/writing/helper.lua:40 Helper LanguageAssistant
 lua/writing/languages.lua:22 around block_comment_markers
 lua/writing/lsp.lua:37 tools event_loop
@@ -2243,3 +2243,15 @@ lua/ui/looks.lua:81 cut clip_shape
 lua/ui/things.lua:43 look style_rule
 lua/ui/things.lua:45 look style_rule
 lua/ui/things.lua:69 look style_rule
+lua/boards/board.lua:39 Belongs ItemMetadata
+lua/boards/board.lua:53 belongs metadata
+lua/boards/board.lua:56 NewPlace RectangleEdit
+lua/boards/board.lua:57 NewWhat ContentEdit
+lua/boards/board.lua:58 NewLook StyleEdit
+lua/boards/board.lua:59 NewBelongs MetadataEdit
+lua/boards/board.lua:59 belongs metadata
+lua/boards/board.lua:60 NewOrder OrderEdit
+lua/boards/board.lua:60 above above_item_id
+lua/learning/deck.lua:26 add_card add_flashcard
+lua/screens/wlr_screens.lua:28 refresh refresh_rate_millihertz
+lua/networks/network_manager.lua:25 type_name connection_type
