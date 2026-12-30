@@ -39,7 +39,8 @@
 --   others may be missing, rather than be nil. is_stated: it is from an annotation. is_partial: as parameters, there can be
 --   more that it doesn't tell of. is_exact: as results, there are none but these and those of `rest`. is_never: the
 --   function doesn't return. As results, for a loop, which ends when the first is nil: present: the pack that they are unless
---   it is, so with those a union of tuples. are_together: unless it is, none is nil
+--   it is, so with those a union of tuples. are_together: unless it is, none is nil. lines: packs, of a function that states several ways to return: it gives
+--   what one of them says, see lines.lua
 --
 -- table { fields = { [key] = entry }, index?, ... }. An entry has `get`, the type that is read, and `set`, what may be
 -- written, or no `set` if nothing may. A value has both, a demand usually one, or `call`: a
@@ -594,6 +595,9 @@ return function(state)
 			if list.present then
 				pack(list.present, flips)
 			end
+			for _, line in ipairs(list.lines or {}) do
+				pack(line, flips)
+			end
 		end
 		local function entry(one)
 			if one.get or one.call then
@@ -793,6 +797,11 @@ return function(state)
 				is_never = pack.is_never, are_together = pack.are_together, rest = pack.rest and copy(pack.rest),
 				present = pack.present and copy_pack(pack.present) }
 			local changed = result.rest ~= pack.rest or result.present ~= pack.present
+			for index, line in ipairs(pack.lines or {}) do
+				result.lines = result.lines or {}
+				result.lines[index] = copy_pack(line)
+				changed = changed or result.lines[index] ~= line
+			end
 			for index = 1, #pack do
 				result[index] = copy(pack[index])
 				changed = changed or result[index] ~= pack[index]

@@ -1,6 +1,6 @@
 -- Types as annotations write them, "Annotations" in docs/types.md.
 --
--- annotations(types) -> reader. reader(named, report, text?) -> resolve, declare, function_type, declare_constructor
+-- annotations(types) -> reader. reader(named, report, text?) -> resolve, declare, function_type, declare_constructor, results_type
 --   named(node): the type or the constructor of generics.lua that a Name or an Index stands for, unless it is one of the
 --     constructors here; or nil after an error. Asked first, with is_constructor = true, for the name of a constructor: whether it is the built-in one.
 --     A third argument, true: it is written with types in parentheses
@@ -9,16 +9,19 @@
 --   declare(name, node, begin) -> the type that `name = { ... }` or `name = OneOf(...)` declares. begin(type) is called
 --     before what is in it is read, which can name it already
 --   function_type(args, results) -> that of Function(args, results)
+--   results_type(calls) -> the pack that the calls of `returns` at the top of one function state, one for each way to return
 --   declare_constructor(name, node, begin) -> what the FunctionDecl `function Signal(T) return { ... } end` declares, or nil
 --     after an error. begin(constructor) as in declare
 local deep = require("annotated_lua.deep")
 local in_order = require("annotated_lua.in_order")
 local messages = require("annotated_lua.messages")
+local new_lines = require("annotated_lua.lines")
 local show = require("annotated_lua.errors").show
 local readonly = require("annotated_lua.readonly")
 
 return function(types)
-	local constants = { Number = types.NUMBER, String = types.STRING, Boolean = types.BOOLEAN, Top = types.TOP }
+	local constants = { Number = types.NUMBER, String = types.STRING, Boolean = types.BOOLEAN, Nil = types.NIL, Top = types.TOP }
+	local lines = new_lines(types)
 
 	-- place(node, context) -> the label of readonly.lua for a place that isn't `Mutable`; nil for the library
 	return function(named, report, text, place)
@@ -50,18 +53,11 @@ return function(types)
 			return types.wrong()
 		end
 
-		local function pack(node, what)
-			if node.type ~= "Table" then
-				fail(node, messages.type_list())
-				return {}
-			end
+		local function pack_of(nodes, what)
 			local list = {}
-			for index, item in ipairs(node.items) do
-				local value = item.value
-				if item.key then
-					fail(item, messages.type_list())
-				elseif value.type == "Call" and value.callee.type == "Name" and value.callee.name == "Rest" then
-					if #value.args ~= 1 or index < #node.items then
+			for index, value in ipairs(nodes) do
+				if value.type == "Call" and value.callee.type == "Name" and value.callee.name == "Rest" then
+					if #value.args ~= 1 or index < #nodes then
 						fail(value, messages.rest())
 						return {}
 					end
@@ -72,6 +68,47 @@ return function(types)
 			end
 			list.is_stated = true
 			return list
+		end
+		local function pack(node, what)
+			if node.type ~= "Table" then
+				fail(node, messages.type_list())
+				return {}
+			end
+			local values = {}
+			for _, item in ipairs(node.items) do
+				if item.key then
+					fail(item, messages.type_list())
+				else
+					values[#values + 1] = item.value
+				end
+			end
+			return pack_of(values, what)
+		end
+
+		local function results_type(calls)
+			local list = {}
+			for index, call in ipairs(calls) do
+				list[index] = pack_of(call.args, "result")
+				list[index].is_exact = #list[index] > 0
+			end
+			local results = list[1]
+			if #list == 1 then
+				results.rest = results.rest or #results == 0 and types.UNKNOWN or nil
+				return results
+			end
+			for index, line in ipairs(list) do
+				if line.rest or #line == 0 or #line ~= #results then
+					fail(calls[index], messages.other_count(#line, #results, line.rest ~= nil))
+					return { rest = types.wrong() }
+				end
+			end
+			local first, second = lines.find_same(list)
+			if first then
+				fail(calls[second], messages.same_lines(text(calls[first]), text(calls[second])))
+			end
+			results = lines.together(list)
+			results.is_stated, results.is_exact, results.lines = true, true, list
+			return results
 		end
 
 		-- At least one field has to tell the cases apart: a string literal in each, and never the same.
@@ -159,6 +196,8 @@ return function(types)
 				for index, member in ipairs(members) do
 					if member.unfinished then
 						return fail(node.args[index], messages.circular_type(member.of))
+					elseif member == types.NIL then
+						return fail(node.args[index], messages.nil_case())
 					end
 				end
 				local union = types.union(members)
@@ -358,6 +397,6 @@ return function(types)
 			return constructor
 		end
 
-		return resolve, declare, function_type, declare_constructor
+		return resolve, declare, function_type, declare_constructor, results_type
 	end
 end

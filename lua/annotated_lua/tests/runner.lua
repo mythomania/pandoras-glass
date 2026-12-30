@@ -44,7 +44,7 @@ return function(outside)
 			return outcome
 		end
 
-		local instrumented, holds = stated(sources)
+		local instrumented, holds, gives = stated(sources)
 		-- The messages that the program itself fails with.
 		local own = {}
 		local function look_at(message)
@@ -58,8 +58,12 @@ return function(outside)
 		local loaded, attempts = {}, 0
 		local function load_file(name)
 			local found = outside.globals()
-			function found.__is(value, number)
-				outcome.crash = outcome.crash or holds(number, value)
+			function found.__is(number, ...)
+				outcome.crash = outcome.crash or holds(number, ...)
+			end
+			function found.__returns(number, ...)
+				outcome.crash = outcome.crash or gives(number, ...)
+				return ...
 			end
 			-- What `attempt` catches counts, too.
 			function found.attempt(f)

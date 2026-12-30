@@ -16857,4 +16857,322 @@ m = [[
 local M = {}
 function M.fail() error("no") end
 return M]] } },
+{ "98 one of several results tells the other", "passes", [[
+--: Song = { name = String }
+local function find(songs, name)
+	--: is(songs, List(Song)); is(name, String)
+	--: returns(Song, Nil)
+	--: returns(Nil, String)
+	for _, song in ipairs(songs) do
+		if song.name == name then return song, nil end
+	end
+	return nil, "there is no " .. name
+end
+local song, why = find({}, "a")
+if song then return song.name:upper() end
+return why:upper()]] },
+{ "98 one of several results that wasn't tested", "refused", [[
+--: Song = { name = String }
+local function find(songs, name)
+	--: is(songs, List(Song)); is(name, String)
+	--: returns(Song, Nil)
+	--: returns(Nil, String)
+	for _, song in ipairs(songs) do
+		if song.name == name then return song, nil end
+	end
+	return nil, "there is no " .. name
+end
+local song, why = find({}, "a")
+return why:upper()]] },
+{ "98 one of several results after another value", "refused", [[
+--: Song = { name = String }
+local function find(songs, name)
+	--: is(songs, List(Song)); is(name, String)
+	--: returns(Song, Nil)
+	--: returns(Nil, String)
+	for _, song in ipairs(songs) do
+		if song.name == name then return song, nil end
+	end
+	return nil, "there is no " .. name
+end
+local song, why = find({}, "a")
+song = nil
+if not song then return why:upper() end]] },
+{ "98 one of several results after a loop gave it another value", "refused", [[
+--: Song = { name = String }
+local function find(songs, name)
+	--: is(songs, List(Song)); is(name, String)
+	--: returns(Song, Nil)
+	--: returns(Nil, String)
+	for _, song in ipairs(songs) do
+		if song.name == name then return song, nil end
+	end
+	return nil, "there is no " .. name
+end
+local song, why = find({ { name = "a" } }, "a")
+for _ = 1, 2 do
+	if not song then return why:upper() end
+	song = nil
+end]] },
+{ "98 one of several results that a function gives another value", "refused", [[
+--: Song = { name = String }
+local function find(songs, name)
+	--: is(songs, List(Song)); is(name, String)
+	--: returns(Song, Nil)
+	--: returns(Nil, String)
+	for _, song in ipairs(songs) do
+		if song.name == name then return song, nil end
+	end
+	return nil, "there is no " .. name
+end
+local song, why = find({ { name = "a" } }, "a")
+local function forget() song = nil end
+forget()
+if not song then return why:upper() end]] },
+{ "98 results of two calls", "refused", [[
+--: Song = { name = String }
+local function find(songs, name)
+	--: is(songs, List(Song)); is(name, String)
+	--: returns(Song, Nil)
+	--: returns(Nil, String)
+	for _, song in ipairs(songs) do
+		if song.name == name then return song, nil end
+	end
+	return nil, "there is no " .. name
+end
+local song, why = find({}, "a")
+local other, why_not = find({ { name = "a" } }, "a")
+if not song then return why_not:upper() end]] },
+{ "98 results of one call in one local twice", "refused", [[
+--: Song = { name = String }
+local function find(songs, name)
+	--: is(songs, List(Song)); is(name, String)
+	--: returns(Song, Nil)
+	--: returns(Nil, String)
+	for _, song in ipairs(songs) do
+		if song.name == name then return song, nil end
+	end
+	return nil, "there is no " .. name
+end
+local song, why
+song, song = find({ { name = "a" } }, "a")
+if not song then return why:upper() end]] },
+{ "98 a return that no line says", "refused", [[
+--: Song = { name = String }
+local function find(songs, name)
+	--: is(songs, List(Song)); is(name, String)
+	--: returns(Song, Nil)
+	--: returns(Nil, String)
+	for _, song in ipairs(songs) do
+		if song.name == name then return song, nil end
+	end
+	return nil, "there is no " .. name
+end
+local function other(name)
+	--: is(name, String)
+	--: returns(Song, Nil)
+	--: returns(Nil, String)
+	return nil, nil
+end
+return other("a")]] },
+{ "98 a call in a return with the same lines", "passes", [[
+--: Song = { name = String }
+local function find(songs, name)
+	--: is(songs, List(Song)); is(name, String)
+	--: returns(Song, Nil)
+	--: returns(Nil, String)
+	for _, song in ipairs(songs) do
+		if song.name == name then return song, nil end
+	end
+	return nil, "there is no " .. name
+end
+local function other(name)
+	--: is(name, String)
+	--: returns(Song, Nil)
+	--: returns(Nil, String)
+	return find({}, name)
+end
+local song, why = other("a")
+if not song then return why:upper() end]] },
+{ "98 a call in a return with its lines the other way", "refused", [[
+--: Song = { name = String }
+local function find(songs, name)
+	--: is(songs, List(Song)); is(name, String)
+	--: returns(Song, Nil)
+	--: returns(Nil, String)
+	for _, song in ipairs(songs) do
+		if song.name == name then return song, nil end
+	end
+	return nil, "there is no " .. name
+end
+local function other(name)
+	--: is(name, String)
+	--: returns(Song, String)
+	--: returns(Nil, Nil)
+	return find({}, name)
+end
+return other("a")]] },
+{ "98 lines that no value tells apart", "refused", [[
+local function f(x)
+	--: is(x, Number)
+	--: returns(Number, String)
+	--: returns(Number, Optional(String))
+	return x, nil
+end
+return f(1)]] },
+{ "98 lines with another number of values", "refused", [[
+local function f(x)
+	--: is(x, Number)
+	--: returns(Number)
+	--: returns(Nil, String)
+	return x
+end
+return f(1)]] },
+{ "98 a use of what a function returns that returns nothing", "refused", [[
+local function f() --: returns()
+end
+return f() + 1]] },
+{ "98 a wrong result", "refused", [[
+local function f(x)
+	--: is(x, Number)
+	--: returns(String)
+	return x
+end
+return f(1):upper()]] },
+{ "98 a function that says what it returns and ends without", "refused", [[
+local function f(x)
+	--: is(x, Number)
+	--: returns(Number)
+	if x > 1 then return x end
+end
+return f(1) + 1]] },
+{ "98 results without the parameters", "passes", [[
+local function f(x)
+	--: returns(Number)
+	return x + 1
+end
+return f(1) + 1]] },
+{ "98 results without the parameters, called with something else", "refused", [[
+local function f(x)
+	--: returns(Number)
+	return x + 1
+end
+return f("a")]] },
+{ "98 the results of any type at the top", "passes", [[
+local function first(list)
+	--: is(list, List(T)); returns(Optional(T))
+	return list[1]
+end
+local a, b = first({ 1 }), first({ "b" })
+return a and a + 1, b and b:upper()]] },
+{ "98 the results of any type at the top, another one returned", "refused", [[
+local function first(list, other)
+	--: is(list, List(T)); is(other, U); returns(T)
+	return other
+end
+return first({ 1 }, "a") + 1]] },
+{ "98 the values of ... at the top", "passes", [[
+local function sum(...)
+	--: is(..., Number); returns(Number)
+	local all = 0
+	for _, one in ipairs({ ... }) do all = all + one end
+	return all
+end
+return sum(1, 2) + 1]] },
+{ "98 a wrong value for ... at the top", "refused", [[
+local function sum(...)
+	--: is(..., Number); returns(Number)
+	local all = 0
+	for _, one in ipairs({ ... }) do all = all + one end
+	return all
+end
+return sum(1, "a")]] },
+{ "98 a method at the top", "passes", [[
+local Song = {}
+Song.__index = Song
+local function new(name)
+	--: is(name, String); returns(Song)
+	return setmetatable({ name = name }, Song)
+end
+function Song:called(name)
+	--: is(name, String); returns(Boolean)
+	return self.name == name
+end
+return new("a"):called("b") == false]] },
+{ "98 a method at the top, called with something else", "refused", [[
+local Song = {}
+Song.__index = Song
+local function new(name)
+	--: is(name, String); returns(Song)
+	return setmetatable({ name = name }, Song)
+end
+function Song:called(name)
+	--: is(name, String); returns(Boolean)
+	return self.name == name
+end
+return new("a"):called(1)]] },
+{ "98 a function that is handed over and says what it returns", "refused", [[
+local function run(f)
+	--: is(f, Function({ Number }, { String })); returns(String)
+	return f(1)
+end
+return run(function(x)
+	--: returns(Number)
+	return x
+end):upper()]] },
+{ "98 two parameters with one name at the top", "passes", [[
+local function f(_, _, x)
+	--: is(_, Number); is(_, String); is(x, Boolean); returns(Boolean)
+	return not x
+end
+return f(1, "a", true)]] },
+{ "98 two parameters with one name at the top, the other way", "refused", [[
+local function f(_, _, x)
+	--: is(_, Number); is(_, String); is(x, Boolean); returns(Boolean)
+	return not x
+end
+return f("a", 1, true)]] },
+{ "98 returns that isn't at the top", "refused", [[
+local function f(x)
+	--: is(x, Number)
+	local y = x + 1
+	--: returns(Number)
+	return y
+end
+return f(1)]] },
+{ "98 one of several results from another file", "passes", { main = [[
+local m = require("m")
+local song, why = m.find({}, "a")
+if not song then return why:upper() end
+return song.name:upper()]],
+m = [[
+local m = {}
+--: Song = { name = String }
+function m.find(songs, name)
+	--: is(songs, List(Song)); is(name, String)
+	--: returns(Song, Nil)
+	--: returns(Nil, String)
+	for _, song in ipairs(songs) do
+		if song.name == name then return song, nil end
+	end
+	return nil, "there is no " .. name
+end
+return m]] } },
+{ "98 one of several results from another file, not tested", "refused", { main = [[
+local m = require("m")
+local song, why = m.find({}, "a")
+return why:upper()]],
+m = [[
+local m = {}
+--: Song = { name = String }
+function m.find(songs, name)
+	--: is(songs, List(Song)); is(name, String)
+	--: returns(Song, Nil)
+	--: returns(Nil, String)
+	for _, song in ipairs(songs) do
+		if song.name == name then return song, nil end
+	end
+	return nil, "there is no " .. name
+end
+return m]] } },
 }

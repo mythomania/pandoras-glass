@@ -327,8 +327,16 @@ return function(path, chunk, names, about)
 			for _, one in ipairs(tree.list) do
 				by_node[one.node] = one
 			end
-			-- What `is_function` says of the fields of a local: stated[Id][name] = type
+			-- What `is_function` or the top of a function says of the fields of a local: stated[Id][name] = type
 			tree.stated = {}
+			for _, one in ipairs(facts and tree.list or {}) do
+				local type = tree.functions[one.node] and facts.signed(tree.functions[one.node])
+				local id = type and one.above.type == "Index" and one.above.object.type == "Name" and declarations[one.above.object]
+				if id then
+					tree.stated[id] = tree.stated[id] or {}
+					tree.stated[id][one.name] = type
+				end
+			end
 			for _, statement in ipairs(facts and tree.statements or {}) do
 				local of, type = facts.says(statement)
 				local key = of and of.type == "Index" and key_node(of)
@@ -472,7 +480,7 @@ return function(path, chunk, names, about)
 		end
 		return are_same_types
 	end
-	-- What `is_function` says of a parameter, or nil. is_known?(node): whether what a name leads to counts
+	-- What the signature of its function says of a parameter, or nil. is_known?(node): whether what a name leads to counts
 	local function stated_param(id, is_known)
 		local param = tree.params[id]
 		local name = param and tree.named[param.func]

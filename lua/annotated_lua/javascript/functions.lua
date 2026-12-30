@@ -26,13 +26,14 @@ return function(c)
 
 	-- what the function being made is: { func, count, loops? }
 
-	-- `local f`, and further down in the same block `function f`: { [Id] = { func, stated = what is_function says behind it } }
+	-- `local f`, and further down in the same block `function f`: { [Id] = { func, stated = what its top or an annotation behind it says } }
 	c.late = {}
 	each(facts.chunk.body, function(node)
 		local target = node.type == "FunctionDecl" and node.target or node.type == "Assign" and #node.targets == 1 and node.targets[1]
 		local id = target and declarations[target]
 		if id and locals[id] and locals[id].is_late and locals[id].count == 1 then
-			c.late[id] = { func = node.func or strip(node.values[1]) }
+			local func = node.func or strip(node.values[1])
+			c.late[id] = { func = func, stated = facts.signed(func) }
 		end
 		for _, statement in ipairs(node.type == "Annotation" and node.statements or {}) do
 			local about, type = facts.says(statement)

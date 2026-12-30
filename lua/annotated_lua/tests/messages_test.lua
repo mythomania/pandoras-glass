@@ -84,7 +84,7 @@ end
 return show(M.load("a"))
 ]] }, [[
 main.lua:4:22: error: this table is used as a Song, but isn't declared as one
-  help: write --: is_function(M.load, { ... }, { Song }) directly below the function
+  help: write --: returns(Song) at the top of 'M.load', behind what it says of its parameters
 ]] },
 	{ { main = [[
 --: Preedit = { text = String }

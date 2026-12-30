@@ -404,7 +404,7 @@
    help: write what it is after the parameters, as in --: X = { name = ... }; is(x, X)
 == 1 varargs
 1: '...' needs a type
-   help: write what it is after the parameters, as in --: Item = { name = ... }; is_function(f, { Rest(Item) }, { ... })
+   help: write what it is after the parameters, as in --: Item = { name = ... }; is(..., Item)
 == 1 a call of itself says nothing
 1: parameter 'x' needs a type
    help: write what it is after the parameters, as in --: X = { done = ... }; is(x, X)
@@ -480,7 +480,7 @@
 2: 'x' needs a Number, but "a" is a String
 == 2 a stated local is assigned another table
 3: this table is used as a T, but isn't declared as one
-   help: write --: is_function(other, { ... }, { T }) directly below the function
+   help: write --: returns(T) at the top of 'other', behind what it says of its parameters
 == 5 a result in a circle, used wrongly
 4: 'M.a(3)' is a Number, which has no method 'upper'
 == 5 an argument in a circle, given wrongly
@@ -909,7 +909,7 @@
 1: 'f' returns 2 values, but it has to return 1
 == 15 what a function without results gives
 3: 't.f()' can give more values than the type of its function says
-   help: write (t.f()) in parentheses, which gives only the first
+   help: write (t.f()) in parentheses, which gives only the first, or say at the top of the function what it returns, as in --: returns(String)
 == 15 how many arguments a call gives isn't known
 2: 'byte' needs a Number or nil, but 'cb()' is a String
 == 15 tostring without an argument, as a value
@@ -997,7 +997,7 @@
    help: write return nil where it returns nothing, also at its end
 == 16 what a method without results gives
 8: 't:go()' can give more values than the type of its function says
-   help: write (t:go()) in parentheses, which gives only the first
+   help: write (t:go()) in parentheses, which gives only the first, or say at the top of the function what it returns, as in --: returns(String)
 == 16 is on a field of a type
 2: 'is' needs a local or a field, as in is(song, Song)
 == 16 the iterator of ipairs, given something else
@@ -1128,7 +1128,7 @@
    help: write --: is(a, B)
 == 17 further parameters with fields
 1: '...' needs a type
-   help: write what it is after the parameters, as in --: Item = { name = ... }; is_function(f, { Rest(Item) }, { ... })
+   help: write what it is after the parameters, as in --: Item = { name = ... }; is(..., Item)
 3: 'a' is possibly nil
    help: test it first, as in: if a then
 == 17 a parameter with fields in a function inside
@@ -2151,14 +2151,14 @@ b.lua:3: '+' needs a Number, but 'M.y' is a String
 4: '+' needs a Number, but 's.name' is a String
 == 24 types that aren't declared rightly
 1: 'Song' can only be declared as a table or OneOf, as in Song = { x = Number }
-2: an annotation can be Song = { name = String }, is(song, Song), is_function(f, { String }, { Number }) or extends(Dog, Animal)
-3: an annotation can be Song = { name = String }, is(song, Song), is_function(f, { String }, { Number }) or extends(Dog, Animal)
+2: an annotation can be Song = { name = String }, is(song, Song), returns(Song, Nil), is_function(string.rep, { String, Number }, { String }) or extends(Dog, Animal)
+3: an annotation can be Song = { name = String }, is(song, Song), returns(Song, Nil), is_function(string.rep, { String, Number }, { String }) or extends(Dog, Animal)
 6: 'x' can only be declared as a table or OneOf, as in x = { x = Number }
-7: an annotation can be Song = { name = String }, is(song, Song), is_function(f, { String }, { Number }) or extends(Dog, Animal)
+7: an annotation can be Song = { name = String }, is(song, Song), returns(Song, Nil), is_function(string.rep, { String, Number }, { String }) or extends(Dog, Animal)
 8: 'is' is written as in is(song, Song)
 9: 'extends' is written as in extends(Dog, Animal)
-10: 'is_function' is written as in is_function(f, { String }, { Number })
-11: an annotation can be Song = { name = String }, is(song, Song), is_function(f, { String }, { Number }) or extends(Dog, Animal)
+10: 'is_function' is written as in is_function(string.rep, { String, Number }, { String })
+11: an annotation can be Song = { name = String }, is(song, Song), returns(Song, Nil), is_function(string.rep, { String, Number }, { String }) or extends(Dog, Animal)
 == 24 assigning inside of a library
 1: no field 'x' on type string
 2: 'string.format' is a function, which has no field 'y'
@@ -2241,7 +2241,7 @@ b.lua:3: '+' needs a Number, but 'M.y' is a String
    help: write a type, as in String, List(Number) or { name = String }
 5: 'is' is not a type
    help: write a type, as in String, List(Number) or { name = String }
-9: an annotation can be Song = { name = String }, is(song, Song), is_function(f, { String }, { Number }) or extends(Dog, Animal)
+9: an annotation can be Song = { name = String }, is(song, Song), returns(Song, Nil), is_function(string.rep, { String, Number }, { String }) or extends(Dog, Animal)
 == 27 a class that a function makes, with a field set later
 14: 'x' is a Number, which has no method 'upper'
 == 27 an item that a branch sets, in a loop over the list
@@ -2297,10 +2297,10 @@ b.lua:3: '+' needs a Number, but 'M.y' is a String
 6: 'a' is a Number, which has no method 'upper'
 == 28 '...' of two functions
 1: '...' needs a type
-   help: write what it is after the parameters, as in --: Item = { upper = ... }; is_function(f, { Rest(Item) }, { ... })
+   help: write what it is after the parameters, as in --: Item = { upper = ... }; is(..., Item)
 == 28 '...' of two functions, the second value
 1: '...' needs a type
-   help: write what it is after the parameters, as in --: Item = { upper = ... }; is_function(f, { Rest(Item) }, { ... })
+   help: write what it is after the parameters, as in --: Item = { upper = ... }; is(..., Item)
 == 28 '...' of two functions, by select
 1: parameter 'y' needs a type
    help: write --: is(y, String)
@@ -2518,7 +2518,7 @@ b.lua:3: '+' needs a Number, but 'M.y' is a String
 6: 'z' is not declared
 == 31 found by a search, 29
 1: 'Album' can only be declared as a table or OneOf, as in Album = { x = Number }
-1: an annotation can be Song = { name = String }, is(song, Song), is_function(f, { String }, { Number }) or extends(Dog, Animal)
+1: an annotation can be Song = { name = String }, is(song, Song), returns(Song, Nil), is_function(string.rep, { String, Number }, { String }) or extends(Dog, Animal)
 == 31 found by a search, 30
 1: 'f' is not declared
 3: 'l' is not declared
@@ -2648,7 +2648,7 @@ b.lua:3: '+' needs a Number, but 'M.y' is a String
    help: write a type, as in String, List(Number) or { name = String }
 == 31 found by a search, 60
 1: 'use' is not declared
-1: an annotation can be Song = { name = String }, is(song, Song), is_function(f, { String }, { Number }) or extends(Dog, Animal)
+1: an annotation can be Song = { name = String }, is(song, Song), returns(Song, Nil), is_function(string.rep, { String, Number }, { String }) or extends(Dog, Animal)
 == 31 found by a search, 61
 1: no field '' on type { ... }
 == 31 found by a search, 62
@@ -2752,7 +2752,7 @@ b.lua:3: '+' needs a Number, but 'M.y' is a String
    help: write a type, as in String, List(Number) or { name = String }
 == 31 found by a search, 90
 1: 'clear' is not declared
-1: an annotation can be Song = { name = String }, is(song, Song), is_function(f, { String }, { Number }) or extends(Dog, Animal)
+1: an annotation can be Song = { name = String }, is(song, Song), returns(Song, Nil), is_function(string.rep, { String, Number }, { String }) or extends(Dog, Animal)
 == 31 found by a search, 91
 1: 'use2' is not declared
 1: 'use3' is not declared
@@ -3040,7 +3040,7 @@ b.lua:3: '+' needs a Number, but 'M.y' is a String
 == 38 found again by a search, 23
 2: 'Scroll' is not declared
 == 38 found again by a search, 24
-1: an annotation can be Song = { name = String }, is(song, Song), is_function(f, { String }, { Number }) or extends(Dog, Animal)
+1: an annotation can be Song = { name = String }, is(song, Song), returns(Song, Nil), is_function(string.rep, { String, Number }, { String }) or extends(Dog, Animal)
 2: 'M' is not declared
 == 38 found again by a search, 25
 1: 'names' is not declared
@@ -3048,7 +3048,7 @@ b.lua:3: '+' needs a Number, but 'M.y' is a String
 2: 'name' is not declared for code: only an annotation of level 1 declares it
 == 38 found again by a search, 26
 1: 'longest' is not declared
-2: an annotation can be Song = { name = String }, is(song, Song), is_function(f, { String }, { Number }) or extends(Dog, Animal)
+2: an annotation can be Song = { name = String }, is(song, Song), returns(Song, Nil), is_function(string.rep, { String, Number }, { String }) or extends(Dog, Animal)
 == 38 found again by a search, 27
 3: 'f' is not declared
 3: parameter 'a' needs a type
@@ -4443,7 +4443,7 @@ m1.lua:4: 'three' is not declared
 2: 'v152' has to be a List(C2) here, but is possibly nil
    help: test it first, as in: if v152 then
 == 88 found by a search, 17
-1: an annotation can be Song = { name = String }, is(song, Song), is_function(f, { String }, { Number }) or extends(Dog, Animal)
+1: an annotation can be Song = { name = String }, is(song, Song), returns(Song, Nil), is_function(string.rep, { String, Number }, { String }) or extends(Dog, Animal)
 2: 'M' is not declared for code: only an annotation of level 1 declares it
 == 88 found by a search, 18
 1: 'v67' is not declared
@@ -5118,11 +5118,11 @@ m2.lua:14: 'p100' is not declared
 9: 'extends' needs a declared type or a class, and then a declared type, as in extends(Dog, Animal)
 10: 'is' needs a local or a field, as in is(song, Song)
 11: 'is' needs a local or a field, as in is(song, Song)
-12: an annotation can be Song = { name = String }, is(song, Song), is_function(f, { String }, { Number }) or extends(Dog, Animal)
-13: an annotation can be Song = { name = String }, is(song, Song), is_function(f, { String }, { Number }) or extends(Dog, Animal)
-14: an annotation can be Song = { name = String }, is(song, Song), is_function(f, { String }, { Number }) or extends(Dog, Animal)
-15: an annotation can be Song = { name = String }, is(song, Song), is_function(f, { String }, { Number }) or extends(Dog, Animal)
-16: an annotation can be Song = { name = String }, is(song, Song), is_function(f, { String }, { Number }) or extends(Dog, Animal)
+12: an annotation can be Song = { name = String }, is(song, Song), returns(Song, Nil), is_function(string.rep, { String, Number }, { String }) or extends(Dog, Animal)
+13: an annotation can be Song = { name = String }, is(song, Song), returns(Song, Nil), is_function(string.rep, { String, Number }, { String }) or extends(Dog, Animal)
+14: an annotation can be Song = { name = String }, is(song, Song), returns(Song, Nil), is_function(string.rep, { String, Number }, { String }) or extends(Dog, Animal)
+15: an annotation can be Song = { name = String }, is(song, Song), returns(Song, Nil), is_function(string.rep, { String, Number }, { String }) or extends(Dog, Animal)
+16: an annotation can be Song = { name = String }, is(song, Song), returns(Song, Nil), is_function(string.rep, { String, Number }, { String }) or extends(Dog, Animal)
 17: 'X' can only be declared as a table or OneOf, as in X = { x = Number }
 18: 'S' is not declared
 == 93 the letter of a function in a type that it uses
@@ -5230,7 +5230,7 @@ m2.lua:14: 'p100' is not declared
 1: a type with parameters is a function that only returns a type
    help: write it as in function A(T) return { value = T } end
 == 94 what isn't a declaration of a type with parameters, 3
-2: an annotation can be Song = { name = String }, is(song, Song), is_function(f, { String }, { Number }) or extends(Dog, Animal)
+2: an annotation can be Song = { name = String }, is(song, Song), returns(Song, Nil), is_function(string.rep, { String, Number }, { String }) or extends(Dog, Animal)
 == 94 what isn't a declaration of a type with parameters, 4
 1: a type with parameters is a function that only returns a type
    help: write it as in function A(T) return { value = T } end
@@ -5238,7 +5238,7 @@ m2.lua:14: 'p100' is not declared
 1: a type with parameters is a function that only returns a type
    help: write it as in function A(T) return { value = T } end
 == 94 what isn't a declaration of a type, 1
-1: an annotation can be Song = { name = String }, is(song, Song), is_function(f, { String }, { Number }) or extends(Dog, Animal)
+1: an annotation can be Song = { name = String }, is(song, Song), returns(Song, Nil), is_function(string.rep, { String, Number }, { String }) or extends(Dog, Animal)
 == 94 what isn't a declaration of a type, 2
 1: 'Aa' can only be declared as a table or OneOf, as in Aa = { x = Number }
 == 92 named functions, 2
@@ -5528,7 +5528,6 @@ m2.lua:14: 'p100' is not declared
 3: 'Top' is not declared
 4: expected 1 argument to 'f', but got 2
 5: 'Undeclared' is not declared
-5: 'Nil' is not declared
 == 96 a type that is only its parameter keeps its name
 3: 'f' needs a Number or nil, but "a" is a String
 5: 'g' needs a Number or a String, but this is a table
@@ -5994,3 +5993,60 @@ c.lua:4: 'b' needs a B, but 'x' is an A, which isn't declared as one
 4: '+' needs a Number, but 'w' is a String
 == 97 a function of a table that is read with any key
 4: '+' needs a Number, but 'w' is a function
+== 98 one of several results that wasn't tested
+12: 'why' is possibly nil
+   help: test it first, as in: if why then
+== 98 one of several results after another value
+13: 'why' is possibly nil
+   help: test it first, as in: if why then
+== 98 one of several results after a loop gave it another value
+13: 'why' is possibly nil
+   help: test it first, as in: if why then
+== 98 one of several results that a function gives another value
+14: 'why' is possibly nil
+   help: test it first, as in: if why then
+== 98 results of two calls
+13: 'why_not' is possibly nil
+   help: test it first, as in: if why_not then
+== 98 results of one call in one local twice
+13: 'why' is possibly nil
+   help: test it first, as in: if why then
+== 98 a return that no line says
+15: no 'returns' of the function says returns(Nil, Nil)
+   help: write --: returns(Nil, Nil) at the top of the function, if it's meant to return that
+== 98 a call in a return with its lines the other way
+15: no 'returns' of the function says returns(Song, Nil)
+   help: write --: returns(Song, Nil) at the top of the function, if it's meant to return that
+== 98 lines that no value tells apart
+4: nothing tells returns(Number, Optional(String)) from returns(Number, String)
+   help: each needs a place where the values differ, such as Nil in one and String in the other; or write one line for both
+== 98 lines with another number of values
+4: each 'returns' of a function has as many types, but this has 2 and the first 1
+== 98 a use of what a function returns that returns nothing
+3: 'f()' can give more values than the type of its function says
+   help: write (f()) in parentheses, which gives only the first, or say at the top of the function what it returns, as in --: returns(String)
+== 98 a wrong result
+1: 'f' returns a Number, but it has to return a String
+   help: write --: returns(Number) at the top of the function, if it's meant to return that
+== 98 a function that says what it returns and ends without
+1: 'f' may return nil, but it has to return a Number
+   help: write --: returns(Optional(Number)) at the top of the function, if it's meant to return that
+== 98 results without the parameters, called with something else
+5: 'f' needs a Number, but "a" is a String
+== 98 the results of any type at the top, another one returned
+1: 'first' returns a U, but it has to return a T
+   help: write --: returns(U) at the top of the function, if it's meant to return that
+== 98 a wrong value for ... at the top
+7: 'sum' needs a Number, but "a" is a String
+== 98 a method at the top, called with something else
+11: 'called' needs a String, but 1 is a Number
+== 98 a function that is handed over and says what it returns
+5: this function returns a Number, but 'run' needs it to return a String
+== 98 two parameters with one name at the top, the other way
+5: 'f' needs a Number, but "a" is a String
+5: 'f' needs a String, but 1 is a Number
+== 98 returns that isn't at the top
+4: 'returns' belongs to the top of the body of a function, above all code
+== 98 one of several results from another file, not tested
+3: 'why' is possibly nil
+   help: test it first, as in: if why then

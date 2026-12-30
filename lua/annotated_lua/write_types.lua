@@ -15,6 +15,7 @@ local find_signatures = require("annotated_lua.signatures")
 local new_inferred = require("annotated_lua.inferred")
 local source_file = require("annotated_lua.source_file")
 local syntax = require("annotated_lua.syntax")
+local top_of_body = require("annotated_lua.top_of_body")
 local repository = require("pdog.conventions")
 local source_edits = outside.library("text.source_edits")
 
@@ -76,60 +77,28 @@ local function look(path, text)
 	return own, facts
 end
 
-local function indentation(source, at)
-	local line = source:sub(1, at - 1):match("[^\n]*$")
-	return line:match("^[ \t]*")
-end
-
--- The edits that write what is decided of each function: { params = { [place] = text }, results = text or nil, is_dropped }. Where all is known, the whole signature is stated behind
--- the function; where only parameters are, each is stated in its body.
--- places: gets { from, to, one } for each: where that is in the new text
-local function edits_of(source, signatures, decided, for_now)
+-- The edits that write what is decided of each function: { params = { [place] = text }, results = text or nil, is_dropped }, each at the top of its body
+local function edits_of(source, signatures, decided)
 	local edits = {}
 	for index, one in ipairs(signatures) do
 		local own = decided[index]
 		if own and not own.is_dropped then
-			local all, list, new = own.results ~= nil, {}, {}
-			if one.has_self then
-				list[1] = own.self
-				all = all and own.self ~= nil
-			end
+			local new, lines = {}, {}
 			for place, param in ipairs(one.params) do
-				local text = param.stated or own.params[place]
-				all = all and text ~= nil
-				list[#list + 1] = text
 				if own.params[place] then
 					new[#new + 1] = "is(" .. param.name .. ", " .. own.params[place] .. ")"
 				end
 			end
-			local at, text
-			if all and not one.func.vararg then
-				local line_end = source:find("\n", one.statement.to, true) or #source + 1
-				at = line_end - 1
-				text = "\n" .. indentation(source, one.statement.from) .. "--: is_function(" .. one.name .. ", "
-					.. (#list > 0 and "{ " .. table.concat(list, ", ") .. " }" or "{}") .. ", " .. own.results .. ")"
-				-- Another statement on that line would stand between them.
-				local after = source:sub(one.statement.to + 1, line_end - 1)
-				if after:find("^%s*;?%s*$") or after:find("^%s*%-%-[^:]") then
-					edits[#edits + 1] = { from_byte = at, to_byte = at, replacement = text, of = index, is_whole = true }
-				else
-					own.no_place = true
-				end
-			elseif #new > 0 and not one.func.arrow then
-				local first = one.func.body[1]
-				local close = #one.func.params > 0 and source:find(")", one.func.params[#one.func.params].to, true) or source:find(")", one.func.from, true)
-				if one.func.vararg then
-					close = source:find(")", source:find("...", close and one.func.from or 1, true), true)
-				end
-				local line_end = source:find("\n", close, true) or #source + 1
-				if first and first.from > line_end then
-					local begins = source:find("[^\n]*$", 1) and first.from
-					edits[#edits + 1] = { from_byte = line_end - 1, to_byte = line_end - 1,
-						replacement = "\n" .. indentation(source, begins) .. "--: " .. table.concat(new, "; "), of = index }
-				elseif for_now and first then
-					edits[#edits + 1] = { from_byte = close, to_byte = close, replacement = "\n--: " .. table.concat(new, "; ") .. "\n", of = index }
-				else
-					own.no_place = true
+			lines[1] = #new > 0 and table.concat(new, "; ") or nil
+			if own.results and not one.returns then
+				lines[#lines + 1] = own.results
+			end
+			if #lines > 0 and one.func.arrow then
+				own.no_place = true
+			elseif #lines > 0 then
+				for place, edit in ipairs(top_of_body(source, one.func, one.statement, lines)) do
+					edit.of, edit.lines = index, place == 1 and table.concat(lines, "; ") or nil
+					edits[#edits + 1] = edit
 				end
 			end
 		end
@@ -146,7 +115,7 @@ end
 local function results_of(inferred, func_type)
 	local pack, list = func_type.results, {}
 	if pack.is_never then
-		return "{}"
+		return "returns()"
 	end
 	for index, type in ipairs(pack) do
 		local text, why = inferred.given(type)
@@ -165,7 +134,7 @@ local function results_of(inferred, func_type)
 		end
 		list[#list + 1] = "Rest(" .. text:gsub("^Optional(%b())$", function(inner) return inner:sub(2, -2) end) .. ")"
 	end
-	return #list > 0 and "{ " .. table.concat(list, ", ") .. " }" or "{}"
+	return "returns(" .. table.concat(list, ", ") .. ")"
 end
 
 local function letters_in(text, into)
@@ -207,9 +176,6 @@ local function decide(found, signatures, decided, source)
 				return site.file == found.path and site.node ~= nil and site.node.from >= one.func.from and site.node.to <= one.func.to
 			end), {}
 			own.whys = {}
-			if one.has_self and not own.self then
-				own.self = inferred.given(func_type.params[1])
-			end
 			for place, param in ipairs(one.params) do
 				texts[place], own.whys[place] = inferred.handed(found.demanded(param.id) or func_type.params[place + offset], one.calls[place])
 			end
@@ -324,7 +290,7 @@ local function work(path)
 	local text = source
 	while has_new and round < 8 do
 		round = round + 1
-		local edits = edits_of(source, signatures, decided, true)
+		local edits = edits_of(source, signatures, decided)
 		text = source_edits.apply(source, edits) or source
 		local now
 		problems, now = look(path, text)
@@ -351,7 +317,7 @@ local function work(path)
 	-- As it is written: what a look on the way took for possible has to hold without what can't be written.
 	local edits
 	for _ = 1, #signatures + 1 do
-		edits = edits_of(source, signatures, decided, false)
+		edits = edits_of(source, signatures, decided)
 		text = source_edits.apply(source, edits) or source
 		problems = #edits > 0 and look(path, text) or look(path, nil)
 		local wrong = new_errors(problems)
@@ -378,11 +344,13 @@ end
 local PRIMITIVE = { Number = true, String = true }
 local function say(result, path)
 	counts.unnamed = counts.unnamed + result.unnamed
-	local is_edited, has_place = {}, {}
+	local is_edited = {}
 	for _, edit in ipairs(result.edits) do
-		is_edited[edit.of], has_place[edit.of] = edit, true
-		counts.written = counts.written + 1
-		outside.print(("%s:%d: %s"):format(path, source_file.line(result.source, result.signatures[edit.of].from), (edit.replacement:gsub("^%s*", ""))))
+		if edit.lines then
+			is_edited[edit.of] = edit
+			counts.written = counts.written + 1
+			outside.print(("%s:%d: --: %s"):format(path, source_file.line(result.source, result.signatures[edit.of].from), edit.lines))
+		end
 	end
 	for index, one in ipairs(result.signatures) do
 		local own, edit = result.decided[index], is_edited[index]
@@ -401,13 +369,13 @@ local function say(result, path)
 				note(own.params[place])
 			end
 		end
-		if edit and edit.is_whole and own.results ~= "{}" then
+		if edit and own.results and not one.returns and own.results ~= "returns()" then
 			counts.results = counts.results + 1
 			note(own.results)
 		end
 		counts.primitive = counts.primitive + bare
 		if bare >= 3 then
-			places[#places + 1] = { bare = bare, text = where .. ": " .. edit.replacement:gsub("^%s*", "") }
+			places[#places + 1] = { bare = bare, text = where .. ": " .. "--: " .. edit.lines }
 		end
 		local function leave(what, why)
 			whys[why.is] = (whys[why.is] or 0) + 1
@@ -424,11 +392,11 @@ local function say(result, path)
 						leave(param.name, own.whys and own.whys[place] or { is = "unknown" })
 					end
 				end
-				if not own.results then
+				if not own.results and not one.returns then
 					leave("results", own.whys and own.whys.results or { is = "unknown" })
 				end
 				if own.no_place then
-					leave("all", { is = "no place", detail = "it is written on one line, and not all of it is known" })
+					leave("all", { is = "no place", detail = "it is an arrow" })
 				end
 			end
 		end

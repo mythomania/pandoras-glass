@@ -269,7 +269,7 @@ end
 function messages.unstated(what, source)
 	local call = source and source:find("%)$") and source or nil
 	return this(call or what, "this call") .. " can give more values than the type of its function says",
-		call and "write (" .. call .. ") in parentheses, which gives only the first" or nil
+		call and "write (" .. call .. ") in parentheses, which gives only the first, or say at the top of the function what it returns, as in --: returns(String)" or nil
 end
 function messages.too_many_results(what)
 	return this(what, "this function") .. " may return more values than its type says"
@@ -293,6 +293,35 @@ function messages.count_returned(what, gives, wanted, can_be_nil, is_path)
 		.. (wanted == 0 and "none" or wanted), can_be_nil and (gives == 0 and "write return nil"
 		.. (", nil"):rep(wanted - 1) .. " where it returns nothing, also at its end"
 		or "write nil for what is missing, as in: return x, nil") or nil
+end
+-- For a function with several `returns`. shown: what is returned at each place, as types; gives: how many there are. is_unclear: it could be more than one of the lines.
+--   nilable: the name of a local in it that can be nil. line: the `returns` that would say it, if it can be written
+function messages.no_line(shown, gives, is_unclear, nilable, line)
+	if is_unclear then
+		return "it isn't known which 'returns' of the function this is", "say what is returned, as in --: is(value, String)"
+	elseif gives == 0 then
+		return "this returns nothing, but the function says that it returns " .. count_of(#shown, "value"), "write return nil" .. (", nil"):rep(#shown - 1)
+	end
+	return "no 'returns' of the function says returns(" .. table.concat(shown, ", ") .. ")", nilable and "return each case by itself, as in: if " .. nilable .. " then return " .. nilable .. ", nil end"
+		or line and messages.write_returns(line) or nil
+end
+function messages.write_returns(line)
+	return "write --: " .. line .. " at the top of the function, if it's meant to return that"
+end
+-- For two lines that no value tells apart
+function messages.same_lines(first, second)
+	return "nothing tells " .. second .. " from " .. first, "each needs a place where the values differ, such as Nil in one and String in the other; or write one line for both"
+end
+function messages.other_count(gives, wanted, has_rest)
+	return has_rest and "'Rest' can't be in one of several 'returns'"
+		or "each 'returns' of a function has as many types, but this has " .. gives .. " and the first " .. wanted,
+		not has_rest and gives < wanted and "write Nil for what isn't there" or nil
+end
+function messages.returns_at_top()
+	return "'returns' belongs to the top of the body of a function, above all code"
+end
+function messages.nil_case()
+	return "Nil can't be a case of a OneOf", "write Optional(...) around it"
 end
 -- What is called can be several functions.
 function messages.counts_returned(what, gives, other)
@@ -336,7 +365,7 @@ end
 function messages.no_type(name, func, wanted)
 	return this(name, "this table") .. " is used as " .. a(wanted) .. ", but isn't declared as one",
 		name and "write --: is(" .. name .. ", " .. wanted .. ") directly below this"
-		or func and "write --: is_function(" .. func .. ", { ... }, { " .. wanted .. " }) directly below the function"
+		or func and "write --: returns(" .. wanted .. ") at the top of " .. this(func) .. ", behind what it says of its parameters"
 		or "put it in a local, and write --: is(<local>, " .. wanted .. ") directly below that"
 end
 -- The same for a function, where it is
@@ -521,7 +550,7 @@ function messages.example(name, form, keys, taken)
 		declaration = written .. " = { " .. table.concat(fields, ", ") .. " }; "
 	end
 	written = form:format(written)
-	return declaration .. (name == "..." and "is_function(f, { Rest(" .. written .. ") }, { ... })"
+	return declaration .. (name == "..." and "is(..., " .. written .. ")"
 		or "is(" .. name .. ", " .. written .. ")")
 end
 -- what: "parameter 'song'". options?: what could be written; form: an example otherwise
@@ -612,11 +641,11 @@ function messages.growing_type(name, use)
 	return quoted(name) .. " contains itself with a larger type each time, as " .. use,
 		"use it in itself only with its own parameters"
 end
-local USES = { is = "is(song, Song)", is_function = "is_function(f, { String }, { Number })",
+local USES = { is = "is(song, Song)", returns = "returns(Song, Nil)", is_function = "is_function(string.rep, { String, Number }, { String })",
 	extends = "extends(Dog, Animal)" }
 function messages.wrong_annotation(name)
 	return name and USES[name] and quoted(name) .. " is written as in " .. USES[name]
-		or "an annotation can be " .. table.concat({ "Song = { name = String }", USES.is, USES.is_function }, ", ")
+		or "an annotation can be " .. table.concat({ "Song = { name = String }", USES.is, USES.returns, USES.is_function }, ", ")
 		.. " or " .. USES.extends
 end
 function messages.is_target()
@@ -698,7 +727,7 @@ function messages.format_option(option)
 end
 -- rustc: reached the type-length limit
 function messages.too_large()
-	return "the types in this statement are too large", "write the type of a function in it with is_function"
+	return "the types in this statement are too large", "write the types of a function in it at the top of that, as in --: is(name, String); returns(Song)"
 end
 -- files: those that require each other, the first one again at the end
 function messages.require_cycle(files)
