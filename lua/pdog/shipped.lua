@@ -383,7 +383,7 @@ M.people = {
 	licenses = { label = "Licenses" },
 	open_with = { label = "Add Pandora's Glass to “Open with” menus", is_here = true },
 	not_open_with = { label = "Remove Pandora's Glass from “Open with” menus", is_here = true },
-	add_to_applications = { label = "Add Pandora's Glass to the applications menu", about = "Gives it a name and an icon on the desktop", words = "desktop entry launcher install register shortcut start icon", is_here = true },
+	add_to_applications = { label = "Add Pandora's Glass to the applications menu", words = "desktop entry launcher install register shortcut start icon", is_here = true },
 	remove_from_applications = { label = "Remove Pandora's Glass from the applications menu", words = "desktop entry launcher uninstall unregister icon", is_here = true },
 	show_tray_icon = { label = "Show tray icon", words = "notification area status bar panel indicator", is_here = true },
 	hide_tray_icon = { label = "Hide tray icon", words = "notification area status bar panel indicator remove", is_here = true },
